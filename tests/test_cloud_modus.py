@@ -77,8 +77,7 @@ def test_api_zeigt_nie_werte(client, keys):
 
 def test_cloud_sperrt_drucker_und_interne_adressen(client, monkeypatch):
     monkeypatch.setattr(A, "CLOUD", True)
-    assert client.get("/api/printers").status_code == 403
-    assert A.print_allowed(1) is False
+    assert client.post("/api/printers/setup", json={"printer": "x"}).status_code == 403  # nichts auf dem Server einrichten
     assert A.provider_configured("ollama") is False
     ok, msg = A.conn_request({"name": "intern", "method": "POST", "url": "http://127.0.0.1:8787/api/info", "headers": "{}"}, {})
     assert not ok and "blocked" in msg

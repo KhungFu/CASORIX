@@ -325,7 +325,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 ## Cloud-Modus / Abo-Dienst Schritt 1 (Wunsch ABI 2026-11-12, Doku `docs/cloud-modus.md`)
 - Architektur: eine abgeschottete Instanz (Container) je Kunde, KEINE gemeinsame Datenbank aller Kunden. `PCL_CLOUD=1` -> `CLOUD_LOCKED`
   ueberschreibt direkt nach `load_env()` alle Schalter fuer Befehle/CLI/Werkstatt/Run/Cargo/Makros/Claude-Verbindungen. Ollama nie konfiguriert,
-  `print_allowed` False, `cloud_guard` 403 fuer `/api/printers`, `site_start` aus, `conn_request` nur oeffentliche http(s)-Hosts (`check_public`).
+  `cloud_guard` 403 nur fuer `/api/printers/setup` (kein lokaler Drucker; entfernte IPP/CUPS/Mail-Drucker bleiben, Ziele per `check_public`, Ports 631/443 bzw. 25/465/587/2525, SMTP-Keys in KS-Gruppe „E-mail printing“, `tests/test_druck_cloud.py`), `site_start` aus, `conn_request` nur oeffentliche http(s)-Hosts (`check_public`).
   Start bricht ab ohne `APP_TOKEN` >= 12 oder ohne `KS.ready()`. `/api/info` liefert `cloud_mode`, UI blendet 🖨 aus.
 - `schluessel.py` (KS): erlaubte Namen nur aus `GROUPS`/`CHOICES`/`VIDEO_PROVIDER`, Werte einzeln per Fernet in `<tokens>/schluessel.json`,
   Hauptschluessel `PCL_SECRET_KEY` (>= 32, Pflicht im Cloud-Modus; lokal `tokens/.schluessel-master`). `KS.apply()` beim Import ueberschreibt .env.

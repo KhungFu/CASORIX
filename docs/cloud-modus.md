@@ -8,7 +8,7 @@ Kunden zeigen. Die lokale Version auf Pi und Laptop bleibt unverändert (ohne `P
 | Bereich | Verhalten |
 |---|---|
 | Befehle auf dem Server | Shell, CLI-Agenten (Claude/Codex-Abo), Werkstatt, Code ausführen, Rust, Browser-Makros: **hart gesperrt**, auch wenn `.env` etwas anderes sagt (`CLOUD_LOCKED` in app.py). |
-| Lokale Dienste | Ollama gilt als nicht vorhanden, Drucker-API antwortet 403, Webseite auf eigenem Port ist aus. Firmen-Webseiten laufen stattdessen unter eigener Domain (`docs/webseiten.md`). |
+| Lokale Dienste | Ollama gilt als nicht vorhanden, Es gibt keinen lokalen Drucker auf dem Server (Einrichten per API antwortet 403), Drucken geht nur an entfernte Drucker (siehe Abschnitt Drucken unten), Webseite auf eigenem Port ist aus. Firmen-Webseiten laufen stattdessen unter eigener Domain (`docs/webseiten.md`). |
 | Verbindungen (Webhooks) | Nur öffentliche http/https-Adressen. Interne Adressen (andere Container, 127.0.0.1, 10.x, 172.x …) werden blockiert. |
 | API-Schlüssel | Kunde trägt sie selbst ein: Seitenleiste **🔑 API keys**. Gespeichert in `/data/tokens/schluessel.json`, jeder Wert einzeln verschlüsselt (Fernet). Werte werden nie wieder angezeigt, nicht protokolliert und gehen nicht an Agenten. |
 | Start | Bricht ab ohne `APP_TOKEN` (mind. 12 Zeichen) oder ohne `PCL_SECRET_KEY` (mind. 32 Zeichen). |
@@ -18,7 +18,7 @@ kann ein Kunde nie setzen.
 
 ## Trennung von der lokalen Version (Wunsch ABI 2026-11-12)
 Die lokale Version (Pi, Laptop) darf auf dem eigenen Rechner arbeiten, die Cloud-Version darf auf dem Server **nichts ausführen**:
-- Gesperrt: Shell, Claude/Codex-CLI, Werkstatt, Code ausführen, Rust bauen, Browser-Makros, echter Browser (`browse_page`), Drucker, Ollama,
+- Gesperrt: Shell, Claude/Codex-CLI, Werkstatt, Code ausführen, Rust bauen, Browser-Makros, echter Browser (`browse_page`), lokale Drucker am Server, Ollama,
   Webseite auf eigenem Port. `check_code` prüft in der Cloud nur Python und JSON (kompiliert, führt nichts aus), keine Compiler des Servers.
 - Agenten schreiben nur in den Projektordner unter `/data/workspace`, nie nach außen (Pfadprüfung `_inside`, keine Dotpfade, keine Symlinks).
 - **Wirklich abgeschottet ist das nur im Docker-Container** (eigener Benutzer, schreibgeschütztes Programm, keine Capabilities, Grenzen).
@@ -52,3 +52,15 @@ CPU- und Prozessgrenze. Port nur auf `127.0.0.1`: davor kommt in Schritt 3 ein R
 
 Ideen aus dem Plan der Hyperstead-Firma (ZIP vom 2026-11-11): Bedrohungsanalyse (STRIDE), DSGVO-Datenliste und Release-Checkliste dienen
 als Anforderungen. Deren Code (gemeinsame Datenbank für alle Kunden, Mandant per Kopfzeile) wurde bewusst nicht übernommen.
+
+## Drucken in der Cloud-Version
+
+Nur der **lokale** Drucker entfällt (kein CUPS, kein Windows-Drucker, keine Einrichtung auf dem Server). Alles andere bleibt, gedacht für die teureren Pakete:
+
+- **Entfernter Drucker per Adresse** (`ipp://…`, `ipps://…`, `http(s)://…`) und **CUPS-Server** als „Name @ Adresse“. Erlaubt sind nur Ports 631 und 443.
+- **Druck per E-Mail** (Epson Connect, HP ePrint und ähnliche): Zugangsdaten unter 🔑 API keys › „E-mail printing“ (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`), verschlüsselt gespeichert. Erlaubte Ports 25, 465, 587, 2525.
+- **Testdrucker (Datei)** zum Ausprobieren.
+
+Schutz: Jede Zieladresse wird mit `check_public` geprüft (keine internen/privaten Adressen, keine Weiterleitungen). Die Sperren des Servers bleiben unverändert.
+
+**Grenze:** Ein Drucker zu Hause hinter dem Router ist aus dem Internet nicht erreichbar. Für ihn geht nur der E-Mail-Weg. Ein „Druck-Helfer“ auf dem Heimrechner wäre ein späterer Schritt.

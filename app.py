@@ -4705,7 +4705,7 @@ def guard():
             abort(403)
 
 
-CLOUD_BLOCKED = ("/api/printers",)  # Cloud: Geraete des Servers gehoeren nicht dem Kunden
+CLOUD_BLOCKED = ("/api/printers/setup",)  # Cloud: nichts auf dem Server einrichten (Drucker nur als entfernte Adresse/E-Mail)
 
 
 @app.before_request
@@ -5280,8 +5280,6 @@ def ceo_of(pid):
 
 
 def print_allowed(pid):
-    if CLOUD:
-        return False  # Cloud: keine Drucker des Servers
     a = ceo_of(pid)
     return bool(a and perms_of(a).get("print"))
 
@@ -5312,7 +5310,7 @@ def api_printers():
     items, err = printing.list_details(remote_printers())
     pid = request.args.get("pid", type=int)
     out = {"printers": [i["name"] for i in items], "details": items, "error": err, "selected": get_setting("printer", ""),
-           "test": printing.TEST_PRINTER, "system": "windows" if printing.is_windows() else "cups",
+           "test": printing.TEST_PRINTER, "system": "cloud" if CLOUD else ("windows" if printing.is_windows() else "cups"),
            "remote_printers": remote_printers(), "smtp": printing.smtp_config()[0]}
     if pid:
         ceo = ceo_of(pid)

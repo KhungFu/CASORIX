@@ -36,6 +36,8 @@ GROUPS = [
     ("Cloud upload", [("GITHUB_UPLOAD_TOKEN", "GitHub token"), ("GITHUB_UPLOAD_REPO", "GitHub repository (owner/repo)"),
                       ("GDRIVE_CLIENT_ID", "Google Drive client ID"), ("GDRIVE_CLIENT_SECRET", "Google Drive client secret"),
                       ("ONEDRIVE_CLIENT_ID", "OneDrive client ID")]),
+    ("E-mail printing", [("SMTP_HOST", "Mail server (SMTP host)"), ("SMTP_PORT", "Mail server port (587 or 465)"),
+                         ("SMTP_USER", "Mail user name"), ("SMTP_PASSWORD", "Mail password"), ("SMTP_FROM", "Sender address")]),
 ]
 NAMES = {n: lbl for _, items in GROUPS for n, lbl in items}
 # Nicht geheime Auswahl, nur feste Werte (keine Adressen: sonst koennte man interne Dienste ansprechen)
