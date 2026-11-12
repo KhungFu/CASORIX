@@ -48,6 +48,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .side-grp>.side-btn{padding-left:18px}
 #projlist .side-btn{padding-left:18px}
 .vmenu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.nw-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.nw-steps span{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--mute)}
+.nw-steps span.on{background:var(--accent);color:#fff}.nw-steps span.ok{color:var(--green)}
+.nw-lead{font-size:15px;margin:2px 0 10px}
+.nw-card{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:10px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+.nw-card small{color:var(--mute)}.nw-card.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.nw-ic{font-size:24px;line-height:1}
+.nw-opt{display:flex;gap:8px;align-items:flex-start;margin:8px 0;cursor:pointer}.nw-opt small{color:var(--mute)}
+.nw-bar{height:8px;border-radius:5px;background:var(--chip);overflow:hidden;margin-bottom:12px}.nw-bar i{display:block;height:100%;background:var(--green)}
+.nw-step{display:flex;gap:10px;align-items:center;padding:9px;border:1px solid var(--line);border-radius:10px;margin:6px 0}.nw-step small{color:var(--mute)}
+.nw-step.next{border-color:var(--accent)}.nw-step.done{opacity:.6}.nw-ck{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--chip);font-size:12px;flex:none}
+.nw-step.done .nw-ck{background:var(--green);color:#fff}
 .grp-dot{display:none;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .side-grp:not([open]).has-badge .grp-dot{display:inline-block}
 :root[data-motion="off"] .side-grp>summary::after{transition:none}
@@ -594,6 +604,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
       <button class="side-btn" id="btnHelp" title="Guide: how Hyperstead works, chapters with search, plus the help mode for phones">📖 Guide</button>
       <details class="side-grp" data-grp="arbeit" open>
         <summary title="Mail, approvals, running work, goals and schedule (tap to expand or collapse)">📬 Daily business<span class="grp-dot" aria-hidden="true"></span></summary>
+        <button class="side-btn" id="btnSetup" title="Step by step to a working company: AI key, team, knowledge, first assignment, website">🚀 Setup guide <span class="badge" id="setupbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnInbox">📬 Mail <span class="badge" id="inbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnApprovals">✋ Approvals <span class="badge" id="apbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnOps" title="What is running, waiting or went wrong, and what it costs today">🛰 Operations center</button>
@@ -771,7 +782,7 @@ async function openProject(id){
   await loadProjects(); await refresh(true);
   fit();
   if(VIEW==='hub'){ hubMarkCur(); hubShowCur(); }
-  gNote();
+  gNote(); setupBadge();
 }
 $('#btnNewProj').onclick = ()=>newProjectDialog();
 $('#btnDelProj').onclick = async ()=>{
@@ -2000,59 +2011,117 @@ async function wirePicker(id){
   }
   ps.onchange=load; load();
 }
+/* ---------- Neue Firma: einfache Einrichtung in 4 Schritten (Wunsch ABI 2026-11-12) ---------- */
+const NW={};
 async function newProjectDialog(){
-  openOv('Create new project (empty or from a template)'); const body=$('#ovbody');
-  const tpls=await api('/templates');
-  const defProv=(S.providers.find(p=>p.configured&&p.id!=='mock'&&!p.id.endsWith('cli'))||{id:'mock'}).id;
-  body.innerHTML = `<div class="task" style="padding:10px"><b>＋ Empty project</b>
-      <div style="color:var(--mute);font-size:12px;margin:4px 0">Without agents. You build the team yourself afterwards in the blueprint.</div>
-      <label>Name</label><input type="text" id="np_name" placeholder="e.g. My company">
-      <label>Project goal (optional, all agents know it)</label><textarea id="np_goal" style="min-height:60px"></textarea>
-      <div class="row"><button class="btn pri sm" id="np_go" title="Create an empty project with this name and open it">Create project</button></div></div>
-    <div class="hc-h" style="margin:14px 0 6px;font-weight:600">🏢 Or a ready-made company from a template</div>
-    <div style="color:var(--mute);font-size:12px;margin-bottom:10px">Creates the project, org chart, work instructions and permissions completely. You can change everything afterwards. Give tasks to the top agent (mail view, chat tab or Telegram).</div>`
-    + tpls.map(t=>`<div class="task" style="padding:10px"><b>${t.icon} ${esc(t.label)}</b> <span style="color:var(--mute);font-size:12px">· ${t.agents} agents</span>
-        <div style="color:var(--mute);font-size:12px;margin:4px 0">${esc(t.desc)}</div>
-        <div class="row"><button class="btn pri sm" data-tpl="${t.key}">Choose</button></div></div>`).join('');
-  setTimeout(()=>$('#np_name') && $('#np_name').focus(),30);
-  $('#np_go').onclick=async()=>{
-    const name=$('#np_name').value.trim(); if(!name){ $('#np_name').focus(); toast('Please enter a name.'); return; }
-    $('#np_go').disabled=true;
-    const r=await api('/projects','POST',{name,goal:$('#np_goal').value.trim()});
-    $('#ov').classList.remove('on'); await openProject(r.id); toast('Project created.');
+  Object.assign(NW,{step:1,name:'',about:'',location:'',tpl:null,tpls:null,sugg:[],ai:'one'});
+  NW.tpls=await api('/templates'); nwRender();
+}
+function nwSteps(){
+  const names=['About you','Team','AI','Done'];
+  return `<div class="nw-steps" aria-label="Step ${NW.step} of 4">${names.map((n,k)=>`<span class="${k+1===NW.step?'on':k+1<NW.step?'ok':''}">${k+1<NW.step?'✓':k+1} ${n}</span>`).join('')}</div>`;
+}
+function nwCard(t,rec){
+  return `<button class="nw-card ${NW.tpl===t.key?'sel':''}" data-ntpl="${t.key}" title="Choose this team: ${esc(t.label)}">
+    <span class="nw-ic">${t.icon}</span><span><b>${esc(t.label)}</b>${rec?' <span class="chip done">recommended</span>':''}<br>
+    <small>${esc(t.desc)} · ${t.agents} agents</small></span></button>`;
+}
+async function nwRender(){
+  openOv('＋ New company'); const body=$('#ovbody');
+  const realProv=S.providers.filter(p=>p.configured&&p.id!=='mock');
+  const defProv=(realProv.find(p=>!p.id.endsWith('cli'))||realProv[0]||{id:'mock'}).id;
+  let h=nwSteps();
+  if(NW.step===1){
+    h+=`<div class="nw-lead">Let's set up your company. Three short questions, you can change everything later.</div>
+      <label for="nw_name">Name of your company</label><input type="text" id="nw_name" maxlength="100" placeholder="e.g. Reklam Bursa" value="${esc(NW.name)}">
+      <label for="nw_about">What does your company do? (one or two sentences)</label><textarea id="nw_about" style="min-height:70px" maxlength="600" placeholder="e.g. Advertising agency for local shops: logos, flyers, social media and websites.">${esc(NW.about)}</textarea>
+      <label for="nw_loc">Where? (city, country)</label><input type="text" id="nw_loc" maxlength="120" placeholder="e.g. Bursa, Türkiye" value="${esc(NW.location)}">`;
+  } else if(NW.step===2){
+    const rec=NW.tpls.filter(t=>NW.sugg.includes(t.key)).sort((a,b)=>NW.sugg.indexOf(a.key)-NW.sugg.indexOf(b.key));
+    const rest=NW.tpls.filter(t=>!NW.sugg.includes(t.key));
+    if(NW.tpl===null && rec.length) NW.tpl=rec[0].key;
+    h+=`<div class="nw-lead">Choose your team. Each template brings ready employees with their tasks and permissions.</div>
+      ${rec.map(t=>nwCard(t,true)).join('')}
+      <details><summary>More templates (${rest.length})</summary>${rest.map(t=>nwCard(t,false)).join('')}</details>
+      <button class="nw-card ${NW.tpl===''?'sel':''}" data-ntpl="" title="Start without employees and build the team yourself"><span class="nw-ic">＋</span><span><b>Empty</b><br><small>No employees yet, you build the team yourself in the blueprint.</small></span></button>`;
+  } else if(NW.step===3){
+    h+=`<div class="nw-lead">Which AI should your team use?</div>`;
+    if(!realProv.length){
+      NW.ai='later';
+      h+=`<div class="task" style="padding:10px">You have no AI key yet. No problem: the company is created now and the <b>setup guide</b> shows you next how to add your key (it is stored encrypted).</div>`;
+    } else {
+      h+=`<label class="nw-opt"><input type="radio" name="nw_ai" value="one" ${NW.ai==='one'?'checked':''}> <span><b>One AI for the whole team</b><br><small>Simplest start.</small></span></label>
+        <div id="nw_one" style="margin:0 0 8px 26px;${NW.ai==='one'?'':'display:none'}"><select id="nw_all_p" aria-label="AI provider">${provOptions(defProv)}</select><select id="nw_all_m" aria-label="Model" style="margin-top:6px"></select></div>
+        <label class="nw-opt"><input type="radio" name="nw_ai" value="two" ${NW.ai==='two'?'checked':''}> <span><b>A strong AI for the bosses, another for the employees</b><br><small>Bosses plan and check, employees write, design or code.</small></span></label>
+        <div id="nw_two" style="margin:0 0 8px 26px;${NW.ai==='two'?'':'display:none'}"><small>Bosses</small><select id="nw_lead_p" aria-label="AI for bosses">${provOptions(defProv)}</select><select id="nw_lead_m" aria-label="Model for bosses" style="margin-top:6px"></select>
+          <small>Employees</small><select id="nw_team_p" aria-label="AI for employees">${provOptions(defProv)}</select><select id="nw_team_m" aria-label="Model for employees" style="margin-top:6px"></select></div>
+        <label class="nw-opt"><input type="radio" name="nw_ai" value="later" ${NW.ai==='later'?'checked':''}> <span><b>Decide later</b><br><small>You can give every agent its own AI afterwards (“🔀 AI for group”).</small></span></label>`;
+    }
+  } else {
+    const t=NW.tpls.find(x=>x.key===NW.tpl);
+    h+=`<div class="nw-lead">Ready. This will be created:</div><div class="task" style="padding:10px;line-height:1.7">
+      🏢 <b>${esc(NW.name)}</b>${NW.location?' · '+esc(NW.location):''}<br>${esc(NW.about||'')}<br>
+      👥 ${t?esc(t.icon+' '+t.label)+' ('+t.agents+' agents)':'Empty, you build the team yourself'}<br>
+      🤖 ${!t?'AI is chosen per agent':NW.ai==='later'?'AI later (setup guide)':NW.ai==='two'?'Different AI for bosses and employees':'One AI for the whole team'}</div>
+      <div style="color:var(--mute);font-size:12px;margin-top:6px">Afterwards the setup guide shows the next steps: AI key, company knowledge, first assignment and your website.</div>`;
+  }
+  h+=`<div class="row" style="margin-top:14px">${NW.step>1?'<button class="btn" id="nw_back" title="Back to the previous step">← Back</button>':''}
+    <button class="btn pri" id="nw_next" title="${NW.step<4?'Next step':'Create the company now'}">${NW.step<4?'Next →':'✓ Create company'}</button></div>`;
+  body.innerHTML=h;
+  if(NW.step===1){ setTimeout(()=>$('#nw_name')&&$('#nw_name').focus(),30); }
+  if(NW.step===3 && realProv.length){
+    ['nw_all','nw_lead','nw_team'].forEach(wirePicker);
+    body.querySelectorAll('[name=nw_ai]').forEach(r=>r.onchange=()=>{ NW.ai=r.value; $('#nw_one').style.display=NW.ai==='one'?'':'none'; $('#nw_two').style.display=NW.ai==='two'?'':'none'; });
+  }
+  body.querySelectorAll('[data-ntpl]').forEach(b=>b.onclick=()=>{ NW.tpl=b.dataset.ntpl; body.querySelectorAll('[data-ntpl]').forEach(x=>x.classList.toggle('sel',x===b)); });
+  if($('#nw_back')) $('#nw_back').onclick=()=>{ NW.step--; if(NW.step===3 && !NW.tpl) NW.step=2; nwRender(); };
+  $('#nw_next').onclick=async()=>{
+    if(NW.step===1){
+      NW.name=$('#nw_name').value.trim(); NW.about=$('#nw_about').value.trim(); NW.location=$('#nw_loc').value.trim();
+      if(!NW.name){ $('#nw_name').focus(); toast('Please enter a name.'); return; }
+      try{ NW.sugg=(await api('/templates/suggest','POST',{text:NW.about+' '+NW.name})).keys; }catch(_){ NW.sugg=['dienstleister']; }
+      NW.tpl=null; NW.step=2; return nwRender();
+    }
+    if(NW.step===2){ if(NW.tpl===null){ toast('Please choose a team.'); return; } NW.step=NW.tpl?3:4; return nwRender(); }
+    if(NW.step===3){
+      if(NW.ai==='one') NW.models={lead:{provider:$('#nw_all_p').value,model:$('#nw_all_m').value},team:{provider:$('#nw_all_p').value,model:$('#nw_all_m').value}};
+      if(NW.ai==='two') NW.models={lead:{provider:$('#nw_lead_p').value,model:$('#nw_lead_m').value},team:{provider:$('#nw_team_p').value,model:$('#nw_team_m').value}};
+      NW.step=4; return nwRender();
+    }
+    $('#nw_next').disabled=true;
+    try{
+      let r;
+      if(NW.tpl) r=await api('/projects/from_template','POST',{template:NW.tpl,name:NW.name,about:NW.about,location:NW.location,
+        ai_later:NW.ai==='later',models:NW.ai==='later'?undefined:NW.models});
+      else r=await api('/projects','POST',{name:NW.name,goal:[NW.about&&'What we do: '+NW.about,NW.location&&'Location: '+NW.location].filter(Boolean).join('\n')});
+      $('#ov').classList.remove('on'); await loadProjects(); await openProject(r.id); toast('Company created.'); showSetup();
+    }catch(_){ $('#nw_next').disabled=false; }
   };
-  $('#np_name').onkeydown=e=>{ if(e.key==='Enter') $('#np_go').click(); };
-  body.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{
-    const t=tpls.find(x=>x.key===b.dataset.tpl);
-    body.innerHTML = `<b>${t.icon} ${esc(t.label)}</b>
-      <label>Company name</label><input type="text" id="tp_name" value="${esc(t.label)}">
-      <label>Goal / context (country, industry, customer …) – all agents know it</label><textarea id="tp_goal" style="min-height:110px">${esc(t.goal)}</textarea>
-      <label>AI model for management (bosses who plan and review)</label>
-      <select id="tp_lead_p">${provOptions(defProv)}</select><select id="tp_lead_m" style="margin-top:6px"></select>
-      <label>AI model for employees (copy, code, research …)</label>
-      <select id="tp_team_p">${provOptions(defProv)}</select><select id="tp_team_m" style="margin-top:6px"></select>
-      <div class="row"><button class="btn sm" id="tp_loc_all">🖥️ Everything local (Ollama)</button><button class="btn sm" id="tp_loc_team">🖥️ Only employees local (Ollama)</button></div>
-      <div id="tp_loc_hint" style="color:var(--mute);font-size:12px;margin-top:4px"></div>
-      <div style="color:var(--mute);font-size:12px;margin-top:6px">Tip: bosses need the strongest model (planning, reviewing, thinking), employees a good text, code or fast model depending on the task. You can switch and test every agent individually later.</div>
-      <div class="row"><button class="btn pri" id="tp_go">Found company</button><button class="btn" id="tp_back">Back</button></div>`;
-    wirePicker('tp_lead'); wirePicker('tp_team');
-    const setLocal=(ids)=>{
-      const ol=S.providers.find(p=>p.id==='ollama');
-      $('#tp_loc_hint').textContent = ol&&ol.configured ? 'Ollama selected – choose a model in the list. Small local models are slow on the Pi; for bosses a strong model is better.'
-        : 'Ollama is not reachable right now (is “ollama serve” running? Address OLLAMA_URL in .env). You can still assign it already.';
-      ids.forEach(id=>{ const e=$('#'+id+'_p'); e.value='ollama'; e.dispatchEvent(new Event('change')); });
-    };
-    $('#tp_loc_all').onclick=()=>setLocal(['tp_lead','tp_team']);
-    $('#tp_loc_team').onclick=()=>setLocal(['tp_team']);
-    $('#tp_back').onclick=()=>newProjectDialog();
-    $('#tp_go').onclick=async()=>{
-      $('#tp_go').disabled=true;
-      const r=await api('/projects/from_template','POST',{template:t.key,name:$('#tp_name').value.trim()||t.label,goal:$('#tp_goal').value.trim()||undefined,
-        models:{lead:{provider:$('#tp_lead_p').value,model:$('#tp_lead_m').value},team:{provider:$('#tp_team_p').value,model:$('#tp_team_m').value}}});
-      $('#ov').classList.remove('on'); await loadProjects(); await openProject(r.id); toast('Company founded.');
-    };
-  });
-};
+  if(NW.step===1) body.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{ if(e.key==='Enter') $('#nw_next').click(); });
+}
+
+/* ---------- Einrichtungs-Leitfaden je Firma (Fortschritt aus echten Daten) ---------- */
+const SETUP_DO={team:()=>{ $('#ov').classList.remove('on'); setView('plan'); toast('Add employees with the buttons at the top (e.g. 👑 CEO).'); },
+  ai:()=>showKeys(), team_ai:()=>$('#btnGroupAI').click(), knowledge:()=>showKnowledge(), order:()=>$('#btnInbox').click(),
+  website:()=>showPublic(), live:()=>showPublic()};
+async function setupBadge(){
+  if(!S.pid) return; let r; try{ r=await api('/projects/'+S.pid+'/setup'); }catch(_){ return; }
+  const b=$('#setupbadge'); b.textContent=r.done+'/'+r.total; b.style.display=r.done<r.total?'':'none';
+  return r;
+}
+async function showSetup(){
+  if(!S.pid){ toast('Choose a project first.'); return; }
+  openOv('🚀 Setup guide'); const body=$('#ovbody');
+  const r=await setupBadge(); if(!r) return;
+  const next=r.steps.find(s=>!s.done);
+  body.innerHTML=`<div class="nw-lead">${r.done===r.total?'🎉 Your company is fully set up.':'Your company is '+Math.round(r.done/r.total*100)+' % set up. Next: <b>'+esc(next.title)+'</b>'}</div>
+    <div class="nw-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.done}"><i style="width:${r.done/r.total*100}%"></i></div>
+    ${r.steps.map((s,k)=>`<div class="nw-step ${s.done?'done':''} ${next&&s.key===next.key?'next':''}"><span class="nw-ck">${s.done?'✓':k+1}</span>
+      <span style="flex:1"><b>${esc(s.title)}</b><br><small>${esc(s.text)}</small></span>
+      <button class="btn sm ${next&&s.key===next.key?'pri':''}" data-sdo="${s.key}" title="${esc(s.title)}">${s.done?'Open':'Start'}</button></div>`).join('')}`;
+  body.querySelectorAll('[data-sdo]').forEach(b=>b.onclick=()=>SETUP_DO[b.dataset.sdo]());
+}
+$('#btnSetup').onclick=showSetup;
 $('#btnAudit').onclick=async()=>{
   openOv('History (audit log)');
   const rows=await api('/audit?limit=200'+(S.pid?'&project_id='+S.pid:''));
@@ -2106,7 +2175,8 @@ $('#btnOps').onclick=showOps;
 /* ---------- Anleitung (im Dashboard, offline) ---------- */
 const HELP=[
  {id:'start',t:'🚀 Getting started',h:`<p>Hyperstead is your own AI company. You create a <b>project</b>; in it, <b>agents</b> (AI employees) work as a team: a boss at the top, below them leads and employees.</p>
-<ul><li><b>Create a project:</b> In the sidebar tap “＋ New project”. In the window you choose an empty project or a ready-made company template (e.g. web agency).</li>
+<ul><li><b>Create a company:</b> In the sidebar tap “＋ New project”. Four short steps: name and what you do, the team (a template is recommended from your description, “Service business” fits almost any company), the AI and a summary.</li>
+<li><b>🚀 Setup guide:</b> under Daily business. It shows how far your company is set up (AI key, AI for every agent, company knowledge, first assignment, website address, website online) and opens the right window for each step. The steps tick themselves off when they are really done.</li>
 <li><b>Create an agent:</b> In the blueprint view tap a building block such as “👑 CEO” or “</> Developer” at the top, or drag it onto the canvas. Every agent needs an AI (provider + model) in its settings.</li>
 <li><b>Give a task:</b> Tap an agent → “Tasks” tab → describe the task → “Assign task”. The boss distributes the work to their team, reviews the reports and delivers the result to the 📬 mail.</li>
 <li><b>Collect the result:</b> Open 📬 Mail. “✅ Done” closes the task, “🔁 Revise…” sends it back with your note.</li></ul>
@@ -2185,7 +2255,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Setup guide','start'],['New company','start']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');

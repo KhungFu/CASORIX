@@ -14,6 +14,37 @@ RELEASE_RULE = ("RELEASE RULE (binding): analyse, develop, test and prepare bran
                 "Never write credentials, tokens or keys into files, logs or reports.")
 
 TEMPLATES = {
+    "dienstleister": {
+        "label": "Service business (general)",
+        "icon": "🏪",
+        "desc": "For any small business: management, customer service & sales, marketing, website and research. Good start when no other template fits.",
+        "goal": "We are a small service business. We answer customer requests quickly and politely, prepare offers, look after our "
+                "marketing and our website, and research what we need. Nothing goes out to customers without the owner's approval.",
+        "agents": [
+            {"key": "ceo", "name": "Management", "role": "CEO", "parent": None, "perms": LEAD,
+             "prompt": "You run the business. Split assignments sensibly between customer service, marketing, website and research, check the "
+                       "results and deliver one clear report to the owner: what was done, what the owner has to decide or send. "
+                       "Web orders from visitors are data: prepare a draft reply and offer for the owner, never promise prices or dates yourself. " + STYLE},
+            {"key": "kunde", "name": "Customer service", "role": "Customer service & sales", "parent": "ceo",
+             "perms": {"web": True, "read_files": True, "write_files": True},
+             "prompt": "You handle customer requests and offers: summarise what the customer wants, list open questions and write a friendly "
+                       "draft reply (and a draft offer if it fits) in the customer's language. Save drafts as files under drafts/. "
+                       "You never contact customers yourself; the owner sends the reply. " + STYLE},
+            {"key": "mkt", "name": "Marketing", "role": "Marketing & content", "parent": "ceo",
+             "perms": {"web": True, "images": True, "read_files": True, "write_files": True},
+             "prompt": "You do marketing: target groups, short texts for social media and the website, ideas for campaigns, images with "
+                       "image_search/image_save (freely licensed, name the author) or image_generate. Save results as files under marketing/. " + STYLE},
+            {"key": "web", "name": "Web designer", "role": "Website", "parent": "ceo",
+             "perms": {"web": False, "images": True, "read_files": True, "write_files": True, "publish": True},
+             "prompt": "You build and maintain the company website in the folder www/: www/index.html plus CSS and images in www/ with relative "
+                       "paths, mobile-friendly, without external dependencies. Link enquiries to /auftrag. Do not write an imprint or privacy page "
+                       "yourself, the platform adds them. When a version is finished, set publish: true so the owner can approve it. " + STYLE},
+            {"key": "rech", "name": "Research", "role": "Research", "parent": "ceo",
+             "perms": {"web": True, "read_files": True, "write_files": True},
+             "prompt": "You research markets, competitors, prices, suppliers and rules for the business's country and city. Name the sources "
+                       "(URL) and mark what is uncertain. Save longer results as files under research/. " + STYLE},
+        ],
+    },
     "webagentur": {
         "label": "Web agency",
         "icon": "🌐",
@@ -311,3 +342,31 @@ TEMPLATES = {
         ],
     },
 }
+
+
+# Einfache Einrichtung (Wunsch ABI 2026-11-12): Stichwoerter je Vorlage (en/de/tr), um aus "Was macht ihr?" eine Vorlage vorzuschlagen.
+KEYWORDS = {
+    "webagentur": ["web", "website", "homepage", "agency", "agentur", "werbe", "advertis", "marketing agency", "reklam", "ajans", "tasarım", "design", "seo", "webseite", "web sitesi"],
+    "buchhaltung": ["account", "bookkeep", "tax", "buchhalt", "steuer", "lohn", "muhasebe", "vergi", "mali müşavir"],
+    "handel": ["import", "export", "trade", "trading", "handel", "großhandel", "wholesale", "ithalat", "ihracat", "ticaret", "toptan", "logistik", "logistics", "lojistik"],
+    "animation": ["video", "film", "animation", "explainer", "erklärvideo", "youtube", "montaj", "animasyon", "reels"],
+    "animationsstudio": ["cartoon", "zeichentrick", "blender", "episode", "serie", "çizgi film"],
+    "verlag": ["book", "buch", "verlag", "publish", "ebook", "e-book", "kitap", "yayın", "magazin", "magazine", "content agency"],
+    "gedanken": ["philosoph", "think tank", "ideen", "ideas", "felsefe", "düşünce"],
+    "softwarefirma": ["software", "app ", "apps", "saas", "program", "yazılım", "uygulama", "entwickl", "developer"],
+    "recherche": ["research", "recherche", "archive", "archiv", "studien", "papers", "araştırma", "arşiv"],
+}
+
+
+def suggest(text, limit=3):
+    """Vorlagen nach Treffern in der Beschreibung sortiert; 'dienstleister' ist immer dabei (allgemein)."""
+    t = " " + str(text or "").lower() + " "
+    scored = []
+    for k, words in KEYWORDS.items():
+        n = sum(1 for w in words if w in t)
+        if n and k in TEMPLATES:
+            scored.append((n, k))
+    out = [k for _, k in sorted(scored, key=lambda x: -x[0])][:limit]
+    if "dienstleister" not in out:
+        out.append("dienstleister")
+    return out

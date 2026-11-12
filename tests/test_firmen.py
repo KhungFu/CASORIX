@@ -101,7 +101,7 @@ def test_projekte_menue_neu_und_ansichten():
     side = html[html.index('class="side-sec pnew"'):html.index('id="projlist"')]
     assert 'id="btnNewProj"' in side and "＋ New project</button>" in side and 'id="btnHub"' not in html
     assert all("title=" in t for t in re.findall(r"<button\b[^>]*>", side))
-    dlg = html[html.index("async function newProjectDialog("):html.index("toast('Company founded.')")]
+    dlg = html[html.index("async function newProjectDialog("):html.index("toast('Company created.')")]
     assert "'/projects','POST'" in dlg and "/templates" in dlg and "/projects/from_template" in dlg
     menu = html[html.index('id="gViewMenu"'):html.index('id="gTheme"')]
     k, m = menu.index(">Classic<"), menu.index(">Modern<")

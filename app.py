@@ -6180,6 +6180,51 @@ def api_templates():
                      "agents": len(v["agents"])} for k, v in company_templates.TEMPLATES.items()])
 
 
+@app.post("/api/templates/suggest")
+def api_templates_suggest():
+    return jsonify({"keys": company_templates.suggest((request.get_json(force=True) or {}).get("text", ""))})
+
+
+# ------------------------------------------------- Einrichtungs-Leitfaden je Firma (Wunsch ABI 2026-11-12: einfach wie ein Shop-Baukasten)
+def setup_steps(pid):
+    """Schritte bis zur arbeitenden Firma, jeweils mit done aus echten Daten (nichts wird nur abgehakt)."""
+    p = q1("SELECT * FROM projects WHERE id=?", (pid,))
+    ags = q("SELECT provider FROM agents WHERE project_id=?", (pid,))
+    kn = proj_dir(pid) / KNOWLEDGE_DIR / KNOWLEDGE_MAIN
+    real_ai = any(provider_configured(pv) for pv in PROVIDERS if pv != "mock")
+    pub = public_status(pid)
+    steps = [
+        ("team", "Build the team", "Agents are your employees. A template sets up a whole team.", bool(ags)),
+        ("ai", "Add an AI key", "Your agents need an AI (OpenAI, Claude, Gemini …). Enter your own key, it is stored encrypted.", real_ai),
+        ("team_ai", "Give every agent an AI", "Choose which AI each agent uses. You can mix them: one for writing, another for images or code.",
+         bool(ags) and all(a["provider"] not in ("", "mock") for a in ags)),
+        ("knowledge", "Tell the team about your business", "What you offer, prices, tone, customers: all agents always know it.",
+         (kn.is_file() and kn.stat().st_size > 20) or ((p or {}).get("goal") or "").startswith("What we do: ")),  # eigene Worte, nicht nur Vorlagentext
+        ("order", "Give the first assignment", "For example: “Build our website” or “Write three posts for Instagram”.",
+         bool(q1("SELECT 1 FROM tasks WHERE project_id=? AND parent_task_id IS NULL", (pid,)))),
+        ("website", "Set up your website address", "Your own domain and the legal details (name, address, e-mail).",
+         pub["configured"] and not pub["missing"]),
+        ("live", "Put the website online", "Visitors find your company and can send orders.", pub["live"]),
+    ]
+    return [{"key": k, "title": t, "text": x, "done": bool(d)} for k, t, x, d in steps]
+
+
+@app.get("/api/projects/<int:pid>/setup")
+def api_setup_get(pid):
+    if not q1("SELECT 1 FROM projects WHERE id=?", (pid,)):
+        abort(404)
+    st = setup_steps(pid)
+    return jsonify({"steps": st, "done": sum(s["done"] for s in st), "total": len(st), "hidden": get_setting(f"setup_hide:{pid}", "0") == "1"})
+
+
+@app.put("/api/projects/<int:pid>/setup")
+def api_setup_put(pid):
+    if not q1("SELECT 1 FROM projects WHERE id=?", (pid,)):
+        abort(404)
+    set_setting(f"setup_hide:{pid}", "1" if (request.get_json(force=True) or {}).get("hidden") else "0")
+    return api_setup_get(pid)
+
+
 @app.post("/api/projects/from_template")
 def api_project_from_template():
     d = request.get_json(force=True)
@@ -6188,6 +6233,11 @@ def api_project_from_template():
         abort(400, "Unknown template")
     name = str(d.get("name") or tpl["label"])[:100]
     goal = str(d.get("goal") or tpl["goal"])[:2000]
+    about = "\n".join(f"{lab}: {str(d.get(k) or '').strip()[:600]}" for k, lab in (("about", "What we do"), ("location", "Location"))
+                      if str(d.get(k) or "").strip())
+    if about:  # Einfache Einrichtung: eigene Worte des Besitzers stehen vor dem Vorlagenziel
+        goal = (about + "\n\n" + goal)[:2000]
+        note_owner_text(str(d.get("about") or ""))
     pid = ex("INSERT INTO projects(name,goal,created) VALUES(?,?,?)", (name, goal, time.time()))
     assign_folder(pid, name)
     # Modell je Rolle: "lead" = Leitungsebene (Chefs), "team" = Mitarbeiter. Leer = Standardanbieter ohne feste Modellwahl.
@@ -6195,7 +6245,7 @@ def api_project_from_template():
     for tier in ("lead", "team"):
         m = (d.get("models") or {}).get(tier) or {}
         pv = m.get("provider") if m.get("provider") in PROVIDERS else (d.get("provider") if d.get("provider") in PROVIDERS else default_provider())
-        chosen[tier] = (pv, str(m.get("model") or "")[:100])
+        chosen[tier] = ("", "") if d.get("ai_later") else (pv, str(m.get("model") or "")[:100])  # KI spaeter: Einrichtungs-Leitfaden fuehrt hin
     prov = chosen["lead"][0]
     specs = tpl["agents"]
     kids = {}

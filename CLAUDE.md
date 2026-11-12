@@ -343,6 +343,13 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   fuer Caddy `on_demand_tls`. Env `PCL_PUBLIC_BASE`/`PCL_PUBLIC_TARGET`, Limits `PCL_ORDER_IP_HOUR`/`PCL_ORDER_SITE_DAY`. UI `showPublic` (🌐 Website).
 - Offen: Routing mehrerer Container hinter einem Caddy, TXT-Domainpruefung, E-Mail-Antworten, Shop/Stripe Connect. Tests `tests/test_webseiten.py`.
 
+## Einfache Einrichtung (Wunsch ABI 2026-11-12: so einfach wie ein Shop-Baukasten, nicht kopiert)
+- UI `newProjectDialog` = Assistent in 4 Schritten (`NW`, `nwRender`: About you -> Team -> AI -> Done). Vorschlag per `POST /api/templates/suggest`
+  (`company_templates.suggest`, Stichwoerter `KEYWORDS` en/de/tr, `dienstleister` immer dabei). `from_template` nimmt `about`/`location` (vor das Ziel,
+  "What we do: ...") und `ai_later` (provider ''). Vorlage `dienstleister` (CEO, Kundenservice, Marketing, Webdesigner mit publish, Recherche).
+- Leitfaden `setup_steps(pid)` / `GET|PUT /api/projects/<id>/setup` (7 Schritte aus echten Daten, nur `setup_hide:<pid>` gespeichert), UI `showSetup`,
+  `SETUP_DO` oeffnet das passende Fenster, Zaehler `#setupbadge` (`setupBadge` in `openProject`). Tests `tests/test_einrichtung.py`.
+
 ## Post / Telegram
 - `tasks.inbox`: `''` / `new` / `closed`, nur für oberste Aufgaben. `finish()` → `inbox_arrived()` → Telegram-Nachricht.
 - `inbox_close`, `inbox_rework` (setzt feedback/prev_result, passes=0), `inbox_new_order` werden von Web-API und Telegram geteilt.
