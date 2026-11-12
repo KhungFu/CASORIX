@@ -358,6 +358,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   Setup-Schritte `taxes` (+ `billing` nur mit `CLOUD`). Audit nie mit Nummern. UI `showTaxes` (🧾 Taxes), `showBilling` (🧾 Billing profile). Tests `tests/test_steuern.py` (VIES gemockt).
 
 ## Post / Telegram
+- Cloud-Repo (Wunsch ABI 2026-11-12): Telegram standardmaessig AUS und unsichtbar. `TG_ON` = `PCL_TELEGRAM=1`, sonst `TG_TOKEN`/`TG_CHATS` leer (kein Poll/Versand), kein KS-Eintrag, kein ☁️-Dienst, kein Hilfekapitel (`telegram_available` in `/api/info`). Code bleibt. Test `tests/test_telegram_aus.py`.
 - `tasks.inbox`: `''` / `new` / `closed`, nur für oberste Aufgaben. `finish()` → `inbox_arrived()` → Telegram-Nachricht.
 - `inbox_close`, `inbox_rework` (setzt feedback/prev_result, passes=0), `inbox_new_order` werden von Web-API und Telegram geteilt.
 - Telegram: Long-Polling (`tg_poll`), eigener Sender-Thread (`tg_notify` ist threadsicher), `tg_msgs` mappt Nachricht→Auftrag

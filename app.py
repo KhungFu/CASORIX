@@ -91,8 +91,10 @@ SESSION_DAYS = 7
 
 # Telegram (optional): Post vom Chef aufs Handy, Antworten = neuer Auftrag / Ueberarbeiten / Erledigt.
 # Die App ruft Telegram nur nach aussen ab (Long-Polling) - kein offener Port, geht auch hinter CGNAT.
-TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-TG_CHATS = {c.strip() for c in os.environ.get("TELEGRAM_CHAT_ID", "").split(",") if c.strip()}
+# Cloud-Version (Wunsch ABI 2026-11-12): Telegram vorerst AUS und unsichtbar. Der Code bleibt; PCL_TELEGRAM=1 schaltet ihn wieder ein.
+TG_ON = os.environ.get("PCL_TELEGRAM", "0").strip() == "1"
+TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() if TG_ON else ""
+TG_CHATS = {c.strip() for c in os.environ.get("TELEGRAM_CHAT_ID", "").split(",") if c.strip()} if TG_ON else set()
 TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/")  # nur fuer Tests aendern
 
 # Alle Anbieter sprechen das OpenAI-kompatible Chat-Format.
@@ -1247,7 +1249,7 @@ def call_connection(call, pid, aid, tid):
 
 
 # --------------------------------------------------- Cloud-Upload (GitHub, Google Drive, OneDrive, Telegram)
-CLOUD_LABELS = {**cloud.LABELS, "telegram": "Telegram"}
+CLOUD_LABELS = {**cloud.LABELS, **({"telegram": "Telegram"} if TG_ON else {})}
 TG_FILE_MAX = 50 * 1024 * 1024  # Grenze der Bot-API fuer sendDocument
 _cloud_jobs = {}                # Upload-Auftraege aus dem Web (id -> Status), nur im Speicher
 _cloud_logins = {}              # laufende Anmeldungen per Geraete-Code (Dienst -> Status)
@@ -4737,7 +4739,7 @@ def index():
 def api_info():
     return jsonify({"auth": bool(TOKEN), "werkstatt": W.enabled(), "werkstatt_frei": W.free_allowed(), "allow_shell": ALLOW_SHELL, "allow_cli": ALLOW_CLI, "allow_run": tools.run_enabled() or tools.cargo_enabled(), "run_code": tools.run_enabled(),
                     "rust": __import__("rust_builder").sandbox_mode(), "browser": tools.browser_enabled(),
-                    "telegram": bool(TG_TOKEN and TG_CHATS), "workers": WORKERS, "cloud": cloud_ready(), "cloud_mode": CLOUD})
+                    "telegram": bool(TG_TOKEN and TG_CHATS), "telegram_available": TG_ON, "workers": WORKERS, "cloud": cloud_ready(), "cloud_mode": CLOUD})
 
 
 @app.get("/api/keys")

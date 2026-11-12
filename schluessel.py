@@ -191,6 +191,7 @@ def status():
         return {"name": n, "set": bool(src), "source": src}
     ok, err = ready()
     return {"ready": ok, "error": err, "cloud": cloud(), "restart": sorted(RESTART),
-            "groups": [{"title": t, "keys": [dict(one(n), label=l) for n, l in items]} for t, items in GROUPS],
+            "groups": [{"title": t, "keys": [dict(one(n), label=l) for n, l in items]} for t, items in GROUPS
+                       if t != "Telegram" or os.environ.get("PCL_TELEGRAM", "0").strip() == "1"],
             "choices": [dict(one(n), label=n, options=list(o), value=os.environ.get(n, "")) for n, o in CHOICES.items()]
             + [dict(one("VIDEO_PROVIDER"), label="VIDEO_PROVIDER", options=list(VIDEO_CHOICES), value=os.environ.get("VIDEO_PROVIDER", ""))]}

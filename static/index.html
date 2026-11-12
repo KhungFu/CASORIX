@@ -623,7 +623,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
       <details class="side-grp" data-grp="daten">
         <summary title="Project files, cloud upload and webhooks (tap to expand or collapse)">📁 Files &amp; connections<span class="grp-dot" aria-hidden="true"></span></summary>
         <button class="side-btn" id="btnFiles">📁 Files of this project</button>
-        <button class="side-btn" id="btnCloud" title="GitHub, Google Drive, OneDrive and Telegram: where files are uploaded">☁️ Cloud</button>
+        <button class="side-btn" id="btnCloud" title="GitHub, Google Drive and OneDrive: where files are uploaded">☁️ Cloud</button>
         <button class="side-btn" id="btnPrint" title="Choose the printer for the evening reports and allow or block printing">🖨 Printer</button>
         <button class="side-btn" id="btnConn" title="Webhooks: agents call your services, orders come in from outside">🔌 Connections</button>
         <button class="side-btn" id="btnPublic" title="Real website of this company on the internet: own domain, imprint, privacy page and order form">🌐 Website</button>
@@ -1545,7 +1545,7 @@ $('#btnInbox').onclick=()=>{
   async function load(){
     const [rows,projs]=await Promise.all([api('/inbox'),Promise.resolve(S.graph?S.graph.agents:[])]);
     const KIND={done:'✅ Result ready',failed:'❌ Failed',blocked:'⛔ Blocked',queued:'🔁 being revised',running:'🔁 in progress',waiting_subtasks:'🔁 team is working'};
-    const tg = '<div style="text-align:right"><a href="#" id="inref" style="color:var(--mute);font-size:12px">↻ Refresh</a></div>' + (S.info.telegram ? '<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Telegram is connected: new mail arrives on your phone, replies there work the same way. <a href="#" id="tgtest" style="color:var(--accent)">Send test message</a></div>'
+    const tg = '<div style="text-align:right"><a href="#" id="inref" style="color:var(--mute);font-size:12px">↻ Refresh</a></div>' + (!S.info.telegram_available ? '' : S.info.telegram ? '<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Telegram is connected: new mail arrives on your phone, replies there work the same way. <a href="#" id="tgtest" style="color:var(--accent)">Send test message</a></div>'
       : '<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Telegram not set up (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID in .env, see README).</div>');
     const form = S.graph && S.graph.agents.length ? `
       <div class="task" style="padding:10px;margin-bottom:12px">
@@ -2253,7 +2253,7 @@ const HELP=[
 <li><b>🌓</b> switches light/dark. Under ⓘ you can turn off motion and celebration effects.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
 <ul><li><b>Choose an AI:</b> provider and model. “▶ Test” checks whether the AI answers. Keys come from the <code>.env</code> file or from 🔑 API keys.</li>
-<li><b>🔑 API keys:</b> enter your own keys for AI, search, images, video, voice and Telegram. They are stored encrypted and never shown again (not even to agents). Choices (e.g. IMAGE_PROVIDER) only accept known services. In the cloud version, commands on the server, local AI, printers and the workshop are switched off.</li>
+<li><b>🔑 API keys:</b> enter your own keys for AI, search, images, video, and voice. They are stored encrypted and never shown again (not even to agents). Choices (e.g. IMAGE_PROVIDER) only accept known services. In the cloud version, commands on the server, local AI, printers and the workshop are switched off.</li>
 <li><b>Permissions:</b> checkboxes decide what the agent may do (delegate, write files, web, images, media, programming, recruiting, publishing, cloud …). The server checks every permission itself.</li>
 <li><b>Team:</b> In the blueprint, drag an agent's bottom dot onto another agent: the second is put under the first. Tapping a line removes the connection. “🗂 Arrange” lays everything out as an org chart. The boss only distributes tasks to their own team.</li>
 <li><b>🔀 AI for group:</b> switch several agents to another AI at once.</li>
@@ -2276,7 +2276,7 @@ const HELP=[
  {id:'dateien',t:'📁 Files, cloud and connections',h:`<ul><li><b>📁 Files:</b> everything the agents have created. Tapping opens it, “⬇ Everything as ZIP” downloads the project. Videos and sounds play right there: “🎬 Finished videos” at the top shows the newest film from <code>output/</code>, ▶️ next to any video or sound file plays it in the list, ⬇ downloads a single file. Uploaded files land in <code>input/</code>.</li>
 <li><b>Publishing a website:</b> if <code>www/index.html</code> is in the project, Hyperstead can serve it as a website (“Publish”).</li>
 <li><b>🖨 Printer:</b> choose the printer for the evening reports: the printers of this computer, or remote printers you add by IP address, network name or e-mail address (Epson Connect, HP ePrint). With 🧾 Print test page you see beforehand whether it is the right printer. The CEO allows or blocks printing. Every evening report then shows 🖨 Print; printing happens after your confirmation. Nothing comes out? 🩺 Check printer names the cause (stopped, offline, no driver, stuck job).</li>
-<li><b>☁️ Cloud:</b> set up GitHub, Google Drive, OneDrive and Telegram. Every upload by an agent waits for your approval. ☁️ next to a file uploads it yourself.</li>
+<li><b>☁️ Cloud:</b> set up GitHub, Google Drive and OneDrive. Every upload by an agent waits for your approval. ☁️ next to a file uploads it yourself.</li>
 <li><b>▶️ YouTube:</b> agents with the permission “May manage YouTube” write upload packages (title, description, keywords, hashtags, date) to <code>youtube/</code> and a review list <code>youtube/REVIEW.md</code>, and evaluate CSV exports from YouTube Studio that you upload. Each video upload waits for your approval, is uploaded as private and goes public at the planned time. You sign in the channels yourself once: <code>docs/youtube.md</code>.</li>
 <li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), Hyperstead reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li>
 <li><b>🌐 Website:</b> the company's real website on the internet. Enter your domain and the legal details (name, address, e-mail), then “🌐 Publish” copies the <code>www/</code> folder online. At your domain provider point the domain to the server (the window shows the target). Imprint (<code>/impressum</code>), privacy page (<code>/datenschutz</code>) and an order form (<code>/auftrag</code>) are added automatically with a footer. Visitor orders arrive as assignments for the boss, the team prepares a draft and nothing is sent without you. Agents with “publish” ask for your approval before a new version goes online. You are the operator of the website and responsible for its content.</li>
@@ -3750,6 +3750,7 @@ $('#atomsvg').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' '
 (async function init(){
   applyView();
   S.info = await api('/info');
+  if(!S.info.telegram_available){ const ti=HELP.findIndex(c=>c.id==='telegram'); if(ti>=0) HELP.splice(ti,1); }
   $('#btnLogout').style.display = S.info.auth ? '' : 'none';
   S.providers = await api('/providers');
   setView(VIEW);

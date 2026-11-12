@@ -64,3 +64,7 @@ Nur der **lokale** Drucker entfällt (kein CUPS, kein Windows-Drucker, keine Ein
 Schutz: Jede Zieladresse wird mit `check_public` geprüft (keine internen/privaten Adressen, keine Weiterleitungen). Die Sperren des Servers bleiben unverändert.
 
 **Grenze:** Ein Drucker zu Hause hinter dem Router ist aus dem Internet nicht erreichbar. Für ihn geht nur der E-Mail-Weg. Ein „Druck-Helfer“ auf dem Heimrechner wäre ein späterer Schritt.
+
+## Telegram
+
+In diesem Stand ist Telegram aus und unsichtbar (`PCL_TELEGRAM` nicht gesetzt): kein Bot-Abruf, keine Nachrichten, kein Eintrag unter 🔑 API keys, kein ☁️-Dienst, kein Hilfekapitel. Der Code bleibt. Wieder einschalten: `PCL_TELEGRAM=1` in der `.env` des Kunden setzen und neu starten, dann `TELEGRAM_BOT_TOKEN` und `TELEGRAM_CHAT_ID` unter 🔑 API keys eintragen.
