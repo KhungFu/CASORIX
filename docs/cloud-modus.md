@@ -16,6 +16,16 @@ Kunden zeigen. Die lokale Version auf Pi und Laptop bleibt unverändert (ohne `P
 Erlaubte Schlüsselnamen stehen fest in `schluessel.py` (`GROUPS`, `CHOICES`). Adressen wie `OLLAMA_URL` oder Schalter wie `PCL_ALLOW_SHELL`
 kann ein Kunde nie setzen.
 
+## Trennung von der lokalen Version (Wunsch ABI 2026-11-12)
+Die lokale Version (Pi, Laptop) darf auf dem eigenen Rechner arbeiten, die Cloud-Version darf auf dem Server **nichts ausführen**:
+- Gesperrt: Shell, Claude/Codex-CLI, Werkstatt, Code ausführen, Rust bauen, Browser-Makros, echter Browser (`browse_page`), Drucker, Ollama,
+  Webseite auf eigenem Port. `check_code` prüft in der Cloud nur Python und JSON (kompiliert, führt nichts aus), keine Compiler des Servers.
+- Agenten schreiben nur in den Projektordner unter `/data/workspace`, nie nach außen (Pfadprüfung `_inside`, keine Dotpfade, keine Symlinks).
+- **Wirklich abgeschottet ist das nur im Docker-Container** (eigener Benutzer, schreibgeschütztes Programm, keine Capabilities, Grenzen).
+  Wer die Cloud-Version ohne Docker auf dem Pi testet, startet sie unter einem **eigenen Linux-Benutzer** (siehe Anleitung), damit sie die Dateien
+  der lokalen Version (`.env` mit Keys, Datenbank) nicht lesen kann. Auf einem echten Server gehört sie immer in Docker.
+- Eigene Ordner, eigene Datenbank und eigener Port (z. B. 8788), nie die `.env` der lokalen Version wiederverwenden.
+
 ## Hauptschlüssel `PCL_SECRET_KEY`
 - Je Kunde ein eigener Zufallswert: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - Er liegt **nicht** im Datenordner `/data`, sondern in der Instanz-Einstellung (später verwaltet das Kundenportal ihn).

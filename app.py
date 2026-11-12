@@ -68,7 +68,7 @@ load_env()
 CLOUD = os.environ.get("PCL_CLOUD", "0") == "1"
 CLOUD_LOCKED = {"PCL_ALLOW_SHELL": "0", "PCL_ALLOW_CLI": "0", "PCL_ALLOW_WERKSTATT": "0", "PCL_WERKSTATT_FREI": "0",
                 "PCL_WERKSTATT_SUDO": "0", "PCL_ALLOW_RUN": "0", "PCL_CARGO": "0", "PCL_CARGO_UNSAFE": "0", "PCL_MACROS": "0",
-                "PCL_CLAUDE_CONNECTORS": "", "PCL_CLAUDE_MCP": ""}
+                "PCL_CLAUDE_CONNECTORS": "", "PCL_CLAUDE_MCP": "", "PCL_BROWSER": "0"}
 if CLOUD:
     os.environ.update(CLOUD_LOCKED)
 import schluessel as KS  # noqa: E402  eigene API-Schluessel aus der Oberflaeche (verschluesselt), ueberschreiben .env

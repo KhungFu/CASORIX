@@ -105,3 +105,17 @@ def test_cloud_start_ohne_schluessel_bricht_ab(tmp_path):
     env.pop("PCL_SECRET_KEY", None)
     out = subprocess.run([sys.executable, "app.py"], cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=120)
     assert out.returncode != 0 and "PCL_SECRET_KEY" in out.stderr
+
+
+def test_cloud_fuehrt_keine_programme_des_servers_aus(monkeypatch, tmp_path):
+    """Cloud-Version: kein Browser, kein Compiler auf Kundencode (Wunsch ABI 2026-11-12: darf auf dem Server nichts veraendern)."""
+    import agent_tools as T
+    assert A.CLOUD_LOCKED["PCL_BROWSER"] == "0"
+    monkeypatch.setenv("PCL_CLOUD", "1")
+    called = []
+    monkeypatch.setattr(T.subprocess, "run", lambda *a, **k: called.append(a))
+    monkeypatch.setattr(T.shutil, "which", lambda c: "/usr/bin/" + c)
+    f = tmp_path / "x.c"
+    f.write_text('#include "/etc/passwd"\nint main(){}')
+    out = T.check_code(tmp_path, "x.c")
+    assert not called and "not checked" in out, out

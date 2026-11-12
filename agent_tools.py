@@ -1415,6 +1415,8 @@ def check_code(root, path):
         return (f"There is no automatic check for '{ext or 'no extension'}'. Check the code carefully yourself. "
                 f"Checkable: .py .json " + " ".join(sorted(CODE_CHECKERS)))
     lang, cmd = spec
+    if _env("PCL_CLOUD", "0") == "1":  # Cloud: keine Compiler/Interpreter des Servers auf Kundencode (nur Python/JSON oben, die fuehren nichts aus)
+        return f"{lang}: the code was saved but not checked (the cloud version runs no programs on the server)."
     if not shutil.which(cmd[0]):
         return (f"{lang}: check tool '{cmd[0]}' is not installed on the server. The code was saved but not checked "
                 f"(the owner can install it).")
