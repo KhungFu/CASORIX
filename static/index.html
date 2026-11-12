@@ -619,6 +619,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnCoop" title="Companies working together: partnerships and outsourcing assignments to other companies">🤝 Collaboration</button>
         <button class="side-btn" id="btnKeys" title="Enter your own API keys (stored encrypted, never shown again)">🔑 API keys</button>
         <button class="side-btn" id="btnBilling" title="Your billing profile: company, address and VAT number (or that you have none)">🧾 Billing profile</button>
+        <button class="side-btn" id="btnAccount" style="display:none" title="Your account: trial time, change password, sign out">👤 Account</button>
       </details>
       <details class="side-grp" data-grp="daten">
         <summary title="Project files, cloud upload and webhooks (tap to expand or collapse)">📁 Files &amp; connections<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -1827,6 +1828,28 @@ async function showBilling(){
   draw();
 }
 $('#btnBilling').onclick=showBilling;
+/* ---------- Konto (nur Cloud-Version): Testzeit, Passwort aendern ---------- */
+async function showAccount(){
+  openOv('👤 Account'); const body=$('#ovbody');
+  const a=await api('/account');
+  body.innerHTML=`<div style="font-size:13px;margin-bottom:8px">Signed in as <b>${esc(a.username)}</b> (${esc(a.email)})</div>
+    <div class="task" style="padding:10px;margin-bottom:12px">${a.paid?'✅ Your plan is active.':a.locked?'⛔ The trial has ended. Your data is kept.':'🕒 Trial: <b>'+a.trial_days_left+'</b> of '+a.trial_days+' days left.'}</div>
+    <label for="ac_cur">Current password</label><input type="password" id="ac_cur" autocomplete="current-password">
+    <label for="ac_new">New password (at least 10 characters)</label><input type="password" id="ac_new" autocomplete="new-password">
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="ac_save" title="Change your password. Other devices are signed out.">Change password</button>
+    <a class="btn" href="/logout" title="Sign out on this device">Sign out</a></div>`;
+  $('#ac_save').onclick=async()=>{ try{ await api('/account/password','POST',{current:$('#ac_cur').value,new:$('#ac_new').value}); toast('Password changed'); $('#ac_cur').value=''; $('#ac_new').value=''; }catch(e){} };
+}
+$('#btnAccount').onclick=showAccount;
+async function trialBar(){
+  if(!S.info.accounts) return;
+  $('#btnAccount').style.display='';
+  let a; try{ a=await api('/account'); }catch(e){ return; }
+  let b=$('#trialbar'); if(!b){ b=document.createElement('div'); b.id='trialbar'; document.body.appendChild(b); }
+  if(a.paid||(!a.locked&&a.trial_days_left>7)){ b.style.display='none'; return; }
+  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;padding:8px 14px;text-align:center;font-size:13px;background:'+(a.locked?'#7a1f1f':'#5a4310')+';color:#fff';
+  b.innerHTML=a.locked?'⛔ The trial has ended. Your data is kept. Please contact us to continue. <a href="/logout" style="color:#fff">Sign out</a>':'🕒 '+a.trial_days_left+' day(s) of your trial left.';
+}
 
 /* ---------- Cloud (GitHub, Google Drive, OneDrive, Telegram) ---------- */
 async function showCloud(){
@@ -2251,6 +2274,10 @@ const HELP=[
 <li><b>Choosing a graphic:</b> The drop-down button at the top right of the bar (e.g. “Org chart: Tree ▾”) has two groups: <b>Classic</b> with three org charts (tree, outline, circle) and Blueprint for precise editing, <b>Modern</b> with all companies as 🏙 City, 🌌 Cosmos or 🧬 Molecule. The device remembers the choice. The <b>←</b> button next to it takes you back to the graphic you saw before (same view, same company, inside or outside), without switching to another design.</li>
 <li><b>Org chart:</b> shows the same team as a classic org chart in three styles, selectable in the graphic button: <b>Tree</b> (top to bottom, employees without their own team are stacked), <b>Outline</b> (one line per agent, indented by level, best on phones) and <b>Circle</b> (management in the middle, each level a ring). The colored stripe or ring shows the state: green ready, blue working, yellow waiting for your approval, red error, purple waiting for the team, gray paused. Tapping opens the agent. The device remembers the chosen style. Cards can be moved with the mouse or a finger, the lines follow. The device remembers this per project and style; “↺ Reset layout” at the top center restores the order.</li>
 <li><b>🌓</b> switches light/dark. Under ⓘ you can turn off motion and celebration effects.</li></ul>`},
+ {id:'konto',t:'👤 Account and trial',h:`<p>In the cloud version you sign in with your user name and password. Registration sends a confirmation link to your e-mail address (when the service has a mail server).</p>
+<ul><li><b>Trial:</b> 30 days from registration. A bar at the bottom warns you in the last 7 days. After the trial your data is kept, but you cannot work until the plan is active.</li>
+<li><b>👤 Account:</b> shows the remaining days and changes your password. Changing it signs out all other devices.</li>
+<li><b>Too many wrong passwords:</b> sign-in is blocked for 10 minutes.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
 <ul><li><b>Choose an AI:</b> provider and model. “▶ Test” checks whether the AI answers. Keys come from the <code>.env</code> file or from 🔑 API keys.</li>
 <li><b>🔑 API keys:</b> enter your own keys for AI, search, images, video, and voice. They are stored encrypted and never shown again (not even to agents). Choices (e.g. IMAGE_PROVIDER) only accept known services. In the cloud version, commands on the server, local AI, printers and the workshop are switched off.</li>
@@ -2320,7 +2347,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Taxes','dateien'],['Billing','dateien'],['Setup guide','start'],['New company','start']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Taxes','dateien'],['Billing','dateien'],['Account','konto'],['Setup guide','start'],['New company','start']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');
@@ -3752,6 +3779,7 @@ $('#atomsvg').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' '
   S.info = await api('/info');
   if(!S.info.telegram_available){ const ti=HELP.findIndex(c=>c.id==='telegram'); if(ti>=0) HELP.splice(ti,1); }
   $('#btnLogout').style.display = S.info.auth ? '' : 'none';
+  trialBar();
   S.providers = await api('/providers');
   setView(VIEW);
   await loadProjects();

@@ -11,7 +11,7 @@ Kunden zeigen. Die lokale Version auf Pi und Laptop bleibt unverändert (ohne `P
 | Lokale Dienste | Ollama gilt als nicht vorhanden, Es gibt keinen lokalen Drucker auf dem Server (Einrichten per API antwortet 403), Drucken geht nur an entfernte Drucker (siehe Abschnitt Drucken unten), Webseite auf eigenem Port ist aus. Firmen-Webseiten laufen stattdessen unter eigener Domain (`docs/webseiten.md`). |
 | Verbindungen (Webhooks) | Nur öffentliche http/https-Adressen. Interne Adressen (andere Container, 127.0.0.1, 10.x, 172.x …) werden blockiert. |
 | API-Schlüssel | Kunde trägt sie selbst ein: Seitenleiste **🔑 API keys**. Gespeichert in `/data/tokens/schluessel.json`, jeder Wert einzeln verschlüsselt (Fernet). Werte werden nie wieder angezeigt, nicht protokolliert und gehen nicht an Agenten. |
-| Start | Bricht ab ohne `APP_TOKEN` (mind. 12 Zeichen) oder ohne `PCL_SECRET_KEY` (mind. 32 Zeichen). |
+| Start | Bricht ab ohne `PCL_SECRET_KEY` (mind. 32 Zeichen). Ein `APP_TOKEN` gibt es in der Cloud-Version nicht mehr, der Kunde registriert sich selbst. |
 
 Erlaubte Schlüsselnamen stehen fest in `schluessel.py` (`GROUPS`, `CHOICES`). Adressen wie `OLLAMA_URL` oder Schalter wie `PCL_ALLOW_SHELL`
 kann ein Kunde nie setzen.
@@ -36,7 +36,7 @@ Die lokale Version (Pi, Laptop) darf auf dem eigenen Rechner arbeiten, die Cloud
 ## Eine Instanz von Hand starten (Test auf dem VPS)
 ```bash
 docker build -t hyperstead:latest .
-cp deploy/cloud/kunde.env.example deploy/cloud/kunde1.env   # APP_TOKEN und PCL_SECRET_KEY eintragen
+cp deploy/cloud/kunde.env.example deploy/cloud/kunde1.env   # PCL_SECRET_KEY und die Mail-Werte eintragen
 docker compose -f deploy/cloud/docker-compose.yml up -d
 ```
 Der Container läuft als eigener Benutzer (uid 10001), mit schreibgeschütztem Programmordner, ohne Linux-Capabilities, mit Speicher-,
@@ -68,3 +68,12 @@ Schutz: Jede Zieladresse wird mit `check_public` geprüft (keine internen/privat
 ## Telegram
 
 In diesem Stand ist Telegram aus und unsichtbar (`PCL_TELEGRAM` nicht gesetzt): kein Bot-Abruf, keine Nachrichten, kein Eintrag unter 🔑 API keys, kein ☁️-Dienst, kein Hilfekapitel. Der Code bleibt. Wieder einschalten: `PCL_TELEGRAM=1` in der `.env` des Kunden setzen und neu starten, dann `TELEGRAM_BOT_TOKEN` und `TELEGRAM_CHAT_ID` unter 🔑 API keys eintragen.
+
+## Konten und Testzeit (Wunsch ABI 2026-11-12)
+
+- **Registrierung** unter `/register`: Benutzername, E-Mail, Passwort (mindestens 10 Zeichen, keine Allerweltspasswörter). Nur der **erste** Benutzer einer Instanz kann sich registrieren (eine Instanz = ein Kunde), danach ist die Seite zu. Passwörter liegen nur als scrypt-Hash in der Tabelle `accounts` der Instanz.
+- **Schutz:** Limit je IP (5 Versuche je Stunde mit Mailbestätigung, 3 je Tag ohne), Honigtopf-Feld, optional Einladungscode `PCL_SIGNUP_CODE`, Sperre 10 Minuten nach 5 falschen Anmeldungen, gleiche Rechenzeit bei unbekanntem Benutzer.
+- **E-Mail-Bestätigung:** Mit `PCL_MAIL_HOST` (Mailkonto der Plattform) schickt Hyperstead einen Link (24 Stunden gültig, nur der Hash steht in der Datenbank, einmal nutzbar). Ohne Mailserver gibt es keine Bestätigung, dafür das schärfere Limit. Der Link nimmt `PCL_BASE_URL`, sonst die Adresse des Aufrufs.
+- **Testzeit:** `PCL_TRIAL_DAYS` (Standard 30) ab Registrierung. Danach antwortet die API mit 402 (außer `/api/info`, `/api/account`), die Daten bleiben. Freischalten mit `PCL_PLAN=active` in `kunde1.env` (später durch die Bezahlung).
+- **Passwort ändern** unter 👤 Account; alle anderen Sitzungen sind danach abgemeldet.
+- **Nicht gebaut:** Passwort vergessen per Mail, mehrere Benutzer je Instanz, Anmeldeseite, die Instanzen automatisch anlegt.

@@ -333,6 +333,12 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - Docker: `Dockerfile` (python:3.12-slim, ffmpeg/poppler/tesseract, uid 10001, Daten nur in `/data`, `PCL_SESSION_FILE`), `deploy/cloud/docker-compose.yml`
   (read_only, cap_drop ALL, no-new-privileges, Limits, Port nur 127.0.0.1), `deploy/cloud/kunde.env.example`. Tests `tests/test_cloud_modus.py`.
 
+## Konten und 30 Tage Test (Cloud-Repo, Wunsch ABI 2026-11-12, Doku `docs/cloud-modus.md`)
+- `konten.py` (KO, reine Hilfen: Regeln, scrypt, Token-Hash, `mail_cfg` = PCL_MAIL_* der PLATTFORM, `Limiter`), Tabelle `accounts`, Routen `/register` (nur solange kein Konto
+  existiert), `/verify`, `/resend`, `/login`, `/logout`, `/api/account`, `/api/account/password` in app.py. `ACCOUNTS = CLOUD` ersetzt APP_TOKEN (Start braucht es dort nicht mehr).
+  Cookie `id.exp.sig` mit Hash des Passworts im Schluessel (Passwortwechsel beendet alte Sitzungen). `acc_state`: Test `PCL_TRIAL_DAYS` (30), danach 402 fuer `/api/*`
+  ausser info/account; `PCL_PLAN=active` oder `settings plan` schaltet frei. Ohne Mailserver keine Bestaetigung + 3 Versuche je IP/Tag. UI `showAccount`/`trialBar`. Tests `tests/test_konten.py`.
+
 ## Firmen-Webseiten mit eigener Domain (Wunsch ABI 2026-11-12, Doku `docs/webseiten.md`)
 - Plattform wie Shopify: Kunde ist Betreiber und haftet, Hyperstead liefert nur aus. `public_sites.py` = reine Hilfen (Domain pruefen, Schnappschuss
   `www/`->`.public/` atomar mit Limits, Fusszeile, Impressum/Datenschutz/Auftragsformular en/de/tr, Formular-Token, `Limiter` nur im Speicher).

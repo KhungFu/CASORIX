@@ -71,7 +71,8 @@ CLOUD_LOCKED = {"PCL_ALLOW_SHELL": "0", "PCL_ALLOW_CLI": "0", "PCL_ALLOW_WERKSTA
                 "PCL_CLAUDE_CONNECTORS": "", "PCL_CLAUDE_MCP": "", "PCL_BROWSER": "0"}
 if CLOUD:
     os.environ.update(CLOUD_LOCKED)
-import schluessel as KS  # noqa: E402  eigene API-Schluessel aus der Oberflaeche (verschluesselt), ueberschreiben .env
+import schluessel as KS  # eigene API-Schluessel aus der Oberflaeche (verschluesselt), ueberschreiben .env
+import konten as KO  # noqa: E402  Konten der Cloud-Version (Wunsch ABI 2026-11-12)
 KS.apply()
 
 DB_PATH = os.environ.get("PCL_DB", str(BASE / "data.db"))
@@ -80,7 +81,8 @@ WORKSPACE.mkdir(parents=True, exist_ok=True)
 if os.environ.get("PCL_TZ"):  # z. B. Europe/Vienna, falls die Systemzeit des Pi nicht stimmt
     os.environ["TZ"] = os.environ["PCL_TZ"]
     getattr(time, "tzset", lambda: None)()
-TOKEN = os.environ.get("APP_TOKEN", "")  # = Passwort fuer die Login-Seite
+TOKEN = os.environ.get("APP_TOKEN", "")  # = Passwort fuer die Login-Seite (lokal)
+ACCOUNTS = CLOUD  # Cloud-Version: Benutzername + Passwort, 30 Tage Test (konten.py), kein APP_TOKEN mehr noetig
 MAX_DEPTH = int(os.environ.get("PCL_MAX_DEPTH", "8"))
 ALLOW_CLI = os.environ.get("PCL_ALLOW_CLI", "0") == "1"
 # Shell-Ausfuehrung ist standardmaessig AUS (auch nach Freigabe). Nur bewusst aktivieren.
@@ -299,6 +301,9 @@ CREATE TABLE IF NOT EXISTS connections(
 CREATE TABLE IF NOT EXISTS firm_links(
   id INTEGER PRIMARY KEY AUTOINCREMENT, a INTEGER NOT NULL, b INTEGER NOT NULL, note TEXT DEFAULT '', created REAL,
   UNIQUE(a, b));
+CREATE TABLE IF NOT EXISTS accounts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, email TEXT NOT NULL UNIQUE, pw TEXT NOT NULL,
+  verified INTEGER DEFAULT 0, vtoken TEXT DEFAULT '', vexp REAL DEFAULT 0, created REAL);
 CREATE TABLE IF NOT EXISTS audit(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, project_id INTEGER, agent_id INTEGER,
   task_id INTEGER, event TEXT, detail TEXT);
@@ -4266,8 +4271,204 @@ def login_page(msg="", status=200):
     return Response(LOGIN_HTML.replace("__MSG__", html.escape(msg)), status=status, mimetype="text/html")
 
 
+# ---- Konten (Cloud-Version): Registrierung, Bestaetigung, Anmeldung, 30 Tage Test (konten.py, Wunsch ABI 2026-11-12)
+_reg_limit, _login_limit, _resend_limit = KO.Limiter(), KO.Limiter(), KO.Limiter()
+AUTH_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hyperstead – __TITLE__</title>
+<link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#e8e8ea;
+font:15px system-ui,sans-serif}form,.box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(360px,90vw)}
+.logo{width:56px;height:56px;border-radius:14px;display:block;margin-bottom:14px}
+input{width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:8px;border:1px solid #27272b;background:#0b0b0c;color:inherit;font:inherit}
+button{width:100%;padding:10px;border:0;border-radius:8px;background:#f97316;color:#fff;font:inherit;cursor:pointer;margin-top:6px}
+.err{color:#ff8a8a;font-size:13px;min-height:18px}.ok{color:#8ad9a0;font-size:13px}a{color:#f97316}.hp{position:absolute;left:-9999px}
+small{color:#9a9aa2;display:block;margin-top:10px}</style></head><body>__BODY__</body></html>"""
+_HEAD = '<img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b>'
+
+
+def auth_page(title, body, status=200):
+    return Response(AUTH_PAGE.replace("__TITLE__", title).replace("__BODY__", body), status=status, mimetype="text/html")
+
+
+def acc_first():
+    return q1("SELECT * FROM accounts ORDER BY id LIMIT 1")
+
+
+def acc_open():
+    """Registrierung nur, solange diese Instanz noch keinen Besitzer hat (eine Instanz = ein Kunde)."""
+    return acc_first() is None
+
+
+def acc_sig(acc, exp):
+    key = _secret() + b"|" + acc["pw"].encode()  # Passwortwechsel macht alte Sitzungen ungueltig
+    return hmac.new(key, f"acc|{acc['id']}|{exp}".encode(), hashlib.sha256).hexdigest()
+
+
+def acc_cookie(acc):
+    exp = int(time.time()) + SESSION_DAYS * 86400
+    return f"{acc['id']}.{exp}.{acc_sig(acc, exp)}"
+
+
+def acc_from_cookie(v):
+    try:
+        i, exp, sig = (v or "").split(".", 2)
+        acc = q1("SELECT * FROM accounts WHERE id=? AND verified=1", (int(i),))
+        if acc and int(exp) > time.time() and hmac.compare_digest(sig, acc_sig(acc, exp)):
+            return acc
+    except Exception:
+        pass
+    return None
+
+
+def acc_paid():
+    return os.environ.get("PCL_PLAN", "").strip().lower() == "active" or get_setting("plan") == "active"
+
+
+def acc_state(acc):
+    left = KO.trial_days_left(acc["created"])
+    paid = acc_paid()
+    return {"username": acc["username"], "email": acc["email"], "paid": paid, "trial_days": KO.TRIAL_DAYS,
+            "trial_days_left": left, "locked": (left <= 0 and not paid)}
+
+
+def base_url():
+    b = os.environ.get("PCL_BASE_URL", "").strip().rstrip("/")
+    return b or f"{'https' if is_https() else 'http'}://{request.host}"
+
+
+def _set_session(resp, acc):
+    resp.set_cookie("pcl", acc_cookie(acc), httponly=True, samesite="Strict", secure=is_https(), max_age=SESSION_DAYS * 86400)
+    return resp
+
+
+def _login_form(msg="", ok=""):
+    reg = '<small>No account yet? <a href="/register">Create one</a></small>' if acc_open() else ""
+    return auth_page("Login", f'''<form method="post" action="/login">{_HEAD}
+<input name="user" placeholder="User name or e-mail" autofocus autocomplete="username">
+<input type="password" name="password" placeholder="Password" autocomplete="current-password">
+<div class="err">{html.escape(msg)}</div><div class="ok">{html.escape(ok)}</div><button>Sign in</button>{reg}</form>''', 401 if msg else 200)
+
+
+def _register_form(msg="", user="", email=""):
+    code = '<input name="code" placeholder="Invitation code" autocomplete="off">' if os.environ.get("PCL_SIGNUP_CODE") else ""
+    note = (f"You get a {KO.TRIAL_DAYS}-day trial. We send a confirmation link to your e-mail address." if KO.mail_cfg()
+            else f"You get a {KO.TRIAL_DAYS}-day trial.")
+    return auth_page("Register", f'''<form method="post" action="/register">{_HEAD}
+<input name="user" placeholder="User name" value="{html.escape(user)}" autocomplete="username">
+<input name="email" type="email" placeholder="E-mail address" value="{html.escape(email)}" autocomplete="email">
+<input type="password" name="password" placeholder="Password (at least {KO.PW_MIN} characters)" autocomplete="new-password">
+{code}<input class="hp" name="website" tabindex="-1" autocomplete="off">
+<div class="err">{html.escape(msg)}</div><button>Create account</button>
+<small>{html.escape(note)} <a href="/login">Sign in</a></small></form>''', 400 if msg else 200)
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if not ACCOUNTS:
+        return redirect("/")
+    if not acc_open():
+        return auth_page("Register", f'''<div class="box">{_HEAD}<p>Registration is closed. <a href="/login">Sign in</a></p></div>''', 403)
+    if request.method == "GET":
+        return _register_form()
+    ip = client_ip()
+    mail_on = bool(KO.mail_cfg())
+    if not _reg_limit.hit(ip, 5 if mail_on else 3, 3600 if mail_on else 86400):  # ohne Mailbestaetigung schaerfer
+        return auth_page("Register", f'''<div class="box">{_HEAD}<p>Too many attempts. Please try again later.</p></div>''', 429)
+    f = request.form
+    if f.get("website"):  # Honigtopf: Menschen sehen das Feld nicht
+        return _register_form("Please try again.")
+    need = os.environ.get("PCL_SIGNUP_CODE", "")
+    if need and not hmac.compare_digest(f.get("code", "").encode(), need.encode()):
+        return _register_form("Wrong invitation code.", f.get("user", ""), f.get("email", ""))
+    try:
+        user = KO.check_username(f.get("user"))
+        email = KO.check_email(f.get("email"))
+        pw = KO.check_password(f.get("password"), user, email)
+    except KO.AccountError as e:
+        return _register_form(str(e), f.get("user", ""), f.get("email", ""))
+    tok, th = KO.new_token()
+    try:
+        aid = ex("INSERT INTO accounts(username,email,pw,verified,vtoken,vexp,created) VALUES(?,?,?,?,?,?,?)",
+                 (user, email, KO.hash_password(pw), 0 if mail_on else 1, th if mail_on else "", time.time() + KO.VERIFY_HOURS * 3600, time.time()))
+    except sqlite3.IntegrityError:
+        return _register_form("This user name or e-mail address is already taken.")
+    log("account_created", "mail confirmation" if mail_on else "no mail confirmation")  # ohne Namen und Adresse
+    if not mail_on:
+        return _set_session(redirect("/"), q1("SELECT * FROM accounts WHERE id=?", (aid,)))
+    try:
+        KO.send_mail(email, "Confirm your Hyperstead account",
+                     f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\n"
+                     "If you did not register, ignore this message.")
+    except Exception as e:  # Konto wieder loeschen, damit man es erneut versuchen kann
+        ex("DELETE FROM accounts WHERE id=?", (aid,))
+        log("account_mail_failed", type(e).__name__)
+        return _register_form("The confirmation e-mail could not be sent. Please try again later.", user, email)
+    return auth_page("Check your e-mail", f'''<div class="box">{_HEAD}<p>We sent a confirmation link to <b>{html.escape(email)}</b>.
+Open it to finish. It is valid for {KO.VERIFY_HOURS} hours.</p><small><a href="/login">Back to sign in</a></small></div>''')
+
+
+@app.route("/verify")
+def verify():
+    if not ACCOUNTS:
+        return redirect("/")
+    th = KO.token_hash(request.args.get("t", ""))
+    acc = q1("SELECT * FROM accounts WHERE vtoken=? AND vtoken!=''", (th,))
+    if not acc or acc["vexp"] < time.time():
+        return auth_page("Confirm", f'''<div class="box">{_HEAD}<p>This link is invalid or has expired. Sign in to get a new one.</p><small><a href="/login">Sign in</a></small></div>''', 400)
+    ex("UPDATE accounts SET verified=1, vtoken='' WHERE id=?", (acc["id"],))
+    log("account_verified")
+    return _login_form(ok="E-mail confirmed. You can sign in now.")
+
+
+@app.post("/resend")
+def resend():
+    if not ACCOUNTS or not KO.mail_cfg():
+        return redirect("/login")
+    ident = (request.form.get("user") or "").strip().lower()[:254]
+    if _resend_limit.hit(client_ip(), 3, 3600) and _resend_limit.hit("u:" + ident, 1, 300):
+        acc = q1("SELECT * FROM accounts WHERE (lower(username)=? OR email=?) AND verified=0", (ident, ident))
+        if acc:
+            tok, th = KO.new_token()
+            ex("UPDATE accounts SET vtoken=?, vexp=? WHERE id=?", (th, time.time() + KO.VERIFY_HOURS * 3600, acc["id"]))
+            try:
+                KO.send_mail(acc["email"], "Confirm your Hyperstead account", f"Confirm your e-mail address:\n{base_url()}/verify?t={tok}\n")
+            except Exception as e:
+                log("account_mail_failed", type(e).__name__)
+    return _login_form(ok="If the account exists and is not confirmed yet, we sent a new link.")
+
+
+def login_accounts():
+    if request.method == "GET":
+        return _login_form()
+    ip, now = client_ip(), time.time()
+    f = _fails.get(ip, [0, now, 0])
+    if f[2] > now:
+        return _login_form(f"Too many attempts. Please wait {int(f[2] - now) // 60 + 1} min.")
+    ident = (request.form.get("user") or "").strip().lower()[:254]
+    acc = q1("SELECT * FROM accounts WHERE lower(username)=? OR email=?", (ident, ident))
+    good = KO.verify_password(request.form.get("password", ""), acc["pw"] if acc else KO.DUMMY_HASH)  # gleiche Rechenzeit
+    if acc and good:
+        if not acc["verified"]:
+            extra = (f'<form method="post" action="/resend" style="margin:0"><input type="hidden" name="user" value="{html.escape(acc["username"])}">'
+                     '<button>Send a new link</button></form>') if KO.mail_cfg() else ""
+            return auth_page("Login", f'''<div class="box">{_HEAD}<p>Please confirm your e-mail address first. Open the link we sent you.</p>{extra}<small><a href="/login">Back</a></small></div>''', 403)
+        _fails.pop(ip, None)
+        log("login_ok", ip)
+        return _set_session(redirect("/"), acc)
+    if now - f[1] > 600:
+        f = [0, now, 0]
+    f[0] += 1
+    if f[0] >= 5:
+        f = [0, now, now + 600]
+    _fails[ip] = f
+    log("login_failed", ip)
+    return _login_form("Wrong user name or password.")
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if ACCOUNTS:
+        return login_accounts()
     if not TOKEN:
         return redirect("/")
     if request.method == "GET":
@@ -4296,9 +4497,36 @@ def login():
 
 @app.route("/logout")
 def logout():
-    resp = redirect("/login" if TOKEN else "/")
+    resp = redirect("/login" if (TOKEN or ACCOUNTS) else "/")
     resp.delete_cookie("pcl")
     return resp
+
+
+@app.get("/api/account")
+def api_account():
+    acc = acc_from_cookie(request.cookies.get("pcl")) if ACCOUNTS else None
+    if not acc:
+        abort(404)
+    return jsonify(acc_state(acc))
+
+
+@app.post("/api/account/password")
+def api_account_password():
+    acc = acc_from_cookie(request.cookies.get("pcl")) if ACCOUNTS else None
+    if not acc:
+        abort(404)
+    d = request.get_json(force=True) or {}
+    if not _login_limit.hit(client_ip(), 10, 600):
+        abort(429, "Too many attempts. Please wait.")
+    if not KO.verify_password(str(d.get("current") or ""), acc["pw"]):
+        abort(400, "The current password is wrong.")
+    try:
+        pw = KO.check_password(str(d.get("new") or ""), acc["username"], acc["email"])
+    except KO.AccountError as e:
+        abort(400, str(e))
+    ex("UPDATE accounts SET pw=? WHERE id=?", (KO.hash_password(pw), acc["id"]))
+    log("account_password_changed")
+    return _set_session(jsonify({"ok": True}), q1("SELECT * FROM accounts WHERE id=?", (acc["id"],)))
 
 
 # ------------------------------------------------- Oeffentliche Firmen-Webseiten (Wunsch ABI 2026-11-12, Doku docs/webseiten.md)
@@ -4697,7 +4925,17 @@ def api_taxes_put(pid):
 def guard():
     if request.path in ("/login", "/_domain_ok") or request.path.startswith(("/files/", "/hook/", "/static/logo/")):
         return  # /hook/ prueft sein Projekt-Token selbst  # /files/ prueft ein Link-Token selbst (Vorschauseiten laden Bilder ohne Cookie nach)
-    if TOKEN and not verify_cookie(request.cookies.get("pcl")):
+    if ACCOUNTS:
+        if request.path in ("/register", "/verify", "/resend"):
+            return
+        acc = acc_from_cookie(request.cookies.get("pcl"))
+        if not acc:
+            if request.path.startswith("/api/"):
+                abort(401)
+            return redirect("/login")
+        if acc_state(acc)["locked"] and request.path.startswith("/api/") and request.path not in ("/api/info", "/api/account"):
+            return jsonify({"error": "The trial has ended. Your data is kept. Please contact us to continue."}), 402
+    elif TOKEN and not verify_cookie(request.cookies.get("pcl")):
         if request.path.startswith("/api/"):
             abort(401)
         return redirect("/login")
@@ -4737,7 +4975,7 @@ def index():
 
 @app.get("/api/info")
 def api_info():
-    return jsonify({"auth": bool(TOKEN), "werkstatt": W.enabled(), "werkstatt_frei": W.free_allowed(), "allow_shell": ALLOW_SHELL, "allow_cli": ALLOW_CLI, "allow_run": tools.run_enabled() or tools.cargo_enabled(), "run_code": tools.run_enabled(),
+    return jsonify({"auth": bool(TOKEN) or ACCOUNTS, "accounts": ACCOUNTS, "werkstatt": W.enabled(), "werkstatt_frei": W.free_allowed(), "allow_shell": ALLOW_SHELL, "allow_cli": ALLOW_CLI, "allow_run": tools.run_enabled() or tools.cargo_enabled(), "run_code": tools.run_enabled(),
                     "rust": __import__("rust_builder").sandbox_mode(), "browser": tools.browser_enabled(),
                     "telegram": bool(TG_TOKEN and TG_CHATS), "telegram_available": TG_ON, "workers": WORKERS, "cloud": cloud_ready(), "cloud_mode": CLOUD})
 
@@ -6808,7 +7046,7 @@ if __name__ == "__main__":
         ok, err = KS.ready()
         if not ok:
             sys.exit("ABORT (cloud mode): " + err)
-    if exposed and len(TOKEN) < 12:
+    if exposed and len(TOKEN) < 12 and not ACCOUNTS:
         sys.exit("ABORT: the app is reachable from outside (HOST/TRUST_PROXY), but APP_TOKEN is missing "
                  "or shorter than 12 characters. Set a long password in .env.")
     if exposed and ALLOW_SHELL:
