@@ -1,0 +1,44 @@
+# Cloud-Modus (Abo-Dienst, Schritt 1)
+
+Ziel (Wunsch ABI 2026-11-12): Hyperstead als Abo-Dienst im Web anbieten. Jeder Kunde bekommt eine **eigene, abgeschottete Instanz**
+(eigener Container, eigene Datenbank, eigener Hauptschlüssel, eigenes Passwort). Ein Fehler im Programm kann so nie Daten eines anderen
+Kunden zeigen. Die lokale Version auf Pi und Laptop bleibt unverändert (ohne `PCL_CLOUD`).
+
+## Was der Cloud-Modus macht (`PCL_CLOUD=1`)
+| Bereich | Verhalten |
+|---|---|
+| Befehle auf dem Server | Shell, CLI-Agenten (Claude/Codex-Abo), Werkstatt, Code ausführen, Rust, Browser-Makros: **hart gesperrt**, auch wenn `.env` etwas anderes sagt (`CLOUD_LOCKED` in app.py). |
+| Lokale Dienste | Ollama gilt als nicht vorhanden, Drucker-API antwortet 403, Webseite direkt vom Server veröffentlichen ist aus. |
+| Verbindungen (Webhooks) | Nur öffentliche http/https-Adressen. Interne Adressen (andere Container, 127.0.0.1, 10.x, 172.x …) werden blockiert. |
+| API-Schlüssel | Kunde trägt sie selbst ein: Seitenleiste **🔑 API keys**. Gespeichert in `/data/tokens/schluessel.json`, jeder Wert einzeln verschlüsselt (Fernet). Werte werden nie wieder angezeigt, nicht protokolliert und gehen nicht an Agenten. |
+| Start | Bricht ab ohne `APP_TOKEN` (mind. 12 Zeichen) oder ohne `PCL_SECRET_KEY` (mind. 32 Zeichen). |
+
+Erlaubte Schlüsselnamen stehen fest in `schluessel.py` (`GROUPS`, `CHOICES`). Adressen wie `OLLAMA_URL` oder Schalter wie `PCL_ALLOW_SHELL`
+kann ein Kunde nie setzen.
+
+## Hauptschlüssel `PCL_SECRET_KEY`
+- Je Kunde ein eigener Zufallswert: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- Er liegt **nicht** im Datenordner `/data`, sondern in der Instanz-Einstellung (später verwaltet das Kundenportal ihn).
+  Wer nur ein Backup von `/data` hat, kann die API-Schlüssel nicht lesen.
+- Geht er verloren, sind die gespeicherten Schlüssel unlesbar. Der Kunde muss sie dann neu eintragen; alle anderen Daten bleiben.
+- Lokal (ohne Cloud-Modus) erzeugt Hyperstead selbst einen Schlüssel in `tokens/.schluessel-master`.
+
+## Eine Instanz von Hand starten (Test auf dem VPS)
+```bash
+docker build -t hyperstead:latest .
+cp deploy/cloud/kunde.env.example deploy/cloud/kunde1.env   # APP_TOKEN und PCL_SECRET_KEY eintragen
+docker compose -f deploy/cloud/docker-compose.yml up -d
+```
+Der Container läuft als eigener Benutzer (uid 10001), mit schreibgeschütztem Programmordner, ohne Linux-Capabilities, mit Speicher-,
+CPU- und Prozessgrenze. Port nur auf `127.0.0.1`: davor kommt in Schritt 3 ein Reverse-Proxy mit HTTPS und Subdomain je Kunde.
+
+## Noch nicht enthalten (nächste Schritte)
+- Schritt 2: Kundenportal (Registrierung, Pakete, Stripe-Abo, Instanz automatisch anlegen/sperren).
+- Schritt 3: Server-Einrichtung (Caddy mit HTTPS, Subdomains, verschlüsselte Backups, Updates aller Instanzen).
+- Schritt 4: Grenzen je Paket (Firmen, Agenten, Speicher).
+- Im Image fehlen bewusst Blender, Browser und Compiler (klein und sicher). Filmstudio und `browse_page` sind in der Cloud darum aus.
+- Rechtliches vor dem Verkauf: Impressum, Datenschutzerklärung, AVV (Auftragsverarbeitungsvertrag) für Kunden, AGB, Server in der EU.
+  Das muss ein Anwalt bzw. Datenschutzberater prüfen.
+
+Ideen aus dem Plan der Hyperstead-Firma (ZIP vom 2026-11-11): Bedrohungsanalyse (STRIDE), DSGVO-Datenliste und Release-Checkliste dienen
+als Anforderungen. Deren Code (gemeinsame Datenbank für alle Kunden, Mandant per Kopfzeile) wurde bewusst nicht übernommen.

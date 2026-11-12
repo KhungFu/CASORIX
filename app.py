@@ -63,6 +63,17 @@ def load_env():
 
 load_env()
 
+# Cloud-Modus (Abo-Dienst, Wunsch ABI 2026-11-12): eine abgeschottete Instanz je Kunde. Alles, was auf dem Server Befehle
+# ausfuehrt, lokale Geraete nutzt oder interne Adressen erreicht, ist hart gesperrt - auch wenn .env etwas anderes sagt.
+CLOUD = os.environ.get("PCL_CLOUD", "0") == "1"
+CLOUD_LOCKED = {"PCL_ALLOW_SHELL": "0", "PCL_ALLOW_CLI": "0", "PCL_ALLOW_WERKSTATT": "0", "PCL_WERKSTATT_FREI": "0",
+                "PCL_WERKSTATT_SUDO": "0", "PCL_ALLOW_RUN": "0", "PCL_CARGO": "0", "PCL_CARGO_UNSAFE": "0", "PCL_MACROS": "0",
+                "PCL_CLAUDE_CONNECTORS": "", "PCL_CLAUDE_MCP": ""}
+if CLOUD:
+    os.environ.update(CLOUD_LOCKED)
+import schluessel as KS  # noqa: E402  eigene API-Schluessel aus der Oberflaeche (verschluesselt), ueberschreiben .env
+KS.apply()
+
 DB_PATH = os.environ.get("PCL_DB", str(BASE / "data.db"))
 WORKSPACE = Path(os.environ.get("PCL_WORKSPACE", str(BASE / "workspace"))).resolve()
 WORKSPACE.mkdir(parents=True, exist_ok=True)
@@ -496,7 +507,7 @@ def provider_configured(pid):
     if PROVIDERS.get(pid, {}).get("kind") == "cli":
         return ALLOW_CLI and bool(shutil.which(PROVIDERS[pid]["bin"]))
     if pid == "ollama":
-        return ollama_reachable()
+        return not CLOUD and ollama_reachable()  # Cloud: kein Zugriff auf Dienste im Servernetz
     need = PROVIDERS.get(pid, {}).get("needs_env")
     if need and not os.environ.get(need, "").strip():
         return False
@@ -1193,6 +1204,15 @@ def conn_request(c, data):
                         for k, v in (data.items() if isinstance(data, dict) else [])}
     else:
         kw["json"] = data
+    if CLOUD:  # Cloud: nur oeffentliche Adressen, sonst erreicht man andere Dienste/Kunden im Servernetz
+        try:
+            from urllib.parse import urlparse
+            u = urlparse(c["url"])
+            if u.scheme not in ("http", "https"):
+                raise tools.ToolError("only http/https")
+            tools.check_public(u.hostname)
+        except tools.ToolError as e:
+            return False, f"ERROR: connection '{c['name']}' blocked in the cloud version ({e})"
     try:
         r = requests.request(c["method"], c["url"], **kw)
         body = r.raw.read(CONN_MAX_BYTES + 1, decode_content=True) or b""
@@ -3842,6 +3862,8 @@ def site_urls(pid):
 
 def site_start(pid, persist=True):
     """Gibt (ok, Text) zurueck."""
+    if CLOUD:
+        return False, "Publishing a website directly from the server is not available in the cloud version yet. Download the www/ folder instead."
     if pid in _sites:
         return True, "Already online: " + site_urls(pid)[0]
     if not (site_root(pid) / "index.html").is_file():
@@ -4165,8 +4187,9 @@ app = Flask(__name__, static_folder=str(BASE / "static"), static_url_path="/stat
 # ------------------------------------------------------------- Login / Sitzung
 def _secret():
     """Zufaelliger Signatur-Schluessel, einmalig erzeugt. Passwortwechsel macht alte Sitzungen ungueltig."""
-    f = BASE / ".session_secret"
+    f = Path(os.environ.get("PCL_SESSION_FILE") or str(BASE / ".session_secret"))  # Docker: im Datenordner, Programmordner ist schreibgeschuetzt
     if not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(secrets.token_hex(32))
         try:
             f.chmod(0o600)
@@ -4274,6 +4297,15 @@ def guard():
             abort(403)
 
 
+CLOUD_BLOCKED = ("/api/printers",)  # Cloud: Geraete des Servers gehoeren nicht dem Kunden
+
+
+@app.before_request
+def cloud_guard():
+    if CLOUD and request.path.startswith(CLOUD_BLOCKED):
+        abort(403, "Not available in the cloud version.")
+
+
 @app.after_request
 def security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -4297,7 +4329,25 @@ def index():
 def api_info():
     return jsonify({"auth": bool(TOKEN), "werkstatt": W.enabled(), "werkstatt_frei": W.free_allowed(), "allow_shell": ALLOW_SHELL, "allow_cli": ALLOW_CLI, "allow_run": tools.run_enabled() or tools.cargo_enabled(), "run_code": tools.run_enabled(),
                     "rust": __import__("rust_builder").sandbox_mode(), "browser": tools.browser_enabled(),
-                    "telegram": bool(TG_TOKEN and TG_CHATS), "workers": WORKERS, "cloud": cloud_ready()})
+                    "telegram": bool(TG_TOKEN and TG_CHATS), "workers": WORKERS, "cloud": cloud_ready(), "cloud_mode": CLOUD})
+
+
+@app.get("/api/keys")
+def api_keys_get():
+    return jsonify(KS.status())
+
+
+@app.put("/api/keys")
+def api_keys_put():
+    d = request.get_json(force=True) or {}
+    try:
+        names = KS.save(d.get("keys") or {})
+    except KS.KeysError as e:
+        abort(400, str(e))
+    _models_cache.clear()  # Modell-Listen mit den neuen Schluesseln neu laden
+    log("keys_changed", ", ".join(names))  # nur Namen, nie Werte
+    restart = sorted(set(names) & KS.RESTART)
+    return jsonify({"ok": True, "changed": names, "restart": restart})
 
 
 @app.get("/api/providers")
@@ -4822,6 +4872,8 @@ def ceo_of(pid):
 
 
 def print_allowed(pid):
+    if CLOUD:
+        return False  # Cloud: keine Drucker des Servers
     a = ceo_of(pid)
     return bool(a and perms_of(a).get("print"))
 
@@ -6288,7 +6340,11 @@ if __name__ == "__main__":
     start_sites()
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8787"))
-    exposed = host not in ("127.0.0.1", "localhost", "::1") or TRUST_PROXY
+    exposed = host not in ("127.0.0.1", "localhost", "::1") or TRUST_PROXY or CLOUD
+    if CLOUD:
+        ok, err = KS.ready()
+        if not ok:
+            sys.exit("ABORT (cloud mode): " + err)
     if exposed and len(TOKEN) < 12:
         sys.exit("ABORT: the app is reachable from outside (HOST/TRUST_PROXY), but APP_TOKEN is missing "
                  "or shorter than 12 characters. Set a long password in .env.")

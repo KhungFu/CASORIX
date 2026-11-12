@@ -606,6 +606,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnModels" title="Switch agents whose AI model no longer exists to another one">⚠ Models <span class="badge" id="mdbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnKnow" title="What all agents of this project should always know">🧠 Company knowledge</button>
         <button class="side-btn" id="btnCoop" title="Companies working together: partnerships and outsourcing assignments to other companies">🤝 Collaboration</button>
+        <button class="side-btn" id="btnKeys" title="Enter your own API keys (stored encrypted, never shown again)">🔑 API keys</button>
       </details>
       <details class="side-grp" data-grp="daten">
         <summary title="Project files, cloud upload and webhooks (tap to expand or collapse)">📁 Files &amp; connections<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -1926,6 +1927,36 @@ async function showKnowledge(){
 }
 $('#btnKnow').onclick=showKnowledge;
 
+/* ---------- Eigene API-Schluessel (verschluesselt, Cloud-Modus) ---------- */
+async function showKeys(){
+  openOv('🔑 API keys'); const body=$('#ovbody');
+  const r=await api('/keys');
+  const src=k=>k.source==='saved'?'<span class="chip done">saved</span>':k.source==='server'?'<span class="chip todo">from server</span>':'<span class="chip">not set</span>';
+  const row=k=>`<div class="task" style="padding:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label for="key_${k.name}" style="flex:1 1 180px"><b>${esc(k.label)}</b><br><small style="color:var(--mute)">${esc(k.name)}</small></label>${src(k)}
+    <input type="password" id="key_${k.name}" data-key="${k.name}" autocomplete="off" placeholder="${k.set?'•••••• (enter new value to replace)':'paste key'}" style="flex:2 1 220px">
+    ${k.source==='saved'?`<button class="icon-btn" title="Delete this key" data-kdel="${k.name}">🗑</button>`:''}</div>`;
+  const choice=c=>`<div class="task" style="padding:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label for="key_${c.name}" style="flex:1 1 180px"><b>${esc(c.label)}</b></label>
+    <input id="key_${c.name}" data-key="${c.name}" value="${esc(c.value||'')}" list="opt_${c.name}" placeholder="${esc(c.options.join(', '))}" style="flex:2 1 220px"><datalist id="opt_${c.name}">${c.options.map(o=>`<option value="${o}">`).join('')}</datalist></div>`;
+  body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:8px">Your own keys for AI and media services. They are stored <b>encrypted</b> on the server and never shown again, not even to agents. Leave a field empty to keep the current value.${r.cloud?' Commands on the server, local AI (Ollama), printers and the workshop are switched off in the cloud version.':''}</div>
+    ${r.ready?'':`<div class="task" style="padding:10px;border-color:var(--bad)">⚠ ${esc(r.error)}</div>`}
+    ${r.groups.map(g=>`<details ${g.title==='AI providers'?'open':''}><summary><b>${esc(g.title)}</b> <small style="color:var(--mute)">(${g.keys.filter(k=>k.set).length}/${g.keys.length} set)</small></summary>${g.keys.map(row).join('')}</details>`).join('')}
+    <details><summary><b>Choices</b> <small style="color:var(--mute)">(which service is used)</small></summary>${r.choices.map(choice).join('')}</details>
+    <div class="row" style="margin:10px 0"><button class="btn pri" id="key_save" title="Encrypt and save the entered keys" ${r.ready?'':'disabled'}>Save</button><span id="key_st" style="color:var(--mute);font-size:12px"></span></div>`;
+  const send=async keys=>{
+    const res=await api('/keys','PUT',{keys});
+    toast(res.restart&&res.restart.length?'Saved. Telegram changes take effect after a restart.':'Saved ('+res.changed.length+')');
+    S.providers=await api('/providers'); showKeys();
+  };
+  $('#key_save').onclick=async()=>{
+    const keys={};
+    body.querySelectorAll('[data-key]').forEach(i=>{ const v=i.value.trim(); if(i.type==='password'){ if(v) keys[i.dataset.key]=v; } else { const c=r.choices.find(x=>x.name===i.dataset.key); if(c && v!==(c.value||'')) keys[i.dataset.key]=v; } });
+    if(!Object.keys(keys).length){ toast('Nothing changed.'); return; }
+    try{ await send(keys); }catch(e){ toast(e.message); }
+  };
+  body.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=async()=>{ if(confirm('Delete '+b.dataset.kdel+'?')){ try{ await send({[b.dataset.kdel]:''}); }catch(e){ toast(e.message); } } });
+}
+$('#btnKeys').onclick=showKeys;
+
 /* ---------- Firma aus Vorlage ---------- */
 function provOptions(def){ return S.providers.map(p=>`<option value="${p.id}" ${p.id===def?'selected':''}>${esc(p.label)}${p.configured?'':(p.id==='ollama'?' — not reachable':' — no key')}</option>`).join(''); }
 async function wirePicker(id){
@@ -2056,7 +2087,8 @@ const HELP=[
 <li><b>Org chart:</b> shows the same team as a classic org chart in three styles, selectable in the graphic button: <b>Tree</b> (top to bottom, employees without their own team are stacked), <b>Outline</b> (one line per agent, indented by level, best on phones) and <b>Circle</b> (management in the middle, each level a ring). The colored stripe or ring shows the state: green ready, blue working, yellow waiting for your approval, red error, purple waiting for the team, gray paused. Tapping opens the agent. The device remembers the chosen style. Cards can be moved with the mouse or a finger, the lines follow. The device remembers this per project and style; “↺ Reset layout” at the top center restores the order.</li>
 <li><b>🌓</b> switches light/dark. Under ⓘ you can turn off motion and celebration effects.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
-<ul><li><b>Choose an AI:</b> provider and model. “▶ Test” checks whether the AI answers. Keys live in the <code>.env</code> file, never in the interface.</li>
+<ul><li><b>Choose an AI:</b> provider and model. “▶ Test” checks whether the AI answers. Keys come from the <code>.env</code> file or from 🔑 API keys.</li>
+<li><b>🔑 API keys:</b> enter your own keys for AI, search, images, video, voice and Telegram. They are stored encrypted and never shown again (not even to agents). Choices (e.g. IMAGE_PROVIDER) only accept known services. In the cloud version, commands on the server, local AI, printers and the workshop are switched off.</li>
 <li><b>Permissions:</b> checkboxes decide what the agent may do (delegate, write files, web, images, media, programming, recruiting, publishing, cloud …). The server checks every permission itself.</li>
 <li><b>Team:</b> In the blueprint, drag an agent's bottom dot onto another agent: the second is put under the first. Tapping a line removes the connection. “🗂 Arrange” lays everything out as an org chart. The boss only distributes tasks to their own team.</li>
 <li><b>🔀 AI for group:</b> switch several agents to another AI at once.</li>
@@ -2120,7 +2152,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');
@@ -3551,6 +3583,7 @@ $('#atomsvg').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' '
   applyView();
   S.info = await api('/info');
   $('#btnLogout').style.display = S.info.auth ? '' : 'none';
+  if(S.info.cloud_mode){ $('#btnPrint').style.display='none'; }  // Cloud: keine Drucker des Servers
   S.providers = await api('/providers');
   setView(VIEW);
   await loadProjects();
