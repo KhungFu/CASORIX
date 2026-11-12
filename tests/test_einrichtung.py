@@ -31,7 +31,7 @@ def test_dienstleister_vorlage_mit_ki_spaeter(client):
 def test_leitfaden_hakt_nur_echte_schritte_ab(client):
     pid = make_project("Laden")
     st = client.get(f"/api/projects/{pid}/setup").json
-    assert st["total"] == 7 and st["done"] == 0 and not st["hidden"]
+    assert st["total"] == 8 and st["done"] == 0 and not st["hidden"]
     ceo = make_agent(pid, "CEO", provider="", delegate=True)
     keys = {s["key"]: s["done"] for s in client.get(f"/api/projects/{pid}/setup").json["steps"]}
     assert keys["team"] and not keys["team_ai"] and not keys["order"]

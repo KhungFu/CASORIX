@@ -618,6 +618,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnKnow" title="What all agents of this project should always know">🧠 Company knowledge</button>
         <button class="side-btn" id="btnCoop" title="Companies working together: partnerships and outsourcing assignments to other companies">🤝 Collaboration</button>
         <button class="side-btn" id="btnKeys" title="Enter your own API keys (stored encrypted, never shown again)">🔑 API keys</button>
+        <button class="side-btn" id="btnBilling" title="Your billing profile: company, address and VAT number (or that you have none)">🧾 Billing profile</button>
       </details>
       <details class="side-grp" data-grp="daten">
         <summary title="Project files, cloud upload and webhooks (tap to expand or collapse)">📁 Files &amp; connections<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -626,6 +627,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnPrint" title="Choose the printer for the evening reports and allow or block printing">🖨 Printer</button>
         <button class="side-btn" id="btnConn" title="Webhooks: agents call your services, orders come in from outside">🔌 Connections</button>
         <button class="side-btn" id="btnPublic" title="Real website of this company on the internet: own domain, imprint, privacy page and order form">🌐 Website</button>
+        <button class="side-btn" id="btnTaxes" title="VAT registrations of this company: agents only charge VAT where you are registered">🧾 Taxes</button>
       </details>
       <details class="side-grp" data-grp="auswertung">
         <summary title="Costs and history (tap to expand or collapse)">📊 Reports<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -1752,7 +1754,7 @@ async function showPublic(){
     <div class="chk"><input type="checkbox" id="pb_form" ${r.form?'checked':''}><div>Order form on <code>/auftrag</code><small>With spam protection; each order becomes an assignment for the boss, the team prepares a draft reply for you</small></div></div>
     <details ${r.missing.length?'open':''}><summary><b>Legal details (imprint)</b></summary>
       ${fld('name','Company or full name *','Reklam Bursa Ltd.')}${fld('address','Address *','Street, postcode, city, country',1)}${fld('email','E-mail *','info@…')}
-      ${fld('phone','Phone','')}${fld('vat','VAT ID','')}${fld('register','Register entry','Court, number',1)}${fld('responsible','Responsible for the content','Name, address',1)}
+      ${fld('phone','Phone','')}${fld('vat','VAT ID','Empty = taken from 🧾 Taxes')}${fld('register','Register entry','Court, number',1)}${fld('responsible','Responsible for the content','Name, address',1)}
       ${fld('hosting','Hosting (for the privacy page)','Who runs the server, e.g. Hetzner Online GmbH, Germany',1)}${fld('imprint_extra','Additional imprint text','',1)}${fld('privacy_extra','Additional privacy text','',1)}</details>
     <div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="btn" id="pb_save" title="Save address and legal details">Save</button>
       <button class="btn pri" id="pb_pub" title="Copy the www/ folder to the internet now" ${r.configured&&r.has_index?'':'disabled'}>${r.live?'🔄 Publish again':'🌐 Publish'}</button>
@@ -1764,6 +1766,67 @@ async function showPublic(){
   if($('#pb_off')) $('#pb_off').onclick=async()=>{ if(confirm('Take the website offline? Visitors will no longer reach it.')){ await api('/projects/'+S.pid+'/public/offline','POST',{}); showPublic(); } };
 }
 $('#btnPublic').onclick=showPublic;
+
+/* ---------- USt-Nummern wie bei Shopify (steuer.py): Registrierungen je Firma + Rechnungsprofil ---------- */
+const TAX_ST={verified:['done','✅ verified'],format_ok:['todo','format checked'],pending:['waiting_approval','⏳ pending'],invalid:['failed','❌ invalid']};
+const taxChip=(st,note)=>{ const c=TAX_ST[st]; return c?`<span class="chip ${c[0]}" title="${esc(note||'')}">${c[1]}</span>`:''; };
+async function showTaxes(){
+  if(!S.pid){ toast('Choose a project first.'); return; }
+  openOv('🧾 Taxes'); const body=$('#ovbody');
+  const r=await api('/projects/'+S.pid+'/taxes');
+  const opts=(o,sel)=>Object.entries(o).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(v)}</option>`).join('');
+  const row=(x,i)=>`<div class="task" style="padding:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap" data-reg="${i}">
+    <select data-f="country" aria-label="Country" style="width:auto;flex:1 1 140px">${opts(r.countries,x.country)}</select>
+    <select data-f="kind" aria-label="Type of registration" style="width:auto;flex:1 1 170px">${opts(r.kinds,x.kind)}</select>
+    <input type="text" data-f="number" aria-label="Number" placeholder="Number" value="${esc(x.number||'')}" style="flex:2 1 150px">
+    ${taxChip(x.status,x.note)}${x.name?`<small style="color:var(--mute)">${esc(x.name)}</small>`:''}
+    ${x.status?`<button class="icon-btn" title="Check this number again" data-recheck="${i}">🔄</button>`:''}
+    <button class="icon-btn" title="Remove this registration" data-rdel="${i}">🗑</button></div>`;
+  let regs=r.regs.map(x=>({...x}));
+  const draw=()=>{
+    body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Like a shop system: enter where this company is registered for VAT. <b>Agents only add VAT for customers in these countries</b> (an EU One-Stop-Shop registration covers private customers in all EU countries); everywhere else offers show prices without VAT. EU numbers are checked with the EU service VIES, Turkish tax numbers (VKN) by their check digit. Filing and paying the tax stays your job; this is not tax advice.</div>
+      ${regs.length?regs.map(row).join(''):`<div class="chk"><input type="checkbox" id="tx_none" ${r.none?'checked':''}><div>This company has no VAT registration<small>Offers and invoice drafts show prices without VAT and no tax number</small></div></div>`}
+      <div class="row" style="margin:10px 0;flex-wrap:wrap"><button class="btn" id="tx_add" title="Add a country where you are registered" ${regs.length>=r.max?'disabled':''}>＋ Add registration</button>
+        <button class="btn pri" id="tx_save" title="Save and check the numbers">Save and check</button></div>
+      ${r.imprint_vat?`<small style="color:var(--mute)">The imprint shows the VAT ID entered in 🌐 Website (${esc(r.imprint_vat)}).</small>`:'<small style="color:var(--mute)">The imprint of your website shows your first checked number automatically.</small>'}`;
+    const read=()=>body.querySelectorAll('[data-reg]').forEach(d=>{ const x=regs[+d.dataset.reg]; d.querySelectorAll('[data-f]').forEach(i=>x[i.dataset.f]=i.value); });
+    $('#tx_add').onclick=()=>{ read(); regs.push({country:'DE',kind:'local',number:''}); draw(); };
+    body.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{ read(); regs.splice(+b.dataset.rdel,1); draw(); });
+    const save=async extra=>{ read(); try{ await api('/projects/'+S.pid+'/taxes','PUT',{regs:regs.map((x,i)=>({country:x.country,kind:x.kind,number:x.number,recheck:extra===i})),none:$('#tx_none')?$('#tx_none').checked:false}); toast('Saved'); showTaxes(); setupBadge(); }catch(e){ toast(e.message); } };
+    $('#tx_save').onclick=()=>save(-1);
+    body.querySelectorAll('[data-recheck]').forEach(b=>b.onclick=()=>save(+b.dataset.recheck));
+  };
+  draw();
+}
+$('#btnTaxes').onclick=showTaxes;
+async function showBilling(){
+  openOv('🧾 Billing profile'); const body=$('#ovbody');
+  const r=await api('/billing'); const p=r.profile;
+  const draw=()=>{
+    if($('#bp_country')){ p.country=$('#bp_country').value; p.company=$('#bp_company').value; p.address=$('#bp_address').value; if($('#bp_num')) p.vat_number=$('#bp_num').value; }  // Eingaben beim Neuzeichnen behalten
+    const cc=p.country; const eu=r.europe.includes(cc);
+    const choice=(body.querySelector('[name=bp_vat]:checked')||{}).value||p.vat_choice;
+    const MISS={country:'country',company:'company or name',address:'address',vat_choice:'VAT number or “I don\'t have one”',vat_number:'a valid VAT number'};
+    body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Who pays for this Hyperstead${r.required?' subscription':''}. In Europe choose either your VAT number or “I don't have one”, like in common shop systems. EU numbers are checked with VIES; if VIES is unavailable the status stays “pending” and is checked again automatically.</div>
+      ${r.missing.length?`<div style="color:var(--bad);font-size:12px;margin-bottom:6px">Missing: ${r.missing.map(k=>esc(MISS[k]||k)).join(', ')}</div>`:'<div style="font-size:12px;margin-bottom:6px">✅ Complete</div>'}
+      <label for="bp_country">Country *</label><select id="bp_country" style="width:auto"><option value="">Choose …</option>${Object.entries(r.countries).map(([k,v])=>`<option value="${k}" ${k===cc?'selected':''}>${esc(v)}</option>`).join('')}</select>
+      <label for="bp_company">Company or full name *</label><input type="text" id="bp_company" value="${esc(p.company)}">
+      <label for="bp_address">Address *</label><textarea id="bp_address" style="min-height:56px">${esc(p.address)}</textarea>
+      <fieldset style="border:0;padding:0;margin:8px 0"><legend style="font-size:13px">VAT number${eu?' *':''}</legend>
+        <div class="chk"><input type="radio" name="bp_vat" id="bp_has" value="has" ${choice==='has'?'checked':''}><label for="bp_has">Enter VAT number${cc==='TR'?' (Vergi Kimlik Numarası, 10 digits)':''}</label></div>
+        <div class="chk"><input type="radio" name="bp_vat" id="bp_no" value="none" ${choice==='none'?'checked':''}><label for="bp_no">I don't have a VAT number</label></div></fieldset>
+      ${choice==='has'?`<label for="bp_num">Number</label><div class="row" style="flex-wrap:wrap;gap:6px"><input type="text" id="bp_num" value="${esc(p.vat_number)}" placeholder="${cc==='TR'?'1234567890':'DE123456789'}" style="flex:1 1 180px"><span style="align-self:center">${taxChip(p.vat_status,p.vat_note)}</span></div>
+        ${p.vat_name?`<small style="color:var(--mute)">VIES: ${esc(p.vat_name)}</small>`:''}${p.vat_note?`<small style="color:var(--mute);display:block">${esc(p.vat_note)}</small>`:''}`:''}
+      <div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="btn pri" id="bp_save" title="Save the billing profile and check the VAT number">Save</button>
+        ${choice==='has'&&p.vat_status?'<button class="btn" id="bp_re" title="Ask VIES again">🔄 Check again</button>':''}</div>`;
+    $('#bp_country').onchange=draw; body.querySelectorAll('[name=bp_vat]').forEach(i=>i.onchange=draw);
+    const save=async recheck=>{ try{ await api('/billing','PUT',{country:$('#bp_country').value,company:$('#bp_company').value,address:$('#bp_address').value,
+      vat_choice:(body.querySelector('[name=bp_vat]:checked')||{}).value||'',vat_number:$('#bp_num')?$('#bp_num').value:'',recheck}); toast('Saved'); showBilling(); setupBadge(); }catch(e){ toast(e.message); } };
+    $('#bp_save').onclick=()=>save(false); if($('#bp_re')) $('#bp_re').onclick=()=>save(true);
+  };
+  draw();
+}
+$('#btnBilling').onclick=showBilling;
 
 /* ---------- Cloud (GitHub, Google Drive, OneDrive, Telegram) ---------- */
 async function showCloud(){
@@ -2103,7 +2166,7 @@ async function nwRender(){
 /* ---------- Einrichtungs-Leitfaden je Firma (Fortschritt aus echten Daten) ---------- */
 const SETUP_DO={team:()=>{ $('#ov').classList.remove('on'); setView('plan'); toast('Add employees with the buttons at the top (e.g. 👑 CEO).'); },
   ai:()=>showKeys(), team_ai:()=>$('#btnGroupAI').click(), knowledge:()=>showKnowledge(), order:()=>$('#btnInbox').click(),
-  website:()=>showPublic(), live:()=>showPublic()};
+  website:()=>showPublic(), live:()=>showPublic(), taxes:()=>showTaxes(), billing:()=>showBilling()};
 async function setupBadge(){
   if(!S.pid) return; let r; try{ r=await api('/projects/'+S.pid+'/setup'); }catch(_){ return; }
   const b=$('#setupbadge'); b.textContent=r.done+'/'+r.total; b.style.display=r.done<r.total?'':'none';
@@ -2216,7 +2279,9 @@ const HELP=[
 <li><b>☁️ Cloud:</b> set up GitHub, Google Drive, OneDrive and Telegram. Every upload by an agent waits for your approval. ☁️ next to a file uploads it yourself.</li>
 <li><b>▶️ YouTube:</b> agents with the permission “May manage YouTube” write upload packages (title, description, keywords, hashtags, date) to <code>youtube/</code> and a review list <code>youtube/REVIEW.md</code>, and evaluate CSV exports from YouTube Studio that you upload. Each video upload waits for your approval, is uploaded as private and goes public at the planned time. You sign in the channels yourself once: <code>docs/youtube.md</code>.</li>
 <li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), Hyperstead reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li>
-<li><b>🌐 Website:</b> the company's real website on the internet. Enter your domain and the legal details (name, address, e-mail), then “🌐 Publish” copies the <code>www/</code> folder online. At your domain provider point the domain to the server (the window shows the target). Imprint (<code>/impressum</code>), privacy page (<code>/datenschutz</code>) and an order form (<code>/auftrag</code>) are added automatically with a footer. Visitor orders arrive as assignments for the boss, the team prepares a draft and nothing is sent without you. Agents with “publish” ask for your approval before a new version goes online. You are the operator of the website and responsible for its content.</li></ul>`},
+<li><b>🌐 Website:</b> the company's real website on the internet. Enter your domain and the legal details (name, address, e-mail), then “🌐 Publish” copies the <code>www/</code> folder online. At your domain provider point the domain to the server (the window shows the target). Imprint (<code>/impressum</code>), privacy page (<code>/datenschutz</code>) and an order form (<code>/auftrag</code>) are added automatically with a footer. Visitor orders arrive as assignments for the boss, the team prepares a draft and nothing is sent without you. Agents with “publish” ask for your approval before a new version goes online. You are the operator of the website and responsible for its content.</li>
+<li><b>🧾 Taxes:</b> where this company is registered for VAT (country, type, number). EU numbers are checked with the EU service VIES (✅ verified, ⏳ pending = checked again later, ❌ invalid), Turkish tax numbers (VKN) by their check digit. Agents add VAT to offers and invoice drafts only for customers in these countries; an EU One-Stop-Shop (OSS) registration covers private customers in all EU countries, business customers in other EU countries get a reverse-charge note. No registration: tick “no VAT registration”. The website imprint shows your first checked number if the VAT field there is empty. Filing and paying the tax stays your job.</li>
+<li><b>🧾 Billing profile</b> (Team &amp; AI): company, address and VAT number of whoever pays for Hyperstead. In Europe either a VAT number or “I don't have one” is required in the cloud version.</li></ul>`},
  {id:'stimmen',t:'🎙 Voices and ElevenLabs',h:`<p>Agents with the “Media” permission can have texts spoken (tool <code>speak</code>) and voice film characters. Normally this runs for free on your device (Piper, espeak-ng or Edge voices).</p>
 <ul><li><b>Better voices with ElevenLabs:</b> put <code>ELEVENLABS_API_KEY=…</code> into the <code>.env</code> file (key from elevenlabs.io → Profile → API Keys) and restart Hyperstead. Never enter the key in the interface or in chat.</li>
 <li><b>Only when needed:</b> with a key everything still stays local and free first. The agents use ElevenLabs specifically where the voice really has to sound good, e.g. audiobook, advertising, main characters or narrator in a film. You can also say it explicitly in the task: “Speak this with ElevenLabs”.</li>
@@ -2255,7 +2320,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Setup guide','start'],['New company','start']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Taxes','dateien'],['Billing','dateien'],['Setup guide','start'],['New company','start']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');

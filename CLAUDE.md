@@ -350,6 +350,13 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - Leitfaden `setup_steps(pid)` / `GET|PUT /api/projects/<id>/setup` (7 Schritte aus echten Daten, nur `setup_hide:<pid>` gespeichert), UI `showSetup`,
   `SETUP_DO` oeffnet das passende Fenster, Zaehler `#setupbadge` (`setupBadge` in `openProject`). Tests `tests/test_einrichtung.py`.
 
+## USt-Nummern wie bei Shopify (Wunsch ABI 2026-11-12, Doku `docs/steuern.md`)
+- `steuer.py` (TAX): `check` = EU per VIES-REST (`vies_check`, GR->EL, pending bei Ausfall), TR per VKN-Pruefziffer (`vkn_ok`), sonst Format; `clean_profile`/
+  `profile_missing` (Europa: Nummer ODER "none"), `clean_regs` (gepruefte Eintraege ohne `recheck` nicht neu abfragen), `prompt_block` (VAT nur fuer Laender mit Registrierung, OSS = EU-Privatkunden).
+- app.py: `settings billing_profile` + `/api/billing`, `settings tax:<pid>` + `/api/projects/<id>/taxes`, `public_legal` (Impressum nimmt erste gepruefte Nummer,
+  wenn `legal.vat` leer), `tax_prompt` in `build_system` (wie `public_prompt`), `tax_recheck_pending` im Worker 0 alle `PCL_TAX_RECHECK_HOURS` (Thread).
+  Setup-Schritte `taxes` (+ `billing` nur mit `CLOUD`). Audit nie mit Nummern. UI `showTaxes` (🧾 Taxes), `showBilling` (🧾 Billing profile). Tests `tests/test_steuern.py` (VIES gemockt).
+
 ## Post / Telegram
 - `tasks.inbox`: `''` / `new` / `closed`, nur für oberste Aufgaben. `finish()` → `inbox_arrived()` → Telegram-Nachricht.
 - `inbox_close`, `inbox_rework` (setzt feedback/prev_result, passes=0), `inbox_new_order` werden von Web-API und Telegram geteilt.
