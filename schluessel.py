@@ -1,0 +1,194 @@
+"""Eigene API-Schluessel in der Oberflaeche, verschluesselt gespeichert (Wunsch ABI 2026-11-12, Cloud-Modus fuer den Abo-Dienst).
+
+- Nur Namen aus NAMES (Geheimnisse) und CHOICES (Auswahl mit festen Werten) sind erlaubt, nie PCL_*-Schalter oder Adressen.
+- Gespeichert in <PCL_TOKENS_DIR>/schluessel.json, jeder Wert einzeln mit Fernet (AES-128-CBC + HMAC) verschluesselt.
+- Hauptschluessel: PCL_SECRET_KEY (mind. 32 Zeichen, im Cloud-Modus Pflicht, liegt NICHT im Datenordner).
+  Lokal ohne PCL_SECRET_KEY: zufaelliger Schluessel in <tokens>/.schluessel-master (chmod 600).
+- Werte werden nie zurueckgegeben (status zeigt nur gesetzt/nicht gesetzt und Herkunft).
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+import threading
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+_lock = threading.Lock()
+
+# Gruppe -> [(Name, Beschriftung)]; Reihenfolge = Reihenfolge in der Oberflaeche
+GROUPS = [
+    ("AI providers", [
+        ("ANTHROPIC_API_KEY", "Anthropic (Claude)"), ("OPENAI_API_KEY", "OpenAI (ChatGPT)"), ("GEMINI_API_KEY", "Google Gemini"),
+        ("OPENROUTER_API_KEY", "OpenRouter"), ("GROQ_API_KEY", "Groq"), ("DEEPSEEK_API_KEY", "DeepSeek"), ("QWEN_API_KEY", "Qwen"),
+        ("MISTRAL_API_KEY", "Mistral"), ("NVIDIA_API_KEY", "NVIDIA"), ("TOGETHER_API_KEY", "Together"),
+        ("PERPLEXITY_API_KEY", "Perplexity"), ("HF_TOKEN", "Hugging Face"), ("CF_API_TOKEN", "Cloudflare token"),
+        ("CF_ACCOUNT_ID", "Cloudflare account ID")]),
+    ("Search", [("BRAVE_API_KEY", "Brave Search"), ("TAVILY_API_KEY", "Tavily"), ("PEXELS_API_KEY", "Pexels (photos)")]),
+    ("Images, video, voice", [
+        ("POLLINATIONS_API_KEY", "Pollinations"), ("ELEVENLABS_API_KEY", "ElevenLabs"), ("FAL_KEY", "fal.ai"),
+        ("REPLICATE_API_TOKEN", "Replicate"), ("LUMAAI_API_KEY", "Luma"), ("MINIMAX_API_KEY", "MiniMax"),
+        ("DASHSCOPE_API_KEY", "Alibaba DashScope (Wan)"), ("ARK_API_KEY", "BytePlus (Seedance)"), ("HIGGSFIELD_API_KEY", "Higgsfield"),
+        ("KLING_ACCESS_KEY", "Kling access key"), ("KLING_SECRET_KEY", "Kling secret key")]),
+    ("Telegram", [("TELEGRAM_BOT_TOKEN", "Bot token"), ("TELEGRAM_CHAT_ID", "Your chat ID")]),
+    ("Cloud upload", [("GITHUB_UPLOAD_TOKEN", "GitHub token"), ("GITHUB_UPLOAD_REPO", "GitHub repository (owner/repo)"),
+                      ("GDRIVE_CLIENT_ID", "Google Drive client ID"), ("GDRIVE_CLIENT_SECRET", "Google Drive client secret"),
+                      ("ONEDRIVE_CLIENT_ID", "OneDrive client ID")]),
+]
+NAMES = {n: lbl for _, items in GROUPS for n, lbl in items}
+# Nicht geheime Auswahl, nur feste Werte (keine Adressen: sonst koennte man interne Dienste ansprechen)
+CHOICES = {
+    "IMAGE_PROVIDER": ("pollinations", "openai", "gemini", "openrouter", "nvidia", "cloudflare", "hf"),
+    "TTS_ENGINE": ("auto", "piper", "espeak", "elevenlabs", "openai"),
+    "AUDIO_PROVIDER": ("elevenlabs", "fal"),
+}
+VIDEO_CHOICES = ("gemini", "openai", "openrouter", "runway", "luma", "kling", "minimax", "wan", "seedance", "higgsfield", "fal", "replicate")
+RESTART = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"}  # liest app.py nur beim Start
+MAX_LEN = 4000
+
+
+def tokens_dir():
+    return Path(os.environ.get("PCL_TOKENS_DIR") or str(BASE / "tokens"))
+
+
+def store_file():
+    return tokens_dir() / "schluessel.json"
+
+
+def cloud():
+    return os.environ.get("PCL_CLOUD", "0") == "1"
+
+
+class KeysError(Exception):
+    pass
+
+
+def _fernet():
+    try:
+        from cryptography.fernet import Fernet
+    except ImportError:
+        raise KeysError("The Python package 'cryptography' is missing (pip install cryptography).")
+    sec = os.environ.get("PCL_SECRET_KEY", "").strip()
+    if not sec:
+        if cloud():
+            raise KeysError("PCL_SECRET_KEY is missing (required in cloud mode, at least 32 characters).")
+        f = tokens_dir() / ".schluessel-master"
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(secrets.token_urlsafe(48), encoding="utf-8")
+            try:
+                os.chmod(f, 0o600)
+            except OSError:
+                pass
+        sec = f.read_text(encoding="utf-8").strip()
+    if len(sec) < 32:
+        raise KeysError("PCL_SECRET_KEY is too short (at least 32 characters).")
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"hyperstead-keys-v1:" + sec.encode()).digest()))
+
+
+def ready():
+    """-> (ok, Fehlertext)"""
+    try:
+        _fernet()
+        return True, ""
+    except KeysError as e:
+        return False, str(e)
+
+
+def _read_raw():
+    f = store_file()
+    if not f.exists():
+        return {}
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load():
+    """Alle gespeicherten Werte entschluesselt (Name -> Wert). Unlesbare Eintraege werden uebersprungen."""
+    raw = _read_raw()
+    if not raw:
+        return {}
+    fe = _fernet()
+    out = {}
+    for k, v in raw.items():
+        if k not in NAMES and k not in CHOICES and k != "VIDEO_PROVIDER":
+            continue
+        try:
+            out[k] = fe.decrypt(str(v).encode()).decode()
+        except Exception:  # falscher Hauptschluessel oder beschaedigt
+            continue
+    return out
+
+
+def apply():
+    """Beim Start: gespeicherte Werte in die Umgebung (ueberschreiben .env). Fehler werden still uebergangen."""
+    try:
+        vals = load()
+    except KeysError:
+        return 0
+    os.environ.update(vals)
+    return len(vals)
+
+
+def check_value(name, value):
+    value = str(value or "").strip()
+    if len(value) > MAX_LEN or re.search(r"[\r\n\x00]", value):
+        raise KeysError(f"{name}: invalid value")
+    if name in CHOICES and value and value.lower() not in CHOICES[name]:
+        raise KeysError(f"{name}: allowed are {', '.join(CHOICES[name])}")
+    if name == "VIDEO_PROVIDER" and value:
+        bad = [p for p in re.split(r"[\s,;]+", value.lower()) if p and p not in VIDEO_CHOICES]
+        if bad:
+            raise KeysError(f"VIDEO_PROVIDER: unknown {', '.join(bad)}")
+    return value.lower() if (name in CHOICES or name == "VIDEO_PROVIDER") else value
+
+
+def save(changes):
+    """changes: {Name: Wert}; leerer Wert = loeschen. -> Liste der geaenderten Namen."""
+    if not isinstance(changes, dict):
+        raise KeysError("invalid data")
+    clean = {}
+    for k, v in changes.items():
+        if k not in NAMES and k not in CHOICES and k != "VIDEO_PROVIDER":
+            raise KeysError(f"{k} cannot be set here")
+        clean[k] = check_value(k, v)
+    fe = _fernet()
+    with _lock:
+        raw = _read_raw()
+        for k, v in clean.items():
+            if v:
+                raw[k] = fe.encrypt(v.encode()).decode()
+                os.environ[k] = v
+            else:
+                if k in raw:
+                    raw.pop(k)
+                    os.environ.pop(k, None)
+        f = store_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(raw, indent=1, sort_keys=True), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, f)
+    return sorted(clean)
+
+
+def status():
+    """Fuer die Oberflaeche: nur ob gesetzt und woher, nie der Wert."""
+    raw = _read_raw()
+
+    def one(n):
+        src = "saved" if n in raw else ("server" if os.environ.get(n, "").strip() else "")
+        return {"name": n, "set": bool(src), "source": src}
+    ok, err = ready()
+    return {"ready": ok, "error": err, "cloud": cloud(), "restart": sorted(RESTART),
+            "groups": [{"title": t, "keys": [dict(one(n), label=l) for n, l in items]} for t, items in GROUPS],
+            "choices": [dict(one(n), label=n, options=list(o), value=os.environ.get(n, "")) for n, o in CHOICES.items()]
+            + [dict(one("VIDEO_PROVIDER"), label="VIDEO_PROVIDER", options=list(VIDEO_CHOICES), value=os.environ.get("VIDEO_PROVIDER", ""))]}

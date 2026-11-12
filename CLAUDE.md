@@ -312,6 +312,17 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   docker/npm/cargo publish, Deploy-CLIs, kubectl/terraform = immer Antrag (auch Stufe 2), dazu `--disallowedTools` fuer claude_cli.
   Stufe 3 (`PCL_WERKSTATT_FREI=1`) umgeht das bewusst. Tests `tests/test_softwarefirma.py`, `test_classify_veroeffentlichen_nur_mit_ok`.
 
+## Cloud-Modus / Abo-Dienst Schritt 1 (Wunsch ABI 2026-11-12, Doku `docs/cloud-modus.md`)
+- Architektur: eine abgeschottete Instanz (Container) je Kunde, KEINE gemeinsame Datenbank aller Kunden. `PCL_CLOUD=1` -> `CLOUD_LOCKED`
+  ueberschreibt direkt nach `load_env()` alle Schalter fuer Befehle/CLI/Werkstatt/Run/Cargo/Makros/Claude-Verbindungen. Ollama nie konfiguriert,
+  `print_allowed` False, `cloud_guard` 403 fuer `/api/printers`, `site_start` aus, `conn_request` nur oeffentliche http(s)-Hosts (`check_public`).
+  Start bricht ab ohne `APP_TOKEN` >= 12 oder ohne `KS.ready()`. `/api/info` liefert `cloud_mode`, UI blendet 🖨 aus.
+- `schluessel.py` (KS): erlaubte Namen nur aus `GROUPS`/`CHOICES`/`VIDEO_PROVIDER`, Werte einzeln per Fernet in `<tokens>/schluessel.json`,
+  Hauptschluessel `PCL_SECRET_KEY` (>= 32, Pflicht im Cloud-Modus; lokal `tokens/.schluessel-master`). `KS.apply()` beim Import ueberschreibt .env.
+  API `GET/PUT /api/keys` (nie Werte zurueck, Audit nur Namen), UI `showKeys` (🔑 API keys in „Team & AI“). Telegram-Werte erst nach Neustart.
+- Docker: `Dockerfile` (python:3.12-slim, ffmpeg/poppler/tesseract, uid 10001, Daten nur in `/data`, `PCL_SESSION_FILE`), `deploy/cloud/docker-compose.yml`
+  (read_only, cap_drop ALL, no-new-privileges, Limits, Port nur 127.0.0.1), `deploy/cloud/kunde.env.example`. Tests `tests/test_cloud_modus.py`.
+
 ## Post / Telegram
 - `tasks.inbox`: `''` / `new` / `closed`, nur für oberste Aufgaben. `finish()` → `inbox_arrived()` → Telegram-Nachricht.
 - `inbox_close`, `inbox_rework` (setzt feedback/prev_result, passes=0), `inbox_new_order` werden von Web-API und Telegram geteilt.

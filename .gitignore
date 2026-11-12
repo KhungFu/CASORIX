@@ -28,3 +28,6 @@ macros/*
 tools/
 models/
 .voraussetzungen-nein
+
+# Cloud-Instanzen: Passwoerter und Hauptschluessel der Kunden
+deploy/cloud/*.env

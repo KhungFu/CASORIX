@@ -1,0 +1,29 @@
+# Eine Kunden-Instanz von Hyperstead im Cloud-Modus (Beispiel, Schritt 1 des Abo-Dienstes).
+# Spaeter legt das Kundenportal solche Instanzen automatisch an (Schritt 2/3).
+#
+#   cp deploy/cloud/kunde.env.example deploy/cloud/kunde1.env   # Werte eintragen (Passwort, PCL_SECRET_KEY)
+#   docker compose -f deploy/cloud/docker-compose.yml up -d --build
+#
+# Der Port ist nur auf 127.0.0.1 offen: davor gehoert ein Reverse-Proxy mit HTTPS (Caddy/Traefik, Schritt 3).
+services:
+  kunde1:
+    build: ../..
+    image: hyperstead:latest
+    env_file: kunde1.env
+    ports:
+      - "127.0.0.1:8801:8787"
+    volumes:
+      - kunde1-data:/data
+    restart: unless-stopped
+    read_only: true            # Programm schreibgeschuetzt, Daten nur in /data
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 1.0
+
+volumes:
+  kunde1-data:
