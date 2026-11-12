@@ -8,7 +8,7 @@ Kunden zeigen. Die lokale Version auf Pi und Laptop bleibt unverändert (ohne `P
 | Bereich | Verhalten |
 |---|---|
 | Befehle auf dem Server | Shell, CLI-Agenten (Claude/Codex-Abo), Werkstatt, Code ausführen, Rust, Browser-Makros: **hart gesperrt**, auch wenn `.env` etwas anderes sagt (`CLOUD_LOCKED` in app.py). |
-| Lokale Dienste | Ollama gilt als nicht vorhanden, Drucker-API antwortet 403, Webseite direkt vom Server veröffentlichen ist aus. |
+| Lokale Dienste | Ollama gilt als nicht vorhanden, Drucker-API antwortet 403, Webseite auf eigenem Port ist aus. Firmen-Webseiten laufen stattdessen unter eigener Domain (`docs/webseiten.md`). |
 | Verbindungen (Webhooks) | Nur öffentliche http/https-Adressen. Interne Adressen (andere Container, 127.0.0.1, 10.x, 172.x …) werden blockiert. |
 | API-Schlüssel | Kunde trägt sie selbst ein: Seitenleiste **🔑 API keys**. Gespeichert in `/data/tokens/schluessel.json`, jeder Wert einzeln verschlüsselt (Fernet). Werte werden nie wieder angezeigt, nicht protokolliert und gehen nicht an Agenten. |
 | Start | Bricht ab ohne `APP_TOKEN` (mind. 12 Zeichen) oder ohne `PCL_SECRET_KEY` (mind. 32 Zeichen). |

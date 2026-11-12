@@ -614,6 +614,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnCloud" title="GitHub, Google Drive, OneDrive and Telegram: where files are uploaded">☁️ Cloud</button>
         <button class="side-btn" id="btnPrint" title="Choose the printer for the evening reports and allow or block printing">🖨 Printer</button>
         <button class="side-btn" id="btnConn" title="Webhooks: agents call your services, orders come in from outside">🔌 Connections</button>
+        <button class="side-btn" id="btnPublic" title="Real website of this company on the internet: own domain, imprint, privacy page and order form">🌐 Website</button>
       </details>
       <details class="side-grp" data-grp="auswertung">
         <summary title="Costs and history (tap to expand or collapse)">📊 Reports<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -1722,6 +1723,37 @@ async function showConn(){
 }
 $('#btnConn').onclick=showConn;
 
+/* ---------- Oeffentliche Webseite mit eigener Domain (Wunsch ABI 2026-11-12) ---------- */
+async function showPublic(){
+  if(!S.pid){ toast('Choose a project first.'); return; }
+  openOv('🌐 Website'); const body=$('#ovbody');
+  const r=await api('/projects/'+S.pid+'/public'); const L=r.legal||{};
+  const fld=(k,label,ph,area)=>`<label for="pb_${k}">${label}</label>`+(area?`<textarea id="pb_${k}" data-legal="${k}" style="min-height:56px" placeholder="${esc(ph)}">${esc(L[k]||'')}</textarea>`:`<input type="text" id="pb_${k}" data-legal="${k}" placeholder="${esc(ph)}" value="${esc(L[k]||'')}">`);
+  const host=r.hosts[0]||'';
+  const dns=r.domain?`<div style="font-size:12px;color:var(--mute);margin-top:4px">At your domain provider: ${r.target?`CNAME <code>${esc(r.domain)}</code> → <code>${esc(r.target)}</code> (for a bare domain without www: A record to the server's IP address).`:'point the domain (A record or CNAME) to the server this Hyperstead runs on.'} HTTPS is set up automatically once the site is online.</div>`:'';
+  body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Your company on the real internet: visitors see the project's <code>www/</code> folder under your own address and can send orders through a form. Orders arrive as assignments for the boss; nothing is sent to visitors without you. <b>You are the operator of this website</b> and responsible for its content and legal details; the generated imprint and privacy texts are a starting point, not legal advice.</div>
+    <div class="task" style="padding:10px;margin-bottom:10px">${r.live?`✅ <b>Online</b> · ${r.urls.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join(' · ')}<br><small style="color:var(--mute)">Last published ${new Date(r.published*1000).toLocaleString()} (${r.files} files). Changes in www/ go online when you publish again.</small>`:'⚪ <b>Not online</b>'}
+      ${r.has_index?'':'<div style="color:var(--bad);font-size:12px;margin-top:4px">www/index.html is missing: let the team build the site in the www/ folder first.</div>'}
+      ${r.missing.length?`<div style="color:var(--bad);font-size:12px;margin-top:4px">Missing legal details: ${r.missing.map(esc).join(', ')}</div>`:''}</div>
+    <label for="pb_domain">Your domain</label><input type="text" id="pb_domain" placeholder="www.my-agency.com" value="${esc(r.domain||'')}" autocomplete="off">${dns}
+    ${r.base?`<div class="chk"><input type="checkbox" id="pb_sub" ${r.sub?'checked':''}><div>Also at <code>${esc(r.sub_host)}</code><small>Free address of the platform, works without your own domain</small></div></div>`:''}
+    <label for="pb_lang">Language of the imprint, privacy page and order form</label><select id="pb_lang" style="width:auto">${r.langs.map(l=>`<option value="${l}" ${l===r.lang?'selected':''}>${({en:'English',de:'Deutsch',tr:'Türkçe'})[l]||l}</option>`).join('')}</select>
+    <div class="chk"><input type="checkbox" id="pb_form" ${r.form?'checked':''}><div>Order form on <code>/auftrag</code><small>With spam protection; each order becomes an assignment for the boss, the team prepares a draft reply for you</small></div></div>
+    <details ${r.missing.length?'open':''}><summary><b>Legal details (imprint)</b></summary>
+      ${fld('name','Company or full name *','Reklam Bursa Ltd.')}${fld('address','Address *','Street, postcode, city, country',1)}${fld('email','E-mail *','info@…')}
+      ${fld('phone','Phone','')}${fld('vat','VAT ID','')}${fld('register','Register entry','Court, number',1)}${fld('responsible','Responsible for the content','Name, address',1)}
+      ${fld('hosting','Hosting (for the privacy page)','Who runs the server, e.g. Hetzner Online GmbH, Germany',1)}${fld('imprint_extra','Additional imprint text','',1)}${fld('privacy_extra','Additional privacy text','',1)}</details>
+    <div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="btn" id="pb_save" title="Save address and legal details">Save</button>
+      <button class="btn pri" id="pb_pub" title="Copy the www/ folder to the internet now" ${r.configured&&r.has_index?'':'disabled'}>${r.live?'🔄 Publish again':'🌐 Publish'}</button>
+      ${r.live?'<button class="btn" id="pb_off" title="Take the website off the internet">Take offline</button>':''}</div>`;
+  const val=()=>{ const legal={}; body.querySelectorAll('[data-legal]').forEach(i=>legal[i.dataset.legal]=i.value); return {domain:$('#pb_domain').value, lang:$('#pb_lang').value, form:$('#pb_form').checked, sub:$('#pb_sub')?$('#pb_sub').checked:false, legal}; };
+  const save=async()=>{ await api('/projects/'+S.pid+'/public','PUT',val()); };
+  $('#pb_save').onclick=async()=>{ try{ await save(); toast('Saved'); showPublic(); }catch(_){} };
+  $('#pb_pub').onclick=async()=>{ try{ await save(); const x=await api('/projects/'+S.pid+'/public/publish','POST',{}); toast(x.message); showPublic(); }catch(_){} };
+  if($('#pb_off')) $('#pb_off').onclick=async()=>{ if(confirm('Take the website offline? Visitors will no longer reach it.')){ await api('/projects/'+S.pid+'/public/offline','POST',{}); showPublic(); } };
+}
+$('#btnPublic').onclick=showPublic;
+
 /* ---------- Cloud (GitHub, Google Drive, OneDrive, Telegram) ---------- */
 async function showCloud(){
   if(!S.pid){ toast('Choose a project first.'); return; }
@@ -2113,7 +2145,8 @@ const HELP=[
 <li><b>🖨 Printer:</b> choose the printer for the evening reports: the printers of this computer, or remote printers you add by IP address, network name or e-mail address (Epson Connect, HP ePrint). With 🧾 Print test page you see beforehand whether it is the right printer. The CEO allows or blocks printing. Every evening report then shows 🖨 Print; printing happens after your confirmation. Nothing comes out? 🩺 Check printer names the cause (stopped, offline, no driver, stuck job).</li>
 <li><b>☁️ Cloud:</b> set up GitHub, Google Drive, OneDrive and Telegram. Every upload by an agent waits for your approval. ☁️ next to a file uploads it yourself.</li>
 <li><b>▶️ YouTube:</b> agents with the permission “May manage YouTube” write upload packages (title, description, keywords, hashtags, date) to <code>youtube/</code> and a review list <code>youtube/REVIEW.md</code>, and evaluate CSV exports from YouTube Studio that you upload. Each video upload waits for your approval, is uploaded as private and goes public at the planned time. You sign in the channels yourself once: <code>docs/youtube.md</code>.</li>
-<li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), Hyperstead reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li></ul>`},
+<li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), Hyperstead reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li>
+<li><b>🌐 Website:</b> the company's real website on the internet. Enter your domain and the legal details (name, address, e-mail), then “🌐 Publish” copies the <code>www/</code> folder online. At your domain provider point the domain to the server (the window shows the target). Imprint (<code>/impressum</code>), privacy page (<code>/datenschutz</code>) and an order form (<code>/auftrag</code>) are added automatically with a footer. Visitor orders arrive as assignments for the boss, the team prepares a draft and nothing is sent without you. Agents with “publish” ask for your approval before a new version goes online. You are the operator of the website and responsible for its content.</li></ul>`},
  {id:'stimmen',t:'🎙 Voices and ElevenLabs',h:`<p>Agents with the “Media” permission can have texts spoken (tool <code>speak</code>) and voice film characters. Normally this runs for free on your device (Piper, espeak-ng or Edge voices).</p>
 <ul><li><b>Better voices with ElevenLabs:</b> put <code>ELEVENLABS_API_KEY=…</code> into the <code>.env</code> file (key from elevenlabs.io → Profile → API Keys) and restart Hyperstead. Never enter the key in the interface or in chat.</li>
 <li><b>Only when needed:</b> with a key everything still stays local and free first. The agents use ElevenLabs specifically where the voice really has to sound good, e.g. audiobook, advertising, main characters or narrator in a film. You can also say it explicitly in the task: “Speak this with ElevenLabs”.</li>
@@ -2152,7 +2185,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');

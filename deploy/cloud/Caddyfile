@@ -1,0 +1,26 @@
+# Caddy vor EINER Kunden-Instanz (Beispiel fuer den VPS, Doku docs/webseiten.md).
+# - app.example.com      = Anmeldung/Oberflaeche des Kunden (feste Adresse, eigenes Zertifikat)
+# - jede andere Domain    = oeffentliche Firmen-Webseite. Zertifikat nur, wenn Hyperstead die Domain kennt
+#                           (/_domain_ok antwortet 200 nur fuer veroeffentlichte Firmen), sonst koennte jeder Zertifikate anfordern.
+# In kunde1.env: TRUST_PROXY=1 (Caddy setzt X-Forwarded-For, fremde Werte von Besuchern ueberschreibt er).
+# Mehrere Kunden-Container hinter einem Caddy: kommt mit dem Kundenportal (Domain -> Container), hier noch nicht.
+{
+	email admin@example.com
+	on_demand_tls {
+		ask http://127.0.0.1:8801/_domain_ok
+	}
+}
+
+app.example.com {
+	reverse_proxy 127.0.0.1:8801
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:8801
+}

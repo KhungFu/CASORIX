@@ -333,6 +333,16 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - Docker: `Dockerfile` (python:3.12-slim, ffmpeg/poppler/tesseract, uid 10001, Daten nur in `/data`, `PCL_SESSION_FILE`), `deploy/cloud/docker-compose.yml`
   (read_only, cap_drop ALL, no-new-privileges, Limits, Port nur 127.0.0.1), `deploy/cloud/kunde.env.example`. Tests `tests/test_cloud_modus.py`.
 
+## Firmen-Webseiten mit eigener Domain (Wunsch ABI 2026-11-12, Doku `docs/webseiten.md`)
+- Plattform wie Shopify: Kunde ist Betreiber und haftet, Hyperstead liefert nur aus. `public_sites.py` = reine Hilfen (Domain pruefen, Schnappschuss
+  `www/`->`.public/` atomar mit Limits, Fusszeile, Impressum/Datenschutz/Auftragsformular en/de/tr, Formular-Token, `Limiter` nur im Speicher).
+- app.py: `settings public:<pid>` (domain, sub, lang, form, legal, published), `public_host_map` (Cache per Signatur der Settings), `public_dispatch`
+  per `app.before_request` VOR `guard` registriert: Kundendomain -> nur Seite/Pflichtseiten/`POST /_order`, nie App/API. `public_order` legt die
+  Aufgabe direkt an (NICHT `inbox_new_order`, sonst aendert Besuchertext `owner_text`), Besuchertext als Daten markiert, Audit ohne Besucherdaten.
+  Agent-`publish` + Freigabe nutzen `public_publish`, sobald `public_configured`. `public_prompt` in `build_system`. `/_domain_ok` (guard-Ausnahme)
+  fuer Caddy `on_demand_tls`. Env `PCL_PUBLIC_BASE`/`PCL_PUBLIC_TARGET`, Limits `PCL_ORDER_IP_HOUR`/`PCL_ORDER_SITE_DAY`. UI `showPublic` (🌐 Website).
+- Offen: Routing mehrerer Container hinter einem Caddy, TXT-Domainpruefung, E-Mail-Antworten, Shop/Stripe Connect. Tests `tests/test_webseiten.py`.
+
 ## Post / Telegram
 - `tasks.inbox`: `''` / `new` / `closed`, nur für oberste Aufgaben. `finish()` → `inbox_arrived()` → Telegram-Nachricht.
 - `inbox_close`, `inbox_rework` (setzt feedback/prev_result, passes=0), `inbox_new_order` werden von Web-API und Telegram geteilt.
