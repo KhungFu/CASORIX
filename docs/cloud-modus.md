@@ -37,7 +37,7 @@ Die lokale Version (Pi, Laptop) darf auf dem eigenen Rechner arbeiten, die Cloud
 ```bash
 docker build -t hyperstead:latest .
 cp deploy/cloud/env.example .env   # PCL_SECRET_KEY und die Mail-Werte eintragen
-docker compose -f deploy/cloud/docker-compose.yml up -d
+docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d
 ```
 Der Container läuft als eigener Benutzer (uid 10001), mit schreibgeschütztem Programmordner, ohne Linux-Capabilities, mit Speicher-,
 CPU- und Prozessgrenze. Port nur auf `127.0.0.1`: davor kommt in Schritt 3 ein Reverse-Proxy mit HTTPS und Subdomain je Kunde.
@@ -152,6 +152,7 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
   Steuer und Verkaeufer-Bedingungen offen).
 - Sicherungen (Verwalter): taeglich ab `PCL_BACKUP_HOUR` (3) sichert `backup_all` jedes Instanz-Volumen per Hilfs-Container (Volumen nur lesend, kein Netz, nur Recht DAC_READ_SEARCH) als `<label>-<zeit>.tgz` ins Volumen `PCL_BACKUP_VOLUME` (`hs-backups`), behaelt `PCL_BACKUP_KEEP` (7). Die Instanz wird dafuer kurz angehalten (konsistente Datenbank). Stand und Fehler im Betreiberbereich, Knopf "Back up now". Echter Docker-Test: Sicherung enthaelt data.db. NICHT gesichert: Portal-Volumen (`portal-data`), Sicherungen liegen auf demselben Server (Schutz vor Fehlern, nicht vor Serverausfall: Volumen `hs-backups` zusaetzlich nach aussen kopieren). Zurueckspielen: Instanz stoppen, `tar xzf` ins Volumen `hs-data-<label>`.
 - Baukasten (Wunsch ABI 2026-11-13: Preise, Gebuehr, Texte sind Einstellungssache, nichts fest): `/admin/site` im Betreiberbereich. Stufen (Name, Preis, Firmenzahl, Kurztext, Knopf, Zusatzpunkte), "in jeder Stufe enthalten", Servernotiz, Preishinweis (z. B. "Prices include VAT", Steuern rechnet die Plattform NICHT) und Gebuehr. `plans.normalize` prueft alles (Aufbau/bezahlt/dediziert bleibt fest), Entwurf `site_draft`, oeffentlich erst nach "Publish" (`site_live`, beim Start per `apply_live` geladen). Ueberschreibt `plans.py` nur im Speicher. Neue Firmenzahl: Portal gibt sie als `PCL_FIRM_LIMIT` an die Instanz, laufende Instanzen der Stufe werden bei geaenderter Zahl neu angelegt (Volumen bleibt). Stripe-Preis-IDs bleiben getrennt unter `/admin/payments`. Tests `tests/test_baukasten.py`.
+- Test im Heimnetz (headless Pi): `PORTAL_BIND=0.0.0.0` (Portal `http://<IP>:8800`) und `PCL_INSTANCE_PORT_BASE=9100` (Instanz `c<N>` auf Port 9100+N, Verwalter setzt die Port-Bindung, Portal zeigt den Link). Internet-Test ohne Domain: je ein Cloudflare-Quick-Tunnel auf `localhost:8800` (Portal) und `localhost:<Port der Instanz>`. WICHTIG: `docker compose` liest `.env` im Hauptordner nur mit `--env-file .env` (sonst wurde z. B. `DOCKER_GID` ignoriert); Skripte und Doku sind angepasst. Instanzen, die vor der Einstellung angelegt wurden, bekommen den Port erst beim naechsten Stufenwechsel/Neuanlegen.
 - Ausspielen: Instanz holt ihr Design beim Portal (`GET /api/instance-design/<label>`, Token aus dem Instanz-Schluessel, nur das eigene), prueft es erneut (`DS.revalidate_for_use`), 60 s Cache,
   `/api/design` -> `applyDesign` in `static/index.html` (CSS-Variablen, Schrift, Logo, Hintergrund von `#vp`). Portal-Seiten mit strenger CSP (`default-src 'none'`), Vorschau nur als <img>.
 - Tests `tests/test_designs.py` (KI und Stripe sind Fakes). Echte Pruef-KI und echte Zahlung ungetestet.

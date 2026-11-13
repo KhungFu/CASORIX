@@ -602,6 +602,10 @@ def inst_html(cu):
         url = IN.instance_url(get("instance_domain"), cu["id"])
         if url:
             return f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="{e(url)}">Open Hyperstead</a></p><p class="note">Sign in with the same user name and password.</p>'
+        port = IN.instance_port(cu["id"])
+        if port:  # Test im Heimnetz ohne Domain
+            url = f"http://{request.host.rsplit(':', 1)[0] if not request.host.startswith('[') else request.host.split(']')[0] + ']'}:{port}"
+            return f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="{e(url)}">Open Hyperstead</a></p><p class="note">Test address in your local network. Sign in with the same user name and password.</p>'
         return "<p>Your own Hyperstead is running. The address will be shown here as soon as the operator has set it up.</p>"
     return "<p>Your own Hyperstead is being prepared. Reload this page in a minute.</p>"
 

@@ -55,7 +55,9 @@ def build_spec(label, plan_key, env_in):
     env.update({"PCL_CLOUD": "1", "PCL_PLAN_KEY": plan["key"], "PCL_SECRET_KEY": instance_key(label), "TRUST_PROXY": "1",
                 "HOST": "0.0.0.0", "PORT": "8787", "PCL_LABEL": label,
                 "PCL_PORTAL_URL": os.environ.get("PORTAL_INTERNAL_URL", "http://hyperstead-portal:8787")})
-    return {
+    port = instances.instance_port(int(label[1:]))
+    bind = os.environ.get("PORTAL_BIND", "").strip() or "127.0.0.1"
+    spec = {
         "Image": IMAGE,
         "Env": [f"{k}={v}" for k, v in sorted(env.items())],
         "Labels": {"hyperstead.managed": "1", "hyperstead.label": label, "hyperstead.plan": plan["key"]},
@@ -67,6 +69,10 @@ def build_spec(label, plan_key, env_in):
             "Privileged": False,
         },
     }
+    if port:  # Test ohne Domain: Instanz zusaetzlich am Rechner erreichbar (Heimnetz, wenn PORTAL_BIND=0.0.0.0)
+        spec["ExposedPorts"] = {"8787/tcp": {}}
+        spec["HostConfig"]["PortBindings"] = {"8787/tcp": [{"HostIp": bind, "HostPort": str(port)}]}
+    return spec
 
 
 def status(label):

@@ -265,3 +265,27 @@ def test_stufe_aendern_mit_eingestellter_firmenzahl(V):
     c.post("/instances/c1/plan", json={"plan": "pro"}, headers=H(V))  # ohne Zahl: alter Wert faellt weg
     assert not any(x.startswith("PCL_FIRM_LIMIT") for x in V.fake.c["hs-c1"]["spec"]["Env"])
     assert c.post("/instances/c1/plan", json={"plan": "pro", "firms": -1}, headers=H(V)).status_code == 400
+
+
+def test_instanz_port_nur_mit_einstellung(V, monkeypatch):
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c1", "plan": "trial"}, headers=H(V))
+    assert "PortBindings" not in V.fake.c["hs-c1"]["spec"]["HostConfig"]  # Standard: kein Port nach aussen
+    monkeypatch.setenv("PCL_INSTANCE_PORT_BASE", "9100")
+    monkeypatch.setenv("PORTAL_BIND", "0.0.0.0")
+    c.post("/instances", json={"label": "c7", "plan": "trial"}, headers=H(V))
+    pb = V.fake.c["hs-c7"]["spec"]["HostConfig"]["PortBindings"]["8787/tcp"][0]
+    assert pb == {"HostIp": "0.0.0.0", "HostPort": "9107"}
+
+
+def test_portal_zeigt_testadresse_im_heimnetz(PP, monkeypatch):
+    monkeypatch.setenv("PCL_INSTANCE_PORT_BASE", "9100")
+    PP.put("instance_domain", "")
+    kunde_login(PP)
+    cu = dict(PP.q1("SELECT * FROM customers"))
+    cu["inst"] = "running"
+    with PP.app.test_request_context("/", headers={"Host": "192.168.1.20:8800"}):
+        assert f"http://192.168.1.20:{9100 + cu['id']}" in PP.inst_html(cu)
+    monkeypatch.delenv("PCL_INSTANCE_PORT_BASE")
+    with PP.app.test_request_context("/", headers={"Host": "192.168.1.20:8800"}):
+        assert "http://" not in PP.inst_html(cu)

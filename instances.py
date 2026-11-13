@@ -60,6 +60,17 @@ def set_plan(customer_id, plan, firms=None):
     return _req("POST", f"/instances/{label(customer_id)}/plan", {"plan": plan, "firms": firms})
 
 
+def port_base():
+    """Test ohne Domain (Heimnetz): Instanz c<N> ist am Rechner unter Port PCL_INSTANCE_PORT_BASE + N erreichbar. 0 = aus."""
+    v = os.environ.get("PCL_INSTANCE_PORT_BASE", "").strip()
+    return int(v) if v.isdigit() and 1024 <= int(v) <= 64000 else 0
+
+
+def instance_port(customer_id):
+    b = port_base()
+    return b + int(customer_id) if b and 0 < int(customer_id) < 1000 else 0
+
+
 def instance_url(base_domain, customer_id):
     return f"https://{label(customer_id)}.{base_domain}" if base_domain else ""
 

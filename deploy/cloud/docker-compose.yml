@@ -3,9 +3,10 @@
 #
 #   bash deploy/cloud/install-cloud.sh          # Assistent (Windows: deploy\cloud\install-cloud.ps1), oder von Hand:
 #   cp deploy/cloud/env.example .env            # nur PCL_SECRET_KEY ist Pflicht
-#   docker compose -f deploy/cloud/docker-compose.yml up -d --build
+#   docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d --build
 #
 # Der Port ist nur auf 127.0.0.1 offen: davor gehoert ein Reverse-Proxy mit HTTPS (Caddy/Traefik, Schritt 3).
+# Fuer einen Test im Heimnetz setzt PORTAL_BIND=0.0.0.0 in der .env (dann von anderen Geraeten: http://<IP-des-Rechners>:8800).
 services:
   # Das Portal: oeffentliche Seite der Plattform mit Einrichtungsassistent (Betreiber). Das ist der Standard-Start.
   hyperstead-portal:
@@ -14,7 +15,7 @@ services:
     command: ["python", "portal.py"]
     env_file: ../../.env
     ports:
-      - "127.0.0.1:8800:8787"
+      - "${PORTAL_BIND:-127.0.0.1}:8800:8787"   # Test im Heimnetz: PORTAL_BIND=0.0.0.0 in .env (nur im Heimnetz, nie ohne HTTPS ins Internet)
     volumes:
       - portal-data:/data
     restart: unless-stopped

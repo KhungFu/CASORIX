@@ -36,6 +36,7 @@ if (Test-Path $EnvF) {
   $Tz = Clean (Ask "Zeitzone" "Europe/Berlin")
   $Base = Clean (Ask "Oeffentliche Adresse mit https:// (fuer den Link in der Bestaetigungs-Mail, leer = noch keine)" "")
   $Proxy = 0; if (YesNo "Steht ein Reverse-Proxy (Caddy) oder ein Tunnel (Cloudflare) davor?") { $Proxy = 1 }
+  $Bind = ""; if (YesNo "Auch von anderen Geraeten im Heimnetz erreichbar machen (zum Testen mit Handy/Laptop)?") { $Bind = "0.0.0.0" }
   $Code = Clean (Ask "Einladungscode (leer = jeder darf die leere Instanz einrichten)" "")
   $MH = ""; $MP = "587"; $MU = ""; $MPW = ""; $MF = ""
   if (YesNo "Mailkonto fuer die Bestaetigungs-E-Mail eintragen?") {
@@ -52,7 +53,7 @@ if (Test-Path $EnvF) {
     "# Betreiber-Werte dieses Servers. Nie ins Repo. Erzeugt von install-cloud.ps1 am $(Get-Date -Format yyyy-MM-dd).",
     "PCL_SECRET_KEY=$Key", "PCL_TZ=$Tz", "TRUST_PROXY=$Proxy", "PCL_BASE_URL=$Base", "PCL_SIGNUP_CODE=$Code",
     "PCL_MAIL_HOST=$MH", "PCL_MAIL_PORT=$MP", "PCL_MAIL_USER=$MU", "PCL_MAIL_PASSWORD=$MPW", "PCL_MAIL_FROM=$MF",
-    "PCL_TRIAL_DAYS=30", "PCL_PLAN=", "PCL_PUBLIC_TARGET=", "PCL_PUBLIC_BASE=", "DOCKER_GID=0", "PORTAL_HOST=", "INSTANCE_DOMAIN=", "ACME_EMAIL="
+    "PCL_TRIAL_DAYS=30", "PCL_PLAN=", "PCL_PUBLIC_TARGET=", "PCL_PUBLIC_BASE=", "DOCKER_GID=0", "PORTAL_BIND=$Bind", "PCL_INSTANCE_PORT_BASE=$(if ($Bind) { 9100 })", "PORTAL_HOST=", "INSTANCE_DOMAIN=", "ACME_EMAIL="
   )
   [System.IO.File]::WriteAllLines((Join-Path (Get-Location) $EnvF), $lines, (New-Object System.Text.UTF8Encoding($false)))
   Write-Host ""
@@ -62,7 +63,7 @@ if (Test-Path $EnvF) {
 }
 
 Write-Host "== Bauen und starten (beim ersten Mal einige Minuten) =="
-docker compose -f $Compose up -d --build
+docker compose --env-file .env -f $Compose up -d --build
 if ($LASTEXITCODE -ne 0) { Write-Host "Docker meldet einen Fehler."; exit 1 }
 
 Write-Host "== Pruefe den Start =="
@@ -74,10 +75,10 @@ for ($i = 0; $i -lt 60; $i++) {
 if ($ok) {
   Write-Host "Hyperstead-Portal laeuft: $Url"
   Write-Host "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
-  Write-Host "  docker compose -f $Compose logs hyperstead-portal   (Zeile 'SETUP CODE')"
+  Write-Host "  docker compose --env-file .env -f $Compose logs hyperstead-portal   (Zeile 'SETUP CODE')"
   Write-Host "Von aussen erreichbar wird es erst mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 } else {
   Write-Host "Hyperstead antwortet noch nicht. Log ansehen:"
-  Write-Host "  docker compose -f $Compose logs --tail 40"
+  Write-Host "  docker compose --env-file .env -f $Compose logs --tail 40"
   exit 1
 }

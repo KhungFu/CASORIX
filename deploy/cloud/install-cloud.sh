@@ -38,6 +38,8 @@ else
   ask "Oeffentliche Adresse mit https:// (fuer den Link in der Bestaetigungs-Mail, leer = noch keine)" ""; BASE="$REPLY_VAL"; clean "$BASE"
   PROXY=0
   if yes_no "Steht ein Reverse-Proxy (Caddy) oder ein Tunnel (Cloudflare) davor?"; then PROXY=1; fi
+  BIND=""
+  if yes_no "Auch von anderen Geraeten im Heimnetz erreichbar machen (zum Testen mit Handy/Laptop; Pi ohne Bildschirm: ja)?"; then BIND="0.0.0.0"; fi
   ask "Einladungscode (leer = jeder darf die leere Instanz einrichten)" ""; CODE="$REPLY_VAL"; clean "$CODE"
   MH=""; MP=587; MU=""; MPW=""; MF=""
   if yes_no "Mailkonto fuer die Bestaetigungs-E-Mail eintragen?"; then
@@ -67,6 +69,8 @@ else
     echo "PCL_PUBLIC_TARGET="
     echo "PCL_PUBLIC_BASE="
     echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 999)"
+    echo "PORTAL_BIND=$BIND"
+    echo "PCL_INSTANCE_PORT_BASE=$([ -n "$BIND" ] && echo 9100)"
     echo "PORTAL_HOST="
     echo "INSTANCE_DOMAIN="
     echo "ACME_EMAIL="
@@ -79,7 +83,7 @@ else
 fi
 
 echo "== Bauen und starten (beim ersten Mal einige Minuten) =="
-docker compose -f "$COMPOSE" up -d --build
+docker compose --env-file .env -f "$COMPOSE" up -d --build
 
 echo "== Pruefe den Start =="
 ok=0
@@ -91,10 +95,15 @@ done
 if [ "$ok" = "1" ]; then
   echo "Hyperstead-Portal laeuft: $URL"
   echo "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
-  echo "  docker compose -f $COMPOSE logs hyperstead-portal | grep 'SETUP CODE'"
-  echo "Von aussen erreichbar wird es erst mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
+  echo "  docker compose --env-file .env -f $COMPOSE logs hyperstead-portal | grep 'SETUP CODE'"
+  if grep -q '^PORTAL_BIND=.\+' "$ENVF"; then
+    for ip in $(hostname -I 2>/dev/null); do echo "Im Heimnetz (andere Geraete): http://$ip:8800"; done
+  else
+    echo "Nur auf diesem Rechner erreichbar. Fuer das Heimnetz PORTAL_BIND=0.0.0.0 in $ENVF eintragen und das Skript-Kommando 'docker compose --env-file .env -f $COMPOSE up -d' wiederholen."
+  fi
+  echo "Von aussen (Internet) erreichbar wird es mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 else
   echo "Hyperstead antwortet noch nicht. Log ansehen:"
-  echo "  docker compose -f $COMPOSE logs --tail 40"
+  echo "  docker compose --env-file .env -f $COMPOSE logs --tail 40"
   exit 1
 fi
