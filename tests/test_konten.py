@@ -152,3 +152,42 @@ def test_lokal_unveraendert(client, monkeypatch):
     monkeypatch.setattr(A, "ACCOUNTS", False)
     assert client.get("/register").status_code == 302
     assert client.get("/api/info").json["accounts"] is False
+
+
+# ---------- Firmenlimit je Abo (Schritt 3) ----------
+def test_firmenlimit_je_stufe(client, monkeypatch):
+    monkeypatch.setattr(A, "CLOUD", True)
+    for key, limit in (("", 1), ("starter", 1), ("business", 5), ("pro", 0)):
+        monkeypatch.setenv("PCL_PLAN_KEY", key)
+        A.ex("DELETE FROM projects")
+        assert A.firm_limit() == limit
+        n = 0
+        while n < 7:
+            r = client.post("/api/projects", json={"name": f"F{n}"})
+            if r.status_code != 200:
+                break
+            n += 1
+        assert n == (limit or 7)
+        if limit:
+            assert r.status_code == 403 and "Upgrade" in r.get_data(as_text=True)
+
+
+def test_firmenlimit_auch_bei_vorlage(client, monkeypatch):
+    monkeypatch.setattr(A, "CLOUD", True)
+    monkeypatch.setenv("PCL_PLAN_KEY", "starter")
+    A.ex("DELETE FROM projects")
+    tpl = next(iter(A.company_templates.TEMPLATES))
+    assert client.post("/api/projects/from_template", json={"template": tpl, "ai_later": True}).status_code == 200
+    assert client.post("/api/projects/from_template", json={"template": tpl, "ai_later": True}).status_code == 403
+
+
+def test_lokale_version_ohne_limit(client, monkeypatch):
+    monkeypatch.setattr(A, "CLOUD", False)
+    monkeypatch.setenv("PCL_PLAN_KEY", "starter")
+    assert A.firm_limit() == 0
+
+
+def test_unbekannte_stufe_wie_test(monkeypatch):
+    monkeypatch.setattr(A, "CLOUD", True)
+    monkeypatch.setenv("PCL_PLAN_KEY", "gold")
+    assert A.plan_key() == "trial" and A.firm_limit() == 1

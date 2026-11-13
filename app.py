@@ -73,6 +73,7 @@ if CLOUD:
     os.environ.update(CLOUD_LOCKED)
 import schluessel as KS  # eigene API-Schluessel aus der Oberflaeche (verschluesselt), ueberschreiben .env
 import konten as KO  # noqa: E402  Konten der Cloud-Version (Wunsch ABI 2026-11-12)
+import plans as PL  # noqa: E402  Abo-Stufen (Firmenlimit je Stufe)
 KS.apply()
 
 DB_PATH = os.environ.get("PCL_DB", str(BASE / "data.db"))
@@ -4324,10 +4325,30 @@ def acc_paid():
     return os.environ.get("PCL_PLAN", "").strip().lower() == "active" or get_setting("plan") == "active"
 
 
+def plan_key():
+    """Abo-Stufe dieser Instanz (trial|starter|business|pro): .env PCL_PLAN_KEY oder Einstellung `plan_key`. Leer = Test."""
+    k = (os.environ.get("PCL_PLAN_KEY", "").strip() or get_setting("plan_key") or "").lower()
+    return k if PL.by_key(k) else PL.TRIAL_KEY
+
+
+def firm_limit():
+    """Hoechstzahl Firmen (Projekte) dieser Instanz, 0 = unbegrenzt. Nur im Cloud-Modus; die lokale Version ist unbegrenzt (Wunsch ABI 2026-11-12)."""
+    return PL.firm_limit(plan_key()) if CLOUD else 0
+
+
+def firm_check():
+    lim = firm_limit()
+    if lim and q1("SELECT COUNT(*) AS n FROM projects")["n"] >= lim:
+        name = (PL.by_key(plan_key()) or {}).get("name", "")
+        abort(403, f"Your {name} plan includes {lim} {'company' if lim == 1 else 'companies'}. Upgrade your plan to add more.")
+
+
 def acc_state(acc):
     left = KO.trial_days_left(acc["created"])
     paid = acc_paid()
-    return {"username": acc["username"], "email": acc["email"], "paid": paid, "trial_days": KO.TRIAL_DAYS,
+    pl = PL.by_key(plan_key())
+    return {"plan": pl["key"], "plan_name": pl["name"], "firm_limit": firm_limit(), "firms": q1("SELECT COUNT(*) AS n FROM projects")["n"],
+            "username": acc["username"], "email": acc["email"], "paid": paid, "trial_days": KO.TRIAL_DAYS,
             "trial_days_left": left, "locked": (left <= 0 and not paid)}
 
 
@@ -5109,6 +5130,7 @@ def api_projects():
 @app.post("/api/projects")
 def api_project_new():
     d = request.get_json(force=True)
+    firm_check()
     pid = ex("INSERT INTO projects(name,goal,created) VALUES(?,?,?)",
              (str(d.get("name") or "New project")[:100], str(d.get("goal", ""))[:2000], time.time()))
     assign_folder(pid, d.get("name") or "New project")
@@ -6584,6 +6606,7 @@ def api_setup_put(pid):
 @app.post("/api/projects/from_template")
 def api_project_from_template():
     d = request.get_json(force=True)
+    firm_check()
     tpl = company_templates.TEMPLATES.get(d.get("template"))
     if not tpl:
         abort(400, "Unknown template")

@@ -1833,7 +1833,7 @@ async function showAccount(){
   openOv('👤 Account'); const body=$('#ovbody');
   const a=await api('/account');
   body.innerHTML=`<div style="font-size:13px;margin-bottom:8px">Signed in as <b>${esc(a.username)}</b> (${esc(a.email)})</div>
-    <div class="task" style="padding:10px;margin-bottom:12px">${a.paid?'✅ Your plan is active.':a.locked?'⛔ The trial has ended. Your data is kept.':'🕒 Trial: <b>'+a.trial_days_left+'</b> of '+a.trial_days+' days left.'}</div>
+    <div class="task" style="padding:10px;margin-bottom:12px">${a.paid?'✅ Your plan is active.':a.locked?'⛔ The trial has ended. Your data is kept.':'🕒 Trial: <b>'+a.trial_days_left+'</b> of '+a.trial_days+' days left.'}<br>Plan: <b>${esc(a.plan_name)}</b> · companies: <b>${a.firms}</b> of ${a.firm_limit?a.firm_limit:'unlimited'}</div>
     <label for="ac_cur">Current password</label><input type="password" id="ac_cur" autocomplete="current-password">
     <label for="ac_new">New password (at least 10 characters)</label><input type="password" id="ac_new" autocomplete="new-password">
     <div class="row" style="margin-top:10px"><button class="btn pri" id="ac_save" title="Change your password. Other devices are signed out.">Change password</button>

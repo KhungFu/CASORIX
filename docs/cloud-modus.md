@@ -100,3 +100,8 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - Portal: `/` Startseite (Funktionen, Preise), `/register` (Honigtopf, Limit je IP, Mailbestaetigung wenn Mailkonto da, sonst sofort angemeldet), `/verify`, `/login`, `/account`
   (Testtage, Abo-Wunsch, spaeter Instanz-Link). Tabelle `customers` in der Portal-DB. Abo-Wunsch setzt nur `wanted`; der Betreiber schaltet in `/admin` per „Set plan“ frei (Zahlung kommt in Schritt 6).
 - Tests: `tests/test_portal.py`. Mobil geprueft (390 px, kein Querscroll).
+
+### Firmenlimit je Abo (Schritt 3)
+- `PCL_PLAN_KEY` (.env der Instanz oder Einstellung `plan_key`) waehlt die Stufe, `firm_limit()` (app.py) liest die Zahl aus `plans.py`: Test/Starter 1, Business 5, Pro unbegrenzt.
+  Leer oder unbekannt = Test. `firm_check()` sperrt `POST /api/projects` und `/api/projects/from_template` mit 403 und Hinweis auf das Upgrade. Nur im Cloud-Modus, lokal unbegrenzt.
+- Die Agentenzahl wird nie begrenzt. `/api/account` liefert `plan`, `plan_name`, `firm_limit`, `firms`, das Konto-Fenster zeigt sie. Test: `tests/test_konten.py`.
