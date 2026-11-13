@@ -36,7 +36,7 @@ Die lokale Version (Pi, Laptop) darf auf dem eigenen Rechner arbeiten, die Cloud
 ## Eine Instanz von Hand starten (Test auf dem VPS)
 ```bash
 docker build -t hyperstead:latest .
-cp deploy/cloud/kunde.env.example deploy/cloud/kunde1.env   # PCL_SECRET_KEY und die Mail-Werte eintragen
+cp deploy/cloud/env.example .env   # PCL_SECRET_KEY und die Mail-Werte eintragen
 docker compose -f deploy/cloud/docker-compose.yml up -d
 ```
 Der Container läuft als eigener Benutzer (uid 10001), mit schreibgeschütztem Programmordner, ohne Linux-Capabilities, mit Speicher-,
@@ -74,6 +74,11 @@ In diesem Stand ist Telegram aus und unsichtbar (`PCL_TELEGRAM` nicht gesetzt): 
 - **Registrierung** unter `/register`: Benutzername, E-Mail, Passwort (mindestens 10 Zeichen, keine Allerweltspasswörter). Nur der **erste** Benutzer einer Instanz kann sich registrieren (eine Instanz = ein Kunde), danach ist die Seite zu. Passwörter liegen nur als scrypt-Hash in der Tabelle `accounts` der Instanz.
 - **Schutz:** Limit je IP (5 Versuche je Stunde mit Mailbestätigung, 3 je Tag ohne), Honigtopf-Feld, optional Einladungscode `PCL_SIGNUP_CODE`, Sperre 10 Minuten nach 5 falschen Anmeldungen, gleiche Rechenzeit bei unbekanntem Benutzer.
 - **E-Mail-Bestätigung:** Mit `PCL_MAIL_HOST` (Mailkonto der Plattform) schickt Hyperstead einen Link (24 Stunden gültig, nur der Hash steht in der Datenbank, einmal nutzbar). Ohne Mailserver gibt es keine Bestätigung, dafür das schärfere Limit. Der Link nimmt `PCL_BASE_URL`, sonst die Adresse des Aufrufs.
-- **Testzeit:** `PCL_TRIAL_DAYS` (Standard 30) ab Registrierung. Danach antwortet die API mit 402 (außer `/api/info`, `/api/account`), die Daten bleiben. Freischalten mit `PCL_PLAN=active` in `kunde1.env` (später durch die Bezahlung).
+- **Testzeit:** `PCL_TRIAL_DAYS` (Standard 30) ab Registrierung. Danach antwortet die API mit 402 (außer `/api/info`, `/api/account`), die Daten bleiben. Freischalten mit `PCL_PLAN=active` in `.env` (später durch die Bezahlung).
 - **Passwort ändern** unter 👤 Account; alle anderen Sitzungen sind danach abgemeldet.
 - **Nicht gebaut:** Passwort vergessen per Mail, mehrere Benutzer je Instanz, Anmeldeseite, die Instanzen automatisch anlegt.
+
+## Installations-Assistent (Wunsch ABI 2026-11-12)
+
+`bash deploy/cloud/install-cloud.sh` (Linux, Raspberry Pi 64-Bit, VPS) bzw. `powershell -ExecutionPolicy Bypass -File deploy\cloud\install-cloud.ps1` (Windows mit Docker Desktop):
+prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscode und optional das Mailkonto ab, schreibt `.env` im Hauptordner (Zufallsschlüssel, nur für dich lesbar), startet `docker compose up -d --build` und prüft, ob die Seite antwortet. Eine vorhandene `.env` wird nie überschrieben. Danach legt der Kunde das Konto im Browser an. Das Linux-Skript ist mit einem Docker-Ersatz getestet, das Windows-Skript und ein echter Docker-Start sind ungetestet.

@@ -92,7 +92,7 @@ def trial_days_left(created, now=None):
 
 
 def mail_cfg():
-    """Mailkonto der PLATTFORM (nicht das des Kunden) aus der Instanz-Datei kunde1.env: PCL_MAIL_HOST/PORT/USER/PASSWORD/FROM."""
+    """Mailkonto der PLATTFORM (nicht das des Kunden) aus der .env des Betreibers: PCL_MAIL_HOST/PORT/USER/PASSWORD/FROM."""
     host = os.environ.get("PCL_MAIL_HOST", "").strip()
     if not host:
         return None

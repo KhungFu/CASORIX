@@ -2,7 +2,7 @@
 # - app.example.com      = Anmeldung/Oberflaeche des Kunden (feste Adresse, eigenes Zertifikat)
 # - jede andere Domain    = oeffentliche Firmen-Webseite. Zertifikat nur, wenn Hyperstead die Domain kennt
 #                           (/_domain_ok antwortet 200 nur fuer veroeffentlichte Firmen), sonst koennte jeder Zertifikate anfordern.
-# In kunde1.env: TRUST_PROXY=1 (Caddy setzt X-Forwarded-For, fremde Werte von Besuchern ueberschreibt er).
+# In .env: TRUST_PROXY=1 (Caddy setzt X-Forwarded-For, fremde Werte von Besuchern ueberschreibt er).
 # Mehrere Kunden-Container hinter einem Caddy: kommt mit dem Kundenportal (Domain -> Container), hier noch nicht.
 {
 	email admin@example.com

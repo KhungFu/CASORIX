@@ -331,7 +331,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   Hauptschluessel `PCL_SECRET_KEY` (>= 32, Pflicht im Cloud-Modus; lokal `tokens/.schluessel-master`). `KS.apply()` beim Import ueberschreibt .env.
   API `GET/PUT /api/keys` (nie Werte zurueck, Audit nur Namen), UI `showKeys` (🔑 API keys in „Team & AI“). Telegram-Werte erst nach Neustart.
 - Docker: `Dockerfile` (python:3.12-slim, ffmpeg/poppler/tesseract, uid 10001, Daten nur in `/data`, `PCL_SESSION_FILE`), `deploy/cloud/docker-compose.yml`
-  (read_only, cap_drop ALL, no-new-privileges, Limits, Port nur 127.0.0.1), `deploy/cloud/kunde.env.example`. Tests `tests/test_cloud_modus.py`.
+  (read_only, cap_drop ALL, no-new-privileges, Limits, Port nur 127.0.0.1), `deploy/cloud/env.example` (Betreiber-.env im Hauptordner, compose `env_file: ../../.env`), Installations-Assistent `deploy/cloud/install-cloud.sh`/`.ps1` (fragt Werte, schreibt `.env` nie ueber eine vorhandene, `docker compose up`, Test auf :8801; .ps1 ungetestet). Tests `tests/test_cloud_modus.py`.
 
 ## Konten und 30 Tage Test (Cloud-Repo, Wunsch ABI 2026-11-12, Doku `docs/cloud-modus.md`)
 - `konten.py` (KO, reine Hilfen: Regeln, scrypt, Token-Hash, `mail_cfg` = PCL_MAIL_* der PLATTFORM, `Limiter`), Tabelle `accounts`, Routen `/register` (nur solange kein Konto
