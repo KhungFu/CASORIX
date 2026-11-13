@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $EnvF = ".env"
 $Compose = "deploy\cloud\docker-compose.yml"
-$Url = "http://127.0.0.1:8801"
+$Url = "http://127.0.0.1:8800"
 
 function Ask($p, $d) {
   if ($d) { $a = Read-Host "$p [$d]"; if ([string]::IsNullOrWhiteSpace($a)) { return $d } return $a.Trim() }
@@ -72,8 +72,9 @@ for ($i = 0; $i -lt 60; $i++) {
   Start-Sleep -Seconds 2
 }
 if ($ok) {
-  Write-Host "Hyperstead laeuft: $Url"
-  Write-Host "Naechster Schritt: im Browser oeffnen, 'Create one' waehlen und das Konto anlegen (30 Tage Test)."
+  Write-Host "Hyperstead-Portal laeuft: $Url"
+  Write-Host "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
+  Write-Host "  docker compose -f $Compose logs hyperstead-portal   (Zeile 'SETUP CODE')"
   Write-Host "Von aussen erreichbar wird es erst mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 } else {
   Write-Host "Hyperstead antwortet noch nicht. Log ansehen:"

@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/../.."
 ENVF=".env"
 COMPOSE="deploy/cloud/docker-compose.yml"
-URL="http://127.0.0.1:8801"
+URL="http://127.0.0.1:8800"
 
 ask() {  # ask "Frage" "Standard" -> Antwort in $REPLY_VAL
   local p="$1" d="$2" a
@@ -85,8 +85,9 @@ for i in $(seq 1 60); do
   sleep 2
 done
 if [ "$ok" = "1" ]; then
-  echo "Hyperstead laeuft: $URL"
-  echo "Naechster Schritt: im Browser oeffnen, 'Create one' waehlen und das Konto anlegen (30 Tage Test)."
+  echo "Hyperstead-Portal laeuft: $URL"
+  echo "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
+  echo "  docker compose -f $COMPOSE logs hyperstead-portal | grep 'SETUP CODE'"
   echo "Von aussen erreichbar wird es erst mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 else
   echo "Hyperstead antwortet noch nicht. Log ansehen:"

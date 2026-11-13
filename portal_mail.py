@@ -1,0 +1,107 @@
+"""Mailkonto der PLATTFORM (Wunsch ABI 2026-11-12): Senden per SMTP und Empfangen per IMAP testen.
+Reine Hilfen ohne Flask. Fehler kommen als MailError mit verstaendlichem Text (nie mit dem Passwort)."""
+import imaplib
+import secrets
+import smtplib
+import socket
+import ssl
+from email.message import EmailMessage
+
+
+class MailError(Exception):
+    pass
+
+
+def _why(e):
+    """Technische Ausnahme -> Satz fuer den Betreiber."""
+    if isinstance(e, smtplib.SMTPAuthenticationError) or (isinstance(e, imaplib.IMAP4.error) and "AUTH" in str(e).upper()):
+        return "Login failed: user name or password is wrong (some providers need an app password)."
+    if isinstance(e, (socket.gaierror,)):
+        return "The server name was not found. Please check the spelling."
+    if isinstance(e, (socket.timeout, TimeoutError)):
+        return "The server did not answer in time. Check host, port and firewall."
+    if isinstance(e, ConnectionRefusedError):
+        return "The server refused the connection. Check the port."
+    if isinstance(e, ssl.SSLError):
+        return "The secure connection failed. Try the other port (587 with STARTTLS or 465 with SSL; IMAP 993)."
+    if isinstance(e, (smtplib.SMTPException, imaplib.IMAP4.error)):
+        return "The server said: " + str(e)[:160]
+    return "Connection problem: " + type(e).__name__
+
+
+def smtp_open(cfg):
+    host, port = cfg["host"], int(cfg.get("port") or 587)
+    try:
+        if port == 465:
+            s = smtplib.SMTP_SSL(host, port, timeout=20)
+        else:
+            s = smtplib.SMTP(host, port, timeout=20)
+            s.starttls()
+        if cfg.get("user"):
+            s.login(cfg["user"], cfg.get("password", ""))
+        return s
+    except Exception as e:
+        raise MailError(_why(e))
+
+
+def send(cfg, to, subject, text):
+    s = smtp_open(cfg)
+    try:
+        m = EmailMessage()
+        m["From"], m["To"], m["Subject"] = cfg.get("from") or cfg.get("user"), to, subject
+        m.set_content(text)
+        s.send_message(m)
+    except Exception as e:
+        raise MailError(_why(e))
+    finally:
+        try:
+            s.quit()
+        except Exception:
+            pass
+
+
+def new_code():
+    return "HS-" + secrets.token_hex(4).upper()
+
+
+def send_test(cfg, to):
+    """Schickt eine Testmail mit Code im Betreff. -> Code (zum Wiederfinden per IMAP)."""
+    code = new_code()
+    send(cfg, to, f"Hyperstead test {code}", f"This is the test message from your Hyperstead setup.\nCode: {code}\nIf you can read this, sending works.")
+    return code
+
+
+def imap_open(cfg):
+    host, port = cfg["host"], int(cfg.get("port") or 993)
+    try:
+        c = imaplib.IMAP4_SSL(host, port, timeout=20) if port != 143 else imaplib.IMAP4(host, port, timeout=20)
+        if port == 143:
+            c.starttls()
+        c.login(cfg["user"], cfg.get("password", ""))
+        return c
+    except Exception as e:
+        raise MailError(_why(e))
+
+
+def imap_check(cfg, code=""):
+    """Meldet sich an, oeffnet INBOX und sucht (falls ein Code da ist) die Testmail. -> (angemeldet, gefunden, Anzahl Mails)."""
+    c = imap_open(cfg)
+    try:
+        typ, d = c.select("INBOX", readonly=True)
+        if typ != "OK":
+            raise MailError("The inbox could not be opened.")
+        count = int((d[0] or b"0").decode() or 0)
+        found = False
+        if code:
+            typ, ids = c.search(None, "SUBJECT", f'"{code}"')
+            found = typ == "OK" and bool((ids[0] or b"").strip())
+        return True, found, count
+    except MailError:
+        raise
+    except Exception as e:
+        raise MailError(_why(e))
+    finally:
+        try:
+            c.logout()
+        except Exception:
+            pass

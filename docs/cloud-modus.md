@@ -82,3 +82,14 @@ In diesem Stand ist Telegram aus und unsichtbar (`PCL_TELEGRAM` nicht gesetzt): 
 
 `bash deploy/cloud/install-cloud.sh` (Linux, Raspberry Pi 64-Bit, VPS) bzw. `powershell -ExecutionPolicy Bypass -File deploy\cloud\install-cloud.ps1` (Windows mit Docker Desktop):
 prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscode und optional das Mailkonto ab, schreibt `.env` im Hauptordner (Zufallsschlüssel, nur für dich lesbar), startet `docker compose up -d --build` und prüft, ob die Seite antwortet. Eine vorhandene `.env` wird nie überschrieben. Danach legt der Kunde das Konto im Browser an. Das Linux-Skript ist mit einem Docker-Ersatz getestet, das Windows-Skript und ein echter Docker-Start sind ungetestet.
+
+## Portal und Einrichtungsassistent (Wunsch ABI 2026-11-12, Schritt 1)
+- `portal.py` ist die oeffentliche Seite der Plattform, eigener Dienst `hyperstead-portal` in `deploy/cloud/docker-compose.yml` (Port 127.0.0.1:8800,
+  eigene Datenbank `PORTAL_DB` = /data/portal.db, getrennt von den Kunden-Instanzen). Standard-Start von `docker compose up` ist das Portal, die
+  Beispiel-Instanz `hyperstead` nur mit `--profile instanz`.
+- Assistent im Browser (`/setup`), 5 Schritte aus echten Daten: Betreiber-Konto, oeffentliche Adresse, Mail senden (SMTP + Testmail mit Code im Betreff),
+  Mail empfangen (IMAP findet die Testmail), fertig. Mail-Passwort Fernet-verschluesselt (Schluessel aus `PCL_SECRET_KEY`).
+- Schutz: Solange es keinen Betreiber gibt, verlangt Schritt 1 einen Einrichtungscode (`PCL_SETUP_CODE` oder zufaellig im Log). Formulare mit CSRF-Schluessel
+  an die Sitzung gebunden, Cookie SameSite=Strict, Limits je IP, Fehlermeldungen ohne Passwoerter. Danach `/admin/login`.
+- `portal_mail.py` = reine Mail-Hilfen (MailError mit lesbarem Text). Tests `tests/test_portal.py` (Fake-Mailserver). Echter Mailserver ungetestet.
+- Kommt noch: Preisseite + Registrierung (Schritt 2), Firmenlimit je Abo, Verwalter der Instanzen, Mails lesen, Zahlung, Design-Shop.

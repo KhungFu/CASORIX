@@ -7,7 +7,32 @@
 #
 # Der Port ist nur auf 127.0.0.1 offen: davor gehoert ein Reverse-Proxy mit HTTPS (Caddy/Traefik, Schritt 3).
 services:
+  # Das Portal: oeffentliche Seite der Plattform mit Einrichtungsassistent (Betreiber). Das ist der Standard-Start.
+  hyperstead-portal:
+    build: ../..
+    image: hyperstead:latest
+    command: ["python", "portal.py"]
+    env_file: ../../.env
+    ports:
+      - "127.0.0.1:8800:8787"
+    volumes:
+      - portal-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 0.5
+    environment:
+      PORTAL_DB: /data/portal.db
+
+  # Eine Beispiel-Kunden-Instanz (nur mit: docker compose --profile instanz up). Spaeter startet der Verwalter solche Instanzen selbst.
   hyperstead:
+    profiles: ["instanz"]
     build: ../..
     image: hyperstead:latest
     env_file: ../../.env
@@ -27,4 +52,5 @@ services:
     cpus: 1.0
 
 volumes:
+  portal-data:
   hyperstead-data:
