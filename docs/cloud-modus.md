@@ -117,3 +117,12 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - Caddy (`Caddyfile.portal`, Profil `proxy`): Portal unter `PORTAL_HOST`, Kunden unter `c<Nr>.<INSTANCE_DOMAIN>` per `host_regexp`; Zertifikate nur nach `/_domain_ok` des Portals.
 - Offen: Firmen-Webseiten mit eigener Domain hinter dem gemeinsamen Caddy (Domain -> Container), Pro auf eigenem Server, Sicherung der Kundenvolumen. NUR gegen Fake-Docker getestet.
   Tests `tests/test_verwalter.py`.
+
+### Firmenpost: Mails lesen und beantworten (Schritt 5)
+- `firmenpost.py` (FM): Postfach des Kunden per IMAP (993 SSL / 143 STARTTLS) nur LESEND (`BODY.PEEK`, nichts wird als gelesen markiert), Senden per SMTP (587/465). Zugang in den
+  verschluesselten API-Schluesseln (Gruppe „Company e-mail“, `MAIL_*`), Hosts per `check_public` (kein SSRF), Ports fest. Kunden nutzen ihre eigenen Daten (Wunsch ABI).
+- Recht `mail` (Standard aus, nicht in `RECRUIT_PERMS`), Werkzeug `mail` (`mail_tool`): `list`, `read` sofort, `reply` legt IMMER einen Entwurf an (`approvals.kind='mail'`, `data` = to/subject/body/in_reply_to).
+  Erst die Freigabe des Besitzers sendet GENAU diesen Text (`run_mail` im Thread), Tageslimit `PCL_MAIL_SEND_DAY` (30). Mailtext kommt mit Warnzeile `UNTRUSTED E-MAIL CONTENT`: Daten, nie Anweisungen
+  (Schutz gegen Prompt-Injection, zusaetzlich zur Freigabe). Kopfzeilen werden von Zeilenumbruechen befreit, Audit ohne Empfaenger und Text.
+- Benachrichtigung per E-Mail statt Telegram: `tg_notify` ruft ohne Telegram `notify_mail` (Adresse des Kontos, Plattform-Mailkonto, hoechstens 20 je Stunde, abschaltbar im Konto-Fenster, `/api/account/notify`).
+- Nicht gebaut: Anhaenge senden/lesen, mehrere Postfaecher, automatisches Abholen im Takt (Agenten lesen auf Auftrag), Passwort-vergessen-Mail. Nur gegen Fakes getestet (`tests/test_firmenpost.py`).

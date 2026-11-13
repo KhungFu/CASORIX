@@ -31,6 +31,7 @@ import requests
 import agent_tools as tools
 import cloud_upload as cloud
 import youtube_channel as yt
+import firmenpost as FM  # Firmenpost: Postfach lesen, Antworten nach Freigabe senden
 import printing
 import werkstatt as W
 import ai_links as AL
@@ -236,7 +237,8 @@ PROVIDERS = {
 # recruit    = stellt anhand des Auftrags selbst ein Team zusammen (legt Mitarbeiter ohne KI an; der Besitzer weist KI/Modell zu)
 DEFAULT_PERMS = {"delegate": False, "judge": False, "auto_run": True, "write_files": False, "shell": False,
                  "web": True, "images": True, "read_files": True, "media": True, "recruit": False, "publish": False, "code": False, "connect": False, "run_code": False, "upload": False,
-                 "werkstatt": False, "print": False, "youtube": False}
+                 "werkstatt": False, "print": False, "youtube": False, "mail": False}
+# mail       = Postfach des Kunden lesen (IMAP) und Antworten als Entwurf vorbereiten; gesendet wird nur nach Freigabe des Besitzers (firmenpost.py)
 # print      = nur beim CEO (oberster Chef) wirksam: Abendberichte dieses Projekts duerfen gedruckt werden (sonst gesperrt)
 # werkstatt  = arbeitet mit echten Befehlen im Projektordner und beantragt fehlende Programme (Antrag -> CEO -> Besitzer); Stufe 1-3 je Agent
 # code       = Programmieren: Quellcode jeder Sprache schreiben und pruefen/kompilieren (ohne Ausfuehrung)
@@ -1384,6 +1386,46 @@ def cloud_doc(pid, perms):
             f"fixed target folder (e.g. when the owner names a folder in the assignment). Telegram only up to 50 MB. Targets: {where}")
 
 
+def mail_doc(perms):
+    return FM.doc() if perms.get("mail") else ""
+
+
+def mail_tool(call, pid, aid, tid):
+    """Werkzeug mail: list/read sofort (nur lesen), reply legt IMMER einen Entwurf zur Freigabe an."""
+    op = str(call.get("op") or "").strip().lower()
+    try:
+        if op == "list":
+            rows = FM.inbox(public=tools.check_public, unseen=call.get("unseen", True) is not False, limit=int(call.get("limit") or 15))
+            log("tool", f"mail list: {len(rows)}", pid, aid, tid)
+            return (FM.UNTRUSTED + "\n" + ("\n".join(f"#{r['uid']} · {r['date']} · {r['from']} · {r['subject']}" for r in rows) or "(no mails)")), None
+        if op == "read":
+            m = FM.read(call.get("uid"), public=tools.check_public)
+            log("tool", f"mail read #{m['uid']}", pid, aid, tid)
+            return (FM.UNTRUSTED + f"\nFrom: {m['from']}\nTo: {m['to']}\nSubject: {m['subject']}\nDate: {m['date']}\nMessage-ID: {m['message_id']}\n"
+                    + (f"Attachments (not readable): {', '.join(m['attachments'])}\n" if m["attachments"] else "") + "\n" + m["body"]), None
+        if op in ("reply", "send", "draft"):
+            if not FM.can_send():
+                return "ERROR: sending is not set up. The owner enters the mail account under API keys → Company e-mail.", None
+            to, subject, body = FM.check_draft(call.get("to"), call.get("subject"), call.get("body"))
+            day = time.strftime("%Y-%m-%d")
+            limit = int(os.environ.get("PCL_MAIL_SEND_DAY", "30"))
+            if int(get_setting(f"mail_sent:{day}") or 0) >= limit:
+                return f"ERROR: the daily limit of {limit} sent mails is reached.", None
+            data = json.dumps({"to": to, "subject": subject, "body": body, "in_reply_to": str(call.get("in_reply_to") or "")[:250]})
+            if q1("SELECT 1 FROM approvals WHERE kind='mail' AND status='pending' AND project_id=? AND data=?", (pid, data)):
+                return "This draft is already waiting for approval. Do not request it again.", None
+            payload = f"To: {to}\nSubject: {subject}\n\n{body}"
+            apid = ex("INSERT INTO approvals(project_id,task_id,agent_id,kind,payload,created,data) VALUES(?,?,?,?,?,?,?)",
+                      (pid, tid, aid, "mail", payload, time.time(), data))
+            log("approval_requested", "mail draft", pid, aid, tid)  # ohne Empfaenger und Text
+            a = q1("SELECT name FROM agents WHERE id=?", (aid,)) or {"name": "?"}
+            tg_notify(f"✉️ Approval needed · {a['name']}\nE-mail to {to} (assignment #{tid})\n\nPlease check the draft on the web under “Approvals”.")
+            return (f"Draft saved (approval #{apid}): it is sent only after the owner approves it. Do not request it again, carry on with the rest."), None
+        return "ERROR: unknown op for mail (list, read, reply)", None
+    except (FM.MailError, tools.ToolError, ValueError) as e:
+        return f"ERROR: {e}", None
+
+
 def youtube_doc(pid, perms):
     """Werkzeugbeschreibung fuer Agenten mit Recht 'youtube'."""
     return yt.doc(yt.logged_in()) if perms.get("youtube") else ""
@@ -1947,7 +1989,7 @@ def build_system(agent, project, mode, final_only=False, team_change_ok=False, f
         rules.append(tax_prompt(project["id"]))
     tool_names = tools.available(perms)  # auch in der letzten Runde: dort darf der Chef das Produkt noch selbst bauen
     conn_doc = "\n".join(x for x in (connections_doc(project["id"], perms), cloud_doc(project["id"], perms),
-                                      youtube_doc(project["id"], perms)) if x)
+                                      youtube_doc(project["id"], perms), mail_doc(perms)) if x)
     if tool_names or conn_doc:
         s.append(
             "\nTOOLS (you may use them):\n" + "\n".join(x for x in (tools.describe(tool_names), conn_doc) if x) + "\n"
@@ -2522,6 +2564,7 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
     allowed = (tools.available(perms) + (["call_connection"] if connections_doc(pid, perms) else [])
                + (["cloud_upload"] if cloud_doc(pid, perms) else [])
                + (["youtube"] if perms.get("youtube") else [])
+               + (["mail"] if perms.get("mail") else [])
                + (["befehl", "nachruesten"] if werkstatt_level(a) else []))
     seen = list(images or [])[:RUN_MAX_IMAGES]  # Bilder dieses Laufs gehen in jeder Runde mit (Nr. = Position)
     text, total, hint = call_llm_img(a, messages, seen)
@@ -2572,6 +2615,8 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
                     made_file = None
                 elif c.get("tool") == "youtube":
                     out, made_file = youtube_tool(c, pid, aid, tid) if "youtube" in allowed else ("ERROR: YouTube not allowed (permission 'youtube')", None)
+                elif c.get("tool") == "mail":
+                    out, made_file = mail_tool(c, pid, aid, tid) if "mail" in allowed else ("ERROR: e-mail not allowed (permission 'mail')", None)
                 elif c.get("tool") in ("befehl", "nachruesten"):
                     out = (werkstatt_tool(c, a, pid, tid) if c.get("tool") in allowed
                            else "ERROR: no workshop (permission 'werkstatt' missing or PCL_ALLOW_WERKSTATT is off)")
@@ -3086,7 +3131,7 @@ def execute_task(tid):
             tg_notify(f"🌐 Approval needed · {a['name']} ({p['name']})\nPublish website (assignment #{tid}: {t['title']})\n\nPlease decide on the web under “Approvals”.")
 
     final = result + ("\n\n" + ("\n".join(notes) if t.get("parent_task_id") else tr("\n".join(notes))) if notes else "")
-    pending += q1("SELECT COUNT(*) c FROM approvals WHERE task_id=? AND status='pending' AND kind IN ('connect','upload','werkstatt','youtube')", (tid,))["c"]
+    pending += q1("SELECT COUNT(*) c FROM approvals WHERE task_id=? AND status='pending' AND kind IN ('connect','upload','werkstatt','youtube','mail')", (tid,))["c"]
     wopen = werkstatt_open(tid)
     pending += wopen
     if pending or _werkstatt_notes.get(tid):  # Nachruest-Antraege offen oder schon beantwortet: Aufgabe geht danach weiter
@@ -3456,9 +3501,32 @@ def tg_send_now(chat, text, task_id=None, buttons=None, force_reply=False, trans
     return m
 
 
+_notify_limit = KO.Limiter()
+
+
+def notify_mail(text):
+    """Cloud ohne Telegram: dieselbe Meldung als E-Mail an den Besitzer (Adresse des Kontos, Mailkonto der Plattform). Hoechstens 20 je Stunde, nie mit Fehler nach aussen."""
+    if not (ACCOUNTS and KO.mail_cfg()) or get_setting("notify_email") == "0":
+        return
+    acc = acc_first()
+    if not acc or not acc["verified"] or not _notify_limit.hit("n", 20, 3600):
+        return
+    lines = str(text).strip().splitlines() or ["Hyperstead"]
+    subject = "Hyperstead: " + re.sub(r"\s+", " ", lines[0])[:90]
+    body = clip("\n".join(lines), 3000) + "\n\n—\nYou receive this because notifications by e-mail are on. Turn them off in Hyperstead under Account."
+
+    def go():
+        try:
+            KO.send_mail(acc["email"], subject, body)
+        except Exception as e:
+            log("notify_mail_failed", type(e).__name__)
+    threading.Thread(target=go, daemon=True).start()
+
+
 def tg_notify(text, task_id=None, buttons=None, chats=None, translate=True):
     """Aus beliebigen Threads aufrufen (Worker, Web): stellt nur in die Warteschlange (Uebersetzen passiert im Sender-Thread)."""
     if not (TG_TOKEN and TG_CHATS):
+        notify_mail(text)  # Cloud: Benachrichtigung per E-Mail statt Telegram (Wunsch ABI 2026-11-12)
         return
     for c in (chats or TG_CHATS):
         _tg_out.put((c, text, task_id, buttons, translate))
@@ -4544,7 +4612,16 @@ def api_account():
     acc = acc_from_cookie(request.cookies.get("pcl")) if ACCOUNTS else None
     if not acc:
         abort(404)
-    return jsonify(acc_state(acc))
+    return jsonify(dict(acc_state(acc), notify_email=get_setting("notify_email") != "0", mail_available=bool(KO.mail_cfg())))
+
+
+@app.put("/api/account/notify")
+def api_account_notify():
+    acc = acc_from_cookie(request.cookies.get("pcl")) if ACCOUNTS else None
+    if not acc:
+        abort(404)
+    set_setting("notify_email", "1" if (request.get_json(force=True) or {}).get("on") else "0")
+    return jsonify({"ok": True})
 
 
 @app.post("/api/account/password")
@@ -6174,6 +6251,29 @@ def api_approval_decide(aid):
             approval_add_result(ap["task_id"], "\n\n" + msg)
         threading.Thread(target=run_yt, daemon=True).start()
         return jsonify({"ok": True, "message": "YouTube upload running, the link appears in the assignment."})
+    elif decision == "approve" and ap["kind"] == "mail":
+        try:
+            d = json.loads(ap.get("data") or "{}")
+        except ValueError:
+            d = {}
+        ex("UPDATE approvals SET status='approved', output=? WHERE id=?", ("running …", aid))
+        log("approval_granted", "mail", pid, ap["agent_id"], ap["task_id"])
+
+        def run_mail(aid=aid, ap=ap, d=d):
+            try:  # genau der freigegebene Text, nichts anderes
+                msg = FM.send(d.get("to"), d.get("subject"), d.get("body"), d.get("in_reply_to", ""), public=tools.check_public)
+                day = time.strftime("%Y-%m-%d")
+                set_setting(f"mail_sent:{day}", str(int(get_setting(f"mail_sent:{day}") or 0) + 1))
+                ok, msg = True, "✉️ " + msg
+                log("mail_sent", "ok", pid)
+            except Exception as e:
+                ok, msg = False, f"E-mail: {e}" if isinstance(e, (FM.MailError, tools.ToolError)) else f"E-mail: {type(e).__name__}"
+                log("mail_sent", "error", pid)
+            ex("UPDATE approvals SET output=? WHERE id=?", (msg[:4000], aid))
+            tg_notify(("" if ok else "❌ E-mail not sent\n") + msg)
+            approval_add_result(ap["task_id"], "\n\n" + msg)
+        threading.Thread(target=run_mail, daemon=True).start()
+        return jsonify({"ok": True, "message": "Sending the e-mail, the result appears in the assignment."})
     elif decision == "approve" and ap["kind"] == "publish":
         ok, info = public_publish(pid) if public_configured(pid) else site_start(pid)
         out = info if ok else "Error: " + info
@@ -6213,7 +6313,7 @@ def approval_add_result(tid, add):
         if not t:
             return
         set_task(t["id"], result=((t["result"] or "") + add)[:20000])
-        left = q1("SELECT COUNT(*) c FROM approvals WHERE task_id=? AND (status='pending' OR (kind IN ('upload','youtube') AND output='running …'))",
+        left = q1("SELECT COUNT(*) c FROM approvals WHERE task_id=? AND (status='pending' OR (kind IN ('upload','youtube','mail') AND output='running …'))",
                   (t["id"],))["c"]
         if left == 0 and t["status"] == "waiting_approval":  # wartet der Chef aufs Team, bleibt er dabei
             finish(t["id"], "done")  # meldet das Ergebnis weiter: weckt den Chef, falls er wartet
