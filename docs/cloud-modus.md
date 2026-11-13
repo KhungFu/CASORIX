@@ -105,3 +105,15 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - `PCL_PLAN_KEY` (.env der Instanz oder Einstellung `plan_key`) waehlt die Stufe, `firm_limit()` (app.py) liest die Zahl aus `plans.py`: Test/Starter 1, Business 5, Pro unbegrenzt.
   Leer oder unbekannt = Test. `firm_check()` sperrt `POST /api/projects` und `/api/projects/from_template` mit 403 und Hinweis auf das Upgrade. Nur im Cloud-Modus, lokal unbegrenzt.
 - Die Agentenzahl wird nie begrenzt. `/api/account` liefert `plan`, `plan_name`, `firm_limit`, `firms`, das Konto-Fenster zeigt sie. Test: `tests/test_konten.py`.
+
+### Verwalter: eine Instanz je Kunde (Schritt 4)
+- Dienst `hyperstead-verwalter` (`verwalter.py`, `docker_api.py`): hat den Docker-Socket, KEINEN Port nach aussen, nur im Netz `hyperstead-net`, Token aus `PCL_SECRET_KEY` (`instances.token`).
+  Er nimmt keine freien Docker-Befehle: Image, Netz, Volumen `hs-data-c<Nummer>`, Grenzen, `read_only`, `cap_drop ALL`, `no-new-privileges` baut er selbst; vom Portal akzeptiert er nur
+  Label `c<Zahl>`, Stufe und eine Liste erlaubter Werte (`PASS_ENV`). Hauptschluessel je Instanz aus dem Hauptschluessel abgeleitet. `VERWALTER_MAX` (50) begrenzt die Zahl.
+- Stufe Pro = mehr Reserve (4 GB, 2 CPUs) im selben Docker. Ein WIRKLICH eigener Server fuer Pro ist noch nicht gebaut (haendisch eigener VPS mit eigenem Portal-Eintrag).
+- Portal: `ensure_instance` legt die Instanz beim Aufruf von `/account` an (1 Versuch je Minute), uebergibt Konto (Name, Mail, scrypt-Hash), Plattform-Mailkonto und Adresse
+  `https://c<Nummer>.<INSTANCE_DOMAIN>`. Die Instanz legt das Konto beim Start an (`seed_owner`, schon bestaetigt): gleiche Anmeldedaten wie im Portal. „Set plan“ im Betreiberbereich
+  ruft `change_plan` (Container neu, Volumen bleibt).
+- Caddy (`Caddyfile.portal`, Profil `proxy`): Portal unter `PORTAL_HOST`, Kunden unter `c<Nr>.<INSTANCE_DOMAIN>` per `host_regexp`; Zertifikate nur nach `/_domain_ok` des Portals.
+- Offen: Firmen-Webseiten mit eigener Domain hinter dem gemeinsamen Caddy (Domain -> Container), Pro auf eigenem Server, Sicherung der Kundenvolumen. NUR gegen Fake-Docker getestet.
+  Tests `tests/test_verwalter.py`.

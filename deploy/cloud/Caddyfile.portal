@@ -1,0 +1,27 @@
+# Caddy vor Portal UND allen Kunden-Instanzen (Beispiel fuer den VPS, Start: docker compose --profile proxy up -d).
+# In .env setzen: PORTAL_HOST (z. B. hyperstead.example.com), INSTANCE_DOMAIN (z. B. apps.example.com), ACME_EMAIL.
+# DNS: PORTAL_HOST und *.INSTANCE_DOMAIN zeigen auf den VPS. Zertifikate holt Caddy nur fuer Adressen, die das Portal kennt (/_domain_ok).
+{
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://hyperstead-portal:8787/_domain_ok
+	}
+}
+
+{$PORTAL_HOST} {
+	reverse_proxy hyperstead-portal:8787
+}
+
+*.{$INSTANCE_DOMAIN} {
+	tls {
+		on_demand
+	}
+	request_body {
+		max_size 100MB
+	}
+	@inst host_regexp inst ^(c[0-9]+)\.
+	handle @inst {
+		reverse_proxy hs-{re.inst.1}:8787
+	}
+	respond 404
+}

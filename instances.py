@@ -1,0 +1,51 @@
+"""Verbindung des Portals zum Verwalter (verwalter.py): Instanz je Kunde anlegen, Stufe aendern, Status abfragen.
+Das Token ist aus PCL_SECRET_KEY abgeleitet, beide Dienste lesen dieselbe .env. Ohne Verwalter (kein Docker) bleibt der Status 'pending'."""
+import hashlib
+import hmac
+import os
+
+import requests
+
+URL = os.environ.get("VERWALTER_URL", "http://hyperstead-verwalter:8790").rstrip("/")
+
+
+def token():
+    s = os.environ.get("PCL_SECRET_KEY", "").strip()
+    if len(s) < 32:
+        raise RuntimeError("PCL_SECRET_KEY is missing or shorter than 32 characters.")
+    return hmac.new(s.encode(), b"verwalter-v1", hashlib.sha256).hexdigest()
+
+
+def enabled():
+    return os.environ.get("VERWALTER", "1") != "0"
+
+
+def label(customer_id):
+    return f"c{int(customer_id)}"
+
+
+def _req(method, path, body=None):
+    r = requests.request(method, URL + path, json=body, headers={"Authorization": "Bearer " + token()}, timeout=60)
+    if r.status_code >= 400:
+        try:
+            msg = r.json().get("error") or r.text[:120]
+        except Exception:
+            msg = r.text[:120]
+        raise RuntimeError(f"Verwalter {r.status_code}: {msg}")
+    return r.json()
+
+
+def create(customer_id, plan, env):
+    return _req("POST", "/instances", {"label": label(customer_id), "plan": plan, "env": env})
+
+
+def status(customer_id):
+    return _req("GET", f"/instances/{label(customer_id)}")
+
+
+def set_plan(customer_id, plan):
+    return _req("POST", f"/instances/{label(customer_id)}/plan", {"plan": plan})
+
+
+def instance_url(base_domain, customer_id):
+    return f"https://{label(customer_id)}.{base_domain}" if base_domain else ""

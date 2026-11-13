@@ -371,6 +371,21 @@ def assign_folder(pid, name):
 
 
 
+def seed_owner(c):
+    """Vom Verwalter gestartete Instanz: das Konto des Kunden aus dem Portal anlegen (schon bestaetigt, Passwort nur als Hash). Nur wenn noch kein Konto da ist."""
+    user, email, pw = (os.environ.get(k, "").strip() for k in ("PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH"))
+    if not (ACCOUNTS and user and email and pw.startswith("scrypt$")):
+        return
+    if c.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
+        return
+    try:
+        user, email = KO.check_username(user), KO.check_email(email)
+    except KO.AccountError:
+        return
+    c.execute("INSERT INTO accounts(username,email,pw,verified,created) VALUES(?,?,?,1,?)", (user, email, pw, time.time()))
+    c.commit()
+
+
 def init_db():
     with closing(conn()) as c:
         c.execute("PRAGMA journal_mode=WAL")
@@ -387,6 +402,7 @@ def init_db():
         if "folder" not in {r["name"] for r in c.execute("PRAGMA table_info(projects)")}:
             c.execute("ALTER TABLE projects ADD COLUMN folder TEXT DEFAULT ''")
         c.commit()
+        seed_owner(c)
         migrate_folders(c)
         if "kind" not in {r["name"] for r in c.execute("PRAGMA table_info(schedules)")}:
             c.execute("ALTER TABLE schedules ADD COLUMN kind TEXT DEFAULT ''")

@@ -66,6 +66,10 @@ else
     echo "PCL_PLAN="
     echo "PCL_PUBLIC_TARGET="
     echo "PCL_PUBLIC_BASE="
+    echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 999)"
+    echo "PORTAL_HOST="
+    echo "INSTANCE_DOMAIN="
+    echo "ACME_EMAIL="
   } > "$ENVF"
   chmod 600 "$ENVF"
   echo

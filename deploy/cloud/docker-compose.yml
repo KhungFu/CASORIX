@@ -29,6 +29,43 @@ services:
     cpus: 0.5
     environment:
       PORTAL_DB: /data/portal.db
+    networks: [hsnet]
+
+  # Der Verwalter startet je Kunde eine eigene Instanz. Er hat den Docker-Socket und ist NUR im internen Netz erreichbar (kein Port nach aussen).
+  # DOCKER_GID = Gruppen-Nummer des Docker-Sockets (stat -c %g /var/run/docker.sock), der Installations-Assistent traegt sie ein.
+  hyperstead-verwalter:
+    build: ../..
+    image: hyperstead:latest
+    command: ["python", "verwalter.py"]
+    env_file: ../../.env
+    user: "10001"
+    group_add: ["${DOCKER_GID:-999}"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    networks: [hsnet]
+
+  # Caddy mit automatischem HTTPS fuer Portal und Kunden-Instanzen (nur mit: docker compose --profile proxy up -d)
+  caddy:
+    profiles: ["proxy"]
+    image: caddy:2
+    env_file: ../../.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.portal:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+    networks: [hsnet]
 
   # Eine Beispiel-Kunden-Instanz (nur mit: docker compose --profile instanz up). Spaeter startet der Verwalter solche Instanzen selbst.
   hyperstead:
@@ -51,6 +88,11 @@ services:
     mem_limit: 2g
     cpus: 1.0
 
+networks:
+  hsnet:
+    name: hyperstead-net   # feste Bezeichnung: der Verwalter haengt Kunden-Instanzen an dasselbe Netz
+
 volumes:
   portal-data:
+  caddy-data:
   hyperstead-data:

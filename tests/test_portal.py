@@ -14,6 +14,7 @@ def P(tmp_path, monkeypatch):
     monkeypatch.setenv("PORTAL_DB", str(tmp_path / "portal.db"))
     monkeypatch.setenv("PCL_SECRET_KEY", "k" * 40)
     monkeypatch.setenv("PCL_SETUP_CODE", "")
+    monkeypatch.setenv("VERWALTER", "0")  # ohne Verwalter; eigene Tests schalten ihn mit Fake ein
     sys.modules.pop("portal", None)
     p = importlib.import_module("portal")
     p.init_db()

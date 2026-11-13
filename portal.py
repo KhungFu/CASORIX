@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from flask import Flask, Response, abort, redirect, request
 
+import instances as IN
 import konten as KO
 import plans as PL
 import portal_mail as PM
@@ -44,7 +45,12 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS operator(id INTEGER PRIMARY KEY, username TEXT UNIQUE, email TEXT, pw TEXT, created REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY, username TEXT UNIQUE, email TEXT UNIQUE, pw TEXT, verified INTEGER DEFAULT 0,"
-                  " vtoken TEXT DEFAULT '', vexp REAL DEFAULT 0, plan TEXT DEFAULT 'trial', wanted TEXT DEFAULT '', created REAL)")
+                  " vtoken TEXT DEFAULT '', vexp REAL DEFAULT 0, plan TEXT DEFAULT 'trial', wanted TEXT DEFAULT '', created REAL,"
+                  " inst TEXT DEFAULT '', inst_note TEXT DEFAULT '', inst_try REAL DEFAULT 0)")
+        have = {r["name"] for r in c.execute("PRAGMA table_info(customers)")}
+        for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0")):
+            if col not in have:
+                c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
 
 
 def q1(sql, a=()):
@@ -260,7 +266,10 @@ def render_setup(msg="", ok="", status=200):
     if cur == "address":
         body = ("<h1>Public address</h1><p>The address under which customers reach your platform, for example <code>https://hyperstead.example.com</code>. "
                 "It is used in e-mail links. HTTPS comes from Caddy or a tunnel in front of this server.</p>"
-                + form("address", f'<label>Address</label><input name="base" placeholder="https://" value="{e(get("base_url"))}" autocomplete="url">', "Save address", msg, ok))
+                + form("address", f'<label>Address</label><input name="base" placeholder="https://" value="{e(get("base_url"))}" autocomplete="url">'
+                       f'<label>Domain for customer instances (optional)</label><input name="idom" placeholder="apps.example.com" value="{e(get("instance_domain"))}">'
+                       '<small>Each customer gets an address like c1.apps.example.com. This needs a wildcard DNS entry (*.apps.example.com) pointing to this server. You can set it later.</small>',
+                       "Save address", msg, ok))
     elif cur == "send":
         body = ("<h1>Mail account: sending</h1><p>This account sends the confirmation e-mails to your customers. You can use your own address for the test. "
                 "The password is stored encrypted.</p>"
@@ -416,7 +425,7 @@ def register():
     except sqlite3.IntegrityError:
         return reg_form("This user name or e-mail address is already taken.", "", "", f.get("plan", ""))
     if not mail_on:
-        return set_cu(redirect("/account"), q1("SELECT * FROM customers WHERE id=?", (cid,)))
+        return set_cu(redirect("/account"), q1("SELECT * FROM customers WHERE id=?", (cid,)))  # die Instanz entsteht beim Aufruf von /account
     try:
         PM.send(cfg_send(), email, "Confirm your Hyperstead account",
                 f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\nIf you did not register, ignore this message.")
@@ -468,11 +477,37 @@ def logout():
     return r
 
 
+def instance_env(cu):
+    env = {"PCL_OWNER_USER": cu["username"], "PCL_OWNER_EMAIL": cu["email"], "PCL_OWNER_PWHASH": cu["pw"], "PCL_TZ": os.environ.get("PCL_TZ", "Europe/Berlin")}
+    m = cfg_send()
+    if m:
+        env.update({"PCL_MAIL_HOST": m["host"], "PCL_MAIL_PORT": str(m["port"]), "PCL_MAIL_USER": m["user"], "PCL_MAIL_PASSWORD": m["password"], "PCL_MAIL_FROM": m["from"]})
+    url = IN.instance_url(get("instance_domain"), cu["id"])
+    if url:
+        env["PCL_BASE_URL"] = url
+    return env
+
+
+def ensure_instance(cu):
+    """Instanz des Kunden anlegen (einmal je Minute versuchen). Ohne Verwalter oder bei Fehler bleibt sie 'pending'."""
+    if cu["inst"] == "running" or not IN.enabled() or time.time() - (cu["inst_try"] or 0) < 60:
+        return cu
+    ex("UPDATE customers SET inst_try=? WHERE id=?", (time.time(), cu["id"]))
+    try:
+        st = IN.create(cu["id"], cu["plan"], instance_env(cu))
+        state_, note = ("running" if st.get("state") == "running" else "pending"), ""
+    except Exception as err:
+        state_, note = "pending", str(err)[:200]
+    ex("UPDATE customers SET inst=?, inst_note=? WHERE id=?", (state_, note, cu["id"]))
+    return q1("SELECT * FROM customers WHERE id=?", (cu["id"],))
+
+
 @app.get("/account")
 def account():
     cu = customer_from_cookie()
     if not cu:
         return redirect("/login")
+    cu = ensure_instance(cu)
     plan = PL.by_key(cu["plan"]) or PL.by_key(PL.TRIAL_KEY)
     left = KO.trial_days_left(cu["created"])
     status = (f"Trial: {left} of {KO.TRIAL_DAYS} days left" if plan["key"] == PL.TRIAL_KEY else f"Plan: {plan['name']} (active)")
@@ -480,10 +515,33 @@ def account():
     req = (f'<p class="ok">You asked for {e(wanted["name"])}. We will activate it and contact you.</p>' if wanted else "")
     opts = "".join(f'<button class="sec" name="plan" value="{p["key"]}">{e(p["name"])} · {e(PL.price_label(p))}</button> ' for p in PL.PLANS if p["paid"] and p["key"] != cu["plan"])
     return site("Account", f'''<div class="w"><section><h2>Hello, {e(cu["username"])}</h2><p class="sub">{e(status)}</p>
-<div class="card"><h3>Your instance</h3><p>Your own Hyperstead instance is prepared for you. This page shows the link as soon as it is ready.</p></div>
+<div class="card"><h3>Your instance</h3>{inst_html(cu)}</div>
 <h2 style="margin-top:28px">Choose a plan</h2><p class="sub">Payment is not switched on yet. Tell us which plan you want and we activate it.</p>{req}
 <form method="post" action="/account/plan"><input type="hidden" name="_csrf" value="{csrf()}">{opts}</form>
 <form method="post" action="/logout" style="margin-top:24px"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Sign out</button></form></section></div>''')
+
+
+def inst_html(cu):
+    if cu["inst"] == "running":
+        url = IN.instance_url(get("instance_domain"), cu["id"])
+        if url:
+            return f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="{e(url)}">Open Hyperstead</a></p><p class="note">Sign in with the same user name and password.</p>'
+        return "<p>Your own Hyperstead is running. The address will be shown here as soon as the operator has set it up.</p>"
+    return "<p>Your own Hyperstead is being prepared. Reload this page in a minute.</p>"
+
+
+@app.get("/_domain_ok")
+def domain_ok():
+    """Fuer Caddy on_demand_tls: nur Adressen, die es wirklich gibt (Portal oder laufende Kunden-Instanz)."""
+    d = (request.args.get("domain") or "").lower().strip(".")
+    host = urlparse(get("base_url")).hostname or ""
+    idom = get("instance_domain")
+    if d and d == host:
+        return "ok"
+    m = re.match(r"^c([0-9]{1,9})\." + re.escape(idom) + "$", d) if idom else None
+    if m and q1("SELECT 1 FROM customers WHERE id=? AND inst='running'", (int(m.group(1)),)):
+        return "ok"
+    abort(404)
 
 
 @app.post("/account/plan")
@@ -530,6 +588,10 @@ def setup():
             return redirect("/admin/login")
         if step == "address":
             put("base_url", check_base(f.get("base")))
+            idom = (f.get("idom") or "").strip().lower()
+            if idom and not re.match(r"^[a-z0-9]([a-z0-9.-]{0,150}[a-z0-9])?\.[a-z]{2,}$", idom):
+                raise ValueError("The instance domain looks wrong. Use a name like apps.example.com (no https://).")
+            put("instance_domain", idom)
         elif step == "send":
             host, port = check_host(f.get("host")), check_port(f.get("port"), 587)
             user = (f.get("user") or "").strip()[:254]
@@ -618,7 +680,8 @@ def admin():
         cus = c.execute("SELECT * FROM customers ORDER BY id DESC LIMIT 200").fetchall()
     opts = "".join(f'<option value="{p["key"]}">{e(p["name"])}</option>' for p in PL.PLANS)
     trs = "".join(
-        f'<tr><td>{e(u["username"])}<br><small>{e(u["email"])}</small></td><td>{e(u["plan"])}' + (f' <span class="pill">wants {e(u["wanted"])}</span>' if u["wanted"] else "") + "</td>"
+        f'<tr><td>{e(u["username"])}<br><small>{e(u["email"])}</small></td><td>{e(u["plan"])}' + (f' <span class="pill">wants {e(u["wanted"])}</span>' if u["wanted"] else "")
+        + f'<br><small>instance: {e(u["inst"] or "-")} {e(u["inst_note"])}</small></td>'
         f'<td><form method="post" action="/admin/activate" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
@@ -641,6 +704,13 @@ def admin_activate():
     if not p:
         abort(400)
     ex("UPDATE customers SET plan=?, wanted=CASE WHEN wanted=? THEN '' ELSE wanted END WHERE id=?", (p["key"], p["key"], cid))
+    cu = q1("SELECT * FROM customers WHERE id=?", (cid,))
+    if cu and cu["inst"] == "running" and IN.enabled():
+        try:
+            IN.set_plan(cid, p["key"])
+            ex("UPDATE customers SET inst_note='' WHERE id=?", (cid,))
+        except Exception as err:  # Stufe im Portal gilt, die Instanz wird beim naechsten Mal angepasst
+            ex("UPDATE customers SET inst_note=? WHERE id=?", ("plan change failed: " + str(err)[:150], cid))
     return redirect("/admin")
 
 

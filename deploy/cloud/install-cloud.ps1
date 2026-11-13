@@ -52,7 +52,7 @@ if (Test-Path $EnvF) {
     "# Betreiber-Werte dieses Servers. Nie ins Repo. Erzeugt von install-cloud.ps1 am $(Get-Date -Format yyyy-MM-dd).",
     "PCL_SECRET_KEY=$Key", "PCL_TZ=$Tz", "TRUST_PROXY=$Proxy", "PCL_BASE_URL=$Base", "PCL_SIGNUP_CODE=$Code",
     "PCL_MAIL_HOST=$MH", "PCL_MAIL_PORT=$MP", "PCL_MAIL_USER=$MU", "PCL_MAIL_PASSWORD=$MPW", "PCL_MAIL_FROM=$MF",
-    "PCL_TRIAL_DAYS=30", "PCL_PLAN=", "PCL_PUBLIC_TARGET=", "PCL_PUBLIC_BASE="
+    "PCL_TRIAL_DAYS=30", "PCL_PLAN=", "PCL_PUBLIC_TARGET=", "PCL_PUBLIC_BASE=", "DOCKER_GID=0", "PORTAL_HOST=", "INSTANCE_DOMAIN=", "ACME_EMAIL="
   )
   [System.IO.File]::WriteAllLines((Join-Path (Get-Location) $EnvF), $lines, (New-Object System.Text.UTF8Encoding($false)))
   Write-Host ""
