@@ -63,6 +63,7 @@ def init_db():
                          ("design", "INTEGER DEFAULT 0"), ("rtoken", "TEXT DEFAULT ''"), ("rexp", "REAL DEFAULT 0")):
             if col not in have:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
+    apply_live()
 
 
 def q1(sql, a=()):
@@ -367,7 +368,7 @@ def home():
 <a class="btn" href="/register">Start free trial</a> <a class="btn sec" href="/#pricing">See pricing</a></div>
 <section id="features"><h2>Everything in one place</h2><p class="sub">The same platform in every plan.</p><div class="grid">{feats}</div></section>
 <section id="pricing"><h2>Pricing</h2><p class="sub">Every plan includes all agents and printing. Plans differ in the number of companies.</p>{plan_cards()}
-<p class="note">{e(PL.SHARED_NOTE)} {"You can cancel any time." if stripe_cfg() else "Online payment is not switched on yet: after your trial we activate your plan by hand."}</p></section></div>''')
+<p class="note">{e(PL.SHARED_NOTE)} {e(PL.PRICE_NOTE)} {"You can cancel any time." if stripe_cfg() else "Online payment is not switched on yet: after your trial we activate your plan by hand."}</p></section></div>''')
 
 
 def _csig(cu, exp):
@@ -547,6 +548,7 @@ def instance_env(cu):
     url = IN.instance_url(get("instance_domain"), cu["id"])
     if url:
         env["PCL_BASE_URL"] = url
+    env["PCL_FIRM_LIMIT"] = str(firms_of(cu["plan"]))
     return env
 
 
@@ -738,6 +740,98 @@ def admin_logout():
     return r
 
 
+def apply_live():
+    """Veroeffentlichte Baukasten-Werte (Stufen, Preise, Texte) laden. Fehlerhafte gespeicherte Werte werden ignoriert (Standardwerte bleiben)."""
+    try:
+        raw = q1("SELECT v FROM settings WHERE k='site_live'")
+        if raw:
+            PL.apply(json.loads(raw["v"]))
+    except Exception:
+        pass
+
+
+def site_form_values(src):
+    """Formular -> Rohwerte fuer PL.normalize."""
+    f = src
+    raw = {"plans": {}, "extras": {}}
+    for p in PL.PLANS:
+        k = p["key"]
+        raw["plans"][k] = {x: f.get(f"{k}_{x}", "") for x in ("name", "price", "firms", "tagline", "cta") if f"{k}_{x}" in f}
+        raw["extras"][k] = f.get(f"{k}_extras", "")
+    for x in ("common", "shared_note", "price_note", "fee_pct"):
+        if x in f:
+            raw[x] = f[x]
+    return raw
+
+
+def site_page(msg="", err="", status=200):
+    raw = q1("SELECT v FROM settings WHERE k='site_draft'")
+    try:
+        cfg = PL.normalize(json.loads(raw["v"])) if raw else PL.current()
+    except Exception:
+        cfg = PL.current()
+    cfg["fee_pct"] = cfg["fee_pct"] if raw else fee_pct()
+    live = bool(q1("SELECT v FROM settings WHERE k='site_live'"))
+    rows = ""
+    for p in PL.PLANS:
+        k, c = p["key"], cfg["plans"][p["key"]]
+        price = (f'<label>Price per month (EUR)</label><input name="{k}_price" value="{e(c["price"])}">' if p["paid"] else "")
+        rows += (f'<div class="card" style="margin-bottom:14px"><h3>{e(k)}{" (dedicated server)" if p["dedicated"] else ""}</h3>'
+                 f'<label>Name</label><input name="{k}_name" value="{e(c["name"])}">{price}'
+                 f'<label>Companies (0 = unlimited)</label><input name="{k}_firms" value="{e(c["firms"])}">'
+                 f'<label>Short description</label><input name="{k}_tagline" value="{e(c["tagline"])}">'
+                 f'<label>Button text</label><input name="{k}_cta" value="{e(c["cta"])}">'
+                 f'<label>Extra points (one per line)</label><textarea name="{k}_extras" rows="3">{e(chr(10).join(cfg["extras"].get(k, [])))}</textarea></div>')
+    return page("Site builder", f'''<h1>Site builder</h1><p><a href="/admin">Back</a></p>
+<p>Set up your plans, prices and texts here. Nothing changes on the public page until you press <b>Publish</b>. {"A published version is online." if live else "The default values are online."}</p>
+<p class="note">Stripe has its own prices: after changing a price here, create a matching price in Stripe and enter its Price ID under <a href="/admin/payments">Payments</a>. Running customer instances restart briefly when the number of companies of their plan changes. Taxes are not calculated by the platform: write what applies (for example "Prices include VAT") into the price note.</p>
+<p class="ok">{e(msg)}</p><div class="err">{e(err)}</div>
+<form method="post" action="/admin/site"><input type="hidden" name="_csrf" value="{csrf()}">{rows}
+<div class="card" style="margin-bottom:14px"><h3>Texts and fee</h3>
+<label>Included in every plan (one per line)</label><textarea name="common" rows="6">{e(chr(10).join(cfg["common"]))}</textarea>
+<label>Note about shared and dedicated servers</label><textarea name="shared_note" rows="2">{e(cfg["shared_note"])}</textarea>
+<label>Price note (taxes, billing, terms)</label><textarea name="price_note" rows="2">{e(cfg["price_note"])}</textarea>
+<label>Fee on paid design sales in percent</label><input name="fee_pct" value="{e(cfg["fee_pct"])}"></div>
+<button name="act" value="save" class="sec">Save draft</button> <button name="act" value="publish">Publish</button> <button name="act" value="reset" class="sec">Back to default values</button></form>''', status)
+
+
+@app.route("/admin/site", methods=["GET", "POST"])
+def admin_site():
+    if not op_from_cookie():
+        return redirect("/admin/login")
+    if request.method == "GET":
+        return site_page()
+    if not csrf_ok():
+        abort(403)
+    act = request.form.get("act", "save")
+    try:
+        if act == "reset":
+            ex("DELETE FROM settings WHERE k IN ('site_draft','site_live','design_fee_pct')")
+            PL.apply(PL.defaults())
+            return site_page("Default values restored and published.")
+        cfg = PL.normalize(site_form_values(request.form))
+    except PL.ConfigError as err:
+        return site_page(err=str(err), status=400)
+    put("site_draft", json.dumps(cfg))
+    if act != "publish":
+        return site_page("Draft saved. It is not public yet.")
+    old = {p["key"]: p["firms"] for p in PL.PLANS}
+    put("site_live", json.dumps(cfg))
+    PL.apply(cfg)
+    put("design_fee_pct", str(cfg["fee_pct"]))
+    n = 0
+    if IN.enabled():
+        for p in PL.PLANS:
+            if old[p["key"]] != p["firms"]:
+                for cu in q_all("SELECT * FROM customers WHERE plan=? AND inst='running'", (p["key"],)):
+                    try:
+                        IN.set_plan(cu["id"], p["key"], p["firms"])
+                        n += 1
+                    except Exception as err:
+                        ex("UPDATE customers SET inst_note=? WHERE id=?", ("plan change failed: " + str(err)[:150], cu["id"]))
+    return site_page("Published." + (f" {n} running instance(s) updated." if n else ""))
+
+
 def backup_box():
     """Stand der naechtlichen Sicherungen der Kundenvolumen (vom Verwalter). Ohne Verwalter: nichts."""
     if not IN.enabled():
@@ -790,7 +884,7 @@ def admin():
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
-    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
+    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
                             '<button class="sec">Sign out</button></form>')
 
 
@@ -805,13 +899,17 @@ def stripe_cfg():
     return {"key": key, "whsec": wh, "prices": {k: v for k, v in prices.items() if SA.valid_price(v)}}
 
 
+def firms_of(plan_key):
+    return (PL.by_key(plan_key) or PL.by_key(PL.TRIAL_KEY))["firms"]
+
+
 def apply_plan(cid, plan_key, note=""):
     """Stufe eines Kunden setzen und die laufende Instanz anpassen."""
     ex("UPDATE customers SET plan=?, wanted=CASE WHEN wanted=? THEN '' ELSE wanted END, pay_note=? WHERE id=?", (plan_key, plan_key, note, cid))
     cu = q1("SELECT * FROM customers WHERE id=?", (cid,))
     if cu and cu["inst"] == "running" and IN.enabled():
         try:
-            IN.set_plan(cid, plan_key)
+            IN.set_plan(cid, plan_key, firms_of(plan_key))
             ex("UPDATE customers SET inst_note='' WHERE id=?", (cid,))
         except Exception as err:
             ex("UPDATE customers SET inst_note=? WHERE id=?", ("plan change failed: " + str(err)[:150], cid))
@@ -957,7 +1055,7 @@ FEE_DEFAULT = 30  # Vermittlungsgebuehr in Prozent: PLATZHALTER, ABI legt sie fe
 
 def fee_pct():
     try:
-        return max(0, min(100, int(get("design_fee_pct", str(FEE_DEFAULT)))))
+        return max(0, min(100, int(get("design_fee_pct", str(PL.FEE_PCT)))))
     except ValueError:
         return FEE_DEFAULT
 
@@ -1291,7 +1389,7 @@ def admin_activate():
     cu = q1("SELECT * FROM customers WHERE id=?", (cid,))
     if cu and cu["inst"] == "running" and IN.enabled():
         try:
-            IN.set_plan(cid, p["key"])
+            IN.set_plan(cid, p["key"], firms_of(p["key"]))
             ex("UPDATE customers SET inst_note='' WHERE id=?", (cid,))
         except Exception as err:  # Stufe im Portal gilt, die Instanz wird beim naechsten Mal angepasst
             ex("UPDATE customers SET inst_note=? WHERE id=?", ("plan change failed: " + str(err)[:150], cid))

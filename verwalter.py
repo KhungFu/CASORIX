@@ -21,7 +21,7 @@ NETWORK = os.environ.get("PCL_INSTANCE_NETWORK", "hyperstead-net")
 MAX_INSTANCES = int(os.environ.get("VERWALTER_MAX", "50"))
 # Nur diese Werte darf das Portal an die Instanz durchreichen (alles andere wird verworfen)
 PASS_ENV = ("PCL_MAIL_HOST", "PCL_MAIL_PORT", "PCL_MAIL_USER", "PCL_MAIL_PASSWORD", "PCL_MAIL_FROM", "PCL_BASE_URL", "PCL_TZ",
-            "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH")
+            "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH", "PCL_FIRM_LIMIT")
 GB = 1024 ** 3
 RES = {"shared": {"mem": 1 * GB, "cpu": 0.5, "pids": 256}, "dedicated": {"mem": 4 * GB, "cpu": 2.0, "pids": 512}}
 
@@ -87,13 +87,15 @@ def provision(label, plan_key, env_in):
     return status(label)
 
 
-def change_plan(label, plan_key):
+def change_plan(label, plan_key, firms=None):
     """Neue Stufe: Container mit gleichen Werten neu anlegen, das Datenvolumen bleibt."""
     i = D.inspect(cname(label))
     if not i:
         raise D.DockerError(404, "no such instance")
     env = dict(e.split("=", 1) for e in i["Config"].get("Env", []) if "=" in e)
-    keep = {k: v for k, v in env.items() if k in PASS_ENV}
+    keep = {k: v for k, v in env.items() if k in PASS_ENV and k != "PCL_FIRM_LIMIT"}
+    if firms is not None:
+        keep["PCL_FIRM_LIMIT"] = str(int(firms))  # Firmenzahl der Stufe, wie der Betreiber sie eingestellt hat
     try:
         D.stop(cname(label))
     except D.DockerError:
@@ -223,7 +225,10 @@ def api_plan(label):
     p = str((request.get_json(force=True) or {}).get("plan", ""))
     if not PL.by_key(p):
         abort(400, "unknown plan")
-    return jsonify(change_plan(_label(label), p))
+    firms = (request.get_json(force=True) or {}).get("firms")
+    if firms is not None and (not isinstance(firms, int) or isinstance(firms, bool) or not 0 <= firms <= 1000):
+        abort(400, "bad firms")
+    return jsonify(change_plan(_label(label), p, firms))
 
 
 @app.post("/instances/<label>/stop")

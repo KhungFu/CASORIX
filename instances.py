@@ -56,8 +56,8 @@ def status(customer_id):
     return _req("GET", f"/instances/{label(customer_id)}")
 
 
-def set_plan(customer_id, plan):
-    return _req("POST", f"/instances/{label(customer_id)}/plan", {"plan": plan})
+def set_plan(customer_id, plan, firms=None):
+    return _req("POST", f"/instances/{label(customer_id)}/plan", {"plan": plan, "firms": firms})
 
 
 def instance_url(base_domain, customer_id):

@@ -4418,7 +4418,10 @@ def plan_key():
 
 def firm_limit():
     """Hoechstzahl Firmen (Projekte) dieser Instanz, 0 = unbegrenzt. Nur im Cloud-Modus; die lokale Version ist unbegrenzt (Wunsch ABI 2026-11-12)."""
-    return PL.firm_limit(plan_key()) if CLOUD else 0
+    if not CLOUD:
+        return 0
+    v = os.environ.get("PCL_FIRM_LIMIT", "").strip()  # vom Portal gesetzt: die Firmenzahl, die der Betreiber fuer die Stufe eingestellt hat
+    return int(v) if v.isdigit() else PL.firm_limit(plan_key())
 
 
 def firm_check():

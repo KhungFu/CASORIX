@@ -60,7 +60,7 @@ def P(tmp_path, monkeypatch):
     p.put("base_url", "https://hs.example.com")
     p.calls = {"plan": []}
     monkeypatch.setattr(p.IN, "create", lambda cid, plan, env: {"state": "running"})
-    monkeypatch.setattr(p.IN, "set_plan", lambda cid, plan: p.calls["plan"].append((cid, plan)) or {"state": "running"})
+    monkeypatch.setattr(p.IN, "set_plan", lambda cid, plan, firms=None: p.calls["plan"].append((cid, plan)) or {"state": "running"})
     p.app.testing = True
     return p
 

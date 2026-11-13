@@ -124,7 +124,7 @@ def PP(tmp_path, monkeypatch):
     p.put("instance_domain", "apps.example.com")
     calls = {"create": [], "plan": []}
     monkeypatch.setattr(p.IN, "create", lambda cid, plan, env: (calls["create"].append((cid, plan, env)) or {"state": "running"}))
-    monkeypatch.setattr(p.IN, "set_plan", lambda cid, plan: calls["plan"].append((cid, plan)) or {"state": "running"})
+    monkeypatch.setattr(p.IN, "set_plan", lambda cid, plan, firms=None: calls["plan"].append((cid, plan)) or {"state": "running"})
     p.calls = calls
     p.app.testing = True
     return p
@@ -254,3 +254,14 @@ def test_portal_zeigt_backupstand(PP, monkeypatch):
     with PP.app.test_request_context("/"):
         h = PP.backup_box()
     assert "2 instance(s), 1 failed" in h and "c2: error: boom" in h
+
+
+def test_stufe_aendern_mit_eingestellter_firmenzahl(V):
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c1", "plan": "starter", "env": {"PCL_FIRM_LIMIT": "1"}}, headers=H(V))
+    r = c.post("/instances/c1/plan", json={"plan": "business", "firms": 7}, headers=H(V))
+    assert r.status_code == 200
+    assert "PCL_FIRM_LIMIT=7" in V.fake.c["hs-c1"]["spec"]["Env"]
+    c.post("/instances/c1/plan", json={"plan": "pro"}, headers=H(V))  # ohne Zahl: alter Wert faellt weg
+    assert not any(x.startswith("PCL_FIRM_LIMIT") for x in V.fake.c["hs-c1"]["spec"]["Env"])
+    assert c.post("/instances/c1/plan", json={"plan": "pro", "firms": -1}, headers=H(V)).status_code == 400
