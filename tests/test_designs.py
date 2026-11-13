@@ -110,7 +110,7 @@ def P(tmp_path, monkeypatch):
     p.put("setup_done", "1")
     p.put("base_url", "https://hs.example.com")
     p.verdict = {"v": "pass"}
-    monkeypatch.setattr(p.DR, "review", lambda d, cfg: {"verdict": p.verdict["v"], "findings": ["fine" if p.verdict["v"] == "pass" else "problem"]})
+    monkeypatch.setattr(p.DR, "review_twice", lambda d, cfg: {"verdict": p.verdict["v"], "findings": ["fine" if p.verdict["v"] == "pass" else "problem"]})
     p.put("review_provider", "anthropic")
     p.put("review_model", "m")
     p.put("review_key", p.enc("k"))
@@ -328,3 +328,16 @@ def test_lokal_kein_design(monkeypatch):
     monkeypatch.setattr(A, "CLOUD", False)
     A.app.testing = True
     assert A.app.test_client().get("/api/design").get_json() == {}
+
+
+def test_review_twice_beide_muessen_bestehen(monkeypatch):
+    seen = []
+    def fake(design, cfg, timeout=90, system=DR.SYSTEM):
+        seen.append(system)
+        return {"verdict": v.pop(0), "findings": ["x"]}
+    monkeypatch.setattr(DR, "review", fake)
+    for first, second, want in (("pass", "pass", "pass"), ("pass", "fail", "fail"), ("fail", "pass", "fail"), ("pass", "unknown", "unknown")):
+        v = [first, second]
+        seen.clear()
+        assert DR.review_twice({}, {})["verdict"] == want
+        assert seen == [DR.SYSTEM, DR.SYSTEM2]

@@ -904,7 +904,7 @@ def run_review(did):
         ex("UPDATE designs SET status='needs_ai', report=? WHERE id=?", ("No review AI is set up yet. The operator has to set it up first.", did))
         return
     try:
-        res = DR.review(DS.validate(d["data"]), cfg)
+        res = DR.review_twice(DS.validate(d["data"]), cfg)
         st = "ai_" + res["verdict"]
         rep = res["verdict"].upper() + ": " + ("; ".join(res["findings"]) or "no findings")
     except (DR.ReviewError, DS.DesignError) as err:

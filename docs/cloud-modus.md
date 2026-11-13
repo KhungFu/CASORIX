@@ -145,6 +145,7 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - Ablauf: Designer (jeder angemeldete Kunde) reicht ein (`/account/designs`, max. 10, Limit je Stunde) -> Pruef-KI (`design_review.py`, Anthropic oder OpenAI-kompatibel, vom Betreiber unter
   `/admin/designs` eingerichtet; bekommt nur das bereinigte Design als Daten, keine Werkzeuge, nur ein klares JSON-„pass“ zaehlt, sonst unknown/fail) -> NUR bei `ai_pass` kann der Betreiber freigeben
   (Schnappschuss `live`; spaetere Aenderungen an `data` aendern nichts am Freigegebenen) -> Shop `/designs`. Ohne Pruef-KI keine Freigabe.
+- Doppelte Pruefung (Wunsch ABI 2026-11-13, Anbieter Anthropic): `review_twice` fragt zweimal unabhaengig (1 Sicherheit, 2 Falschaussagen, anderer Prompt); Freigabe nur, wenn beide `pass` sagen.
 - Nutzen: Business/Pro/Test duerfen Gratis-Designs, Starter hat 1 Design und darf nur gekaufte (Aufpreis); bezahlte Designs brauchen eine Lizenz (Kauf per Stripe-Einmalzahlung, Webhook `grant_design`
   prueft Betrag und Waehrung, Buchung in `design_sales`: Betrag, Gebuehr `design_fee_pct` (Platzhalter 30 %)). Auszahlung an Designer macht der Betreiber von Hand (Stripe Connect NICHT gebaut,
   Steuer und Verkaeufer-Bedingungen offen).
