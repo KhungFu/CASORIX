@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 from flask import Flask, Response, abort, redirect, request
 
 import konten as KO
+import plans as PL
 import portal_mail as PM
 
 DB = os.environ.get("PORTAL_DB", "/data/portal.db")
@@ -42,6 +43,8 @@ def init_db():
     with _lock, db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS operator(id INTEGER PRIMARY KEY, username TEXT UNIQUE, email TEXT, pw TEXT, created REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY, username TEXT UNIQUE, email TEXT UNIQUE, pw TEXT, verified INTEGER DEFAULT 0,"
+                  " vtoken TEXT DEFAULT '', vexp REAL DEFAULT 0, plan TEXT DEFAULT 'trial', wanted TEXT DEFAULT '', created REAL)")
 
 
 def q1(sql, a=()):
@@ -124,7 +127,7 @@ def client_ip():
 
 def csrf():
     """Formular-Schluessel, gebunden an die Sitzung (oder an den Einrichtungscode, solange es noch keine Sitzung gibt)."""
-    base = request.cookies.get("pcl_op") or SETUP_TOKEN["v"] or "-"
+    base = (request.cookies.get("pcl_op") or "") + "|" + (request.cookies.get("pcl_cu") or "") + "|" + SETUP_TOKEN["v"]
     return hmac.new(secret(), b"csrf|" + base.encode(), hashlib.sha256).hexdigest()[:32]
 
 
@@ -190,7 +193,7 @@ def state():
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hyperstead – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png">
 <style>body{margin:0;min-height:100vh;background:#0b0b0c;color:#e8e8ea;font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:16px;box-sizing:border-box}
-.box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(520px,100%)}
+.box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(720px,100%)}
 .logo{width:48px;height:48px;border-radius:12px;display:block;margin-bottom:10px}h1{font-size:20px;margin:6px 0 12px}
 input,select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #27272b;background:#0b0b0c;color:inherit;font:inherit}
 label{font-size:13px;color:#9a9aa2;display:block;margin-top:8px}
@@ -279,12 +282,221 @@ def render_setup(msg="", ok="", status=200):
     return page("Setup", body, status)
 
 
+_reg_limit = KO.Limiter()
+_cu_login_limit = KO.Limiter()
+
+SITE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hyperstead – __TITLE__</title><meta name="description" content="Run a company of AI agents. Your own instance, your own keys, 30 days free.">
+<link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png">
+<style>:root{--bg:#0b0b0c;--card:#111113;--line:#27272b;--tx:#e8e8ea;--mu:#9a9aa2;--ac:#f97316}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,sans-serif}a{color:var(--ac)}
+.w{width:min(1080px,100% - 32px);margin:0 auto}header{border-bottom:1px solid var(--line)}header .w{display:flex;align-items:center;gap:14px;padding:14px 0}
+header img{width:34px;height:34px;border-radius:9px}header b{font-size:18px}nav{margin-left:auto;display:flex;gap:16px;align-items:center;font-size:14px}
+nav a{text-decoration:none;color:var(--mu)}nav a:hover{color:var(--tx)}
+.btn,button{display:inline-block;padding:11px 20px;border:0;border-radius:9px;background:var(--ac);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.sec,button.sec{background:#27272b;color:var(--tx)}
+.hero{padding:72px 0 48px;text-align:center}.hero h1{font-size:clamp(30px,5vw,50px);line-height:1.12;margin:0 0 14px}
+.hero p{color:var(--mu);max-width:620px;margin:0 auto 26px;font-size:18px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--mu);font-size:14px}
+section{padding:36px 0}h2{font-size:26px;margin:0 0 6px}.sub{color:var(--mu);margin:0 0 22px}
+.plan{display:flex;flex-direction:column;gap:10px}.plan.hl{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.price{font-size:34px;font-weight:700}.price small{font-size:14px;color:var(--mu);font-weight:400}
+.plan ul{margin:6px 0 10px;padding:0;list-style:none;font-size:14px;flex:1}.plan li{padding:4px 0 4px 22px;position:relative}
+.plan li:before{content:"✓";position:absolute;left:0;color:var(--ac)}.tag{font-size:12px;color:var(--ac);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.note{color:var(--mu);font-size:13px;margin-top:14px}footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0;color:var(--mu);font-size:13px}
+.form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;width:min(440px,100%);margin:44px auto}
+.form h1{font-size:22px;margin:0 0 12px}input{width:100%;margin:6px 0;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
+label{font-size:13px;color:var(--mu);display:block;margin-top:8px}.err{color:#ff8a8a;font-size:14px;min-height:18px}.ok{color:#8ad9a0;font-size:14px}
+.hp{position:absolute;left:-9999px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+@media(max-width:600px){nav a:not(.btn){display:none}nav a:not(.btn):last-child{display:inline}header .w{gap:8px}.btn,button{padding:9px 14px}nav .btn{white-space:nowrap}}
+.pill{border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mu)}</style></head><body>
+<header><div class="w"><img src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b>
+<nav><a href="/#features">Features</a><a href="/#pricing">Pricing</a>__NAV__</nav></div></header>
+__BODY__
+<footer><div class="w">© Hyperstead. Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></div></footer></body></html>"""
+
+
+def site(title, body, status=200):
+    cu = customer_from_cookie()
+    nav = ('<a href="/account">Account</a>' if cu else '<a href="/login">Sign in</a><a class="btn" href="/register">Start free trial</a>')
+    return Response(SITE.replace("__TITLE__", title).replace("__NAV__", nav).replace("__BODY__", body), status=status, mimetype="text/html")
+
+
+def plan_cards(link_plan=True, current=""):
+    out = []
+    for p in PL.PLANS:
+        feats = [PL.firms_label(p)] + PL.COMMON + PL.EXTRAS.get(p["key"], [])
+        li = "".join(f"<li>{e(f)}</li>" for f in feats)
+        per = "" if not p["paid"] else "<small> / month</small>"
+        cta = (f'<a class="btn{" sec" if not p.get("highlight") else ""}" href="/register?plan={p["key"]}">{e(p["cta"])}</a>' if link_plan else "")
+        out.append(f'<div class="card plan{" hl" if p.get("highlight") else ""}"><span class="tag">{"Most popular" if p.get("highlight") else "&nbsp;"}</span>'
+                   f'<h3>{e(p["name"])}</h3><div class="price">{e(PL.price_label(p))}{per}</div><p>{e(p["tagline"])}</p><ul>{li}</ul>{cta}</div>')
+    return '<div class="grid">' + "".join(out) + "</div>"
+
+
 @app.get("/")
 def home():
     if not state()["done"]:
         return redirect("/setup")
-    return page("Welcome", f"<h1>Hyperstead</h1><p>The platform is online. The public page with plans and registration follows in the next step.</p>"
-                           '<small><a href="/admin">Operator login</a></small>')
+    feats = "".join(f'<div class="card"><h3>{e(a)}</h3><p>{e(b)}</p></div>' for a, b in PL.FEATURES)
+    return site("Run a company of AI agents", f'''<div class="w"><div class="hero"><h1>Run a company of AI agents.</h1>
+<p>Set up a team with a CEO and departments, give it work, and watch it get done. Your own instance, your own keys, {KO.TRIAL_DAYS} days free.</p>
+<a class="btn" href="/register">Start free trial</a> <a class="btn sec" href="/#pricing">See pricing</a></div>
+<section id="features"><h2>Everything in one place</h2><p class="sub">The same platform in every plan.</p><div class="grid">{feats}</div></section>
+<section id="pricing"><h2>Pricing</h2><p class="sub">Every plan includes all agents and printing. Plans differ in the number of companies.</p>{plan_cards()}
+<p class="note">{e(PL.SHARED_NOTE)} Prices are shown without payment for now: after the trial we activate your plan by hand.</p></section></div>''')
+
+
+def _csig(cu, exp):
+    return hmac.new(secret() + b"|" + cu["pw"].encode(), f"cu|{cu['id']}|{exp}".encode(), hashlib.sha256).hexdigest()
+
+
+def customer_cookie(cu):
+    exp = int(time.time()) + SESSION_DAYS * 86400
+    return f"{cu['id']}.{exp}.{_csig(cu, exp)}"
+
+
+def customer_from_cookie():
+    try:
+        i, exp, sig = (request.cookies.get("pcl_cu") or "").split(".", 2)
+        cu = q1("SELECT * FROM customers WHERE id=?", (int(i),))
+        if cu and int(exp) > time.time() and hmac.compare_digest(sig, _csig(cu, int(exp))):
+            return cu
+    except Exception:
+        pass
+    return None
+
+
+def set_cu(resp, cu):
+    resp.set_cookie("pcl_cu", customer_cookie(cu), httponly=True, samesite="Strict", secure=https(), max_age=SESSION_DAYS * 86400)
+    return resp
+
+
+def base_url():
+    return get("base_url") or request.host_url.rstrip("/")
+
+
+def reg_form(msg="", user="", email="", plan=""):
+    plan = plan if PL.by_key(plan) else PL.TRIAL_KEY
+    mail_on = bool(cfg_send())
+    note = f"You get a {KO.TRIAL_DAYS}-day trial." + (" We send a confirmation link to your e-mail address." if mail_on else "")
+    return site("Register", f'''<div class="form"><h1>Create your account</h1><form method="post" action="/register"><input type="hidden" name="_csrf" value="{csrf()}">
+<input type="hidden" name="plan" value="{e(plan)}"><label>User name</label><input name="user" value="{e(user)}" autocomplete="username">
+<label>E-mail address</label><input name="email" type="email" value="{e(email)}" autocomplete="email">
+<label>Password (at least {KO.PW_MIN} characters)</label><input type="password" name="password" autocomplete="new-password">
+<input class="hp" name="website" tabindex="-1" autocomplete="off"><div class="err">{e(msg)}</div><button>Create account</button>
+<p class="note">{e(note)} Already registered? <a href="/login">Sign in</a></p></form></div>''', 400 if msg else 200)
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if not state()["done"]:
+        return redirect("/setup")
+    if request.method == "GET":
+        return reg_form(plan=request.args.get("plan", ""))
+    if not csrf_ok():
+        abort(403)
+    mail_on = bool(cfg_send())
+    if not _reg_limit.hit(client_ip(), 5 if mail_on else 3, 3600 if mail_on else 86400):
+        return site("Register", '<div class="form"><p>Too many attempts. Please try again later.</p></div>', 429)
+    f = request.form
+    if f.get("website"):
+        return reg_form("Please try again.")
+    try:
+        user, email = KO.check_username(f.get("user")), KO.check_email(f.get("email"))
+        pw = KO.check_password(f.get("password"), user, email)
+    except KO.AccountError as ex_:
+        return reg_form(str(ex_), f.get("user", ""), f.get("email", ""), f.get("plan", ""))
+    wanted = f.get("plan", "") if PL.by_key(f.get("plan", "")) and PL.by_key(f.get("plan", ""))["paid"] else ""
+    tok, th = KO.new_token()
+    try:
+        cid = ex("INSERT INTO customers(username,email,pw,verified,vtoken,vexp,wanted,created) VALUES(?,?,?,?,?,?,?,?)",
+                 (user, email, KO.hash_password(pw), 0 if mail_on else 1, th if mail_on else "", time.time() + KO.VERIFY_HOURS * 3600, wanted, time.time()))
+    except sqlite3.IntegrityError:
+        return reg_form("This user name or e-mail address is already taken.", "", "", f.get("plan", ""))
+    if not mail_on:
+        return set_cu(redirect("/account"), q1("SELECT * FROM customers WHERE id=?", (cid,)))
+    try:
+        PM.send(cfg_send(), email, "Confirm your Hyperstead account",
+                f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\nIf you did not register, ignore this message.")
+    except PM.MailError:
+        ex("DELETE FROM customers WHERE id=?", (cid,))
+        return reg_form("The confirmation e-mail could not be sent. Please try again later.", user, email, f.get("plan", ""))
+    return site("Check your e-mail", f'<div class="form"><h1>Check your e-mail</h1><p>We sent a confirmation link to <b>{e(email)}</b>. It is valid for {KO.VERIFY_HOURS} hours.</p></div>')
+
+
+@app.get("/verify")
+def verify():
+    cu = q1("SELECT * FROM customers WHERE vtoken=? AND vtoken!=''", (KO.token_hash(request.args.get("t", "")),))
+    if not cu or cu["vexp"] < time.time():
+        return site("Confirm", '<div class="form"><p>This link is invalid or has expired. Please register again.</p></div>', 400)
+    ex("UPDATE customers SET verified=1, vtoken='' WHERE id=?", (cu["id"],))
+    return site("Confirmed", '<div class="form"><h1>E-mail confirmed</h1><p>You can sign in now.</p><a class="btn" href="/login">Sign in</a></div>')
+
+
+def login_form(msg=""):
+    return site("Sign in", f'''<div class="form"><h1>Sign in</h1><form method="post" action="/login"><input type="hidden" name="_csrf" value="{csrf()}">
+<input name="user" placeholder="User name or e-mail" autocomplete="username"><input type="password" name="password" placeholder="Password" autocomplete="current-password">
+<div class="err">{e(msg)}</div><button>Sign in</button><p class="note">No account yet? <a href="/register">Start your free trial</a></p></form></div>''', 401 if msg else 200)
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "GET":
+        return login_form()
+    if not csrf_ok():
+        abort(403)
+    if not _cu_login_limit.hit(client_ip(), 10, 600):
+        return site("Sign in", '<div class="form"><p>Too many attempts. Please wait a few minutes.</p></div>', 429)
+    ident = (request.form.get("user") or "").strip().lower()[:254]
+    cu = q1("SELECT * FROM customers WHERE lower(username)=? OR email=?", (ident, ident))
+    good = KO.verify_password(request.form.get("password", ""), cu["pw"] if cu else KO.DUMMY_HASH)
+    if cu and good:
+        if not cu["verified"]:
+            return login_form("Please confirm your e-mail address first (open the link we sent you).")
+        return set_cu(redirect("/account"), cu)
+    return login_form("Wrong user name or password.")
+
+
+@app.post("/logout")
+def logout():
+    if not csrf_ok():
+        abort(403)
+    r = redirect("/")
+    r.delete_cookie("pcl_cu")
+    return r
+
+
+@app.get("/account")
+def account():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    plan = PL.by_key(cu["plan"]) or PL.by_key(PL.TRIAL_KEY)
+    left = KO.trial_days_left(cu["created"])
+    status = (f"Trial: {left} of {KO.TRIAL_DAYS} days left" if plan["key"] == PL.TRIAL_KEY else f"Plan: {plan['name']} (active)")
+    wanted = PL.by_key(cu["wanted"]) if cu["wanted"] else None
+    req = (f'<p class="ok">You asked for {e(wanted["name"])}. We will activate it and contact you.</p>' if wanted else "")
+    opts = "".join(f'<button class="sec" name="plan" value="{p["key"]}">{e(p["name"])} · {e(PL.price_label(p))}</button> ' for p in PL.PLANS if p["paid"] and p["key"] != cu["plan"])
+    return site("Account", f'''<div class="w"><section><h2>Hello, {e(cu["username"])}</h2><p class="sub">{e(status)}</p>
+<div class="card"><h3>Your instance</h3><p>Your own Hyperstead instance is prepared for you. This page shows the link as soon as it is ready.</p></div>
+<h2 style="margin-top:28px">Choose a plan</h2><p class="sub">Payment is not switched on yet. Tell us which plan you want and we activate it.</p>{req}
+<form method="post" action="/account/plan"><input type="hidden" name="_csrf" value="{csrf()}">{opts}</form>
+<form method="post" action="/logout" style="margin-top:24px"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Sign out</button></form></section></div>''')
+
+
+@app.post("/account/plan")
+def account_plan():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(403)
+    p = PL.by_key(request.form.get("plan", ""))
+    if p and p["paid"]:
+        ex("UPDATE customers SET wanted=? WHERE id=?", (p["key"], cu["id"]))
+    return redirect("/account")
 
 
 @app.route("/setup", methods=["GET", "POST"])
@@ -402,8 +614,34 @@ def admin():
     rows = [("Operator", operator()["username"]), ("Public address", get("base_url")), ("Mail sending", f'{get("mail_user")} via {get("mail_host")}:{get("mail_port")}'),
             ("Mail receiving", f'{get("imap_host")}:{get("imap_port")}')]
     lines = "".join(f"<p><b>{e(a)}</b><br>{e(b)}</p>" for a, b in rows)
-    return page("Operator", f'<h1>Operator area</h1>{lines}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
+    with _lock, db() as c:
+        cus = c.execute("SELECT * FROM customers ORDER BY id DESC LIMIT 200").fetchall()
+    opts = "".join(f'<option value="{p["key"]}">{e(p["name"])}</option>' for p in PL.PLANS)
+    trs = "".join(
+        f'<tr><td>{e(u["username"])}<br><small>{e(u["email"])}</small></td><td>{e(u["plan"])}' + (f' <span class="pill">wants {e(u["wanted"])}</span>' if u["wanted"] else "") + "</td>"
+        f'<td><form method="post" action="/admin/activate" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
+        f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
+    table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
+             else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
+    return page("Operator", f'<h1>Operator area</h1>{lines}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
                             '<button class="sec">Sign out</button></form>')
+
+
+@app.post("/admin/activate")
+def admin_activate():
+    if not op_from_cookie():
+        abort(401)
+    if not csrf_ok():
+        abort(403)
+    p = PL.by_key(request.form.get("plan", ""))
+    try:
+        cid = int(request.form.get("id", ""))
+    except ValueError:
+        abort(400)
+    if not p:
+        abort(400)
+    ex("UPDATE customers SET plan=?, wanted=CASE WHEN wanted=? THEN '' ELSE wanted END WHERE id=?", (p["key"], p["key"], cid))
+    return redirect("/admin")
 
 
 @app.after_request

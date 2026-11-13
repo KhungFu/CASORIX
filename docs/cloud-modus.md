@@ -93,3 +93,10 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
   an die Sitzung gebunden, Cookie SameSite=Strict, Limits je IP, Fehlermeldungen ohne Passwoerter. Danach `/admin/login`.
 - `portal_mail.py` = reine Mail-Hilfen (MailError mit lesbarem Text). Tests `tests/test_portal.py` (Fake-Mailserver). Echter Mailserver ungetestet.
 - Kommt noch: Preisseite + Registrierung (Schritt 2), Firmenlimit je Abo, Verwalter der Instanzen, Mails lesen, Zahlung, Design-Shop.
+
+### Oeffentliche Seite, Registrierung, Abos (Schritt 2)
+- `plans.py` (reine Daten): Test (30 Tage, 1 Firma, gratis), Starter 19 EUR (1 Firma, 1 Design), Business 49 EUR (5 Firmen), Pro ab 249 EUR (dediziert, unbegrenzt).
+  Alle Stufen: alle Agenten + Drucken. PREISE SIND PLATZHALTER. Keine Firmenwebseite auf unserer Subdomain. `firm_limit(stufe)` (0 = unbegrenzt) wird in Schritt 3 in der Instanz geprueft.
+- Portal: `/` Startseite (Funktionen, Preise), `/register` (Honigtopf, Limit je IP, Mailbestaetigung wenn Mailkonto da, sonst sofort angemeldet), `/verify`, `/login`, `/account`
+  (Testtage, Abo-Wunsch, spaeter Instanz-Link). Tabelle `customers` in der Portal-DB. Abo-Wunsch setzt nur `wanted`; der Betreiber schaltet in `/admin` per „Set plan“ frei (Zahlung kommt in Schritt 6).
+- Tests: `tests/test_portal.py`. Mobil geprueft (390 px, kein Querscroll).

@@ -165,3 +165,107 @@ def test_start_ohne_schluessel_bricht_ab(P, monkeypatch):
     monkeypatch.setenv("PCL_SECRET_KEY", "kurz")
     with pytest.raises(RuntimeError):
         P.secret()
+
+
+# ---------- Schritt 2: Seite, Registrierung, Abos ----------
+def fertig(P, c):
+    """Betreiber + Adresse + Mail (Fake) + Empfang fertig."""
+    make_operator(P, c)
+    t = tokens(P, c)
+    c.post("/setup", data={"_csrf": t, "step": "address", "base": "https://hs.example.com"})
+    c.post("/setup", data={"_csrf": t, "step": "send", "host": "smtp.example.com", "port": "587", "user": "me@example.com", "password": "pw", "to": "boss@example.com"})
+    FakeIMAP.subjects = [f"Hyperstead test {P.get('test_code')}"]
+    c.post("/setup", data={"_csrf": t, "step": "recv", "host": "imap.example.com", "port": "993"})
+    assert P.get("setup_done") == "1"
+
+
+def kunde(P, mail=True, user="anna", plan="business"):
+    P._reg_limit.h.clear()
+    c = P.app.test_client()
+    t = tokens(P, c, "/register")
+    return c, c.post("/register", data={"_csrf": t, "user": user, "email": f"{user}@example.com", "password": "correct horse battery", "plan": plan})
+
+
+def test_landing_zeigt_alle_stufen(P):
+    c = P.app.test_client()
+    fertig(P, c)
+    h = P.app.test_client().get("/").get_data(as_text=True)
+    for w in ("Trial", "Starter", "Business", "Pro", "5 companies", "Unlimited companies", "Printing", "30 days"):
+        assert w in h
+    assert "subdomain" not in h.lower()
+
+
+def test_registrierung_mit_mailbestaetigung(P):
+    fertig(P, P.app.test_client())
+    FakeSMTP.sent.clear()
+    c, r = kunde(P)
+    assert r.status_code == 200 and "Check your e-mail" in r.get_data(as_text=True)
+    link = re.search(r"/verify\?t=([\w-]+)", FakeSMTP.sent[-1].get_content()).group(1)
+    assert c.get("/account").status_code == 302  # noch nicht angemeldet
+    assert c.get("/verify?t=" + link).status_code == 200
+    t = tokens(P, c, "/login")
+    assert c.post("/login", data={"_csrf": t, "user": "anna", "password": "correct horse battery"}).status_code == 302
+    h = c.get("/account").get_data(as_text=True)
+    assert "30 of 30 days left" in h and "You asked for Business" in h
+
+
+def test_registrierung_ohne_mailkonto_meldet_sofort_an(P):
+    c0 = P.app.test_client()
+    fertig(P, c0)
+    for k in ("mail_host",):
+        P.put(k, "")  # Mailkonto weg
+    c, r = kunde(P, user="bert")
+    assert r.status_code == 302 and c.get("/account").status_code == 200
+
+
+def test_registrierung_schutz(P):
+    fertig(P, P.app.test_client())
+    c = P.app.test_client()
+    assert c.post("/register", data={"user": "x"}).status_code == 403  # ohne CSRF
+    t = tokens(P, c, "/register")
+    r = c.post("/register", data={"_csrf": t, "user": "carl", "email": "c@example.com", "password": "correct horse battery", "website": "spam"})
+    assert r.status_code == 400 and P.q1("SELECT id FROM customers") is None  # Honigtopf
+    r = c.post("/register", data={"_csrf": t, "user": "carl", "email": "c@example.com", "password": "kurz"})
+    assert r.status_code == 400
+
+
+def test_doppelter_name_und_limit(P):
+    fertig(P, P.app.test_client())
+    kunde(P, user="dora")
+    c, r = kunde(P, user="dora")
+    assert r.status_code == 400 and "already taken" in r.get_data(as_text=True)
+    P._reg_limit.h.clear()
+    c = P.app.test_client()
+    t = tokens(P, c, "/register")
+    codes = [c.post("/register", data={"_csrf": t, "user": f"u{i}", "email": f"u{i}@example.com", "password": "correct horse battery"}).status_code for i in range(8)]
+    assert 429 in codes
+
+
+def test_aboWunsch_und_betreiber_schaltet_frei(P):
+    op = P.app.test_client()
+    fertig(P, op)
+    c, _ = kunde(P, user="emil", plan="starter")
+    cid = P.q1("SELECT id FROM customers WHERE username='emil'")["id"]
+    ex = P.ex
+    ex("UPDATE customers SET verified=1")
+    t = tokens(P, c, "/login")
+    c.post("/login", data={"_csrf": t, "user": "emil", "password": "correct horse battery"})
+    t = tokens(P, c, "/account")
+    c.post("/account/plan", data={"_csrf": t, "plan": "pro"})
+    assert P.q1("SELECT wanted FROM customers WHERE id=?", (cid,))["wanted"] == "pro"
+    c.post("/account/plan", data={"_csrf": t, "plan": "trial"})  # kostenlose/unbekannte Stufe wird ignoriert
+    assert P.q1("SELECT wanted FROM customers WHERE id=?", (cid,))["wanted"] == "pro"
+    # Kunde darf den Plan nicht selbst setzen und nicht die Admin-Route nutzen
+    assert c.post("/admin/activate", data={"_csrf": t, "id": cid, "plan": "pro"}).status_code == 401
+    assert P.q1("SELECT plan FROM customers WHERE id=?", (cid,))["plan"] == "trial"
+    t = tokens(P, op, "/admin")
+    assert "emil" in op.get("/admin").get_data(as_text=True)
+    assert op.post("/admin/activate", data={"_csrf": t, "id": cid, "plan": "pro"}).status_code == 302
+    assert P.q1("SELECT plan, wanted FROM customers WHERE id=?", (cid,)) ["plan"] == "pro"
+    assert P.q1("SELECT wanted FROM customers WHERE id=?", (cid,))["wanted"] == ""
+
+
+def test_firmenlimit_je_stufe():
+    import plans as PL
+    assert [PL.firm_limit(k) for k in ("trial", "starter", "business", "pro")] == [1, 1, 5, 0]
+    assert PL.firm_limit("unbekannt") == 1
