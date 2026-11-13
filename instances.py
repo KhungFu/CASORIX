@@ -16,6 +16,19 @@ def token():
     return hmac.new(s.encode(), b"verwalter-v1", hashlib.sha256).hexdigest()
 
 
+def instance_key(lbl):
+    """Hauptschluessel einer Kunden-Instanz: aus dem Hauptschluessel des Betreibers abgeleitet, je Kunde anders (Verwalter und Portal rechnen gleich)."""
+    s = os.environ.get("PCL_SECRET_KEY", "").strip()
+    if len(s) < 32:
+        raise RuntimeError("PCL_SECRET_KEY is missing or shorter than 32 characters.")
+    return hmac.new(s.encode(), b"instance:" + lbl.encode(), hashlib.sha256).hexdigest()
+
+
+def design_token(inst_key):
+    """Token, mit dem eine Instanz ihr aktives Design beim Portal abholt (nur lesen). Die Instanz kennt ihren eigenen Schluessel, das Portal rechnet ihn nach."""
+    return hmac.new(inst_key.encode(), b"design-v1", hashlib.sha256).hexdigest()
+
+
 def enabled():
     return os.environ.get("VERWALTER", "1") != "0"
 

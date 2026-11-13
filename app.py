@@ -74,6 +74,7 @@ if CLOUD:
     os.environ.update(CLOUD_LOCKED)
 import schluessel as KS  # eigene API-Schluessel aus der Oberflaeche (verschluesselt), ueberschreiben .env
 import konten as KO  # noqa: E402  Konten der Cloud-Version (Wunsch ABI 2026-11-12)
+import designs as DS  # noqa: E402  Designs (nur Daten), vom Portal geholt
 import plans as PL  # noqa: E402  Abo-Stufen (Firmenlimit je Stufe)
 KS.apply()
 
@@ -4613,6 +4614,29 @@ def api_account():
     if not acc:
         abort(404)
     return jsonify(dict(acc_state(acc), notify_email=get_setting("notify_email") != "0", mail_available=bool(KO.mail_cfg())))
+
+
+_design_cache = {"t": 0, "v": {}}
+
+
+@app.get("/api/design")
+def api_design():
+    """Aktives Design aus dem Portal (nur Cloud-Instanz mit PCL_PORTAL_URL). Wird erneut geprueft, 60 s zwischengespeichert, Fehler = kein Design."""
+    url, label = os.environ.get("PCL_PORTAL_URL", "").rstrip("/"), os.environ.get("PCL_LABEL", "")
+    if not (CLOUD and url and label):
+        return jsonify({})
+    if time.time() - _design_cache["t"] < 60:
+        return jsonify(_design_cache["v"])
+    out = {}
+    try:
+        import instances as _IN
+        r = requests.get(f"{url}/api/instance-design/{label}", headers={"Authorization": "Bearer " + _IN.design_token(os.environ.get("PCL_SECRET_KEY", ""))}, timeout=5)
+        if r.status_code == 200 and r.json().get("design"):
+            out = DS.revalidate_for_use(r.json()["design"])
+    except Exception:
+        out = {}
+    _design_cache.update(t=time.time(), v=out)
+    return jsonify(out)
 
 
 @app.put("/api/account/notify")

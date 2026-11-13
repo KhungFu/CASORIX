@@ -402,3 +402,12 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   (eine Frage, 20 s, Standard n, damit der Autostart nie haengt; mit n Abgelehntes in `.voraussetzungen-nein`). `--liste` zeigt nur.
 - `win_pfade.erweitern()` (Import in agent_tools) liest PATH aus der Registry neu und haengt bekannte Ordner an (WinGet Links/Packages,
   Tesseract, Git\bin, .cargo\bin, npm, JDK, Ruby, Lua, tools\poppler), setzt TESSDATA_PREFIX auf tools\tessdata. Tests `tests/test_voraussetzungen.py`.
+
+## Portal, Plattform und Design-Shop (Cloud-Repo, Wunsch ABI 2026-11-12/13, Doku `docs/cloud-modus.md`)
+- `portal.py` (eigener Dienst `hyperstead-portal`, eigene DB `PORTAL_DB`): Einrichtungsassistent `/setup` (Einrichtungscode im Log), Startseite mit Preisen (`plans.py`, Platzhalterpreise),
+  Kundenkonten, `/account`, Betreiberbereich `/admin` (+ `/admin/payments`, `/admin/designs`). `portal_mail.py` testet SMTP/IMAP. Tests `tests/test_portal.py`, `test_zahlung.py`, `test_designs.py`, `test_verwalter.py`.
+- Eine Instanz je Kunde: `verwalter.py` (Docker-Socket, nur internes Netz, Token aus `PCL_SECRET_KEY`, baut Container-Einstellungen selbst, nur Label `c<Zahl>`), `docker_api.py`, `instances.py` (Client + Schluessel-Ableitung).
+  Instanz legt das Konto beim Start aus `PCL_OWNER_*` an (`seed_owner`). Firmenlimit `firm_limit()` aus `PCL_PLAN_KEY` (`plans.py`), nur Cloud.
+- `firmenpost.py` + Recht `mail`: lesen per IMAP, Antworten nur als Entwurf (`approvals.kind='mail'`), Mailtext = nicht vertrauenswuerdige Daten. Benachrichtigung per E-Mail statt Telegram (`notify_mail`).
+- `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
+- Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.

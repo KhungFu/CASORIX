@@ -3780,8 +3780,22 @@ $('#atomsvg').addEventListener('click', e=>{ if(MAP.down && Math.hypot(e.clientX
 $('#atomsvg').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' ') return; const c=e.target.closest('[data-agent]'); if(c){ e.preventDefault(); selectAgent(+c.dataset.agent); } });
 
 /* ---------- Start ---------- */
+async function applyDesign(){
+  try{
+    const d=await api('/design'); let st=document.getElementById('designStyle');
+    if(!d||(!Object.keys(d.dark||{}).length&&!d.font&&!d.background&&!d.logo)){ if(st) st.remove(); return; }
+    if(!st){ st=document.createElement('style'); st.id='designStyle'; document.head.appendChild(st); }
+    const rule=(o)=>Object.entries(o||{}).map(([k,v])=>`--${k}:${v}`).join(';');
+    let css=':root{'+rule(d.dark)+'}'; if(Object.keys(d.light||{}).length) css+=':root[data-theme="light"]{'+rule(d.light)+'}';
+    if(d.font) css+='body{font-family:'+d.font+'}';
+    if(d.background) css+='#vp{background-image:url("data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(d.background)))+'");background-size:cover;background-position:center}';
+    st.textContent=css;
+    if(d.logo){ const im=document.querySelector('.brand img.logo'); if(im) im.src='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(d.logo))); }
+  }catch(e){}
+}
 (async function init(){
   applyView();
+  applyDesign(); setInterval(applyDesign, 120000);
   S.info = await api('/info');
   if(!S.info.telegram_available){ const ti=HELP.findIndex(c=>c.id==='telegram'); if(ti>=0) HELP.splice(ti,1); }
   $('#btnLogout').style.display = S.info.auth ? '' : 'none';

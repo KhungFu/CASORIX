@@ -37,7 +37,7 @@ def token():
 
 def instance_key(label):
     """Hauptschluessel der Instanz: aus dem Hauptschluessel des Betreibers abgeleitet, je Kunde anders."""
-    return hmac.new(master(), b"instance:" + label.encode(), hashlib.sha256).hexdigest()
+    return instances.instance_key(label)
 
 
 def cname(label):
@@ -51,7 +51,8 @@ def build_spec(label, plan_key, env_in):
     if plan["paid"]:
         env["PCL_PLAN"] = "active"  # bezahlte Stufe: kein Testende (die Zahlung prueft der Betreiber)
     env.update({"PCL_CLOUD": "1", "PCL_PLAN_KEY": plan["key"], "PCL_SECRET_KEY": instance_key(label), "TRUST_PROXY": "1",
-                "HOST": "0.0.0.0", "PORT": "8787"})
+                "HOST": "0.0.0.0", "PORT": "8787", "PCL_LABEL": label,
+                "PCL_PORTAL_URL": os.environ.get("PORTAL_INTERNAL_URL", "http://hyperstead-portal:8787")})
     return {
         "Image": IMAGE,
         "Env": [f"{k}={v}" for k, v in sorted(env.items())],

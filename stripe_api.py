@@ -97,3 +97,17 @@ def portal(key, stripe_customer, return_url):
     if not s.get("url"):
         raise StripeError("Stripe returned no portal address.")
     return s["url"]
+
+
+def checkout_once(key, name, amount_cents, customer_id, design_id, success_url, cancel_url, email=""):
+    """Einmalzahlung fuer ein Design (mode=payment, Preis direkt per price_data, EUR). metadata traegt Kunde und Design fuer den Webhook."""
+    d = {"mode": "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "eur",
+         "line_items[0][price_data][unit_amount]": str(int(amount_cents)), "line_items[0][price_data][product_data][name]": name[:100],
+         "success_url": success_url, "cancel_url": cancel_url, "client_reference_id": str(customer_id),
+         "metadata[design_id]": str(design_id), "metadata[customer_id]": str(customer_id), "metadata[kind]": "design"}
+    if email:
+        d["customer_email"] = email
+    s = _post(key, "/v1/checkout/sessions", d)
+    if not s.get("url"):
+        raise StripeError("Stripe returned no checkout address.")
+    return s["url"]

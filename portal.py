@@ -2,6 +2,7 @@
 Schritt 1: Betreiber-Konto, oeffentliche Adresse, Mailkonto mit Sende- und Empfangstest. Danach folgen Preisseite/Registrierung (Schritt 2),
 Verwalter der Kunden-Instanzen (Schritt 4). Eigene Datenbank (PORTAL_DB), getrennt von den Kunden-Instanzen. Start: python portal.py"""
 import base64
+import json
 import hashlib
 import hmac
 import html
@@ -13,8 +14,10 @@ import threading
 import time
 from urllib.parse import urlparse
 
-from flask import Flask, Response, abort, redirect, request
+from flask import Flask, Response, abort, jsonify, redirect, request
 
+import design_review as DR
+import designs as DS
 import instances as IN
 import konten as KO
 import plans as PL
@@ -51,8 +54,13 @@ def init_db():
                   " inst TEXT DEFAULT '', inst_note TEXT DEFAULT '', inst_try REAL DEFAULT 0)")
         have = {r["name"] for r in c.execute("PRAGMA table_info(customers)")}
         c.execute("CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, ts REAL)")
+        c.execute("CREATE TABLE IF NOT EXISTS designs(id INTEGER PRIMARY KEY, owner INTEGER, name TEXT, descr TEXT, price INTEGER DEFAULT 0, data TEXT, live TEXT DEFAULT '',"
+                  " status TEXT, report TEXT DEFAULT '', created REAL, updated REAL)")
+        c.execute("CREATE TABLE IF NOT EXISTS licenses(customer INTEGER, design INTEGER, source TEXT, ts REAL, PRIMARY KEY(customer, design))")
+        c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
-                         ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''")):
+                         ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
+                         ("design", "INTEGER DEFAULT 0")):
             if col not in have:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
 
@@ -325,7 +333,7 @@ label{font-size:13px;color:var(--mu);display:block;margin-top:8px}.err{color:#ff
 @media(max-width:600px){nav a:not(.btn){display:none}nav a:not(.btn):last-child{display:inline}header .w{gap:8px}.btn,button{padding:9px 14px}nav .btn{white-space:nowrap}}
 .pill{border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mu)}</style></head><body>
 <header><div class="w"><img src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b>
-<nav><a href="/#features">Features</a><a href="/#pricing">Pricing</a>__NAV__</nav></div></header>
+<nav><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a>__NAV__</nav></div></header>
 __BODY__
 <footer><div class="w">© Hyperstead. Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></div></footer></body></html>"""
 
@@ -531,6 +539,7 @@ def account():
     pay_note = f'<p class="note">{e(cu["pay_note"])}</p>' if cu["pay_note"] and cu["pay_note"] != "paid" else ""
     return site("Account", f'''<div class="w"><section><h2>Hello, {e(cu["username"])}</h2><p class="sub">{e(status)}</p>
 <div class="card"><h3>Your instance</h3>{inst_html(cu)}</div>
+<p style="margin-top:14px"><a class="btn sec" href="/designs">Design shop</a> <a class="btn sec" href="/account/designs">My designs</a></p>
 <h2 style="margin-top:28px">Choose a plan</h2><p class="sub">{e(hint)}</p>{paid_msg}{req if not cfg else ""}{pay_note}
 <form method="post" action="{action}"><input type="hidden" name="_csrf" value="{csrf()}">{opts}</form>{billing}
 <form method="post" action="/logout" style="margin-top:24px"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Sign out</button></form></section></div>''')
@@ -701,7 +710,7 @@ def admin():
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
-    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a></p>{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
+    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a></p>{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
                             '<button class="sec">Sign out</button></form>')
 
 
@@ -735,7 +744,9 @@ def plan_for_price(cfg, price_id):
 def handle_stripe_event(ev, cfg):
     obj = (ev.get("data") or {}).get("object") or {}
     t = ev["type"]
-    if t == "checkout.session.completed":
+    if t == "checkout.session.completed" and obj.get("mode") == "payment" and (obj.get("metadata") or {}).get("kind") == "design":
+        grant_design(obj)
+    elif t == "checkout.session.completed":
         if obj.get("mode") != "subscription" or obj.get("payment_status") not in ("paid", "no_payment_required"):
             return
         try:
@@ -858,6 +869,330 @@ def admin_payments():
 <label>Webhook signing secret {"(stored)" if get("stripe_whsec") else ""}</label><input type="password" name="whsec" autocomplete="new-password" placeholder="whsec_...">
 {prices}<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><button>Save</button> <a class="btn sec" style="padding:10px 16px;border-radius:8px;text-decoration:none;color:#fff" href="/admin">Back</a></form>''')
 
+
+
+# ---------- Design-Shop (Schritt 7) ----------
+FEE_DEFAULT = 30  # Vermittlungsgebuehr in Prozent: PLATZHALTER, ABI legt sie fest
+
+
+def fee_pct():
+    try:
+        return max(0, min(100, int(get("design_fee_pct", str(FEE_DEFAULT)))))
+    except ValueError:
+        return FEE_DEFAULT
+
+
+def review_cfg():
+    prov = get("review_provider")
+    key = dec(get("review_key"))
+    if prov not in ("anthropic", "openai") or not key or not get("review_model") or (prov == "openai" and not get("review_base")):
+        return None
+    return {"provider": prov, "key": key, "model": get("review_model"), "base_url": get("review_base")}
+
+
+def eur(c):
+    return f"{c / 100:.2f} €".replace(".", ",") if c else "Free"
+
+
+def run_review(did):
+    """Prueft ein eingereichtes Design mit der Pruef-KI. Nur 'pass' erlaubt dem Betreiber die Freigabe; alles andere nicht."""
+    d = q1("SELECT * FROM designs WHERE id=?", (did,))
+    if not d or d["status"] not in ("review", "needs_ai", "ai_fail", "ai_unknown", "ai_pass"):
+        return
+    cfg = review_cfg()
+    if not cfg:
+        ex("UPDATE designs SET status='needs_ai', report=? WHERE id=?", ("No review AI is set up yet. The operator has to set it up first.", did))
+        return
+    try:
+        res = DR.review(DS.validate(d["data"]), cfg)
+        st = "ai_" + res["verdict"]
+        rep = res["verdict"].upper() + ": " + ("; ".join(res["findings"]) or "no findings")
+    except (DR.ReviewError, DS.DesignError) as err:
+        st, rep = "needs_ai", "Review not possible: " + str(err)[:200]
+    ex("UPDATE designs SET status=?, report=?, updated=? WHERE id=? AND status IN ('review','needs_ai','ai_fail','ai_unknown','ai_pass')", (st, rep[:1500], time.time(), did))
+
+
+STATUS_TXT = {"review": "In review", "needs_ai": "Waiting for the review AI", "ai_pass": "Passed the AI check, waiting for the operator", "ai_fail": "Did not pass the AI check",
+              "ai_unknown": "The AI check was not clear", "approved": "Live in the shop", "rejected": "Rejected", "withdrawn": "Withdrawn"}
+
+
+def design_preview(d):
+    """Vorschau als <img> (Skripte laufen in Bildern nie) oder Farbfelder."""
+    try:
+        v = DS.validate(d["data"])
+    except DS.DesignError:
+        return ""
+    sw = "".join(f'<span style="display:inline-block;width:22px;height:22px;border-radius:6px;margin-right:4px;background:{c}"></span>' for k, c in list(v.get("colors", {}).items())[:8]
+                 if k in ("bg", "panel", "accent", "accent2", "text"))
+    bg = ""
+    if v.get("background_svg"):
+        b64 = base64.b64encode(v["background_svg"].encode()).decode()
+        bg = f'<img alt="" style="width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)" src="data:image/svg+xml;base64,{b64}">'
+    return bg + f'<div style="margin-top:8px">{sw}</div>'
+
+
+def design_card(d, cu=None):
+    own = q1("SELECT username FROM customers WHERE id=?", (d["owner"],))
+    return (f'<div class="card">{design_preview(d)}<h3 style="margin-top:10px">{e(d["name"])}</h3><p>{e(d["descr"])}</p>'
+            f'<p class="note">by {e(own["username"] if own else "?")} · {e(eur(d["price"]))}</p><a class="btn sec" href="/designs/{d["id"]}">Open</a></div>')
+
+
+def plan_allows_design(cu, d):
+    """Starter hat 1 Design; weitere nur gegen Aufpreis (gekaufte Designs). Gratis-Designs bleiben anderen Stufen."""
+    if cu["plan"] == "starter" and not d["price"]:
+        return False
+    return True
+
+
+def has_license(cu, did):
+    return bool(q1("SELECT 1 FROM licenses WHERE customer=? AND design=?", (cu["id"], did)))
+
+
+@app.after_request
+def design_csp(resp):
+    if request.path.startswith(("/designs", "/account/designs", "/admin/designs")) and resp.mimetype == "text/html":
+        resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+    return resp
+
+
+@app.get("/designs")
+def designs_list():
+    if not state()["done"]:
+        return redirect("/setup")
+    rows = q_all("SELECT * FROM designs WHERE status='approved' ORDER BY id DESC LIMIT 100")
+    cards = "".join(design_card(d) for d in rows) or "<p>No designs yet.</p>"
+    return site("Designs", f'<div class="w"><section><h2>Design shop</h2><p class="sub">Change the look of your Hyperstead. Every design is checked by an AI and approved by us before it appears here.</p><div class="grid">{cards}</div></section></div>')
+
+
+def q_all(sql, a=()):
+    with _lock, db() as c:
+        return c.execute(sql, a).fetchall()
+
+
+@app.get("/designs/<int:did>")
+def design_detail(did):
+    d = q1("SELECT * FROM designs WHERE id=? AND status='approved'", (did,))
+    if not d:
+        abort(404)
+    cu = customer_from_cookie()
+    act = ""
+    if cu:
+        tok_ = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+        can = has_license(cu, did) or (not d["price"] and plan_allows_design(cu, d))
+        if cu["design"] == did:
+            act = '<p class="ok">This is your active design.</p>'
+        elif can:
+            act = f'<form method="post" action="/designs/{did}/use">{tok_}<button>Use this design</button></form>'
+        elif d["price"]:
+            act = (f'<form method="post" action="/designs/{did}/buy">{tok_}<button>Buy for {e(eur(d["price"]))}</button></form>' if stripe_cfg()
+                   else '<p class="note">Online payment is not switched on yet.</p>')
+        else:
+            act = '<p class="note">On the Starter plan, changing the design is an extra. Please upgrade your plan or choose a paid design.</p>'
+    else:
+        act = '<a class="btn" href="/register">Start free trial</a> <a class="btn sec" href="/login">Sign in</a>'
+    own = q1("SELECT username FROM customers WHERE id=?", (d["owner"],))
+    return site(d["name"], f'<div class="w"><section><div class="card" style="max-width:560px">{design_preview(d)}<h2 style="margin-top:12px">{e(d["name"])}</h2><p>{e(d["descr"])}</p>'
+                           f'<p class="note">by {e(own["username"] if own else "?")} · {e(eur(d["price"]))}</p>{act}</div></section></div>')
+
+
+@app.post("/designs/<int:did>/use")
+def design_use(did):
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(403)
+    d = q1("SELECT * FROM designs WHERE id=? AND status='approved'", (did,))
+    if not d or not (has_license(cu, did) or (not d["price"] and plan_allows_design(cu, d))):
+        abort(403)
+    ex("UPDATE customers SET design=? WHERE id=?", (did, cu["id"]))
+    ex("INSERT OR IGNORE INTO licenses(customer,design,source,ts) VALUES(?,?,?,?)", (cu["id"], did, "paid" if d["price"] else "free", time.time()))
+    return redirect("/account")
+
+
+@app.post("/designs/default")
+def design_default():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(403)
+    ex("UPDATE customers SET design=0 WHERE id=?", (cu["id"],))
+    return redirect("/account")
+
+
+@app.post("/designs/<int:did>/buy")
+def design_buy(did):
+    cu = customer_from_cookie()
+    cfg = stripe_cfg()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(403)
+    d = q1("SELECT * FROM designs WHERE id=? AND status='approved' AND price>0", (did,))
+    if not d or not cfg or has_license(cu, did):
+        return redirect("/designs")
+    base = base_url()
+    try:
+        return redirect(SA.checkout_once(cfg["key"], d["name"], d["price"], cu["id"], did, base + "/account?design=1", base + f"/designs/{did}", cu["email"]), 303)
+    except SA.StripeError as err:
+        ex("UPDATE customers SET pay_note=? WHERE id=?", ("checkout failed: " + str(err)[:150], cu["id"]))
+        return redirect("/account")
+
+
+def grant_design(session):
+    """checkout.session.completed fuer ein Design: Lizenz + Buchung (Betrag und Gebuehr). Nur wenn Betrag und Stufe zum Eintrag passen."""
+    md = session.get("metadata") or {}
+    try:
+        did, cid = int(md.get("design_id", 0)), int(md.get("customer_id", 0))
+    except ValueError:
+        return
+    d = q1("SELECT * FROM designs WHERE id=? AND status='approved'", (did,))
+    if not d or not q1("SELECT 1 FROM customers WHERE id=?", (cid,)) or session.get("payment_status") != "paid":
+        return
+    if int(session.get("amount_total") or 0) != d["price"] or str(session.get("currency", "")).lower() != "eur":
+        return
+    fee = d["price"] * fee_pct() // 100
+    try:
+        ex("INSERT INTO design_sales(design,designer,buyer,amount,fee,ts,session) VALUES(?,?,?,?,?,?,?)", (did, d["owner"], cid, d["price"], fee, time.time(), str(session.get("id", ""))[:100]))
+    except sqlite3.IntegrityError:
+        return
+    ex("INSERT OR IGNORE INTO licenses(customer,design,source,ts) VALUES(?,?,?,?)", (cid, did, "paid", time.time()))
+
+
+@app.route("/account/designs", methods=["GET", "POST"])
+def account_designs():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    msg = ok = ""
+    if request.method == "POST":
+        if not csrf_ok():
+            abort(403)
+        raw = (request.files["file"].read(DS.MAX_JSON + 1) if request.files.get("file") else (request.form.get("json") or "").encode()).strip()
+        if not _upload_limit.hit(str(cu["id"]), 10, 3600):
+            msg = "Too many uploads. Please wait a little."
+        elif (q1("SELECT COUNT(*) AS n FROM designs WHERE owner=? AND status NOT IN ('withdrawn','rejected')", (cu["id"],)) or {"n": 0})["n"] >= 10:
+            msg = "You can have at most 10 designs."
+        else:
+            try:
+                v = DS.validate(raw)
+                did = ex("INSERT INTO designs(owner,name,descr,price,data,status,created,updated) VALUES(?,?,?,?,?,?,?,?)",
+                         (cu["id"], v["name"], v["description"], v["price_cents"], json.dumps(v), "review", time.time(), time.time()))
+                threading.Thread(target=run_review, args=(did,), daemon=True).start()
+                ok = "Received. The AI check starts now, then we look at it."
+            except DS.DesignError as err:
+                msg = "Not accepted: " + " | ".join(err.problems[:6])
+    mine = q_all("SELECT * FROM designs WHERE owner=? ORDER BY id DESC", (cu["id"],))
+    rows = "".join(f'<tr><td>{e(d["name"])}<br><small>{e(eur(d["price"]))}</small></td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
+                   f'<td>{"" if d["status"] in ("withdrawn", "rejected") else f"<form method=post action=/account/designs/{d["id"]}/withdraw style=margin:0><input type=hidden name=_csrf value={csrf()}><button class=sec>Withdraw</button></form>"}</td></tr>' for d in mine)
+    sample = e(json.dumps({"name": "My design", "description": "Calm green", "price_cents": 0, "colors": {"accent": "#2e8b57", "bg": "#0b120c"}, "font": "system"}, indent=1))
+    return site("My designs", f'''<div class="w"><section><h2>My designs</h2><p class="sub">A design is data only: colours, a font from a fixed list and optional SVG graphics (logo, background).
+No scripts, no links, no external files. Every design is checked by an AI and approved by us. Free or paid; we keep a fee of {fee_pct()} % of paid sales.</p>
+<form method="post" action="/account/designs" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{csrf()}">
+<label>Paste the design (JSON) or choose a file</label><textarea name="json" rows="9" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:monospace">{sample}</textarea>
+<input type="file" name="file" accept=".json,application/json"><div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><button>Submit design</button></form>
+<h2 style="margin-top:28px">Your submissions</h2><table>{rows or "<tr><td>None yet.</td></tr>"}</table></section></div>''')
+
+
+@app.post("/account/designs/<int:did>/withdraw")
+def account_design_withdraw(did):
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(403)
+    ex("UPDATE designs SET status='withdrawn', updated=? WHERE id=? AND owner=? AND status!='rejected'", (time.time(), did, cu["id"]))
+    return redirect("/account/designs")
+
+
+@app.get("/api/instance-design/<label>")
+def instance_design(label):
+    """Fuer eine Kunden-Instanz: ihr aktives, freigegebenes Design. Token = HMAC aus dem Schluessel der Instanz (nur diese Instanz kann es abrufen)."""
+    m = re.fullmatch(r"c([0-9]{1,9})", label)
+    if not m:
+        abort(404)
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+    if not got or not hmac.compare_digest(got, IN.design_token(IN.instance_key(label))):
+        abort(401)
+    cu = q1("SELECT design, plan FROM customers WHERE id=?", (int(m.group(1)),))
+    d = q1("SELECT * FROM designs WHERE id=? AND status='approved' AND live!=''", (cu["design"],)) if cu and cu["design"] else None
+    if d and (d["price"] and not q1("SELECT 1 FROM licenses WHERE customer=? AND design=?", (int(m.group(1)), d["id"]))):
+        d = None  # bezahltes Design ohne Lizenz wird nie ausgeliefert
+    return jsonify({"design": json.loads(d["live"]) if d else None})
+
+
+@app.route("/admin/designs", methods=["GET", "POST"])
+def admin_designs():
+    if not op_from_cookie():
+        return redirect("/admin/login")
+    msg = ok = ""
+    if request.method == "POST":
+        if not csrf_ok():
+            abort(403)
+        f = request.form
+        act = f.get("act", "")
+        try:
+            if act == "config":
+                prov = f.get("provider", "")
+                if prov not in ("", "anthropic", "openai"):
+                    raise ValueError("Unknown provider.")
+                put("review_provider", prov)
+                put("review_model", (f.get("model") or "").strip()[:100])
+                base = (f.get("base") or "").strip()
+                if base and not base.startswith("https://"):
+                    raise ValueError("The address must start with https://.")
+                put("review_base", base[:200])
+                if (f.get("key") or "").strip():
+                    put("review_key", enc(f["key"].strip()))
+                pct = (f.get("fee") or "").strip()
+                if pct:
+                    if not pct.isdigit() or not 0 <= int(pct) <= 100:
+                        raise ValueError("The fee is a whole number from 0 to 100.")
+                    put("design_fee_pct", pct)
+                ok = "Saved."
+            else:
+                did = int(f.get("id", ""))
+                d = q1("SELECT * FROM designs WHERE id=?", (did,))
+                if not d:
+                    raise ValueError("No such design.")
+                if act == "review":
+                    run_review(did)
+                    ok = "Review done."
+                elif act == "approve":
+                    if d["status"] != "ai_pass":
+                        raise ValueError("Only designs that passed the AI check can be approved.")
+                    live = json.dumps(DS.validate(d["data"]))  # Schnappschuss: spaetere Uploads aendern nichts am Freigegebenen
+                    ex("UPDATE designs SET status='approved', live=?, updated=? WHERE id=?", (live, time.time(), did))
+                    ok = "Approved and live in the shop."
+                elif act == "reject":
+                    ex("UPDATE designs SET status='rejected', live='', updated=? WHERE id=?", (time.time(), did))
+                    ok = "Rejected."
+        except (ValueError, DS.DesignError) as err:
+            msg = str(err)
+    rows = q_all("SELECT * FROM designs WHERE status NOT IN ('withdrawn') ORDER BY (status='ai_pass') DESC, id DESC LIMIT 100")
+    tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    trs = "".join(f'<tr><td>#{d["id"]} {e(d["name"])}<br><small>{e(eur(d["price"]))}</small>{design_preview(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
+                  f'<td><form method="post" style="margin:0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
+                  '<button class="sec" name="act" value="review">Run AI check</button> '
+                  + ('<button name="act" value="approve">Approve</button> ' if d["status"] == "ai_pass" else "")
+                  + ('<button class="sec" name="act" value="reject">Reject</button>' if d["status"] != "rejected" else "") + "</form></td></tr>" for d in rows)
+    owed = q_all("SELECT designer, SUM(amount-fee) AS due, SUM(fee) AS fee FROM design_sales GROUP BY designer")
+    owed_html = "".join(f'<tr><td>{e((q1("SELECT username FROM customers WHERE id=?", (o["designer"],)) or {"username": "?"})["username"])}</td><td>{e(eur(o["due"] or 0))} to pay out</td><td>{e(eur(o["fee"] or 0))} our fee</td></tr>' for o in owed)
+    cfg = review_cfg()
+    return page("Designs", f'''<h1>Design shop</h1><p>Review AI: <b>{"ON" if cfg else "OFF"}</b>. Fee: {fee_pct()} %. Payouts to designers are made by you by hand for now (Stripe Connect is not built).</p>
+<form method="post">{tok}<input type="hidden" name="act" value="config">
+<label>Review AI provider</label><select name="provider"><option value="">off</option><option value="anthropic" {"selected" if get("review_provider") == "anthropic" else ""}>Anthropic</option>
+<option value="openai" {"selected" if get("review_provider") == "openai" else ""}>OpenAI-compatible</option></select>
+<label>Model</label><input name="model" value="{e(get("review_model"))}" placeholder="model name">
+<label>Address (OpenAI-compatible only, https://…/v1)</label><input name="base" value="{e(get("review_base"))}">
+<label>API key {"(stored)" if get("review_key") else ""}</label><input type="password" name="key" autocomplete="new-password">
+<label>Fee on paid sales in percent</label><input name="fee" value="{fee_pct()}"><button>Save</button></form>
+<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><h1 style="margin-top:22px">Submissions</h1><table>{trs or "<tr><td>None yet.</td></tr>"}</table>
+<h1 style="margin-top:22px">Owed to designers</h1><table>{owed_html or "<tr><td>No sales yet.</td></tr>"}</table><p><a href="/admin">Back</a></p>''')
+
+
+_upload_limit = KO.Limiter()
 
 @app.post("/admin/activate")
 def admin_activate():

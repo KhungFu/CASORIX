@@ -137,3 +137,17 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
   `past_due` -> Hinweis, `canceled/unpaid` -> zurueck auf Test (Daten bleiben, Instanz nach der Testzeit gesperrt).
 - Wichtig fuer den Betreiber: Preise auf der Seite (`plans.py`) und in Stripe muessen uebereinstimmen. Steuern (Stripe Tax, USt) sind NICHT eingerichtet: erst klaeren, siehe `docs/steuern.md`.
   Erst im Test-Modus pruefen (`sk_test_…`). Nur gegen Fakes getestet (`tests/test_zahlung.py`), echtes Stripe ungetestet.
+
+### Design-Shop (Schritt 7)
+- Ein Design ist NUR DATEN (`designs.py`): Farben (feste Namen), Schrift aus fester Liste, optional zwei SVG-Grafiken (Logo, Hintergrund). `validate` lehnt jede Abweichung ab (unbekannte Felder,
+  Skripte, Stile, Bilder, Links nach aussen, Entities, Animation, zu gross/zu viele Elemente) und nennt alle Probleme auf einmal. Eigene Welten MIT CODE (Stufe 3, Stadt/Kosmos-artig) sind NICHT gebaut:
+  das braucht ein abgeschottetes Fenster mit eigener Schnittstelle und ist ein eigenes Vorhaben. Heute koennen Designer Landschaften/Laender/Waelder als SVG-Hintergrund und Logo liefern.
+- Ablauf: Designer (jeder angemeldete Kunde) reicht ein (`/account/designs`, max. 10, Limit je Stunde) -> Pruef-KI (`design_review.py`, Anthropic oder OpenAI-kompatibel, vom Betreiber unter
+  `/admin/designs` eingerichtet; bekommt nur das bereinigte Design als Daten, keine Werkzeuge, nur ein klares JSON-„pass“ zaehlt, sonst unknown/fail) -> NUR bei `ai_pass` kann der Betreiber freigeben
+  (Schnappschuss `live`; spaetere Aenderungen an `data` aendern nichts am Freigegebenen) -> Shop `/designs`. Ohne Pruef-KI keine Freigabe.
+- Nutzen: Business/Pro/Test duerfen Gratis-Designs, Starter hat 1 Design und darf nur gekaufte (Aufpreis); bezahlte Designs brauchen eine Lizenz (Kauf per Stripe-Einmalzahlung, Webhook `grant_design`
+  prueft Betrag und Waehrung, Buchung in `design_sales`: Betrag, Gebuehr `design_fee_pct` (Platzhalter 30 %)). Auszahlung an Designer macht der Betreiber von Hand (Stripe Connect NICHT gebaut,
+  Steuer und Verkaeufer-Bedingungen offen).
+- Ausspielen: Instanz holt ihr Design beim Portal (`GET /api/instance-design/<label>`, Token aus dem Instanz-Schluessel, nur das eigene), prueft es erneut (`DS.revalidate_for_use`), 60 s Cache,
+  `/api/design` -> `applyDesign` in `static/index.html` (CSS-Variablen, Schrift, Logo, Hintergrund von `#vp`). Portal-Seiten mit strenger CSP (`default-src 'none'`), Vorschau nur als <img>.
+- Tests `tests/test_designs.py` (KI und Stripe sind Fakes). Echte Pruef-KI und echte Zahlung ungetestet.
