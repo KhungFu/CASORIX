@@ -270,3 +270,38 @@ def test_firmenlimit_je_stufe():
     import plans as PL
     assert [PL.firm_limit(k) for k in ("trial", "starter", "business", "pro")] == [1, 1, 5, 0]
     assert PL.firm_limit("unbekannt") == 1
+
+
+def test_passwort_vergessen(P):
+    fertig(P, P.app.test_client())
+    FakeSMTP.sent.clear()
+    c, r = kunde(P)
+    link = re.search(r"/verify\?t=([\w-]+)", FakeSMTP.sent[-1].get_content()).group(1)
+    c.get("/verify?t=" + link)
+    c.post("/login", data={"_csrf": tokens(P, c, "/login"), "user": "anna", "password": "correct horse battery"})
+    assert c.get("/account").status_code == 200
+    FakeSMTP.sent.clear()
+    c2 = P.app.test_client()
+    # unbekannte Adresse: gleiche Antwort, keine Mail
+    r1 = c2.post("/forgot", data={"_csrf": tokens(P, c2, "/forgot"), "email": "nobody@example.com"})
+    assert "If an account" in r1.get_data(as_text=True) and not FakeSMTP.sent
+    r2 = c2.post("/forgot", data={"_csrf": tokens(P, c2, "/forgot"), "email": "anna@example.com"})
+    assert r2.get_data(as_text=True) == r1.get_data(as_text=True) or "If an account" in r2.get_data(as_text=True)
+    t = re.search(r"/reset\?t=([\w-]+)", FakeSMTP.sent[-1].get_content()).group(1)
+    assert c2.get("/reset?t=bogus").status_code == 400
+    assert "New password" in c2.get("/reset?t=" + t).get_data(as_text=True)
+    assert c2.post("/reset", data={"_csrf": tokens(P, c2, "/reset?t=" + t), "t": t, "password": "short"}).status_code == 400
+    ok = c2.post("/reset", data={"_csrf": tokens(P, c2, "/reset?t=" + t), "t": t, "password": "a brand new long password"})
+    assert ok.status_code == 200 and "Password changed" in ok.get_data(as_text=True)
+    assert c.get("/account").status_code == 302  # alte Sitzung beendet
+    assert c2.get("/reset?t=" + t).status_code == 400  # Link nur einmal
+    assert c2.post("/login", data={"_csrf": tokens(P, c2, "/login"), "user": "anna", "password": "a brand new long password"}).status_code == 302
+
+
+def test_passwort_vergessen_abgelaufen_und_ohne_mail(P):
+    fertig(P, P.app.test_client())
+    c, r = kunde(P)
+    P.ex("UPDATE customers SET verified=1, rtoken=?, rexp=? WHERE username='anna'", (P.KO.token_hash("abc"), 1))
+    assert P.app.test_client().get("/reset?t=abc").status_code == 400
+    P.put("mail_host", "")
+    assert "not set up" in P.app.test_client().get("/forgot").get_data(as_text=True)

@@ -60,7 +60,7 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
                          ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
-                         ("design", "INTEGER DEFAULT 0")):
+                         ("design", "INTEGER DEFAULT 0"), ("rtoken", "TEXT DEFAULT ''"), ("rexp", "REAL DEFAULT 0")):
             if col not in have:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
 
@@ -305,6 +305,7 @@ def render_setup(msg="", ok="", status=200):
 
 _reg_limit = KO.Limiter()
 _cu_login_limit = KO.Limiter()
+_forgot_limit = KO.Limiter()
 
 SITE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hyperstead – __TITLE__</title><meta name="description" content="Run a company of AI agents. Your own instance, your own keys, 30 days free.">
@@ -459,7 +460,7 @@ def verify():
 def login_form(msg=""):
     return site("Sign in", f'''<div class="form"><h1>Sign in</h1><form method="post" action="/login"><input type="hidden" name="_csrf" value="{csrf()}">
 <input name="user" placeholder="User name or e-mail" autocomplete="username"><input type="password" name="password" placeholder="Password" autocomplete="current-password">
-<div class="err">{e(msg)}</div><button>Sign in</button><p class="note">No account yet? <a href="/register">Start your free trial</a></p></form></div>''', 401 if msg else 200)
+<div class="err">{e(msg)}</div><button>Sign in</button><p class="note"><a href="/forgot">Forgot your password?</a><br>No account yet? <a href="/register">Start your free trial</a></p></form></div>''', 401 if msg else 200)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -478,6 +479,55 @@ def login():
             return login_form("Please confirm your e-mail address first (open the link we sent you).")
         return set_cu(redirect("/account"), cu)
     return login_form("Wrong user name or password.")
+
+
+RESET_HOURS = 1
+
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    """Passwort vergessen: Link per E-Mail. Die Antwort ist immer gleich (verraet nicht, ob es das Konto gibt). Ohne Mailkonto geht es nicht."""
+    if not cfg_send():
+        return site("Forgot password", '<div class="form"><h1>Forgot your password?</h1><p>Please contact the operator. Resetting by e-mail is not set up.</p></div>')
+    if request.method == "GET":
+        return site("Forgot password", f'''<div class="form"><h1>Forgot your password?</h1><form method="post" action="/forgot"><input type="hidden" name="_csrf" value="{csrf()}">
+<input name="email" type="email" placeholder="E-mail address" autocomplete="email"><button>Send reset link</button></form></div>''')
+    if not csrf_ok():
+        abort(403)
+    if not _forgot_limit.hit(client_ip(), 5, 3600):
+        return site("Forgot password", '<div class="form"><p>Too many attempts. Please try again later.</p></div>', 429)
+    mail = (request.form.get("email") or "").strip().lower()[:254]
+    cu = q1("SELECT * FROM customers WHERE email=? AND verified=1", (mail,)) if mail else None
+    if cu:
+        tok_, th = KO.new_token()
+        ex("UPDATE customers SET rtoken=?, rexp=? WHERE id=?", (th, time.time() + RESET_HOURS * 3600, cu["id"]))
+        try:
+            PM.send(cfg_send(), cu["email"], "Reset your Hyperstead password",
+                    f"Somebody asked to reset the password of your Hyperstead account (valid {RESET_HOURS} hour).\n\n{base_url()}/reset?t={tok_}\n\nIf this was not you, ignore this message. Your password stays as it is.")
+        except PM.MailError:
+            pass
+    return site("Check your e-mail", '<div class="form"><h1>Check your e-mail</h1><p>If an account with this address exists, we sent a link to reset the password.</p></div>')
+
+
+@app.route("/reset", methods=["GET", "POST"])
+def reset():
+    t = request.values.get("t", "")
+    cu = q1("SELECT * FROM customers WHERE rtoken=? AND rtoken!=''", (KO.token_hash(t),)) if t else None
+    if not cu or cu["rexp"] < time.time():
+        return site("Reset password", '<div class="form"><p>This link is invalid or has expired. Please ask for a new one.</p><a class="btn" href="/forgot">New link</a></div>', 400)
+    form = lambda msg="": site("Reset password", f'''<div class="form"><h1>New password</h1><form method="post" action="/reset"><input type="hidden" name="_csrf" value="{csrf()}">
+<input type="hidden" name="t" value="{e(t)}"><label>Password (at least {KO.PW_MIN} characters)</label><input type="password" name="password" autocomplete="new-password">
+<div class="err">{e(msg)}</div><button>Save password</button></form></div>''', 400 if msg else 200)
+    if request.method == "GET":
+        return form()
+    if not csrf_ok():
+        abort(403)
+    try:
+        pw = KO.check_password(request.form.get("password"), cu["username"], cu["email"])
+    except KO.AccountError as ex_:
+        return form(str(ex_))
+    ex("UPDATE customers SET pw=?, rtoken='', rexp=0 WHERE id=?", (KO.hash_password(pw), cu["id"]))  # alte Sitzungen enden (Cookie haengt am Passwort)
+    return site("Password changed", '<div class="form"><h1>Password changed</h1><p>You can sign in with the new password now.</p><a class="btn" href="/login">Sign in</a></div>')
 
 
 @app.post("/logout")
