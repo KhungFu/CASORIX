@@ -71,6 +71,16 @@ def remove(name):
     call("DELETE", f"/containers/{name}?force=1")  # Volumen bleibt (Daten des Kunden)
 
 
+def wait(name, timeout=900):
+    """Wartet, bis der Container endet. -> Exit-Code."""
+    r = call("POST", f"/containers/{name}/wait", timeout=timeout)
+    return int((r or {}).get("StatusCode", 1))
+
+
+def ensure_volume(name):
+    call("POST", "/volumes/create", {"Name": name})
+
+
 def ensure_network(name):
     try:
         call("GET", f"/networks/{name}")

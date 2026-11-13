@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import os
 import re
+import threading
+import time
 
 from flask import Flask, abort, jsonify, request
 
@@ -102,6 +104,91 @@ def change_plan(label, plan_key):
     return status(label)
 
 
+BACKUP_VOLUME = os.environ.get("PCL_BACKUP_VOLUME", "hs-backups")
+BACKUP_KEEP = max(1, int(os.environ.get("PCL_BACKUP_KEEP", "7")))
+BACKUP_HOUR = int(os.environ.get("PCL_BACKUP_HOUR", "3"))
+LAST = {"time": 0, "results": {}, "running": False}
+_bk_lock = threading.Lock()
+
+
+def backup_spec(label):
+    """Hilfs-Container: liest das Datenvolumen NUR lesend, schreibt ein tar.gz ins Sicherungsvolumen, loescht aeltere Sicherungen. Kein Netz.
+    Laeuft als root nur mit DAC_READ_SEARCH (Dateien des Instanz-Benutzers lesen), sonst keine Rechte."""
+    cmd = (f'tar czf "/backup/{label}-$(date +%Y%m%d-%H%M%S).tgz" -C /data . && '
+           f'ls -1t /backup/{label}-*.tgz | tail -n +{BACKUP_KEEP + 1} | xargs -r rm -f')
+    return {
+        "Image": IMAGE, "Entrypoint": ["sh", "-c"], "Cmd": [cmd], "User": "0",
+        "Labels": {"hyperstead.backup": "1"},
+        "HostConfig": {
+            "Mounts": [{"Type": "volume", "Source": "hs-data-" + label, "Target": "/data", "ReadOnly": True},
+                       {"Type": "volume", "Source": BACKUP_VOLUME, "Target": "/backup"}],
+            "NetworkMode": "none", "ReadonlyRootfs": True, "CapDrop": ["ALL"], "CapAdd": ["DAC_READ_SEARCH"],
+            "SecurityOpt": ["no-new-privileges:true"], "Memory": 256 * 1024 * 1024, "PidsLimit": 64, "Privileged": False,
+        },
+    }
+
+
+def backup_one(label):
+    """Sichert eine Instanz. Laeuft sie, wird sie kurz angehalten (konsistente Datenbank) und danach wieder gestartet."""
+    name, helper = cname(label), "hs-backup-" + label
+    st = D.inspect(name)
+    was_running = bool(st and st["State"].get("Running", st["State"].get("Status") == "running"))
+    if was_running:
+        D.stop(name)
+    try:
+        if D.inspect(helper):
+            D.remove(helper)
+        D.create(helper, backup_spec(label))
+        D.start(helper)
+        code = D.wait(helper)
+    finally:
+        try:
+            D.remove(helper)
+        except D.DockerError:
+            pass
+        if was_running:
+            D.start(name)
+    if code != 0:
+        raise D.DockerError(502, f"backup helper exited with {code}")
+
+
+def backup_all():
+    """Sichert alle Instanzen nacheinander. Nur ein Lauf gleichzeitig. Fehler einer Instanz stoppen die anderen nicht."""
+    if not _bk_lock.acquire(blocking=False):
+        return False
+    try:
+        LAST["running"], res = True, {}
+        D.ensure_volume(BACKUP_VOLUME)
+        for n, _s in D.list_managed():
+            label = n[3:] if n.startswith("hs-") else n
+            if not LABEL_RE.match(label):
+                continue
+            try:
+                backup_one(label)
+                res[label] = "ok"
+            except Exception as err:
+                res[label] = "error: " + str(err)[:120]
+        LAST.update({"time": time.time(), "results": res})
+    finally:
+        LAST["running"] = False
+        _bk_lock.release()
+    return True
+
+
+def _backup_loop():
+    done_day = ""
+    while True:
+        lt = time.localtime()
+        day = time.strftime("%Y-%m-%d", lt)
+        if lt.tm_hour >= BACKUP_HOUR and day != done_day:
+            done_day = day
+            try:
+                backup_all()
+            except Exception:
+                pass
+        time.sleep(60)
+
+
 @app.before_request
 def auth():
     got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
@@ -157,8 +244,20 @@ def api_delete(label):
     return jsonify({"label": label, "state": "missing"})
 
 
+@app.post("/backups/run")
+def api_backup_run():
+    threading.Thread(target=backup_all, daemon=True).start()
+    return jsonify({"started": True})
+
+
+@app.get("/backups")
+def api_backups():
+    return jsonify(LAST)
+
+
 def main():
     master()
+    threading.Thread(target=_backup_loop, daemon=True).start()
     app.run(host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "8790")), threaded=False)
 
 

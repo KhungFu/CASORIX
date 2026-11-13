@@ -62,3 +62,12 @@ def set_plan(customer_id, plan):
 
 def instance_url(base_domain, customer_id):
     return f"https://{label(customer_id)}.{base_domain}" if base_domain else ""
+
+
+def backups():
+    """Stand der Sicherungen der Kundenvolumen: {time, running, results{label: ok|error...}}."""
+    return _req("GET", "/backups")
+
+
+def backup_run():
+    return _req("POST", "/backups/run", {})

@@ -31,6 +31,11 @@ class FakeDocker:
         self.log.append(("remove", name))
         self.c.pop(name)
 
+    def wait(self, name, timeout=900):
+        self.log.append(("wait", name))
+        return self.code if hasattr(self, "code") else 0
+
+    def ensure_volume(self, n): self.log.append(("volume", n))
     def ensure_network(self, n): pass
     def list_managed(self): return [(n, s["state"]) for n, s in self.c.items()]
 
@@ -41,7 +46,7 @@ def V(monkeypatch):
     sys.modules.pop("verwalter", None)
     v = importlib.import_module("verwalter")
     f = FakeDocker()
-    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "list_managed"):
+    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "list_managed", "wait", "ensure_volume"):
         monkeypatch.setattr(D, n, getattr(f, n))
     v.fake = f
     v.app.testing = True
@@ -204,3 +209,48 @@ def test_konto_wird_in_der_instanz_angelegt(monkeypatch, tmp_path):
     assert acc["username"] == "anna" and acc["verified"] == 1 and KO.verify_password("correct horse battery", acc["pw"])
     assert A.q1("SELECT COUNT(*) AS n FROM accounts")["n"] == 1
     A.ex("DELETE FROM accounts")
+
+
+# ---------- Backups ----------
+def test_backup_spec_ist_streng(V):
+    s = V.backup_spec("c7")
+    hc = s["HostConfig"]
+    assert hc["NetworkMode"] == "none" and hc["ReadonlyRootfs"] and hc["CapDrop"] == ["ALL"] and hc["CapAdd"] == ["DAC_READ_SEARCH"] and hc["Privileged"] is False
+    data = [m for m in hc["Mounts"] if m["Target"] == "/data"][0]
+    assert data["Source"] == "hs-data-c7" and data["ReadOnly"] is True
+    assert "c7-" in s["Cmd"][0] and "tail -n +8" in s["Cmd"][0]
+
+
+def test_backup_haelt_instanz_an_und_startet_sie_wieder(V):
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c1", "plan": "trial"}, headers=H(V))
+    assert V.backup_all() is True
+    assert V.LAST["results"] == {"c1": "ok"}
+    assert V.fake.c["hs-c1"]["state"] == "running"  # wieder gestartet
+    assert "hs-backup-c1" not in V.fake.c  # Hilfs-Container weg
+    assert ("volume", "hs-backups") in V.fake.log
+
+
+def test_backup_fehler_einer_instanz_stoppt_die_anderen_nicht(V):
+    c = V.app.test_client()
+    for lbl in ("c1", "c2"):
+        c.post("/instances", json={"label": lbl, "plan": "trial"}, headers=H(V))
+    V.fake.code = 1
+    V.backup_all()
+    assert all(v.startswith("error") for v in V.LAST["results"].values()) and len(V.LAST["results"]) == 2
+    assert V.fake.c["hs-c1"]["state"] == "running" and V.fake.c["hs-c2"]["state"] == "running"
+
+
+def test_backup_api_braucht_token(V):
+    c = V.app.test_client()
+    assert c.get("/backups").status_code == 401 and c.post("/backups/run").status_code == 401
+    assert c.get("/backups", headers=H(V)).get_json()["running"] is False
+
+
+def test_portal_zeigt_backupstand(PP, monkeypatch):
+    monkeypatch.setattr(PP.IN, "backups", lambda: {"time": 1700000000, "running": False, "results": {"c1": "ok", "c2": "error: boom"}})
+    got = []
+    monkeypatch.setattr(PP.IN, "backup_run", lambda: got.append(1))
+    with PP.app.test_request_context("/"):
+        h = PP.backup_box()
+    assert "2 instance(s), 1 failed" in h and "c2: error: boom" in h

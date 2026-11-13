@@ -738,6 +738,36 @@ def admin_logout():
     return r
 
 
+def backup_box():
+    """Stand der naechtlichen Sicherungen der Kundenvolumen (vom Verwalter). Ohne Verwalter: nichts."""
+    if not IN.enabled():
+        return ""
+    try:
+        b = IN.backups()
+    except Exception:
+        return '<h2>Backups</h2><p>The instance manager is not reachable.</p>'
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(b["time"])) if b.get("time") else "never"
+    bad = {k: v for k, v in (b.get("results") or {}).items() if v != "ok"}
+    state_ = "running now" if b.get("running") else (f"{len(b.get('results') or {})} instance(s), {len(bad)} failed" if b.get("time") else "")
+    errs = "".join(f"<li>{e(k)}: {e(v)}</li>" for k, v in bad.items())
+    return (f'<h2 style="margin-top:22px">Backups</h2><p>Last run: <b>{e(when)}</b> {e(state_)}. Every night each customer volume is saved and the last 7 copies are kept.</p>'
+            + (f"<ul>{errs}</ul>" if errs else "")
+            + f'<form method="post" action="/admin/backup" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Back up now</button></form>')
+
+
+@app.post("/admin/backup")
+def admin_backup():
+    if not op_from_cookie():
+        abort(401)
+    if not csrf_ok():
+        abort(403)
+    try:
+        IN.backup_run()
+    except Exception:
+        pass
+    return redirect("/admin")
+
+
 @app.get("/admin")
 def admin():
     if not operator():
@@ -760,7 +790,7 @@ def admin():
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
-    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a></p>{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
+    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
                             '<button class="sec">Sign out</button></form>')
 
 
