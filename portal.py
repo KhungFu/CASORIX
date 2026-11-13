@@ -19,10 +19,12 @@ import instances as IN
 import konten as KO
 import plans as PL
 import portal_mail as PM
+import stripe_api as SA
 
 DB = os.environ.get("PORTAL_DB", "/data/portal.db")
 SESSION_DAYS = 7
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # Formulare und Webhooks sind klein
 _lock = threading.Lock()
 _login_limit = KO.Limiter()
 _setup_limit = KO.Limiter()
@@ -48,7 +50,9 @@ def init_db():
                   " vtoken TEXT DEFAULT '', vexp REAL DEFAULT 0, plan TEXT DEFAULT 'trial', wanted TEXT DEFAULT '', created REAL,"
                   " inst TEXT DEFAULT '', inst_note TEXT DEFAULT '', inst_try REAL DEFAULT 0)")
         have = {r["name"] for r in c.execute("PRAGMA table_info(customers)")}
-        for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0")):
+        c.execute("CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, ts REAL)")
+        for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
+                         ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
 
@@ -354,7 +358,7 @@ def home():
 <a class="btn" href="/register">Start free trial</a> <a class="btn sec" href="/#pricing">See pricing</a></div>
 <section id="features"><h2>Everything in one place</h2><p class="sub">The same platform in every plan.</p><div class="grid">{feats}</div></section>
 <section id="pricing"><h2>Pricing</h2><p class="sub">Every plan includes all agents and printing. Plans differ in the number of companies.</p>{plan_cards()}
-<p class="note">{e(PL.SHARED_NOTE)} Prices are shown without payment for now: after the trial we activate your plan by hand.</p></section></div>''')
+<p class="note">{e(PL.SHARED_NOTE)} {"You can cancel any time." if stripe_cfg() else "Online payment is not switched on yet: after your trial we activate your plan by hand."}</p></section></div>''')
 
 
 def _csig(cu, exp):
@@ -513,11 +517,22 @@ def account():
     status = (f"Trial: {left} of {KO.TRIAL_DAYS} days left" if plan["key"] == PL.TRIAL_KEY else f"Plan: {plan['name']} (active)")
     wanted = PL.by_key(cu["wanted"]) if cu["wanted"] else None
     req = (f'<p class="ok">You asked for {e(wanted["name"])}. We will activate it and contact you.</p>' if wanted else "")
-    opts = "".join(f'<button class="sec" name="plan" value="{p["key"]}">{e(p["name"])} · {e(PL.price_label(p))}</button> ' for p in PL.PLANS if p["paid"] and p["key"] != cu["plan"])
+    cfg = stripe_cfg()
+    if cfg:
+        action, hint = "/account/checkout", "Pay securely with Stripe. You can cancel any time in the billing portal."
+        opts = "".join(f'<button class="sec" name="plan" value="{p["key"]}">{e(p["name"])} · {e(PL.price_label(p))}</button> ' for p in PL.PLANS
+                       if p["paid"] and p["key"] != cu["plan"] and p["key"] in cfg["prices"])
+    else:
+        action, hint = "/account/plan", "Payment is not switched on yet. Tell us which plan you want and we activate it."
+        opts = "".join(f'<button class="sec" name="plan" value="{p["key"]}">{e(p["name"])} · {e(PL.price_label(p))}</button> ' for p in PL.PLANS if p["paid"] and p["key"] != cu["plan"])
+    billing = (f'<form method="post" action="/account/billing"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Manage billing</button></form>'
+               if cfg and cu["stripe_cus"] else "")
+    paid_msg = '<p class="ok">Thank you. Your plan is activated as soon as Stripe confirms the payment (usually a few seconds). Reload this page.</p>' if request.args.get("paid") else ""
+    pay_note = f'<p class="note">{e(cu["pay_note"])}</p>' if cu["pay_note"] and cu["pay_note"] != "paid" else ""
     return site("Account", f'''<div class="w"><section><h2>Hello, {e(cu["username"])}</h2><p class="sub">{e(status)}</p>
 <div class="card"><h3>Your instance</h3>{inst_html(cu)}</div>
-<h2 style="margin-top:28px">Choose a plan</h2><p class="sub">Payment is not switched on yet. Tell us which plan you want and we activate it.</p>{req}
-<form method="post" action="/account/plan"><input type="hidden" name="_csrf" value="{csrf()}">{opts}</form>
+<h2 style="margin-top:28px">Choose a plan</h2><p class="sub">{e(hint)}</p>{paid_msg}{req if not cfg else ""}{pay_note}
+<form method="post" action="{action}"><input type="hidden" name="_csrf" value="{csrf()}">{opts}</form>{billing}
 <form method="post" action="/logout" style="margin-top:24px"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Sign out</button></form></section></div>''')
 
 
@@ -686,8 +701,162 @@ def admin():
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
-    return page("Operator", f'<h1>Operator area</h1>{lines}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
+    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a></p>{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
                             '<button class="sec">Sign out</button></form>')
+
+
+
+# ---------- Zahlung (Stripe) ----------
+def stripe_cfg():
+    """Schluessel + Webhook-Geheimnis + Preis-Nummern je Stufe, oder None solange nicht alles eingetragen ist."""
+    key, wh = dec(get("stripe_key")), dec(get("stripe_whsec"))
+    prices = {p["key"]: get("stripe_price_" + p["key"]) for p in PL.PLANS if p["paid"]}
+    if not (SA.valid_key(key) and SA.valid_secret(wh)) or not any(SA.valid_price(v) for v in prices.values()):
+        return None
+    return {"key": key, "whsec": wh, "prices": {k: v for k, v in prices.items() if SA.valid_price(v)}}
+
+
+def apply_plan(cid, plan_key, note=""):
+    """Stufe eines Kunden setzen und die laufende Instanz anpassen."""
+    ex("UPDATE customers SET plan=?, wanted=CASE WHEN wanted=? THEN '' ELSE wanted END, pay_note=? WHERE id=?", (plan_key, plan_key, note, cid))
+    cu = q1("SELECT * FROM customers WHERE id=?", (cid,))
+    if cu and cu["inst"] == "running" and IN.enabled():
+        try:
+            IN.set_plan(cid, plan_key)
+            ex("UPDATE customers SET inst_note='' WHERE id=?", (cid,))
+        except Exception as err:
+            ex("UPDATE customers SET inst_note=? WHERE id=?", ("plan change failed: " + str(err)[:150], cid))
+
+
+def plan_for_price(cfg, price_id):
+    return next((k for k, v in cfg["prices"].items() if v == price_id), "")
+
+
+def handle_stripe_event(ev, cfg):
+    obj = (ev.get("data") or {}).get("object") or {}
+    t = ev["type"]
+    if t == "checkout.session.completed":
+        if obj.get("mode") != "subscription" or obj.get("payment_status") not in ("paid", "no_payment_required"):
+            return
+        try:
+            cid = int(obj.get("client_reference_id") or 0)
+        except ValueError:
+            return
+        plan = (obj.get("metadata") or {}).get("plan", "")
+        pl = PL.by_key(plan)
+        if not q1("SELECT 1 FROM customers WHERE id=?", (cid,)) or not pl or not pl["paid"] or plan not in cfg["prices"]:
+            return
+        ex("UPDATE customers SET stripe_cus=?, stripe_sub=? WHERE id=?", (str(obj.get("customer") or "")[:80], str(obj.get("subscription") or "")[:80], cid))
+        apply_plan(cid, plan, "paid")
+    elif t in ("customer.subscription.updated", "customer.subscription.deleted"):
+        cu = q1("SELECT * FROM customers WHERE stripe_sub=? AND stripe_sub!=''", (str(obj.get("id") or ""),))
+        if not cu:
+            return
+        status = "canceled" if t.endswith("deleted") else obj.get("status", "")
+        if status in ("active", "trialing"):
+            items = ((obj.get("items") or {}).get("data") or [{}])
+            plan = plan_for_price(cfg, (items[0].get("price") or {}).get("id", ""))
+            if plan and plan != cu["plan"]:
+                apply_plan(cu["id"], plan, "paid")
+            else:
+                ex("UPDATE customers SET pay_note='paid' WHERE id=?", (cu["id"],))
+        elif status in ("canceled", "unpaid", "incomplete_expired"):
+            apply_plan(cu["id"], PL.TRIAL_KEY, "subscription ended")  # Daten bleiben, nach der Testzeit ist die Instanz gesperrt
+        elif status == "past_due":
+            ex("UPDATE customers SET pay_note='payment overdue' WHERE id=?", (cu["id"],))
+
+
+@app.post("/stripe/webhook")
+def stripe_webhook():
+    cfg = stripe_cfg()
+    if not cfg:
+        abort(404)
+    try:
+        ev = SA.verify(request.get_data(), request.headers.get("Stripe-Signature", ""), cfg["whsec"])
+    except SA.StripeError:
+        abort(400)
+    if q1("SELECT 1 FROM stripe_events WHERE id=?", (str(ev["id"])[:100],)):
+        return "ok"  # schon verarbeitet (Stripe wiederholt Ereignisse)
+    handle_stripe_event(ev, cfg)
+    ex("INSERT OR IGNORE INTO stripe_events(id,ts) VALUES(?,?)", (str(ev["id"])[:100], time.time()))
+    return "ok"
+
+
+@app.post("/account/checkout")
+def account_checkout():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(403)
+    cfg, p = stripe_cfg(), PL.by_key(request.form.get("plan", ""))
+    if not cfg or not p or not p["paid"] or p["key"] not in cfg["prices"]:
+        return redirect("/account")
+    base = base_url()
+    try:
+        url = SA.checkout(cfg["key"], cfg["prices"][p["key"]], cu["id"], cu["email"], p["key"], base + "/account?paid=1", base + "/account", cu["stripe_cus"] or "")
+    except SA.StripeError as err:
+        ex("UPDATE customers SET pay_note=? WHERE id=?", ("checkout failed: " + str(err)[:150], cu["id"]))
+        return redirect("/account")
+    return redirect(url, 303)
+
+
+@app.post("/account/billing")
+def account_billing():
+    cu = customer_from_cookie()
+    cfg = stripe_cfg()
+    if not cu or not cfg or not cu["stripe_cus"]:
+        return redirect("/account")
+    if not csrf_ok():
+        abort(403)
+    try:
+        return redirect(SA.portal(cfg["key"], cu["stripe_cus"], base_url() + "/account"), 303)
+    except SA.StripeError as err:
+        ex("UPDATE customers SET pay_note=? WHERE id=?", ("billing portal failed: " + str(err)[:150], cu["id"]))
+        return redirect("/account")
+
+
+@app.route("/admin/payments", methods=["GET", "POST"])
+def admin_payments():
+    if not op_from_cookie():
+        return redirect("/admin/login")
+    msg = ok = ""
+    if request.method == "POST":
+        if not csrf_ok():
+            abort(403)
+        f = request.form
+        key, wh = (f.get("key") or "").strip(), (f.get("whsec") or "").strip()
+        try:
+            if key:
+                if not SA.valid_key(key):
+                    raise ValueError("The secret key looks wrong (it starts with sk_test_ or sk_live_).")
+                put("stripe_key", enc(key))
+            if wh:
+                if not SA.valid_secret(wh):
+                    raise ValueError("The webhook secret looks wrong (it starts with whsec_).")
+                put("stripe_whsec", enc(wh))
+            for p in PL.PLANS:
+                if p["paid"]:
+                    v = (f.get("price_" + p["key"]) or "").strip()
+                    if v and not SA.valid_price(v):
+                        raise ValueError(f"The price ID for {p['name']} looks wrong (it starts with price_).")
+                    put("stripe_price_" + p["key"], v)
+            ok = "Saved."
+        except ValueError as err:
+            msg = str(err)
+    key = dec(get("stripe_key"))
+    state_ = "ON (" + SA.mode_of(key) + " mode)" if stripe_cfg() else "OFF (not complete yet)"
+    prices = "".join(f'<label>Price ID {e(p["name"])} ({e(PL.price_label(p))} on the page)</label><input name="price_{p["key"]}" value="{e(get("stripe_price_" + p["key"]))}" placeholder="price_...">'
+                     for p in PL.PLANS if p["paid"])
+    hook = e(base_url() + "/stripe/webhook")
+    return page("Payments", f'''<h1>Payments with Stripe</h1><p>Status: <b>{e(state_)}</b></p>
+<p>1. In Stripe create one recurring price per plan and enter the price IDs below. The prices must match the prices shown on your page.<br>
+2. Add a webhook endpoint with the address <code>{hook}</code> and the events <code>checkout.session.completed</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, then enter its signing secret.<br>
+3. Use test mode first. Leave a field empty to keep the stored value.</p>
+<form method="post" action="/admin/payments"><input type="hidden" name="_csrf" value="{csrf()}">
+<label>Secret key {"(stored)" if key else ""}</label><input type="password" name="key" autocomplete="new-password" placeholder="sk_test_...">
+<label>Webhook signing secret {"(stored)" if get("stripe_whsec") else ""}</label><input type="password" name="whsec" autocomplete="new-password" placeholder="whsec_...">
+{prices}<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><button>Save</button> <a class="btn sec" style="padding:10px 16px;border-radius:8px;text-decoration:none;color:#fff" href="/admin">Back</a></form>''')
 
 
 @app.post("/admin/activate")

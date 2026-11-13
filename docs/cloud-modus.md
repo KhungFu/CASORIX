@@ -126,3 +126,14 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
   (Schutz gegen Prompt-Injection, zusaetzlich zur Freigabe). Kopfzeilen werden von Zeilenumbruechen befreit, Audit ohne Empfaenger und Text.
 - Benachrichtigung per E-Mail statt Telegram: `tg_notify` ruft ohne Telegram `notify_mail` (Adresse des Kontos, Plattform-Mailkonto, hoechstens 20 je Stunde, abschaltbar im Konto-Fenster, `/api/account/notify`).
 - Nicht gebaut: Anhaenge senden/lesen, mehrere Postfaecher, automatisches Abholen im Takt (Agenten lesen auf Auftrag), Passwort-vergessen-Mail. Nur gegen Fakes getestet (`tests/test_firmenpost.py`).
+
+### Zahlung mit Stripe (Schritt 6)
+- Quelle der Fakten: docs.stripe.com (abgerufen 2026-11-13): Checkout `POST /v1/checkout/sessions` mit `mode=subscription` (Antwort `url`), Kundenportal `POST /v1/billing_portal/sessions`
+  (Antwort `url`), Webhook-Kopf `Stripe-Signature: t=…,v1=…`, HMAC-SHA256 ueber `<t>.<roher Text>` mit dem `whsec_`-Schluessel, Toleranz 5 Minuten.
+- `stripe_api.py`: `verify` (Signatur, Zeitfenster, v0 zaehlt nicht, zweites v1 beim Geheimnis-Wechsel ok), `checkout`, `portal`, Formatpruefung fuer Schluessel/Geheimnis/Preis-Nummer.
+- Portal: Betreiberbereich `/admin/payments` (Schluessel und Webhook-Geheimnis verschluesselt, nie wieder angezeigt, Preis-Nummer je Stufe). Erst wenn alles da ist, ist die Zahlung AN, sonst bleibt der Wunschablauf.
+  Kunde: `/account/checkout` -> Stripe, `/account/billing` -> Kundenportal. `POST /stripe/webhook` (ohne Cookie, nur Signatur, Ereignisse einmalig in `stripe_events`):
+  `checkout.session.completed` (bezahlt, Stufe aus metadata, nur Stufen mit Preis-Nummer) setzt Stufe + Instanz; `customer.subscription.updated/deleted`: aktiv -> Stufe nach Preis-Nummer,
+  `past_due` -> Hinweis, `canceled/unpaid` -> zurueck auf Test (Daten bleiben, Instanz nach der Testzeit gesperrt).
+- Wichtig fuer den Betreiber: Preise auf der Seite (`plans.py`) und in Stripe muessen uebereinstimmen. Steuern (Stripe Tax, USt) sind NICHT eingerichtet: erst klaeren, siehe `docs/steuern.md`.
+  Erst im Test-Modus pruefen (`sk_test_…`). Nur gegen Fakes getestet (`tests/test_zahlung.py`), echtes Stripe ungetestet.
