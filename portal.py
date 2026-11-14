@@ -262,7 +262,7 @@ def render_setup(msg="", ok="", status=200):
     op = op_from_cookie()
     if not operator():
         body = ('<h1>Set up your Hyperstead platform</h1><p>Step 1: create the operator account. You need the setup code from the server log: '
-                '<code>docker compose logs hyperstead-portal</code> (or the value of <code>PCL_SETUP_CODE</code> in your <code>.env</code>).</p>'
+                '<code>bash deploy/cloud/doctor.sh</code> (run it in the hyperstead-cloud folder on the server; it prints the code) (or the value of <code>PCL_SETUP_CODE</code> in your <code>.env</code>).</p>'
                 + form("operator", '<label>Setup code</label><input name="code" autocomplete="off">'
                        '<label>User name</label><input name="user" autocomplete="username">'
                        '<label>E-mail address</label><input name="email" type="email" autocomplete="email">'

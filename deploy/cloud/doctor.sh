@@ -61,6 +61,9 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: a
   ufw status | grep -q "8800" || bad "Firewall ufw ist aktiv und Port 8800 ist nicht erlaubt: sudo ufw allow 8800/tcp"
 fi
 
+CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
+[ -n "$CODE" ] && { echo; echo "Einrichtungscode fuer den Assistenten im Browser: $CODE"; }
+
 PUB="$(curl -4 -s --max-time 5 https://ifconfig.me 2>/dev/null)"
 echo
 echo "Von aussen (Internet):"
