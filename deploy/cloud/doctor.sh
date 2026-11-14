@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Pruefen und reparieren: "Ich komme nicht an das Portal ran" (Heimnetz/Internet).
+#   bash deploy/cloud/doctor.sh          -> zeigt, was laeuft, und was zu tun ist
+#   bash deploy/cloud/doctor.sh --lan    -> schaltet den Zugang aus dem Heimnetz EIN (aendert .env, startet neu) und zeigt die Adresse
+set -u
+cd "$(dirname "$0")/../.."
+ENVF=".env"
+DC=(docker compose --env-file "$ENVF" -f deploy/cloud/docker-compose.yml)
+ok()   { echo "  [ok]   $*"; }
+bad()  { echo "  [FEHLT] $*"; PROBLEMS=$((PROBLEMS+1)); }
+PROBLEMS=0
+
+setv() {  # setv KEY VALUE: Wert in .env setzen oder anhaengen
+  if grep -q "^$1=" "$ENVF"; then sed -i "s|^$1=.*|$1=$2|" "$ENVF"; else echo "$1=$2" >> "$ENVF"; fi
+}
+
+echo "== Hyperstead-Cloud: Pruefung =="
+if ! docker info >/dev/null 2>&1; then bad "Docker laeuft nicht oder du darfst es nicht benutzen (sudo systemctl start docker; Benutzer in Gruppe docker?)"; exit 1; fi
+ok "Docker laeuft"
+if [ ! -f "$ENVF" ]; then bad "Es gibt keine .env im Hauptordner. Erst 'bash deploy/cloud/install-cloud.sh' ausfuehren."; exit 1; fi
+ok ".env gefunden"
+
+if [ "${1:-}" = "--lan" ]; then
+  setv PORTAL_BIND 0.0.0.0
+  setv PCL_INSTANCE_PORT_BASE 9100
+  echo "  Heimnetz-Zugang in .env eingeschaltet. Starte neu ..."
+  "${DC[@]}" up -d --build
+  sleep 5
+fi
+
+BIND="$(grep '^PORTAL_BIND=' "$ENVF" | tail -1 | cut -d= -f2-)"
+if [ -n "$(grep '^PORTAL_HOST=' "$ENVF" | tail -1 | cut -d= -f2-)" ]; then
+  ok "Zugang ueber Caddy mit HTTPS (PORTAL_HOST ist gesetzt). Router: Port 80 und 443 freigeben."
+elif [ -z "$BIND" ] || [ "$BIND" = "127.0.0.1" ]; then
+  bad "Das Portal ist nur auf DIESEM Rechner erreichbar (PORTAL_BIND ist leer). Loesung: bash deploy/cloud/doctor.sh --lan"
+else
+  ok "PORTAL_BIND=$BIND (von anderen Geraeten erreichbar)"
+fi
+
+STATE="$("${DC[@]}" ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^hyperstead-portal ' | cut -d' ' -f2)"
+if [ "$STATE" = "running" ]; then ok "Portal-Container laeuft"; else
+  bad "Portal-Container laeuft nicht (Status: ${STATE:-nicht vorhanden}). Letzte Zeilen:"
+  "${DC[@]}" logs --tail 15 hyperstead-portal 2>&1 | sed 's/^/        /'
+  echo "        Starten: ${DC[*]} up -d --build"
+fi
+
+PORTMAP="$("${DC[@]}" port hyperstead-portal 8787 2>/dev/null)"
+[ -n "$PORTMAP" ] && echo "  Docker-Port: $PORTMAP"
+
+CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8800/static/logo/hyperstead-32.png 2>/dev/null)"
+if [ "$CODE" = "200" ]; then ok "Auf diesem Rechner antwortet das Portal (http://127.0.0.1:8800)"; else bad "Auf diesem Rechner antwortet das Portal NICHT (Antwort: ${CODE:-keine}). Siehe Log oben."; fi
+
+IPS="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | grep -v '^172\.\(1[7-9]\|2[0-9]\|3[01]\)\.' )"
+for ip in $IPS; do
+  c="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ip:8800/static/logo/hyperstead-32.png" 2>/dev/null)"
+  if [ "$c" = "200" ]; then ok "Im Heimnetz erreichbar:  http://$ip:8800"; else bad "http://$ip:8800 antwortet nicht (Antwort: ${c:-keine})."; fi
+done
+[ -z "$IPS" ] && bad "Keine Netzwerkadresse gefunden (hostname -I). Ist das LAN-Kabel/WLAN verbunden?"
+
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+  ufw status | grep -q "8800" || bad "Firewall ufw ist aktiv und Port 8800 ist nicht erlaubt: sudo ufw allow 8800/tcp"
+fi
+
+PUB="$(curl -4 -s --max-time 5 https://ifconfig.me 2>/dev/null)"
+echo
+echo "Von aussen (Internet):"
+echo "  Oeffentliche IP dieses Anschlusses: ${PUB:-unbekannt}"
+echo "  Wenn die Router-Freigabe fuer Port 80/443 (mit Caddy, empfohlen) oder 8800 auf die Heimnetz-Adresse dieses Pi zeigt,"
+echo "  und der Name (z. B. assis.ddnsking.com) auf diese IP zeigt, geht es von aussen. Bei Mobilfunk-Router/CGNAT geht das meist NICHT:"
+echo "  dann Tunnel: cloudflared tunnel --url http://localhost:8800   (siehe Anleitung Kapitel 3A/3D)"
+echo
+if [ "$PROBLEMS" = "0" ]; then echo "Alles in Ordnung auf diesem Rechner."; else echo "$PROBLEMS Punkt(e) zu beheben (siehe [FEHLT])."; fi

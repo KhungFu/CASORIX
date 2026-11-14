@@ -99,11 +99,11 @@ if [ "$ok" = "1" ]; then
   if grep -q '^PORTAL_BIND=.\+' "$ENVF"; then
     for ip in $(hostname -I 2>/dev/null); do echo "Im Heimnetz (andere Geraete): http://$ip:8800"; done
   else
-    echo "Nur auf diesem Rechner erreichbar. Fuer das Heimnetz PORTAL_BIND=0.0.0.0 in $ENVF eintragen und das Skript-Kommando 'docker compose --env-file .env -f $COMPOSE up -d' wiederholen."
+    echo "Nur auf diesem Rechner erreichbar. Fuer das Heimnetz: bash deploy/cloud/doctor.sh --lan"
   fi
   echo "Von aussen (Internet) erreichbar wird es mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 else
-  echo "Hyperstead antwortet noch nicht. Log ansehen:"
+  echo "Hyperstead antwortet noch nicht. Pruefen: bash deploy/cloud/doctor.sh   Log ansehen:"
   echo "  docker compose --env-file .env -f $COMPOSE logs --tail 40"
   exit 1
 fi

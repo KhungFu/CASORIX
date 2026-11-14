@@ -1,0 +1,8 @@
+# Caddy nur fuer das Portal (HTTPS mit Let's Encrypt). Wird von start.sh benutzt, wenn keine Domain fuer Kunden-Instanzen angegeben ist.
+{
+	email {$ACME_EMAIL}
+}
+
+{$PORTAL_HOST} {
+	reverse_proxy hyperstead-portal:8787
+}

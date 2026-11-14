@@ -63,7 +63,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile.portal:/etc/caddy/Caddyfile:ro
+      - ${CADDYFILE:-./Caddyfile.portal}:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     restart: unless-stopped
     networks: [hsnet]
