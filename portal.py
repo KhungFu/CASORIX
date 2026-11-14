@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 from flask import Flask, Response, abort, jsonify, redirect, request
 
 import design_review as DR
+import google_oauth as GO
 import designs as DS
 import instances as IN
 import konten as KO
@@ -164,15 +165,23 @@ def start_setup_token():
 
 
 # ---------- Einstellungen ----------
+def oauth_cfg():
+    """Gmail per Google-Anmeldung (statt Passwort), sonst None."""
+    if get("mail_auth") != "oauth":
+        return None
+    return {"client_id": get("oauth_client_id"), "client_secret": dec(get("oauth_client_secret")), "refresh_token": dec(get("oauth_refresh"))}
+
+
 def cfg_send():
     h = get("mail_host")
     return {"host": h, "port": int(get("mail_port", "587") or 587), "user": get("mail_user"), "password": dec(get("mail_pass")),
-            "from": get("mail_from") or get("mail_user")} if h else None
+            "from": get("mail_from") or get("mail_user"), "oauth": oauth_cfg()} if h else None
 
 
 def cfg_recv():
     h = get("imap_host")
-    return {"host": h, "port": int(get("imap_port", "993") or 993), "user": get("mail_user"), "password": dec(get("mail_pass"))} if h else None
+    return {"host": h, "port": int(get("imap_port", "993") or 993), "user": get("mail_user"), "password": dec(get("mail_pass")),
+            "oauth": oauth_cfg()} if h else None
 
 
 def check_base(u):
@@ -258,6 +267,20 @@ def form(step, fields, button, msg="", ok="", extra=""):
             f'<button>{e(button)}</button>{extra}</form>')
 
 
+def google_box():
+    redirect_uri = base_url() + "/oauth/google"
+    return ('<h2>Gmail without an app password: sign in with Google</h2>'
+            '<p>Alternative to the password. In the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a> create an '
+            '<b>OAuth client ID</b> of type <b>Web application</b> and enter this as authorized redirect URI:</p>'
+            f'<p><code>{e(redirect_uri)}</code></p>'
+            '<p><small>Google only accepts https addresses here (step 2). Note: as long as your Google app is in &quot;Testing&quot; mode, Google ends the sign-in after 7 days. '
+            'Then you just sign in again here. For permanent use the app must be published and verified by Google, or belong to a Google Workspace organization (type Internal).</small></p>'
+            f'<form method="post" action="/setup"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="step" value="google">'
+            f'<label>Client ID</label><input name="client_id" value="{e(get("oauth_client_id"))}" autocomplete="off">'
+            '<label>Client secret</label><input type="password" name="client_secret" autocomplete="new-password">'
+            '<button>Sign in with Google</button></form>')
+
+
 def render_setup(msg="", ok="", status=200):
     op = op_from_cookie()
 
@@ -296,7 +319,8 @@ def render_setup(msg="", ok="", status=200):
                        '<label>Password</label><input type="password" name="password" autocomplete="new-password">'
                        f'<label>Sender address</label><input name="from" value="{e(V("from", get("mail_from")))}" placeholder="same as user name">'
                        f'<label>Send the test message to</label><input name="to" type="email" value="{e(V("to", operator()["email"]))}">',
-                       "Send test message", msg, ok))
+                       "Send test message", msg, ok)
+                + google_box())
     else:  # recv
         code = get("test_code")
         body = ("<h1>Mail account: receiving</h1><p>Next the platform checks that it can read the mailbox, so that later your company can read and "
@@ -549,6 +573,9 @@ def instance_env(cu):
     m = cfg_send()
     if m:
         env.update({"PCL_MAIL_HOST": m["host"], "PCL_MAIL_PORT": str(m["port"]), "PCL_MAIL_USER": m["user"], "PCL_MAIL_PASSWORD": m["password"], "PCL_MAIL_FROM": m["from"]})
+        if m.get("oauth"):
+            o = m["oauth"]
+            env.update({"PCL_MAIL_OAUTH_CLIENT_ID": o["client_id"], "PCL_MAIL_OAUTH_CLIENT_SECRET": o["client_secret"], "PCL_MAIL_OAUTH_REFRESH": o["refresh_token"]})
     url = IN.instance_url(get("instance_domain"), cu["id"])
     if url:
         env["PCL_BASE_URL"] = url
@@ -641,6 +668,38 @@ def account_plan():
     return redirect("/account")
 
 
+def _oauth_page(msg, ok=False):
+    # Absichtlich eine Seite statt Redirect: das Betreiber-Cookie ist SameSite=Strict und kaeme nach dem Sprung von Google nicht mit.
+    body = (f'<h1>{"Google sign-in done" if ok else "Google sign-in failed"}</h1><p class="{"ok" if ok else "err"}">{e(msg)}</p>'
+            '<p><a href="/setup">Continue</a></p>')
+    return page("Setup", body, 200 if ok else 400)
+
+
+@app.get("/oauth/google")
+def oauth_google():
+    pend = get("oauth_pending")
+    put("oauth_pending", "")  # einmalig
+    nonce, _, ts = pend.partition("|")
+    st = request.args.get("state", "")
+    if not nonce or not hmac.compare_digest(st.encode(), nonce.encode()) or time.time() - int(ts or 0) > 900:
+        return _oauth_page("This sign-in link is not valid any more. Please start again in the setup.")
+    if request.args.get("error"):
+        return _oauth_page("Google reported: " + request.args.get("error", "")[:100] + ". Please start again in the setup.")
+    try:
+        r = GO.exchange(get("oauth_client_id"), dec(get("oauth_client_secret")), request.args.get("code", ""), base_url() + "/oauth/google")
+        for k, v in (("oauth_refresh", enc(r["refresh_token"])), ("mail_auth", "oauth"), ("mail_pass", ""), ("mail_host", "smtp.gmail.com"), ("mail_port", "587"),
+                     ("mail_user", r["email"]), ("mail_from", r["email"]), ("imap_host", "imap.gmail.com"), ("imap_port", "993")):
+            put(k, v)
+        op = operator()
+        code = PM.send_test(cfg_send(), op["email"] if op else r["email"])
+        for k, v in (("test_code", code), ("send_ok", "1"), ("recv_ok", "0")):
+            put(k, v)
+    except (GO.OAuthError, PM.MailError) as ex_:
+        put("mail_auth", "")
+        return _oauth_page(str(ex_))
+    return _oauth_page(f"Signed in as {r['email']}. A test message was sent to your operator address.", ok=True)
+
+
 @app.route("/setup", methods=["GET", "POST"])
 def setup():
     if request.method == "GET":
@@ -691,7 +750,7 @@ def setup():
             cfg = {"host": host, "port": port, "user": user, "password": pw, "from": sender}
             code = PM.send_test(cfg, to)  # MailError -> unten; cfg["port"] ist danach der Port, der wirklich ging
             port = cfg["port"]
-            for k, v in (("mail_host", host), ("mail_port", str(port)), ("mail_user", user), ("mail_pass", enc(pw)), ("mail_from", sender),
+            for k, v in (("mail_host", host), ("mail_port", str(port)), ("mail_user", user), ("mail_pass", enc(pw)), ("mail_from", sender), ("mail_auth", ""),
                          ("test_code", code), ("send_ok", "1"), ("recv_ok", "0")):
                 put(k, v)
             if not get("imap_host"):  # sinnvoller Vorschlag: smtp.x -> imap.x
@@ -708,6 +767,20 @@ def setup():
                 return render_setup(f"Login works ({count} messages in the inbox), but the test message is not there yet. Wait a minute and check again.")
             put("recv_ok", "1")
             put("setup_done", "1")
+        elif step == "google":
+            cid = (f.get("client_id") or "").strip()[:200]
+            sec = f.get("client_secret") or ""
+            if not sec and cid == get("oauth_client_id"):
+                sec = dec(get("oauth_client_secret"))
+            if not cid or not sec:
+                raise ValueError("Please enter the client ID and the client secret from Google.")
+            if not base_url().startswith("https://"):
+                raise ValueError("Google only allows https addresses. Set an https address in step 2 first (domain mode with Caddy, or a tunnel).")
+            put("oauth_client_id", cid)
+            put("oauth_client_secret", enc(sec))
+            nonce = secrets.token_urlsafe(24)
+            put("oauth_pending", f"{nonce}|{int(time.time())}")
+            return redirect(GO.auth_url(cid, base_url() + "/oauth/google", nonce))
         else:
             return render_setup()
     except (ValueError, KO.AccountError, PM.MailError) as ex_:

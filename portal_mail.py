@@ -5,6 +5,8 @@ import secrets
 import smtplib
 import socket
 import ssl
+
+import google_oauth as G
 from email.message import EmailMessage
 
 
@@ -30,6 +32,14 @@ def _why(e):
     if isinstance(e, (smtplib.SMTPException, imaplib.IMAP4.error)):
         return "The server said: " + str(e)[:160]
     return "Connection problem: " + type(e).__name__
+
+
+def _oauth_token(cfg):
+    o = cfg["oauth"]
+    try:
+        return G.access_token(o["client_id"], o["client_secret"], o["refresh_token"])
+    except G.OAuthError as e:
+        raise MailError(str(e))
 
 
 def _smtp_connect(host, port):
@@ -58,7 +68,15 @@ def smtp_open(cfg):
                 raise first
             port = alt
         cfg["port"] = port
-        if cfg.get("user"):
+        if cfg.get("oauth"):
+            try:
+                tok = _oauth_token(cfg)
+                s.auth("XOAUTH2", lambda challenge=None: G.xoauth2(cfg["user"], tok), initial_response_ok=True)
+            except smtplib.SMTPAuthenticationError:
+                raise MailError("Google refused the sign-in. Please sign in with Google again in the setup.")
+            except smtplib.SMTPServerDisconnected:
+                raise MailError("The server hung up during login. Please sign in with Google again.")
+        elif cfg.get("user"):
             try:
                 s.login(cfg["user"], cfg.get("password", ""))
             except smtplib.SMTPServerDisconnected:
@@ -104,7 +122,11 @@ def imap_open(cfg):
         c = imaplib.IMAP4_SSL(host, port, timeout=20) if port != 143 else imaplib.IMAP4(host, port, timeout=20)
         if port == 143:
             c.starttls()
-        c.login(cfg["user"], cfg.get("password", ""))
+        if cfg.get("oauth"):
+            tok = _oauth_token(cfg)
+            c.authenticate("XOAUTH2", lambda _x: G.xoauth2(cfg["user"], tok).encode())
+        else:
+            c.login(cfg["user"], cfg.get("password", ""))
         return c
     except Exception as e:
         raise MailError(_why(e))

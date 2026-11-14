@@ -191,3 +191,24 @@ def test_unbekannte_stufe_wie_test(monkeypatch):
     monkeypatch.setattr(A, "CLOUD", True)
     monkeypatch.setenv("PCL_PLAN_KEY", "gold")
     assert A.plan_key() == "trial" and A.firm_limit() == 1
+
+
+def test_send_mail_per_google_anmeldung(monkeypatch):
+    import smtplib
+    import google_oauth as GO
+    import konten as KO
+    for k, v in (("PCL_MAIL_HOST", "smtp.gmail.com"), ("PCL_MAIL_USER", "me@gmail.com"), ("PCL_MAIL_OAUTH_CLIENT_ID", "cid"),
+                 ("PCL_MAIL_OAUTH_CLIENT_SECRET", "cs"), ("PCL_MAIL_OAUTH_REFRESH", "rt")):
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(GO, "access_token", lambda a, b, c: "AT")
+    got = {}
+
+    class S:
+        def __init__(self, *a, **k): pass
+        def starttls(self): pass
+        def auth(self, mech, obj, initial_response_ok=True): got["a"] = (mech, obj())
+        def send_message(self, m): got["sent"] = m["To"]
+        def quit(self): pass
+    monkeypatch.setattr(smtplib, "SMTP", S)
+    KO.send_mail("x@y.de", "s", "t")
+    assert got["a"] == ("XOAUTH2", "user=me@gmail.com\x01auth=Bearer AT\x01\x01") and got["sent"] == "x@y.de"

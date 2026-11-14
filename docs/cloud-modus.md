@@ -159,3 +159,9 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - Ausspielen: Instanz holt ihr Design beim Portal (`GET /api/instance-design/<label>`, Token aus dem Instanz-Schluessel, nur das eigene), prueft es erneut (`DS.revalidate_for_use`), 60 s Cache,
   `/api/design` -> `applyDesign` in `static/index.html` (CSS-Variablen, Schrift, Logo, Hintergrund von `#vp`). Portal-Seiten mit strenger CSP (`default-src 'none'`), Vorschau nur als <img>.
 - Tests `tests/test_designs.py` (KI und Stripe sind Fakes). Echte Pruef-KI und echte Zahlung ungetestet.
+
+### Gmail per Google-Anmeldung (statt App-Passwort)
+- `google_oauth.py`: OAuth-Web-Ablauf, Mailversand/-empfang per XOAUTH2 (Scope `https://mail.google.com/`). Betreiber legt in der Google Cloud Console eine OAuth-Client-ID (Web) an, Redirect-URI `<Adresse>/oauth/google` (nur https).
+- Assistent Schritt 3: Feld Client-ID/-Secret + Knopf „Sign in with Google“. Rückkehr `GET /oauth/google` prüft einmaligen `state` (Einstellung `oauth_pending`, 15 min), speichert das Refresh-Token verschlüsselt (`oauth_refresh`), setzt `mail_auth=oauth`, smtp/imap.gmail.com und sendet die Testmail an den Betreiber. Das Betreiber-Cookie ist SameSite=Strict, darum antwortet der Rückweg mit einer Seite statt Redirect.
+- Instanzen bekommen `PCL_MAIL_OAUTH_CLIENT_ID/SECRET/REFRESH` und holen sich selbst Zugriffstoken (`konten.send_mail`).
+- Grenze: Google-Apps im Testmodus verlieren das Refresh-Token nach 7 Tagen; dauerhaft nur mit veröffentlichter/geprüfter App oder Workspace (Typ Intern). Nur gegen Fakes getestet.

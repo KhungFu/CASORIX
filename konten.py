@@ -97,7 +97,9 @@ def mail_cfg():
     if not host:
         return None
     return {"host": host, "port": int(os.environ.get("PCL_MAIL_PORT", "587") or 587), "user": os.environ.get("PCL_MAIL_USER", "").strip(),
-            "password": os.environ.get("PCL_MAIL_PASSWORD", ""), "from": os.environ.get("PCL_MAIL_FROM", "").strip() or os.environ.get("PCL_MAIL_USER", "").strip()}
+            "password": os.environ.get("PCL_MAIL_PASSWORD", ""), "from": os.environ.get("PCL_MAIL_FROM", "").strip() or os.environ.get("PCL_MAIL_USER", "").strip(),
+            "oauth": ({"client_id": os.environ["PCL_MAIL_OAUTH_CLIENT_ID"], "client_secret": os.environ.get("PCL_MAIL_OAUTH_CLIENT_SECRET", ""),
+                       "refresh_token": os.environ.get("PCL_MAIL_OAUTH_REFRESH", "")} if os.environ.get("PCL_MAIL_OAUTH_CLIENT_ID") and os.environ.get("PCL_MAIL_OAUTH_REFRESH") else None)}
 
 
 def send_mail(to, subject, text):
@@ -113,7 +115,12 @@ def send_mail(to, subject, text):
         s = smtplib.SMTP(cfg["host"], cfg["port"], timeout=20)
         s.starttls()
     try:
-        if cfg["user"]:
+        if cfg.get("oauth"):
+            import google_oauth as G
+            o = cfg["oauth"]
+            tok = G.access_token(o["client_id"], o["client_secret"], o["refresh_token"])
+            s.auth("XOAUTH2", lambda challenge=None: G.xoauth2(cfg["user"], tok), initial_response_ok=True)
+        elif cfg["user"]:
             s.login(cfg["user"], cfg["password"])
         s.send_message(m)
     finally:

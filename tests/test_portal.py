@@ -305,3 +305,55 @@ def test_passwort_vergessen_abgelaufen_und_ohne_mail(P):
     assert P.app.test_client().get("/reset?t=abc").status_code == 400
     P.put("mail_host", "")
     assert "not set up" in P.app.test_client().get("/forgot").get_data(as_text=True)
+
+
+# ---------- Gmail per Google-Anmeldung ----------
+def test_google_anmeldung_ablauf(P, monkeypatch):
+    import google_oauth as GO
+    calls = []
+
+    def fake_post(url, data):
+        calls.append((url, dict(data)))
+        if data["grant_type"] == "authorization_code":
+            import base64, json
+            pl = base64.urlsafe_b64encode(json.dumps({"email": "me@gmail.com"}).encode()).decode().rstrip("=")
+            return {"refresh_token": "RT1", "id_token": "x." + pl + ".y"}
+        return {"access_token": "AT1", "expires_in": 3600}
+    monkeypatch.setattr(GO, "_post", fake_post)
+    GO._cache.clear()
+    c = P.app.test_client()
+    make_operator(P, c)
+    t = tokens(P, c)
+    c.post("/setup", data={"_csrf": t, "step": "address", "base": "https://hs.example.com"})
+    r = c.post("/setup", data={"_csrf": t, "step": "google", "client_id": "cid", "client_secret": "csec"})
+    assert r.status_code == 302 and r.headers["Location"].startswith("https://accounts.google.com/")
+    state = P.get("oauth_pending").split("|")[0]
+    assert "redirect_uri=https%3A%2F%2Fhs.example.com%2Foauth%2Fgoogle" in r.headers["Location"]
+    # falscher state wird abgelehnt (und verbraucht den Vorgang)
+    assert c.get("/oauth/google?state=falsch&code=c").status_code == 400
+    P.put("oauth_pending", f"{state}|{int(__import__('time').time())}")
+    seen = {}
+
+    class S(FakeSMTP):
+        def auth(self, mech, obj, initial_response_ok=True):
+            seen["mech"], seen["resp"] = mech, obj()
+    monkeypatch.setattr(PM.smtplib, "SMTP", S)
+    r = c.get(f"/oauth/google?state={state}&code=abc")
+    assert r.status_code == 200 and "me@gmail.com" in r.get_data(as_text=True)
+    assert seen["mech"] == "XOAUTH2" and seen["resp"] == "user=me@gmail.com\x01auth=Bearer AT1\x01\x01"
+    assert P.get("mail_auth") == "oauth" and P.get("mail_host") == "smtp.gmail.com" and P.get("send_ok") == "1"
+    assert P.dec(P.get("oauth_refresh")) == "RT1" and "RT1" not in P.get("oauth_refresh")
+    # Vorgang ist einmalig
+    assert c.get(f"/oauth/google?state={state}&code=abc").status_code == 400
+    # Instanzen bekommen die Zugangsdaten
+    env = P.instance_env({"username": "u", "email": "u@x.de", "pw": "h", "id": 1, "plan": "trial"})
+    assert env["PCL_MAIL_OAUTH_REFRESH"] == "RT1" and env["PCL_MAIL_OAUTH_CLIENT_ID"] == "cid"
+
+
+def test_google_braucht_https(P):
+    c = P.app.test_client()
+    make_operator(P, c)
+    t = tokens(P, c)
+    c.post("/setup", data={"_csrf": t, "step": "address", "base": "http://192.168.0.150:8800"})
+    r = c.post("/setup", data={"_csrf": t, "step": "google", "client_id": "cid", "client_secret": "s"})
+    assert r.status_code == 400 and "https" in r.get_data(as_text=True)
