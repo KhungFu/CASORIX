@@ -73,3 +73,31 @@ def test_assistent_behaelt_getippte_werte_nach_fehler(tmp_path, monkeypatch):
     h = r.get_data(as_text=True)
     assert "closed the connection right away" in h
     assert 'value="smtp.gmail.com"' in h and 'value="me@gmail.com"' in h
+
+
+def test_login_aufgelegt_gibt_passworthinweis(monkeypatch):
+    class Hangup(Fake):
+        def login(self, u, p):
+            raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+    monkeypatch.setattr(smtplib, "SMTP", Hangup)
+    with pytest.raises(PM.MailError) as e:
+        PM.smtp_open({"host": "smtp.gmail.com", "port": 587, "user": "u", "password": "normal"})
+    assert "app password" in str(e.value) and "login" in str(e.value)
+
+
+def test_assistent_verlangt_passwort(tmp_path, monkeypatch):
+    import importlib, re, sys
+    monkeypatch.setenv("PORTAL_DB", str(tmp_path / "p.db"))
+    monkeypatch.setenv("PCL_SECRET_KEY", "k" * 40)
+    monkeypatch.setenv("VERWALTER", "0")
+    sys.modules.pop("portal", None)
+    p = importlib.import_module("portal")
+    p.init_db()
+    p.app.testing = True
+    p.ex("INSERT INTO operator(username,email,pw,created) VALUES('abi','a@example.com','x',0)")
+    p.put("base_url", "https://x.example.com")
+    monkeypatch.setattr(p, "op_from_cookie", lambda: True)
+    c = p.app.test_client()
+    t = re.search(r'name="_csrf" value="([0-9a-f]+)"', c.get("/setup").get_data(as_text=True)).group(1)
+    h = c.post("/setup", data={"_csrf": t, "step": "send", "host": "smtp.gmail.com", "port": "587", "user": "me@gmail.com", "password": "", "to": "a@example.com"}).get_data(as_text=True)
+    assert "Please enter the password" in h and Fake.log == []

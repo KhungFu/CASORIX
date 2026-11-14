@@ -59,8 +59,14 @@ def smtp_open(cfg):
             port = alt
         cfg["port"] = port
         if cfg.get("user"):
-            s.login(cfg["user"], cfg.get("password", ""))
+            try:
+                s.login(cfg["user"], cfg.get("password", ""))
+            except smtplib.SMTPServerDisconnected:
+                raise MailError("The server hung up during login. Providers like Gmail do this when the login is refused: check user name and password "
+                                "(Gmail needs an app password, not your normal password).")
         return s
+    except MailError:
+        raise
     except Exception as e:
         raise MailError(_why(e))
 

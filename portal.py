@@ -682,6 +682,8 @@ def setup():
             pw = f.get("password") or ""
             if not pw and get("mail_pass") and user == get("mail_user") and host == get("mail_host"):
                 pw = dec(get("mail_pass"))  # Feld leer lassen = bisheriges Passwort behalten
+            if user and not pw:
+                raise ValueError("Please enter the password of the mail account (Gmail: an app password).")
             sender = (f.get("from") or user).strip()
             to = KO.check_email(f.get("to"))
             if not _mail_limit.hit("send", 10, 3600):
