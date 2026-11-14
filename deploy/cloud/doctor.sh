@@ -14,6 +14,28 @@ setv() {  # setv KEY VALUE: Wert in .env setzen oder anhaengen
   if grep -q "^$1=" "$ENVF"; then sed -i "s|^$1=.*|$1=$2|" "$ENVF"; else echo "$1=$2" >> "$ENVF"; fi
 }
 
+if [ "${1:-}" = "--mail" ]; then
+  H="${2:-}"; [ -n "$H" ] || { echo "Benutzung: bash deploy/cloud/doctor.sh --mail smtp.deinserver.de"; exit 1; }
+  echo "== Mail-Ports von diesem Server zu $H =="
+  "${DC[@]}" exec -T hyperstead-portal python - "$H" <<'PY'
+import socket, ssl, sys
+h = sys.argv[1]
+for port, mode in ((587, "STARTTLS"), (465, "SSL"), (25, "STARTTLS")):
+    try:
+        s = socket.create_connection((h, port), timeout=10)
+        if mode == "SSL":
+            s = ssl.create_default_context().wrap_socket(s, server_hostname=h)
+        s.settimeout(10)
+        banner = s.recv(120).decode("utf-8", "replace").strip()
+        print(f"  [ok]   Port {port} ({mode}): {banner[:80] or 'verbunden, aber keine Begruessung'}")
+        s.close()
+    except Exception as e:
+        print(f"  [FEHLT] Port {port} ({mode}): {type(e).__name__} {str(e)[:60]}")
+PY
+  echo "  Port mit [ok] im Assistenten eintragen. Gehen alle nicht, blockiert der Anbieter/Router ausgehende Mails: dann einen Mail-Dienst mit Port 443/2525 oder anderen Anbieter nutzen."
+  exit 0
+fi
+
 echo "== Hyperstead-Cloud: Pruefung =="
 if ! docker info >/dev/null 2>&1; then bad "Docker laeuft nicht oder du darfst es nicht benutzen (sudo systemctl start docker; Benutzer in Gruppe docker?)"; exit 1; fi
 ok "Docker laeuft"

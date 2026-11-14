@@ -260,6 +260,10 @@ def form(step, fields, button, msg="", ok="", extra=""):
 
 def render_setup(msg="", ok="", status=200):
     op = op_from_cookie()
+
+    def V(name, stored):
+        """Nach einem Fehler die getippten Werte behalten (sonst steht wieder der alte gespeicherte Wert da)."""
+        return request.form.get(name, stored) if (msg and request.method == "POST") else stored
     if not operator():
         body = ('<h1>Set up your Hyperstead platform</h1><p>Step 1: create the operator account. You need the setup code from the server log: '
                 '<code>bash deploy/cloud/doctor.sh</code> (run it in the hyperstead-cloud folder on the server; it prints the code) (or the value of <code>PCL_SETUP_CODE</code> in your <code>.env</code>).</p>'
@@ -279,26 +283,26 @@ def render_setup(msg="", ok="", status=200):
     if cur == "address":
         body = ("<h1>Public address</h1><p>The address under which customers reach your platform, for example <code>https://hyperstead.example.com</code>. "
                 "It is used in e-mail links. HTTPS comes from Caddy or a tunnel in front of this server.</p>"
-                + form("address", f'<label>Address</label><input name="base" placeholder="https://" value="{e(get("base_url"))}" autocomplete="url">'
-                       f'<label>Domain for customer instances (optional)</label><input name="idom" placeholder="apps.example.com" value="{e(get("instance_domain"))}">'
+                + form("address", f'<label>Address</label><input name="base" placeholder="https://" value="{e(V("base", get("base_url")))}" autocomplete="url">'
+                       f'<label>Domain for customer instances (optional)</label><input name="idom" placeholder="apps.example.com" value="{e(V("idom", get("instance_domain")))}">'
                        '<small>Each customer gets an address like c1.apps.example.com. This needs a wildcard DNS entry (*.apps.example.com) pointing to this server. You can set it later.</small>',
                        "Save address", msg, ok))
     elif cur == "send":
         body = ("<h1>Mail account: sending</h1><p>This account sends the confirmation e-mails to your customers. You can use your own address for the test. "
                 "The password is stored encrypted.</p>"
-                + form("send", f'<div class="row"><div><label>Mail server (SMTP)</label><input name="host" value="{e(get("mail_host"))}" placeholder="smtp.example.com"></div>'
-                       f'<div><label>Port</label><input name="port" value="{e(get("mail_port", "587"))}"></div></div>'
-                       f'<label>User name</label><input name="user" value="{e(get("mail_user"))}" autocomplete="off">'
+                + form("send", f'<div class="row"><div><label>Mail server (SMTP)</label><input name="host" value="{e(V("host", get("mail_host")))}" placeholder="smtp.example.com"></div>'
+                       f'<div><label>Port</label><input name="port" value="{e(V("port", get("mail_port", "587")))}"></div></div>'
+                       f'<label>User name</label><input name="user" value="{e(V("user", get("mail_user")))}" autocomplete="off">'
                        '<label>Password</label><input type="password" name="password" autocomplete="new-password">'
-                       f'<label>Sender address</label><input name="from" value="{e(get("mail_from"))}" placeholder="same as user name">'
-                       f'<label>Send the test message to</label><input name="to" type="email" value="{e(operator()["email"])}">',
+                       f'<label>Sender address</label><input name="from" value="{e(V("from", get("mail_from")))}" placeholder="same as user name">'
+                       f'<label>Send the test message to</label><input name="to" type="email" value="{e(V("to", operator()["email"]))}">',
                        "Send test message", msg, ok))
     else:  # recv
         code = get("test_code")
         body = ("<h1>Mail account: receiving</h1><p>Next the platform checks that it can read the mailbox, so that later your company can read and "
                 f"answer e-mails. The test message with code <code>{e(code)}</code> should be in the inbox by now.</p>"
-                + form("recv", f'<div class="row"><div><label>Mail server (IMAP)</label><input name="host" value="{e(get("imap_host"))}" placeholder="imap.example.com"></div>'
-                       f'<div><label>Port</label><input name="port" value="{e(get("imap_port", "993"))}"></div></div>',
+                + form("recv", f'<div class="row"><div><label>Mail server (IMAP)</label><input name="host" value="{e(V("host", get("imap_host")))}" placeholder="imap.example.com"></div>'
+                       f'<div><label>Port</label><input name="port" value="{e(V("port", get("imap_port", "993")))}"></div></div>',
                        "Check inbox", msg, ok,
                        '<small>Your user name and password from step 3 are used. If the message is not there yet, wait a minute and try again.</small>'))
     return page("Setup", body, status)
@@ -683,7 +687,8 @@ def setup():
             if not _mail_limit.hit("send", 10, 3600):
                 return render_setup("Too many test messages. Please wait a little.", status=429)
             cfg = {"host": host, "port": port, "user": user, "password": pw, "from": sender}
-            code = PM.send_test(cfg, to)  # MailError -> unten
+            code = PM.send_test(cfg, to)  # MailError -> unten; cfg["port"] ist danach der Port, der wirklich ging
+            port = cfg["port"]
             for k, v in (("mail_host", host), ("mail_port", str(port)), ("mail_user", user), ("mail_pass", enc(pw)), ("mail_from", sender),
                          ("test_code", code), ("send_ok", "1"), ("recv_ok", "0")):
                 put(k, v)

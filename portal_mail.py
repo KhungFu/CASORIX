@@ -24,19 +24,40 @@ def _why(e):
         return "The server refused the connection. Check the port."
     if isinstance(e, ssl.SSLError):
         return "The secure connection failed. Try the other port (587 with STARTTLS or 465 with SSL; IMAP 993)."
+    if isinstance(e, (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, ConnectionResetError, EOFError)):
+        return ("The server closed the connection right away. Usual causes: wrong port or encryption (587 with STARTTLS or 465 with SSL), "
+                "your internet provider or router blocks outgoing mail ports, or the server name is wrong.")
     if isinstance(e, (smtplib.SMTPException, imaplib.IMAP4.error)):
         return "The server said: " + str(e)[:160]
     return "Connection problem: " + type(e).__name__
 
 
+def _smtp_connect(host, port):
+    if port == 465:
+        s = smtplib.SMTP_SSL(host, port, timeout=20)
+    else:
+        s = smtplib.SMTP(host, port, timeout=20)
+        s.starttls()
+    return s
+
+
 def smtp_open(cfg):
+    """Verbindet. Haengt der Server sofort auf oder spricht die andere Verschluesselung, wird der Schwesterport (587 <-> 465) probiert.
+    Danach steht in cfg["port"] der Port, der wirklich ging."""
     host, port = cfg["host"], int(cfg.get("port") or 587)
+    alt = {587: 465, 465: 587}.get(port)
     try:
-        if port == 465:
-            s = smtplib.SMTP_SSL(host, port, timeout=20)
-        else:
-            s = smtplib.SMTP(host, port, timeout=20)
-            s.starttls()
+        try:
+            s = _smtp_connect(host, port)
+        except (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, ssl.SSLError, ConnectionResetError, EOFError) as first:
+            if not alt:
+                raise
+            try:
+                s = _smtp_connect(host, alt)
+            except Exception:
+                raise first
+            port = alt
+        cfg["port"] = port
         if cfg.get("user"):
             s.login(cfg["user"], cfg.get("password", ""))
         return s
