@@ -61,7 +61,11 @@ if [ ! -f "$ENVF" ]; then
   setv PCL_SECRET_KEY "$(head -c 48 /dev/urandom | base64 | tr -d '=+/\n' | head -c 48)"
   echo "  Neue .env mit zufaelligem Hauptschluessel angelegt."
 fi
-grep -q '^PCL_SECRET_KEY=.\{32,\}' "$ENVF" || die "In .env fehlt PCL_SECRET_KEY (mindestens 32 Zeichen)."
+if ! grep -q '^PCL_SECRET_KEY=.\{32,\}' "$ENVF"; then
+  # leer oder zu kurz (z. B. aus env.example kopiert): damit lief das System nie, ein neuer Schluessel ist gefahrlos
+  setv PCL_SECRET_KEY "$(head -c 48 /dev/urandom | base64 | tr -d '=+/\n' | head -c 48)"
+  echo "  Hauptschluessel fehlte oder war zu kurz: neuer zufaelliger Schluessel eingetragen."
+fi
 TZV="$(getv PCL_TZ)"; [ -z "$TZV" ] && TZV="$(cat /etc/timezone 2>/dev/null || echo Europe/Berlin)"
 setv PCL_TZ "$TZV"
 setv DOCKER_GID "$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 999)"
