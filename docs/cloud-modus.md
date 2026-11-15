@@ -180,3 +180,6 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 
 ### Instanzen mit HTTPS ohne eigene Domain
 - Domain-Modus mit Caddy, aber ohne Instanz-Domain (`ddnsking.com` & Co. haben keine Wildcards): `Caddyfile.simple` hat je Instanz 1–9 einen Block `<PORTAL_HOST>:920N` → `hs-cN:8787` (Zertifikat des Portals). `start.sh` setzt `PCL_INSTANCE_TLS_BASE=9200`, die Konto-Seite verlinkt `https://<Portal-Domain>:920N`. Router: 9201–9209 weiterleiten. Der alte Testport `127.0.0.1:910N` bleibt nur am Rechner. Caddyfile hier nicht mit echtem Caddy geprüft.
+
+### Instanz übernimmt neue Einstellungen
+- `provision` im Verwalter vergleicht die Port-Bindung des vorhandenen Containers mit der aktuellen (`PORTAL_BIND`, `PCL_INSTANCE_PORT_BASE`) und legt ihn bei Abweichung neu an (Datenvolumen bleibt, Umgebung und Firmenzahl werden übernommen). Auslöser: Betreiberbereich → beim Kunden „Apply settings to instance“ bzw. „Retry instance“. Dort lässt sich auch die öffentliche Adresse ändern (`/admin/address`).

@@ -15,7 +15,8 @@ class FakeDocker:
 
     def inspect(self, name):
         s = self.c.get(name)
-        return {"State": {"Status": s["state"]}, "Config": {"Env": s["spec"]["Env"], "Labels": s["spec"]["Labels"]}} if s else None
+        return {"State": {"Status": s["state"]}, "Config": {"Env": s["spec"]["Env"], "Labels": s["spec"]["Labels"]},
+                "HostConfig": {"PortBindings": s["spec"]["HostConfig"].get("PortBindings", {})}} if s else None
 
     def create(self, name, spec):
         self.log.append(("create", name))
@@ -322,3 +323,34 @@ def test_instanz_link_mit_https_ueber_caddy_ohne_domain(PP, monkeypatch):
     cf = open("deploy/cloud/Caddyfile.simple", encoding="utf-8").read()
     assert f"{{$PORTAL_HOST}}:{9200 + cid}" in cf and "import inst" in cf
     assert "9201-9209:9201-9209" in open("deploy/cloud/docker-compose.yml", encoding="utf-8").read()
+
+
+def test_bestehende_instanz_wird_bei_neuem_port_zugang_neu_angelegt(V, monkeypatch):
+    monkeypatch.setenv("PCL_INSTANCE_PORT_BASE", "9100")
+    monkeypatch.setenv("PORTAL_BIND", "127.0.0.1")
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c1", "plan": "trial", "env": {"PCL_FIRM_LIMIT": "3"}}, headers=H(V))
+    assert V.fake.c["hs-c1"]["spec"]["HostConfig"]["PortBindings"]["8787/tcp"][0]["HostIp"] == "127.0.0.1"
+    n = len(V.fake.log)
+    c.post("/instances", json={"label": "c1", "plan": "trial", "env": {"PCL_FIRM_LIMIT": "3"}}, headers=H(V))
+    assert len(V.fake.log) == n  # unveraendert: nichts neu angelegt
+    monkeypatch.setenv("PORTAL_BIND", "0.0.0.0")  # doctor.sh --lan
+    c.post("/instances", json={"label": "c1", "plan": "trial", "env": {"PCL_FIRM_LIMIT": "3"}}, headers=H(V))
+    spec = V.fake.c["hs-c1"]["spec"]
+    assert spec["HostConfig"]["PortBindings"]["8787/tcp"][0] == {"HostIp": "0.0.0.0", "HostPort": "9101"}
+    assert "PCL_FIRM_LIMIT=3" in spec["Env"] and V.fake.c["hs-c1"]["state"] == "running"
+
+
+def test_betreiber_aendert_oeffentliche_adresse(PP):
+    import re as _re
+    op = PP.app.test_client()
+    PP.ex("INSERT OR IGNORE INTO operator(username,email,pw,created) VALUES('boss','b@example.com',?,0)", (__import__("konten").hash_password("correct horse battery"),))
+    PP.put("setup_done", "1")
+    PP.put("base_url", "http://192.168.0.150:8800")
+    t = _re.search(r'name="_csrf" value="([0-9a-f]+)"', op.get("/admin/login").get_data(as_text=True)).group(1)
+    op.post("/admin/login", data={"_csrf": t, "user": "boss", "password": "correct horse battery"})
+    h = op.get("/admin").get_data(as_text=True)
+    t = _re.search(r'name="_csrf" value="([0-9a-f]+)"', h).group(1)
+    assert op.post("/admin/address", data={"_csrf": t, "base": "ftp://x"}).status_code == 400
+    assert op.post("/admin/address", data={"_csrf": t, "base": "https://assis.example.com/"}).status_code == 302
+    assert PP.get("base_url") == "https://assis.example.com"

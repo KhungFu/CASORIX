@@ -82,8 +82,18 @@ def status(label):
     return {"label": label, "state": i["State"].get("Status", "unknown"), "plan": i["Config"].get("Labels", {}).get("hyperstead.plan", "")}
 
 
+def _bindings(pb):
+    return {k: sorted((b.get("HostIp", ""), str(b.get("HostPort", ""))) for b in (v or [])) for k, v in (pb or {}).items()}
+
+
 def provision(label, plan_key, env_in):
-    if D.inspect(cname(label)):
+    i = D.inspect(cname(label))
+    if i:
+        # Aendert sich der Port-Zugang (z. B. PORTAL_BIND nach doctor.sh --lan), wird der Container neu angelegt; das Datenvolumen bleibt.
+        want = build_spec(label, plan_key, env_in)["HostConfig"].get("PortBindings")
+        if _bindings(i.get("HostConfig", {}).get("PortBindings")) != _bindings(want):
+            fl = (env_in or {}).get("PCL_FIRM_LIMIT")
+            return change_plan(label, plan_key, int(fl) if str(fl or "").isdigit() else None)
         return status(label)
     if len(D.list_managed()) >= MAX_INSTANCES:
         raise D.DockerError(429, "The maximum number of instances is reached.")

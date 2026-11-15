@@ -1176,6 +1176,8 @@ def admin():
     rows = [("Operator", operator()["username"]), ("Public address", get("base_url")), ("Mail sending", f'{get("mail_user")} via {get("mail_host")}:{get("mail_port")}'),
             ("Mail receiving", f'{get("imap_host")}:{get("imap_port")}')]
     lines = "".join(f"<p><b>{e(a)}</b><br>{e(b)}</p>" for a, b in rows)
+    lines += (f'<form method="post" action="/admin/address" style="margin:0 0 14px"><input type="hidden" name="_csrf" value="{csrf()}">'
+              f'<input name="base" value="{e(get("base_url"))}" placeholder="https://example.com" style="width:70%"><button class="sec">Change address</button></form>')
     with _lock, db() as c:
         cus = c.execute("SELECT * FROM customers ORDER BY id DESC LIMIT 200").fetchall()
     opts = "".join(f'<option value="{p["key"]}">{e(p["name"])}</option>' for p in PL.PLANS)
@@ -1183,7 +1185,7 @@ def admin():
         f'<tr><td>{e(u["username"])}<br><small>{e(u["email"])}</small></td><td>{e(u["plan"])}' + (f' <span class="pill">wants {e(u["wanted"])}</span>' if u["wanted"] else "")
         + f'<br><small>instance: {e(u["inst"] or "-")}</small>' + (f'<br><small class="err">{e(u["inst_note"])}</small>' if u["inst_note"] else "")
         + (f'<form method="post" action="/admin/retry" style="margin:4px 0 0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
-           '<button class="sec">Retry instance</button></form>' if u["inst"] != "running" else "") + '</td>'
+           f'<button class="sec">{"Retry instance" if u["inst"] != "running" else "Apply settings to instance"}</button></form>') + '</td>'
         f'<td><form method="post" action="/admin/activate" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form>'
         f'<form method="post" action="/admin/setpw" style="margin:6px 0 0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
@@ -1678,6 +1680,20 @@ def admin_designs():
 
 _upload_limit = KO.Limiter()
 
+@app.post("/admin/address")
+def admin_address():
+    """Oeffentliche Adresse nachtraeglich aendern (z. B. von der IP auf die Domain mit HTTPS)."""
+    if not op_from_cookie():
+        abort(401)
+    if not csrf_ok():
+        abort(403)
+    try:
+        put("base_url", check_base(request.form.get("base")))
+    except ValueError as ex_:
+        return page("Operator", f'<h1>Address not changed</h1><p class="err">{e(str(ex_))}</p><p><a href="/admin">Back</a></p>', 400)
+    return redirect("/admin")
+
+
 @app.post("/admin/retry")
 def admin_retry():
     """Instanz eines Kunden sofort neu versuchen (nach Behebung der Ursache)."""
@@ -1688,7 +1704,8 @@ def admin_retry():
     cu = q1("SELECT * FROM customers WHERE id=?", (request.form.get("id", "0"),))
     if not cu:
         abort(404)
-    ex("UPDATE customers SET inst_try=0 WHERE id=?", (cu["id"],))
+    # inst zurueck auf 'pending': der Verwalter gleicht dann Container und aktuelle Einstellungen ab (Ports, Firmenzahl) und legt neu an, wenn noetig
+    ex("UPDATE customers SET inst='pending', inst_try=0 WHERE id=?", (cu["id"],))
     cu = ensure_instance(q1("SELECT * FROM customers WHERE id=?", (cu["id"],)))
     return redirect("/admin")
 
