@@ -177,3 +177,6 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 
 ### Instanz startet nicht
 - `bash deploy/cloud/doctor.sh --instances`: Verwalter-Status, Image `hyperstead:latest`, Docker-Gruppe, letzte Verwalter-Logzeilen und der Fehler je Kunde. Im Betreiberbereich zeigt jeder Kunde mit nicht laufender Instanz den Grund und den Knopf „Retry instance“ (`/admin/retry`). Der Kunde sieht nur „could not be started yet“.
+
+### Instanzen mit HTTPS ohne eigene Domain
+- Domain-Modus mit Caddy, aber ohne Instanz-Domain (`ddnsking.com` & Co. haben keine Wildcards): `Caddyfile.simple` hat je Instanz 1–9 einen Block `<PORTAL_HOST>:920N` → `hs-cN:8787` (Zertifikat des Portals). `start.sh` setzt `PCL_INSTANCE_TLS_BASE=9200`, die Konto-Seite verlinkt `https://<Portal-Domain>:920N`. Router: 9201–9209 weiterleiten. Der alte Testport `127.0.0.1:910N` bleibt nur am Rechner. Caddyfile hier nicht mit echtem Caddy geprüft.

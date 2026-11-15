@@ -71,6 +71,12 @@ def instance_port(customer_id):
     return b + int(customer_id) if b and 0 < int(customer_id) < 1000 else 0
 
 
+def tls_port(customer_id):
+    """Instanz ohne eigene Domain, aber mit HTTPS ueber Caddy: https://<Portal-Adresse>:<PCL_INSTANCE_TLS_BASE + N>. 0 = aus."""
+    v = os.environ.get("PCL_INSTANCE_TLS_BASE", "").strip()
+    return int(v) + int(customer_id) if v.isdigit() and 1024 <= int(v) <= 64000 and 0 < int(customer_id) < 10 else 0
+
+
 def instance_url(base_domain, customer_id):
     return f"https://{label(customer_id)}.{base_domain}" if base_domain else ""
 

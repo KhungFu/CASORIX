@@ -64,6 +64,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "9201-9209:9201-9209"   # Kunden-Instanzen mit HTTPS ohne eigene Domain (Caddyfile.simple)
     volumes:
       - ${CADDYFILE:-./Caddyfile.portal}:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

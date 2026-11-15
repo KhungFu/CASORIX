@@ -75,11 +75,11 @@ if [ -n "$HOST" ]; then
   setv PORTAL_HOST "$HOST"; setv ACME_EMAIL "$ACME"; setv INSTANCE_DOMAIN "$IDOM"
   setv TRUST_PROXY 1; setv PCL_BASE_URL "https://$HOST"
   setv PORTAL_BIND 127.0.0.1                       # von aussen nur ueber Caddy (HTTPS)
-  if [ -n "$IDOM" ]; then setv CADDYFILE ./Caddyfile.portal; else setv CADDYFILE ./Caddyfile.simple; fi
+  if [ -n "$IDOM" ]; then setv CADDYFILE ./Caddyfile.portal; setv PCL_INSTANCE_TLS_BASE ""; else setv CADDYFILE ./Caddyfile.simple; setv PCL_INSTANCE_TLS_BASE 9200; fi
   PROFILE=(--profile proxy)
 else
   setv PORTAL_HOST ""; setv ACME_EMAIL ""; setv INSTANCE_DOMAIN ""; setv CADDYFILE ./Caddyfile.simple
-  setv TRUST_PROXY 0; setv PCL_BASE_URL ""
+  setv TRUST_PROXY 0; setv PCL_BASE_URL ""; setv PCL_INSTANCE_TLS_BASE ""
   setv PORTAL_BIND 0.0.0.0                         # per IP-Adresse aus dem Heimnetz/Internet erreichbar
   PROFILE=()
 fi
@@ -114,6 +114,7 @@ if [ -n "$HOST" ]; then
   echo "     Port 80  und  Port 443   ->  $IPTARGET      (Caddy, fuer HTTPS)"
   echo "   DNS-Eintrag beim Namensanbieter:  A   $HOST  ->  ${PUBIP:-<oeffentliche IP>}"
   [ -n "$IDOM" ] && echo "                                      A   *.$IDOM  ->  ${PUBIP:-<oeffentliche IP>}"
+  [ -z "$IDOM" ] && echo "     Port 9201, 9202, ...  ->  $IPTARGET   (je Kunden-Instanz Nr. 1, 2, ... mit HTTPS: https://$HOST:9201)"
 else
   echo "     Port 8800  ->  $IPTARGET      (Portal)"
   echo "     Port 9101, 9102, ...  ->  $IPTARGET   (je Kunden-Instanz Nr. 1, 2, ...; nur zum Testen)"

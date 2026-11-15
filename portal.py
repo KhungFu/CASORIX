@@ -830,6 +830,11 @@ def inst_html(cu):
         url = IN.instance_url(get("instance_domain"), cu["id"])
         if url:
             return f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="{e(url)}">Open Hyperstead</a></p><p class="note">Sign in with the same user name and password.</p>'
+        tp = IN.tls_port(cu["id"])
+        if tp and base_url().startswith("https://"):  # ohne eigene Domain, aber mit HTTPS ueber Caddy
+            host = urlparse(base_url()).hostname
+            return (f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="https://{e(host)}:{tp}">Open Hyperstead</a></p>'
+                    '<p class="note">Sign in with the same user name and password.</p>')
         port = IN.instance_port(cu["id"])
         if port:  # Test im Heimnetz ohne Domain
             url = f"http://{request.host.rsplit(':', 1)[0] if not request.host.startswith('[') else request.host.split(']')[0] + ']'}:{port}"

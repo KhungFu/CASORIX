@@ -308,3 +308,17 @@ def test_betreiber_kann_instanz_neu_versuchen(PP, monkeypatch):
     cid = PP.q1("SELECT id FROM customers")["id"]
     assert op.post("/admin/retry", data={"_csrf": t, "id": cid}).status_code == 302
     assert PP.q1("SELECT inst FROM customers")["inst"] == "running"
+
+
+def test_instanz_link_mit_https_ueber_caddy_ohne_domain(PP, monkeypatch):
+    monkeypatch.setenv("PCL_INSTANCE_TLS_BASE", "9200")
+    PP.put("instance_domain", "")
+    PP.put("base_url", "https://assis.example.com")
+    c = kunde_login(PP)
+    h = c.get("/account").get_data(as_text=True)
+    cid = PP.q1("SELECT id FROM customers")["id"]
+    assert f'href="https://assis.example.com:{9200 + cid}"' in h
+    # Caddyfile und Compose kennen genau diese Ports
+    cf = open("deploy/cloud/Caddyfile.simple", encoding="utf-8").read()
+    assert f"{{$PORTAL_HOST}}:{9200 + cid}" in cf and "import inst" in cf
+    assert "9201-9209:9201-9209" in open("deploy/cloud/docker-compose.yml", encoding="utf-8").read()
