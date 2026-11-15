@@ -41,7 +41,7 @@ echo "  Dieser Rechner im Heimnetz: ${LANIP:-unbekannt}    Oeffentliche IP des A
 echo
 echo "1) Hast du einen Namen (Domain) fuer das Portal, z. B. portal.deinefirma.de? Dann gibt es HTTPS (Schloss im Browser)."
 echo "   Leer lassen = Zugriff nur per IP-Adresse ohne Verschluesselung (gut zum Testen)."
-HOST="$(ask "Domain fuer das Portal" "$(getv PORTAL_HOST)")"; safe "$HOST"
+HOST="$(ask "Domain fuer das Portal" "$(getv PORTAL_HOST)")"; HOST="${HOST#https://}"; HOST="${HOST#http://}"; HOST="${HOST%%/*}"; safe "$HOST"
 ACME=""; IDOM=""
 if [ -n "$HOST" ]; then
   echo

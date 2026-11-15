@@ -104,12 +104,24 @@ PORTMAP="$("${DC[@]}" port hyperstead-portal 8787 2>/dev/null)"
 CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8800/static/logo/hyperstead-32.png 2>/dev/null)"
 if [ "$CODE" = "200" ]; then ok "Auf diesem Rechner antwortet das Portal (http://127.0.0.1:8800)"; else bad "Auf diesem Rechner antwortet das Portal NICHT (Antwort: ${CODE:-keine}). Siehe Log oben."; fi
 
+CADDY_MODE=""
+[ -n "$(grep '^PORTAL_HOST=' "$ENVF" | tail -1 | cut -d= -f2-)" ] && CADDY_MODE=1
+if [ -n "$CADDY_MODE" ]; then
+  PH="$(grep '^PORTAL_HOST=' "$ENVF" | tail -1 | cut -d= -f2-)"
+  CS="$("${DC[@]}" --profile proxy ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^caddy ' | cut -d' ' -f2)"
+  if [ "$CS" = "running" ]; then ok "Caddy laeuft (HTTPS fuer $PH)"; else bad "Caddy laeuft nicht (Status: ${CS:-nicht vorhanden}): bash deploy/cloud/start.sh"; fi
+  C="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 --resolve "$PH:443:127.0.0.1" "https://$PH/static/logo/hyperstead-32.png" 2>/dev/null)"
+  if [ "$C" = "200" ]; then ok "https://$PH antwortet auf diesem Rechner (HTTPS und Zertifikat funktionieren)"; else bad "https://$PH antwortet auf diesem Rechner nicht (Antwort: ${C:-keine}). Caddy-Log: ${DC[*]} --profile proxy logs --tail 30 caddy"; fi
+  echo "  (Im Domain-Modus ist http://<IP>:8800 mit Absicht zu: von aussen geht alles ueber Caddy auf Port 443.)"
+  IPS=""
+else
 IPS="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | grep -v '^172\.\(1[7-9]\|2[0-9]\|3[01]\)\.' )"
 for ip in $IPS; do
   c="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ip:8800/static/logo/hyperstead-32.png" 2>/dev/null)"
   if [ "$c" = "200" ]; then ok "Im Heimnetz erreichbar:  http://$ip:8800"; else bad "http://$ip:8800 antwortet nicht (Antwort: ${c:-keine})."; fi
 done
-[ -z "$IPS" ] && bad "Keine Netzwerkadresse gefunden (hostname -I). Ist das LAN-Kabel/WLAN verbunden?"
+[ -z "$IPS" ] && [ -z "$CADDY_MODE" ] && bad "Keine Netzwerkadresse gefunden (hostname -I). Ist das LAN-Kabel/WLAN verbunden?"
+fi
 
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
   ufw status | grep -q "8800" || bad "Firewall ufw ist aktiv und Port 8800 ist nicht erlaubt: sudo ufw allow 8800/tcp"
