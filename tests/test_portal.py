@@ -357,3 +357,19 @@ def test_google_braucht_https(P):
     c.post("/setup", data={"_csrf": t, "step": "address", "base": "http://192.168.0.150:8800"})
     r = c.post("/setup", data={"_csrf": t, "step": "google", "client_id": "cid", "client_secret": "s"})
     assert r.status_code == 400 and "https" in r.get_data(as_text=True)
+
+
+def test_mail_ueberspringen(P):
+    c = P.app.test_client()
+    make_operator(P, c)
+    t = tokens(P, c)
+    # vor dem Mail-Schritt (Adresse fehlt noch) wirkt es nicht
+    c.post("/setup", data={"_csrf": t, "step": "skip"})
+    assert P.get("setup_done") != "1"
+    c.post("/setup", data={"_csrf": t, "step": "address", "base": "https://hs.example.com"})
+    assert "Skip e-mail for now" in c.get("/setup").get_data(as_text=True)
+    assert c.post("/setup", data={"_csrf": t, "step": "skip"}).status_code == 302
+    assert P.get("setup_done") == "1" and P.cfg_send() is None
+    # Registrierung geht ohne Mail (Konto sofort bestaetigt)
+    r = c.post("/register", data={"_csrf": tokens(P, c, "/register"), "user": "kunde", "email": "k@example.com", "password": "correct horse battery"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/account")

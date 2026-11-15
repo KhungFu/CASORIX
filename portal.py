@@ -267,6 +267,12 @@ def form(step, fields, button, msg="", ok="", extra=""):
             f'<button>{e(button)}</button>{extra}</form>')
 
 
+def skip_box():
+    return (f'<form method="post" action="/setup"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="step" value="skip">'
+            '<p><small>Only for testing: you can set up e-mail later. Without it, customers are not asked to confirm their e-mail address and '
+            '&quot;Forgot password&quot; does not work.</small></p><button class="sec">Skip e-mail for now</button></form>')
+
+
 def google_box():
     redirect_uri = base_url() + "/oauth/google"
     return ('<h2>Gmail without an app password: sign in with Google</h2>'
@@ -320,7 +326,7 @@ def render_setup(msg="", ok="", status=200):
                        f'<label>Sender address</label><input name="from" value="{e(V("from", get("mail_from")))}" placeholder="same as user name">'
                        f'<label>Send the test message to</label><input name="to" type="email" value="{e(V("to", operator()["email"]))}">',
                        "Send test message", msg, ok)
-                + google_box())
+                + google_box() + skip_box())
     else:  # recv
         code = get("test_code")
         body = ("<h1>Mail account: receiving</h1><p>Next the platform checks that it can read the mailbox, so that later your company can read and "
@@ -328,7 +334,7 @@ def render_setup(msg="", ok="", status=200):
                 + form("recv", f'<div class="row"><div><label>Mail server (IMAP)</label><input name="host" value="{e(V("host", get("imap_host")))}" placeholder="imap.example.com"></div>'
                        f'<div><label>Port</label><input name="port" value="{e(V("port", get("imap_port", "993")))}"></div></div>',
                        "Check inbox", msg, ok,
-                       '<small>Your user name and password from step 3 are used. If the message is not there yet, wait a minute and try again.</small>'))
+                       '<small>Your user name and password from step 3 are used. If the message is not there yet, wait a minute and try again.</small>') + skip_box())
     return page("Setup", body, status)
 
 
@@ -767,6 +773,11 @@ def setup():
                 return render_setup(f"Login works ({count} messages in the inbox), but the test message is not there yet. Wait a minute and check again.")
             put("recv_ok", "1")
             put("setup_done", "1")
+        elif step == "skip":
+            if current_step() not in ("send", "recv"):
+                return render_setup()
+            for k in ("send_ok", "recv_ok", "setup_done", "mail_skipped"):
+                put(k, "1")
         elif step == "google":
             cid = (f.get("client_id") or "").strip()[:200]
             sec = f.get("client_secret") or ""
