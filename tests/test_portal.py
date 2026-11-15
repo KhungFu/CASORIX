@@ -373,3 +373,71 @@ def test_mail_ueberspringen(P):
     # Registrierung geht ohne Mail (Konto sofort bestaetigt)
     r = c.post("/register", data={"_csrf": tokens(P, c, "/register"), "user": "kunde", "email": "k@example.com", "password": "correct horse battery"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/account")
+
+
+# ---------- Kunden-Anmeldung mit Google / Microsoft / Facebook ----------
+def _social_setup(P, monkeypatch, ident):
+    import social as SO
+    monkeypatch.setattr(SO, "identity", lambda prov, cid, sec, code, redirect: dict(ident))
+    c = P.app.test_client()
+    make_operator(P, c)
+    t = tokens(P, c)
+    c.post("/setup", data={"_csrf": t, "step": "address", "base": "https://hs.example.com"})
+    c.post("/setup", data={"_csrf": t, "step": "skip"})
+    return c, t
+
+
+def _social_login(c, prov):
+    r = c.get(f"/social/{prov}/start")
+    assert r.status_code == 302
+    state = c.get_cookie("pcl_oas").value.split("|")[1]
+    return c.get(f"/social/{prov}/callback?state={state}&code=abc")
+
+
+def test_social_knoepfe_nur_mit_zugang(P, monkeypatch):
+    c, t = _social_setup(P, monkeypatch, {"id": "1", "email": "a@x.de", "verified": True, "name": "A"})
+    assert "Continue with" not in c.get("/login").get_data(as_text=True)
+    assert c.get("/social/facebook/start").status_code == 404
+    c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "facebook_id": "fid", "facebook_secret": "fsec"})
+    page_ = c.get("/login").get_data(as_text=True)
+    assert "Continue with Facebook" in page_ and "Continue with Google" not in page_
+    assert P.dec(P.get("social_facebook_secret")) == "fsec"
+
+
+def test_social_neues_konto_und_wiederkehr(P, monkeypatch):
+    c, t = _social_setup(P, monkeypatch, {"id": "g1", "email": "neu@x.de", "verified": True, "name": "Neu Kunde"})
+    c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "google_id": "gid", "google_secret": "gsec"})
+    r = _social_login(c, "google")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/account")
+    cu = P.q1("SELECT * FROM customers WHERE email='neu@x.de'")
+    assert cu and cu["verified"] == 1 and cu["username"] == "neukunde"
+    assert _social_login(c, "google").status_code == 302  # zweites Mal: gleiche Identitaet, kein neues Konto
+    assert P.q1("SELECT COUNT(*) n FROM customers WHERE email='neu@x.de'")["n"] == 1
+
+
+def test_social_falscher_state_und_fremde_adresse(P, monkeypatch):
+    c, t = _social_setup(P, monkeypatch, {"id": "m1", "email": "boss@example.com", "verified": False, "name": "M"})
+    c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "microsoft_id": "i", "microsoft_secret": "s"})
+    c.get("/social/microsoft/start")
+    assert c.get("/social/microsoft/callback?state=falsch&code=abc").status_code == 400
+    # bestehendes Passwort-Konto + ungepruefte Adresse -> kein Uebernehmen
+    P.ex("INSERT INTO customers(username,email,pw,verified,created) VALUES('boss1','boss@example.com','x',1,0)")
+    r = _social_login(c, "microsoft")
+    assert r.status_code == 400 and "exists already" in r.get_data(as_text=True)
+    assert P.q1("SELECT COUNT(*) n FROM identities")["n"] == 0
+
+
+def test_social_google_verknuepft_bestehendes_konto(P, monkeypatch):
+    c, t = _social_setup(P, monkeypatch, {"id": "g9", "email": "alt@x.de", "verified": True, "name": "Alt"})
+    P.ex("INSERT INTO customers(username,email,pw,verified,created) VALUES('alt','alt@x.de','x',0,0)")
+    c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "google_id": "gid", "google_secret": "gsec"})
+    assert _social_login(c, "google").status_code == 302
+    assert P.q1("SELECT verified FROM customers WHERE email='alt@x.de'")["verified"] == 1
+    assert P.q1("SELECT COUNT(*) n FROM identities")["n"] == 1
+
+
+def test_social_facebook_ohne_mail(P, monkeypatch):
+    c, t = _social_setup(P, monkeypatch, {"id": "f1", "email": "", "verified": False, "name": "F"})
+    c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "facebook_id": "i", "facebook_secret": "s"})
+    r = _social_login(c, "facebook")
+    assert r.status_code == 400 and "did not share an e-mail" in r.get_data(as_text=True)

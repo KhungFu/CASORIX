@@ -165,3 +165,8 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - Assistent Schritt 3: Feld Client-ID/-Secret + Knopf „Sign in with Google“. Rückkehr `GET /oauth/google` prüft einmaligen `state` (Einstellung `oauth_pending`, 15 min), speichert das Refresh-Token verschlüsselt (`oauth_refresh`), setzt `mail_auth=oauth`, smtp/imap.gmail.com und sendet die Testmail an den Betreiber. Das Betreiber-Cookie ist SameSite=Strict, darum antwortet der Rückweg mit einer Seite statt Redirect.
 - Instanzen bekommen `PCL_MAIL_OAUTH_CLIENT_ID/SECRET/REFRESH` und holen sich selbst Zugriffstoken (`konten.send_mail`).
 - Grenze: Google-Apps im Testmodus verlieren das Refresh-Token nach 7 Tagen; dauerhaft nur mit veröffentlichter/geprüfter App oder Workspace (Typ Intern). Nur gegen Fakes getestet.
+
+### Kunden-Anmeldung mit Google, Microsoft, Facebook
+- `social.py` (reine Hilfen) + Routen `/social/<anbieter>/start|callback` in portal.py, Betreiberseite `/admin/social` (Client-ID/Secret je Anbieter, Redirect-URI `<Adresse>/social/<anbieter>/callback`). Google nimmt ersatzweise die Zugangsdaten der Mail-Anmeldung (dann beide Redirect-URIs in Google eintragen).
+- Tabelle `identities(provider, subject, customer)`. Neue Konten: Google-Adresse gilt als bestätigt, Microsoft/Facebook nur nach Bestätigungsmail (ohne Mailkonto sofort). Bestehendes Passwort-Konto wird nur bei von Google bestätigter Adresse verknüpft, sonst Ablehnung (kein Konto-Übernehmen über fremde Adressen).
+- Zustand per Cookie `pcl_oas` (SameSite=Lax, 15 min). Knöpfe nur mit Zugangsdaten und https-Adresse. Nur gegen Fakes getestet.

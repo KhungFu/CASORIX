@@ -23,6 +23,7 @@ import instances as IN
 import konten as KO
 import plans as PL
 import portal_mail as PM
+import social as SO
 import stripe_api as SA
 
 DB = os.environ.get("PORTAL_DB", "/data/portal.db")
@@ -54,6 +55,7 @@ def init_db():
                   " vtoken TEXT DEFAULT '', vexp REAL DEFAULT 0, plan TEXT DEFAULT 'trial', wanted TEXT DEFAULT '', created REAL,"
                   " inst TEXT DEFAULT '', inst_note TEXT DEFAULT '', inst_try REAL DEFAULT 0)")
         have = {r["name"] for r in c.execute("PRAGMA table_info(customers)")}
+        c.execute("CREATE TABLE IF NOT EXISTS identities(provider TEXT, subject TEXT, customer INTEGER, PRIMARY KEY(provider, subject))")
         c.execute("CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, ts REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS designs(id INTEGER PRIMARY KEY, owner INTEGER, name TEXT, descr TEXT, price INTEGER DEFAULT 0, data TEXT, live TEXT DEFAULT '',"
                   " status TEXT, report TEXT DEFAULT '', created REAL, updated REAL)")
@@ -438,7 +440,7 @@ def reg_form(msg="", user="", email="", plan=""):
     plan = plan if PL.by_key(plan) else PL.TRIAL_KEY
     mail_on = bool(cfg_send())
     note = f"You get a {KO.TRIAL_DAYS}-day trial." + (" We send a confirmation link to your e-mail address." if mail_on else "")
-    return site("Register", f'''<div class="form"><h1>Create your account</h1><form method="post" action="/register"><input type="hidden" name="_csrf" value="{csrf()}">
+    return site("Register", f'''<div class="form"><h1>Create your account</h1>{social_buttons()}<form method="post" action="/register"><input type="hidden" name="_csrf" value="{csrf()}">
 <input type="hidden" name="plan" value="{e(plan)}"><label>User name</label><input name="user" value="{e(user)}" autocomplete="username">
 <label>E-mail address</label><input name="email" type="email" value="{e(email)}" autocomplete="email">
 <label>Password (at least {KO.PW_MIN} characters)</label><input type="password" name="password" autocomplete="new-password">
@@ -493,7 +495,7 @@ def verify():
 
 
 def login_form(msg=""):
-    return site("Sign in", f'''<div class="form"><h1>Sign in</h1><form method="post" action="/login"><input type="hidden" name="_csrf" value="{csrf()}">
+    return site("Sign in", f'''<div class="form"><h1>Sign in</h1>{social_buttons()}<form method="post" action="/login"><input type="hidden" name="_csrf" value="{csrf()}">
 <input name="user" placeholder="User name or e-mail" autocomplete="username"><input type="password" name="password" placeholder="Password" autocomplete="current-password">
 <div class="err">{e(msg)}</div><button>Sign in</button><p class="note"><a href="/forgot">Forgot your password?</a><br>No account yet? <a href="/register">Start your free trial</a></p></form></div>''', 401 if msg else 200)
 
@@ -514,6 +516,145 @@ def login():
             return login_form("Please confirm your e-mail address first (open the link we sent you).")
         return set_cu(redirect("/account"), cu)
     return login_form("Wrong user name or password.")
+
+
+
+# ---------- Kunden-Anmeldung mit Google / Microsoft / Facebook ----------
+def social_cfg(prov):
+    """(client_id, secret) des Anbieters oder None. Google faellt auf die Zugangsdaten der Mail-Anmeldung zurueck."""
+    cid, sec = get(f"social_{prov}_id"), dec(get(f"social_{prov}_secret"))
+    if prov == "google" and not (cid and sec):
+        cid, sec = get("oauth_client_id"), dec(get("oauth_client_secret"))
+    return (cid, sec) if cid and sec else None
+
+
+def social_buttons():
+    on = [k for k in SO.ORDER if social_cfg(k)]
+    if not on or not base_url().startswith("https://"):
+        return ""
+    btns = "".join(f'<a class="btn sec" style="display:block;margin:6px 0;text-align:center" href="/social/{k}/start">Continue with {SO.PROVIDERS[k]["name"]}</a>' for k in on)
+    return f'{btns}<p class="note" style="text-align:center">or with e-mail</p>'
+
+
+def social_redirect(prov):
+    return base_url() + f"/social/{prov}/callback"
+
+
+@app.get("/social/<prov>/start")
+def social_start(prov):
+    cfg = social_cfg(prov) if prov in SO.PROVIDERS else None
+    if not cfg or not base_url().startswith("https://"):
+        abort(404)
+    if not _cu_login_limit.hit(client_ip(), 20, 600):
+        return site("Sign in", '<div class="form"><p>Too many attempts. Please wait a few minutes.</p></div>', 429)
+    nonce = secrets.token_urlsafe(24)
+    r = redirect(SO.auth_url(prov, cfg[0], social_redirect(prov), nonce))
+    r.set_cookie("pcl_oas", f"{prov}|{nonce}", httponly=True, samesite="Lax", secure=https(), max_age=900)  # Lax: kommt beim Rueckweg von Google mit
+    return r
+
+
+def _social_fail(msg):
+    return site("Sign in", f'<div class="form"><h1>Sign-in failed</h1><p class="err">{e(msg)}</p><p><a href="/login">Back to sign in</a></p></div>', 400)
+
+
+def _free_username(base):
+    base = re.sub(r"[^a-z0-9._-]", "", base.lower()).lstrip("._-")[:24] or "user"
+    if len(base) < 3:
+        base += "user"
+    name, n = base, 1
+    while q1("SELECT 1 FROM customers WHERE lower(username)=?", (name,)):
+        n += 1
+        name = f"{base}{n}"
+    return name
+
+
+@app.get("/social/<prov>/callback")
+def social_callback(prov):
+    cfg = social_cfg(prov) if prov in SO.PROVIDERS else None
+    if not cfg:
+        abort(404)
+    ck = request.cookies.get("pcl_oas", "")
+    want = ck.partition("|")
+    state = request.args.get("state", "")
+    resp = lambda r: (r.delete_cookie("pcl_oas") or r)
+    if want[0] != prov or not want[2] or not hmac.compare_digest(want[2].encode(), state.encode()):
+        return resp(_social_fail("This sign-in link is not valid any more. Please try again."))
+    if request.args.get("error") or not request.args.get("code"):
+        return resp(_social_fail("The sign-in was cancelled."))
+    try:
+        idn = SO.identity(prov, cfg[0], cfg[1], request.args["code"], social_redirect(prov))
+    except SO.SocialError as ex_:
+        return resp(_social_fail(str(ex_)))
+    if not idn["id"]:
+        return resp(_social_fail("The provider did not identify you."))
+    row = q1("SELECT customer FROM identities WHERE provider=? AND subject=?", (prov, idn["id"]))
+    cu = q1("SELECT * FROM customers WHERE id=?", (row["customer"],)) if row else None
+    if not cu:
+        email = idn["email"]
+        try:
+            email = KO.check_email(email)
+        except KO.AccountError:
+            return resp(_social_fail(f"{SO.PROVIDERS[prov]['name']} did not share an e-mail address. Please register with e-mail instead."))
+        have = q1("SELECT * FROM customers WHERE email=?", (email,))
+        if have:
+            if not idn["verified"]:
+                return resp(_social_fail("An account with this e-mail address exists already. Please sign in with your password."))
+            cu = have  # Google hat die Adresse bestaetigt: Konto verknuepfen
+            ex("UPDATE customers SET verified=1 WHERE id=?", (cu["id"],))
+            cu = q1("SELECT * FROM customers WHERE id=?", (cu["id"],))
+        else:
+            mail_on = bool(cfg_send())
+            need_mail = mail_on and not idn["verified"]
+            tok, th = KO.new_token()
+            cid = ex("INSERT INTO customers(username,email,pw,verified,vtoken,vexp,created) VALUES(?,?,?,?,?,?,?)",
+                     (_free_username(idn["name"].replace(" ", "") or email.split("@")[0]), email, KO.hash_password(secrets.token_urlsafe(24)),
+                      0 if need_mail else 1, th if need_mail else "", time.time() + KO.VERIFY_HOURS * 3600, time.time()))
+            if need_mail:
+                try:
+                    PM.send(cfg_send(), email, "Confirm your Hyperstead account",
+                            f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n")
+                except PM.MailError:
+                    ex("DELETE FROM customers WHERE id=?", (cid,))
+                    return resp(_social_fail("The confirmation e-mail could not be sent. Please try again later."))
+                return resp(site("Check your e-mail", f'<div class="form"><h1>Check your e-mail</h1><p>We sent a confirmation link to <b>{e(email)}</b>.</p></div>'))
+            cu = q1("SELECT * FROM customers WHERE id=?", (cid,))
+        ex("INSERT OR IGNORE INTO identities(provider,subject,customer) VALUES(?,?,?)", (prov, idn["id"], cu["id"]))
+    if not cu["verified"]:
+        return resp(_social_fail("Please confirm your e-mail address first (open the link we sent you)."))
+    r = set_cu(redirect("/account"), cu)
+    r.delete_cookie("pcl_oas")
+    return r
+
+
+@app.route("/admin/social", methods=["GET", "POST"])
+def admin_social():
+    if not op_from_cookie():
+        return redirect("/admin/login")
+    ok = ""
+    if request.method == "POST":
+        if not csrf_ok():
+            abort(403)
+        for k in SO.ORDER:
+            cid, sec = (request.form.get(f"{k}_id") or "").strip()[:200], request.form.get(f"{k}_secret") or ""
+            put(f"social_{k}_id", cid)
+            if sec:
+                put(f"social_{k}_secret", enc(sec))
+            elif not cid:
+                put(f"social_{k}_secret", "")
+        ok = "Saved."
+    https_ok = base_url().startswith("https://")
+    blocks = ""
+    for k in SO.ORDER:
+        pr = SO.PROVIDERS[k]
+        on = "ON" if social_cfg(k) else "off"
+        blocks += (f'<h2>{pr["name"]} ({on})</h2><p><small>Create an app at <a href="{pr["console"]}" target="_blank" rel="noopener">{pr["name"]}</a> and enter this redirect URI: '
+                   f'<code>{e(social_redirect(k))}</code></small></p>'
+                   f'<label>Client ID</label><input name="{k}_id" value="{e(get(f"social_{k}_id"))}" autocomplete="off">'
+                   f'<label>Client secret (leave empty to keep)</label><input type="password" name="{k}_secret" autocomplete="new-password">')
+    warn = "" if https_ok else '<p class="err">The public address is not https. The buttons stay hidden until it is (providers require https).</p>'
+    return page("Social sign-in", f'<h1>Sign in with Google, Microsoft, Facebook</h1><p>Customers see a button for every provider that has ID and secret. '
+                f'Google uses the mail sign-in credentials if you leave it empty.</p>{warn}<form method="post" action="/admin/social"><input type="hidden" name="_csrf" value="{csrf()}">'
+                f'{blocks}<div class="ok">{e(ok)}</div><button>Save</button></form><p><a href="/admin">Back</a></p>')
 
 
 RESET_HOURS = 1
@@ -979,7 +1120,7 @@ def admin():
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
-    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
+    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a> · <a href="/admin/social">Social sign-in</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
                             '<button class="sec">Sign out</button></form>')
 
 
