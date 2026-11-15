@@ -155,7 +155,7 @@ def test_instanz_fehler_bleibt_pending_und_wird_spaeter_wiederholt(PP, monkeypat
     monkeypatch.setattr(PP.IN, "create", boom)
     c = kunde_login(PP)
     h = c.get("/account").get_data(as_text=True)
-    assert "being prepared" in h
+    assert "could not be started yet" in h and "Verwalter down" not in h  # Grund nur fuer den Betreiber
     row = PP.q1("SELECT * FROM customers")
     assert row["inst"] == "pending" and "down" in row["inst_note"]
     # innerhalb einer Minute kein neuer Versuch
@@ -173,7 +173,7 @@ def test_stufe_aendern_geht_an_die_instanz(PP):
     c = kunde_login(PP)
     c.get("/account")
     cid = PP.q1("SELECT id FROM customers")["id"]
-    PP.ex("INSERT INTO operator(username,email,pw,created) VALUES('boss','b@example.com',?,0)", (PP.KO.hash_password("correct horse battery"),))
+    PP.ex("INSERT INTO operator(username,email,pw,created) VALUES('boss','b@example.com',?,0)", (__import__("konten").hash_password("correct horse battery"),))
     op.set_cookie("pcl_op", PP.cookie_for(PP.operator()))
     t = re.search(r'name="_csrf" value="([0-9a-f]+)"', op.get("/admin").get_data(as_text=True)).group(1)
     assert op.post("/admin/activate", data={"_csrf": t, "id": cid, "plan": "business"}).status_code == 302
@@ -289,3 +289,22 @@ def test_portal_zeigt_testadresse_im_heimnetz(PP, monkeypatch):
     monkeypatch.delenv("PCL_INSTANCE_PORT_BASE")
     with PP.app.test_request_context("/", headers={"Host": "192.168.1.20:8800"}):
         assert "http://" not in PP.inst_html(cu)
+
+
+def test_betreiber_kann_instanz_neu_versuchen(PP, monkeypatch):
+    import re as _re
+    monkeypatch.setattr(PP.IN, "create", lambda *a: (_ for _ in ()).throw(RuntimeError("Verwalter 500: no such image")))
+    c = kunde_login(PP)
+    c.get("/account")
+    op = PP.app.test_client()
+    PP.ex("INSERT OR IGNORE INTO operator(username,email,pw,created) VALUES('boss','b@example.com',?,0)", (__import__("konten").hash_password("correct horse battery"),))
+    PP.put("setup_done", "1")
+    t = _re.search(r'name="_csrf" value="([0-9a-f]+)"', op.get("/admin/login").get_data(as_text=True)).group(1)
+    op.post("/admin/login", data={"_csrf": t, "user": "boss", "password": "correct horse battery"})
+    h = op.get("/admin").get_data(as_text=True)
+    assert "no such image" in h and "Retry instance" in h
+    monkeypatch.setattr(PP.IN, "create", lambda *a: {"state": "running"})
+    t = _re.search(r'name="_csrf" value="([0-9a-f]+)"', h).group(1)
+    cid = PP.q1("SELECT id FROM customers")["id"]
+    assert op.post("/admin/retry", data={"_csrf": t, "id": cid}).status_code == 302
+    assert PP.q1("SELECT inst FROM customers")["inst"] == "running"

@@ -835,6 +835,9 @@ def inst_html(cu):
             url = f"http://{request.host.rsplit(':', 1)[0] if not request.host.startswith('[') else request.host.split(']')[0] + ']'}:{port}"
             return f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="{e(url)}">Open Hyperstead</a></p><p class="note">Test address in your local network. Sign in with the same user name and password.</p>'
         return "<p>Your own Hyperstead is running. The address will be shown here as soon as the operator has set it up.</p>"
+    if cu["inst_note"]:
+        return ("<p>Your own Hyperstead could not be started yet. The operator can see the reason and fixes it. "
+                "Reload this page in a few minutes to try again.</p>")
     return "<p>Your own Hyperstead is being prepared. Reload this page in a minute.</p>"
 
 
@@ -1173,7 +1176,9 @@ def admin():
     opts = "".join(f'<option value="{p["key"]}">{e(p["name"])}</option>' for p in PL.PLANS)
     trs = "".join(
         f'<tr><td>{e(u["username"])}<br><small>{e(u["email"])}</small></td><td>{e(u["plan"])}' + (f' <span class="pill">wants {e(u["wanted"])}</span>' if u["wanted"] else "")
-        + f'<br><small>instance: {e(u["inst"] or "-")} {e(u["inst_note"])}</small></td>'
+        + f'<br><small>instance: {e(u["inst"] or "-")}</small>' + (f'<br><small class="err">{e(u["inst_note"])}</small>' if u["inst_note"] else "")
+        + (f'<form method="post" action="/admin/retry" style="margin:4px 0 0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
+           '<button class="sec">Retry instance</button></form>' if u["inst"] != "running" else "") + '</td>'
         f'<td><form method="post" action="/admin/activate" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form>'
         f'<form method="post" action="/admin/setpw" style="margin:6px 0 0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
@@ -1667,6 +1672,21 @@ def admin_designs():
 
 
 _upload_limit = KO.Limiter()
+
+@app.post("/admin/retry")
+def admin_retry():
+    """Instanz eines Kunden sofort neu versuchen (nach Behebung der Ursache)."""
+    if not op_from_cookie():
+        abort(401)
+    if not csrf_ok():
+        abort(403)
+    cu = q1("SELECT * FROM customers WHERE id=?", (request.form.get("id", "0"),))
+    if not cu:
+        abort(404)
+    ex("UPDATE customers SET inst_try=0 WHERE id=?", (cu["id"],))
+    cu = ensure_instance(q1("SELECT * FROM customers WHERE id=?", (cu["id"],)))
+    return redirect("/admin")
+
 
 @app.post("/admin/setpw")
 def admin_setpw():

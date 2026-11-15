@@ -174,3 +174,6 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 ### Einrichtung per .env und Betreiber-Anmeldung mit Google & Co
 - `seed_from_env()` (portal.py, beim Start vor dem Einrichtungscode): übernimmt `PCL_OPERATOR_USER/EMAIL/PASSWORD`, `PCL_BASE_URL`, `PCL_MAIL_*` (+ `PCL_IMAP_HOST/PORT`), `PCL_SOCIAL_<ANBIETER>_ID/SECRET` in die Einstellungen, **nur wo dort noch nichts steht**. Fehler stehen als `NOTE:` im Log. Sind Betreiber, Adresse und Mail da, gilt die Einrichtung als fertig. Mail aus der .env ist nicht getestet. Passwort danach aus der .env löschen.
 - Betreiber-Anmeldung: Tabelle `op_identities`. Verknüpfen nur angemeldet unter `/admin/social` (einmaliger `op_link_pending`, weil das Strict-Cookie vom Anbieter-Rückweg nicht mitkommt), Anmelden über `/social/<anbieter>/start?as=op`. Der Passwort-Login bleibt. Beim Erstinstallieren geht das noch nicht, weil Client-ID und https-Adresse erst existieren müssen: erst mit Passwort/`.env` einrichten, dann verknüpfen.
+
+### Instanz startet nicht
+- `bash deploy/cloud/doctor.sh --instances`: Verwalter-Status, Image `hyperstead:latest`, Docker-Gruppe, letzte Verwalter-Logzeilen und der Fehler je Kunde. Im Betreiberbereich zeigt jeder Kunde mit nicht laufender Instanz den Grund und den Knopf „Retry instance“ (`/admin/retry`). Der Kunde sieht nur „could not be started yet“.

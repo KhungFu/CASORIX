@@ -36,6 +36,29 @@ PY
   exit 0
 fi
 
+if [ "${1:-}" = "--instances" ]; then
+  echo "== Warum startet die Kunden-Instanz nicht? =="
+  docker info >/dev/null 2>&1 || { echo "  [FEHLT] Docker laeuft nicht oder du darfst es nicht benutzen"; exit 1; }
+  VS="$("${DC[@]}" ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^hyperstead-verwalter ' | cut -d' ' -f2)"
+  if [ "$VS" = "running" ]; then ok "Verwalter laeuft"; else bad "Verwalter laeuft nicht (Status: ${VS:-nicht vorhanden}): ${DC[*]} up -d --build"; fi
+  if docker image inspect hyperstead:latest >/dev/null 2>&1; then ok "Image hyperstead:latest ist da"; else bad "Image hyperstead:latest fehlt: ${DC[*]} build"; fi
+  echo "  Gruppe des Docker-Sockets: $(stat -c %g /var/run/docker.sock 2>/dev/null)  |  DOCKER_GID in .env: $(grep '^DOCKER_GID=' "$ENVF" | tail -1 | cut -d= -f2-)  (muessen gleich sein)"
+  echo
+  echo "-- Letzte Zeilen des Verwalters --"
+  "${DC[@]}" logs --tail 25 hyperstead-verwalter 2>&1 | sed 's/^/   /'
+  echo
+  echo "-- Kunden und Stand ihrer Instanz (aus dem Portal) --"
+  "${DC[@]}" exec -T hyperstead-portal python - <<'PY'
+import sqlite3
+c = sqlite3.connect("/data/portal.db")
+for u, s, n in c.execute("SELECT username, inst, inst_note FROM customers ORDER BY id"):
+    print(f"   {u}: {s or '-'}  {n or ''}")
+PY
+  echo
+  echo "Die Zeile 'Verwalter NNN: ...' bzw. der Fehler oben nennt den Grund. Danach im Betreiberbereich bei dem Kunden 'Retry instance' klicken."
+  exit 0
+fi
+
 echo "== Hyperstead-Cloud: Pruefung =="
 if ! docker info >/dev/null 2>&1; then bad "Docker laeuft nicht oder du darfst es nicht benutzen (sudo systemctl start docker; Benutzer in Gruppe docker?)"; exit 1; fi
 ok "Docker laeuft"
