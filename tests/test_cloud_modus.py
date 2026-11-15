@@ -118,3 +118,12 @@ def test_cloud_fuehrt_keine_programme_des_servers_aus(monkeypatch, tmp_path):
     f.write_text('#include "/etc/passwd"\nint main(){}')
     out = T.check_code(tmp_path, "x.c")
     assert not called and "not checked" in out, out
+
+
+def test_verwalter_port_in_compose_passt_zum_portal():
+    import re
+    import instances
+    compose = open("deploy/cloud/docker-compose.yml", encoding="utf-8").read()
+    block = compose.split("hyperstead-verwalter:")[1].split("\n  caddy:")[0]
+    port = re.search(r'PORT:\s*"?(\d+)"?', block)
+    assert port and f":{port.group(1)}" in instances.URL.replace("hyperstead-verwalter", "")

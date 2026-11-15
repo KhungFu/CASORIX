@@ -52,6 +52,8 @@ services:
       - no-new-privileges:true
     pids_limit: 64
     mem_limit: 256m
+    environment:
+      PORT: "8790"   # das Image setzt PORT=8787 (fuer Portal/Instanzen); das Portal erwartet den Verwalter auf 8790
     networks: [hsnet]
 
   # Caddy mit automatischem HTTPS fuer Portal und Kunden-Instanzen (nur mit: docker compose --profile proxy up -d)

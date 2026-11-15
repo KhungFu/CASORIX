@@ -42,6 +42,15 @@ if [ "${1:-}" = "--instances" ]; then
   VS="$("${DC[@]}" ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^hyperstead-verwalter ' | cut -d' ' -f2)"
   if [ "$VS" = "running" ]; then ok "Verwalter laeuft"; else bad "Verwalter laeuft nicht (Status: ${VS:-nicht vorhanden}): ${DC[*]} up -d --build"; fi
   if docker image inspect hyperstead:latest >/dev/null 2>&1; then ok "Image hyperstead:latest ist da"; else bad "Image hyperstead:latest fehlt: ${DC[*]} build"; fi
+  "${DC[@]}" exec -T hyperstead-portal python - <<'PY'
+import os, requests
+u = os.environ.get("VERWALTER_URL", "http://hyperstead-verwalter:8790")
+try:
+    r = requests.get(u + "/instances", timeout=5)
+    print(f"  [ok]   Portal erreicht den Verwalter ({u}, Antwort {r.status_code})")
+except Exception as e:
+    print(f"  [FEHLT] Portal erreicht den Verwalter NICHT ({u}): {type(e).__name__}. Neu starten: bash deploy/cloud/start.sh")
+PY
   echo "  Gruppe des Docker-Sockets: $(stat -c %g /var/run/docker.sock 2>/dev/null)  |  DOCKER_GID in .env: $(grep '^DOCKER_GID=' "$ENVF" | tail -1 | cut -d= -f2-)  (muessen gleich sein)"
   echo
   echo "-- Letzte Zeilen des Verwalters --"
