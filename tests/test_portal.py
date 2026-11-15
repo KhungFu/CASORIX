@@ -182,6 +182,7 @@ def fertig(P, c):
 
 def kunde(P, mail=True, user="anna", plan="business"):
     P._reg_limit.h.clear()
+    P._reg_made.h.clear()
     c = P.app.test_client()
     t = tokens(P, c, "/register")
     return c, c.post("/register", data={"_csrf": t, "user": user, "email": f"{user}@example.com", "password": "correct horse battery", "plan": plan})
@@ -236,10 +237,11 @@ def test_doppelter_name_und_limit(P):
     c, r = kunde(P, user="dora")
     assert r.status_code == 400 and "already taken" in r.get_data(as_text=True)
     P._reg_limit.h.clear()
+    P._reg_made.h.clear()
     c = P.app.test_client()
     t = tokens(P, c, "/register")
-    codes = [c.post("/register", data={"_csrf": t, "user": f"u{i}", "email": f"u{i}@example.com", "password": "correct horse battery"}).status_code for i in range(8)]
-    assert 429 in codes
+    bodies = [c.post("/register", data={"_csrf": t, "user": f"user{i}", "email": f"u{i}@example.com", "password": "correct horse battery"}).get_data(as_text=True) for i in range(8)]
+    assert any("Too many accounts" in b for b in bodies)
 
 
 def test_aboWunsch_und_betreiber_schaltet_frei(P):
@@ -507,3 +509,33 @@ def test_betreiber_social_verknuepfen_und_anmelden(P, monkeypatch):
     c3.get("/social/google/start?as=op")
     st3 = c3.get_cookie("pcl_oas").value.split("|")[1]
     assert c3.get(f"/social/google/callback?state={st3}&code=x").status_code == 400
+
+
+def test_fehlversuche_zaehlen_nicht_gegen_tageslimit(P):
+    c = P.app.test_client()
+    make_operator(P, c)
+    t = tokens(P, c)
+    c.post("/setup", data={"_csrf": t, "step": "address", "base": "https://hs.example.com"})
+    c.post("/setup", data={"_csrf": t, "step": "skip"})
+    for i in range(6):  # zu kurzes Passwort: Fehlermeldung, aber kein Konto und kein Tageslimit
+        r = c.post("/register", data={"_csrf": tokens(P, c, "/register"), "user": f"abi{i}", "email": f"abi{i}@x.de", "password": "kurz"})
+        assert r.status_code == 400 and "at least" in r.get_data(as_text=True)
+    ok = [c.post("/register", data={"_csrf": tokens(P, c, "/register"), "user": f"abi{i}", "email": f"abi{i}@x.de", "password": "Qwertz12345!"}).status_code
+          for i in range(4)]
+    assert ok[:3] == [302, 302, 302] and ok[3] == 400  # viertes Konto: erklaerende Meldung statt leerer Sperrseite
+    assert "at most 3 accounts per day" in c.post("/register", data={"_csrf": tokens(P, c, "/register"), "user": "x1y", "email": "z@x.de",
+                                                                  "password": "Qwertz12345!"}).get_data(as_text=True)
+
+
+def test_betreiber_setzt_kundenpasswort(P):
+    c = P.app.test_client()
+    fertig(P, c)
+    cid = P.ex("INSERT INTO customers(username,email,pw,verified,created) VALUES('kunde','k@x.de',?,1,0)", (P.KO.hash_password("alt-passwort-123"),))
+    t = tokens(P, c, "/admin/login")
+    c.post("/admin/login", data={"_csrf": t, "user": "boss", "password": "correct horse battery"})
+    bad = c.post("/admin/setpw", data={"_csrf": tokens(P, c, "/admin"), "id": cid, "password": "kurz"})
+    assert bad.status_code == 400
+    assert c.post("/admin/setpw", data={"_csrf": tokens(P, c, "/admin"), "id": cid, "password": "Qwertz12345!"}).status_code == 302
+    c2 = P.app.test_client()
+    r = c2.post("/login", data={"_csrf": tokens(P, c2, "/login"), "user": "kunde", "password": "Qwertz12345!"})
+    assert r.status_code == 302

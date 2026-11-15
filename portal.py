@@ -342,6 +342,8 @@ def render_setup(msg="", ok="", status=200):
 
 
 _reg_limit = KO.Limiter()
+_reg_made = KO.Limiter()
+REG_PER_DAY = int(os.environ.get("PCL_REG_PER_DAY", "3") or 3)  # ohne Mailbestaetigung: neue Konten je IP und Tag
 _cu_login_limit = KO.Limiter()
 _forgot_limit = KO.Limiter()
 
@@ -458,7 +460,7 @@ def register():
     if not csrf_ok():
         abort(403)
     mail_on = bool(cfg_send())
-    if not _reg_limit.hit(client_ip(), 5 if mail_on else 3, 3600 if mail_on else 86400):
+    if not _reg_limit.hit(client_ip(), 30, 3600):  # Versuche (auch fehlerhafte) zaehlen grosszuegig, nur angelegte Konten zaehlen streng
         return site("Register", '<div class="form"><p>Too many attempts. Please try again later.</p></div>', 429)
     f = request.form
     if f.get("website"):
@@ -469,6 +471,11 @@ def register():
     except KO.AccountError as ex_:
         return reg_form(str(ex_), f.get("user", ""), f.get("email", ""), f.get("plan", ""))
     wanted = f.get("plan", "") if PL.by_key(f.get("plan", "")) and PL.by_key(f.get("plan", ""))["paid"] else ""
+    if not _reg_made.hit(client_ip(), 5 if mail_on else REG_PER_DAY, 3600 if mail_on else 86400):
+        why = ("Too many accounts were created from this address. Please try again later." if mail_on else
+               f"Limit reached: at most {REG_PER_DAY} accounts per day can be created from one address while e-mail confirmation is not set up. "
+               "Please try again tomorrow, or ask the operator.")
+        return reg_form(why, user, email, f.get("plan", ""))
     tok, th = KO.new_token()
     try:
         cid = ex("INSERT INTO customers(username,email,pw,verified,vtoken,vexp,wanted,created) VALUES(?,?,?,?,?,?,?,?)",
@@ -707,7 +714,7 @@ RESET_HOURS = 1
 def forgot():
     """Passwort vergessen: Link per E-Mail. Die Antwort ist immer gleich (verraet nicht, ob es das Konto gibt). Ohne Mailkonto geht es nicht."""
     if not cfg_send():
-        return site("Forgot password", '<div class="form"><h1>Forgot your password?</h1><p>Please contact the operator. Resetting by e-mail is not set up.</p></div>')
+        return site("Forgot password", '<div class="form"><h1>Forgot your password?</h1><p>Resetting by e-mail does not work on this platform yet, because the operator has not set up e-mail. Please ask the operator to set a new password for you.</p></div>')
     if request.method == "GET":
         return site("Forgot password", f'''<div class="form"><h1>Forgot your password?</h1><form method="post" action="/forgot"><input type="hidden" name="_csrf" value="{csrf()}">
 <input name="email" type="email" placeholder="E-mail address" autocomplete="email"><button>Send reset link</button></form></div>''')
@@ -1168,7 +1175,9 @@ def admin():
         f'<tr><td>{e(u["username"])}<br><small>{e(u["email"])}</small></td><td>{e(u["plan"])}' + (f' <span class="pill">wants {e(u["wanted"])}</span>' if u["wanted"] else "")
         + f'<br><small>instance: {e(u["inst"] or "-")} {e(u["inst_note"])}</small></td>'
         f'<td><form method="post" action="/admin/activate" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
-        f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form></td></tr>' for u in cus)
+        f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form>'
+        f'<form method="post" action="/admin/setpw" style="margin:6px 0 0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
+        '<input type="text" name="password" placeholder="New password" autocomplete="off" style="width:60%"><button class="sec">Set password</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
     return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a> · <a href="/admin/social">Social sign-in</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
@@ -1658,6 +1667,24 @@ def admin_designs():
 
 
 _upload_limit = KO.Limiter()
+
+@app.post("/admin/setpw")
+def admin_setpw():
+    """Betreiber setzt ein neues Passwort (z. B. wenn kein Mailkonto fuer 'Passwort vergessen' da ist)."""
+    if not op_from_cookie():
+        abort(401)
+    if not csrf_ok():
+        abort(403)
+    cu = q1("SELECT * FROM customers WHERE id=?", (request.form.get("id", "0"),))
+    if not cu:
+        abort(404)
+    try:
+        pw = KO.check_password(request.form.get("password"), cu["username"], cu["email"])
+    except KO.AccountError as ex_:
+        return page("Operator", f'<h1>Password not changed</h1><p class="err">{e(str(ex_))}</p><p><a href="/admin">Back</a></p>', 400)
+    ex("UPDATE customers SET pw=? WHERE id=?", (KO.hash_password(pw), cu["id"]))  # alte Sitzungen enden (Cookie haengt am Passwort)
+    return redirect("/admin")
+
 
 @app.post("/admin/activate")
 def admin_activate():
