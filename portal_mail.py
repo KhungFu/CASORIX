@@ -31,6 +31,9 @@ def _why(e):
                 "your internet provider or router blocks outgoing mail ports, or the server name is wrong.")
     if isinstance(e, (smtplib.SMTPException, imaplib.IMAP4.error)):
         return "The server said: " + str(e)[:160]
+    if isinstance(e, OSError):
+        return ("The mail server could not be reached (" + (e.strerror or type(e).__name__)[:80] + "). Check host and port, and whether this machine has "
+                "internet access and its router or provider blocks outgoing mail ports. On the server, `bash deploy/cloud/doctor.sh --mail <host>` shows which ports work.")
     return "Connection problem: " + type(e).__name__
 
 

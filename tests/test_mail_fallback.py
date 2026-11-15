@@ -101,3 +101,8 @@ def test_assistent_verlangt_passwort(tmp_path, monkeypatch):
     t = re.search(r'name="_csrf" value="([0-9a-f]+)"', c.get("/setup").get_data(as_text=True)).group(1)
     h = c.post("/setup", data={"_csrf": t, "step": "send", "host": "smtp.gmail.com", "port": "587", "user": "me@gmail.com", "password": "", "to": "a@example.com"}).get_data(as_text=True)
     assert "Please enter the password" in h and Fake.log == []
+
+
+def test_oserror_bekommt_klare_meldung():
+    msg = PM._why(OSError(101, "Network is unreachable"))
+    assert "could not be reached" in msg and "Network is unreachable" in msg and "doctor.sh" in msg
