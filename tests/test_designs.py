@@ -341,3 +341,96 @@ def test_review_twice_beide_muessen_bestehen(monkeypatch):
         seen.clear()
         assert DR.review_twice({}, {})["verdict"] == want
         assert seen == [DR.SYSTEM, DR.SYSTEM2]
+
+
+# ---------- Kunde kommt nach der Anmeldung direkt in seine Instanz, Design-Auswahl in der Instanz ----------
+def test_open_fuehrt_mit_ticket_in_die_instanz(P, monkeypatch):
+    c = kunde(P, "nick", "business")
+    cid = P.q1("SELECT id FROM customers WHERE username='nick'")["id"]
+    P.put("instance_domain", "apps.example.com")
+    state_ = {"v": "pending"}
+    monkeypatch.setattr(P.IN, "enabled", lambda: True)
+    monkeypatch.setattr(P.IN, "create", lambda *a, **k: {"state": state_["v"]})
+    r = c.get("/open")
+    assert r.status_code == 200 and "refresh" in r.get_data(as_text=True)  # Instanz startet noch: Wartesite
+    P.ex("UPDATE customers SET inst_try=0 WHERE id=?", (cid,))
+    state_["v"] = "running"
+    r = c.get("/open")
+    loc = r.headers["Location"]
+    assert r.status_code == 302 and loc.startswith(f"https://c{cid}.apps.example.com/sso?t=")
+    tok_ = loc.split("t=")[1]
+    key = P.IN.instance_key(f"c{cid}")
+    assert P.IN.sso_check(key, tok_) and not P.IN.sso_check("x" * 64, tok_) and not P.IN.sso_check(key, tok_ + "0")
+    assert P.app.test_client().get("/open").headers["Location"].endswith("/login")  # ohne Anmeldung kein Ticket
+
+
+def test_anmeldung_geht_nach_open(P):
+    c = kunde(P, "nick")
+    t = tok(c, "/login")
+    r = P.app.test_client().post("/login", data={"_csrf": t, "user": "nick", "password": "correct horse battery"})
+    assert r.status_code in (302, 403)  # CSRF-Token gehoert zur anderen Sitzung -> 403 ist ok, der Erfolgsfall folgt
+    c2 = P.app.test_client()
+    r = c2.post("/login", data={"_csrf": tok(c2, "/login"), "user": "nick", "password": "correct horse battery"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/open")
+
+
+def test_instanz_designauswahl_im_portal(P):
+    des, op, nutzer = kunde(P, "dora"), operator(P), kunde(P, "nick", "business")
+    upload(P, des)
+    free = P.q1("SELECT id FROM designs")["id"]
+    approve(P, op, free)
+    upload(P, des, dict(GOOD, name="Forest Paid", price_cents=500))
+    paid = P.q1("SELECT id FROM designs WHERE name='Forest Paid'")["id"]
+    approve(P, op, paid)
+    cid = P.q1("SELECT id FROM customers WHERE username='nick'")["id"]
+    h = {"Authorization": "Bearer " + P.IN.design_token(P.IN.instance_key(f"c{cid}"))}
+    c = P.app.test_client()
+    assert c.get(f"/api/instance-designs/c{cid}").status_code == 401
+    assert c.get(f"/api/instance-designs/c{cid}", headers={"Authorization": "Bearer x"}).status_code == 401
+    d = c.get(f"/api/instance-designs/c{cid}", headers=h).get_json()
+    by = {x["id"]: x for x in d["designs"]}
+    assert by[free]["allowed"] and not by[paid]["allowed"] and d["default_active"] and d["shop"] == "https://hs.example.com/designs"
+    assert c.post(f"/api/instance-designs/c{cid}/select", headers=h, json={"id": free}).status_code == 200
+    assert P.q1("SELECT design FROM customers WHERE id=?", (cid,))["design"] == free
+    r = c.post(f"/api/instance-designs/c{cid}/select", headers=h, json={"id": paid})
+    assert r.status_code == 403 and r.get_json()["shop"].endswith(f"/designs/{paid}")  # bezahlt ohne Lizenz
+    assert P.q1("SELECT design FROM customers WHERE id=?", (cid,))["design"] == free
+    assert c.post(f"/api/instance-designs/c{cid}/select", headers=h, json={"id": 0}).status_code == 200
+    assert P.q1("SELECT design FROM customers WHERE id=?", (cid,))["design"] == 0
+    assert c.post(f"/api/instance-designs/c{cid}/select", headers=h, json={"id": 9999}).status_code == 404
+    # Starter: Gratis-Design nur gegen Aufpreis
+    P.ex("UPDATE customers SET plan='starter' WHERE id=?", (cid,))
+    P.ex("DELETE FROM licenses WHERE customer=?", (cid,))
+    assert c.post(f"/api/instance-designs/c{cid}/select", headers=h, json={"id": free}).status_code == 403
+
+
+def test_instanz_sso_und_designproxy(monkeypatch, tmp_path):
+    import app as A
+    import instances as I
+    key = "i" * 40
+    monkeypatch.setattr(A, "CLOUD", True)
+    monkeypatch.setattr(A, "ACCOUNTS", True)
+    monkeypatch.setenv("PCL_SECRET_KEY", key)
+    monkeypatch.setenv("PCL_PORTAL_URL", "http://portal.test")
+    monkeypatch.setenv("PCL_LABEL", "c5")
+    A.ex("INSERT OR IGNORE INTO accounts(username,email,pw,verified,created) VALUES('owner','o@example.com','x',1,?)", (time.time(),))
+    A.app.testing = True
+    c = A.app.test_client()
+    assert c.get("/sso?t=kaputt").headers["Location"].endswith("/login")
+    t = I.sso_make(key)
+    r = c.get("/sso?t=" + t)
+    assert r.status_code == 200 and "pcl=" in r.headers.get("Set-Cookie", "")
+    assert c.get("/api/account").status_code == 200  # angemeldet
+    assert A.app.test_client().get("/sso?t=" + t).headers["Location"].endswith("/login")  # Ticket nur einmal
+    assert A.app.test_client().get("/sso?t=" + I.sso_make("z" * 40)).headers["Location"].endswith("/login")  # falscher Schluessel
+
+    calls = []
+
+    class R:
+        status_code = 403
+        def json(self): return {"error": "needs purchase", "shop": "https://hs.example.com/designs/3"}
+    monkeypatch.setattr(A.requests, "request", lambda m, url, **kw: calls.append((m, url, kw)) or R())
+    r = c.post("/api/designs/select", json={"id": 3}, headers={"X-PCL": "1"})
+    assert r.status_code == 403 and calls[0][1] == "http://portal.test/api/instance-designs/c5/select"
+    assert calls[0][2]["headers"]["Authorization"] == "Bearer " + I.design_token(key) and calls[0][2]["json"] == {"id": 3}
+    assert A.app.test_client().get("/api/designs").status_code in (302, 401)  # ohne Sitzung nichts

@@ -21,7 +21,7 @@ NETWORK = os.environ.get("PCL_INSTANCE_NETWORK", "hyperstead-net")
 MAX_INSTANCES = int(os.environ.get("VERWALTER_MAX", "50"))
 # Nur diese Werte darf das Portal an die Instanz durchreichen (alles andere wird verworfen)
 PASS_ENV = ("PCL_MAIL_HOST", "PCL_MAIL_PORT", "PCL_MAIL_USER", "PCL_MAIL_PASSWORD", "PCL_MAIL_FROM", "PCL_MAIL_OAUTH_CLIENT_ID", "PCL_MAIL_OAUTH_CLIENT_SECRET", "PCL_MAIL_OAUTH_REFRESH", "PCL_BASE_URL", "PCL_TZ",
-            "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH", "PCL_FIRM_LIMIT")
+            "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH", "PCL_FIRM_LIMIT", "PCL_PORTAL_PUBLIC")
 GB = 1024 ** 3
 RES = {"shared": {"mem": 1 * GB, "cpu": 0.5, "pids": 256}, "dedicated": {"mem": 4 * GB, "cpu": 2.0, "pids": 512}}
 

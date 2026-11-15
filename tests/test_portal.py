@@ -374,7 +374,7 @@ def test_mail_ueberspringen(P):
     assert P.get("setup_done") == "1" and P.cfg_send() is None
     # Registrierung geht ohne Mail (Konto sofort bestaetigt)
     r = c.post("/register", data={"_csrf": tokens(P, c, "/register"), "user": "kunde", "email": "k@example.com", "password": "correct horse battery"})
-    assert r.status_code == 302 and r.headers["Location"].endswith("/account")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/open")
 
 
 # ---------- Kunden-Anmeldung mit Google / Microsoft / Facebook ----------
@@ -410,7 +410,7 @@ def test_social_neues_konto_und_wiederkehr(P, monkeypatch):
     c, t = _social_setup(P, monkeypatch, {"id": "g1", "email": "neu@x.de", "verified": True, "name": "Neu Kunde"})
     c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "google_id": "gid", "google_secret": "gsec"})
     r = _social_login(c, "google")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/account")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/open")
     cu = P.q1("SELECT * FROM customers WHERE email='neu@x.de'")
     assert cu and cu["verified"] == 1 and cu["username"] == "neukunde"
     assert _social_login(c, "google").status_code == 302  # zweites Mal: gleiche Identitaet, kein neues Konto

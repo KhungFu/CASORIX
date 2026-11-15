@@ -3,6 +3,8 @@ Das Token ist aus PCL_SECRET_KEY abgeleitet, beide Dienste lesen dieselbe .env. 
 import hashlib
 import hmac
 import os
+import secrets
+import time
 
 import requests
 
@@ -27,6 +29,22 @@ def instance_key(lbl):
 def design_token(inst_key):
     """Token, mit dem eine Instanz ihr aktives Design beim Portal abholt (nur lesen). Die Instanz kennt ihren eigenen Schluessel, das Portal rechnet ihn nach."""
     return hmac.new(inst_key.encode(), b"design-v1", hashlib.sha256).hexdigest()
+
+
+def sso_make(inst_key, ttl=120):
+    """Einmal-Ticket fuer die Anmeldung in der eigenen Instanz: exp.nonce.sig (Schluessel = Schluessel der Instanz)."""
+    exp, nonce = int(time.time()) + ttl, secrets.token_hex(8)
+    return f"{exp}.{nonce}." + hmac.new(inst_key.encode(), f"sso-v1|{exp}|{nonce}".encode(), hashlib.sha256).hexdigest()
+
+
+def sso_check(inst_key, tok):
+    """Nonce des Tickets, wenn Signatur stimmt und es nicht abgelaufen ist, sonst None (Einmaligkeit prueft der Aufrufer)."""
+    try:
+        exp, nonce, sig = (tok or "").split(".", 2)
+        good = hmac.new(inst_key.encode(), f"sso-v1|{int(exp)}|{nonce}".encode(), hashlib.sha256).hexdigest()
+        return nonce if int(exp) > time.time() and hmac.compare_digest(sig, good) else None
+    except (ValueError, TypeError):
+        return None
 
 
 def enabled():

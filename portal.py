@@ -483,7 +483,7 @@ def register():
     except sqlite3.IntegrityError:
         return reg_form("This user name or e-mail address is already taken.", "", "", f.get("plan", ""))
     if not mail_on:
-        return set_cu(redirect("/account"), q1("SELECT * FROM customers WHERE id=?", (cid,)))  # die Instanz entsteht beim Aufruf von /account
+        return set_cu(redirect("/open"), q1("SELECT * FROM customers WHERE id=?", (cid,)))  # die Instanz entsteht beim Aufruf von /open
     try:
         PM.send(cfg_send(), email, "Confirm your Hyperstead account",
                 f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\nIf you did not register, ignore this message.")
@@ -522,7 +522,7 @@ def login():
     if cu and good:
         if not cu["verified"]:
             return login_form("Please confirm your e-mail address first (open the link we sent you).")
-        return set_cu(redirect("/account"), cu)
+        return set_cu(redirect("/open"), cu)
     return login_form("Wrong user name or password.")
 
 
@@ -662,7 +662,7 @@ def social_callback(prov):
         ex("INSERT OR IGNORE INTO identities(provider,subject,customer) VALUES(?,?,?)", (prov, idn["id"], cu["id"]))
     if not cu["verified"]:
         return resp(_social_fail("Please confirm your e-mail address first (open the link we sent you)."))
-    r = set_cu(redirect("/account"), cu)
+    r = set_cu(redirect("/open"), cu)
     r.delete_cookie("pcl_oas")
     return r
 
@@ -777,6 +777,8 @@ def instance_env(cu):
     if url:
         env["PCL_BASE_URL"] = url
     env["PCL_FIRM_LIMIT"] = str(firms_of(cu["plan"]))
+    if get("base_url"):
+        env["PCL_PORTAL_PUBLIC"] = get("base_url")  # damit die Instanz auf den Design-Shop (Kauf) verweisen kann
     return env
 
 
@@ -825,25 +827,47 @@ def account():
 <form method="post" action="/logout" style="margin-top:24px"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Sign out</button></form></section></div>''')
 
 
+def instance_link(cu):
+    """Adresse der laufenden Instanz des Kunden (eigene Domain, HTTPS ueber Caddy oder Test-Port) oder ''."""
+    url = IN.instance_url(get("instance_domain"), cu["id"])
+    if url:
+        return url
+    tp = IN.tls_port(cu["id"])
+    if tp and base_url().startswith("https://"):  # ohne eigene Domain, aber mit HTTPS ueber Caddy
+        return f"https://{urlparse(base_url()).hostname}:{tp}"
+    port = IN.instance_port(cu["id"])
+    if port:  # Test im Heimnetz ohne Domain
+        host = request.host.rsplit(":", 1)[0] if not request.host.startswith("[") else request.host.split("]")[0] + "]"
+        return f"http://{host}:{port}"
+    return ""
+
+
 def inst_html(cu):
     if cu["inst"] == "running":
-        url = IN.instance_url(get("instance_domain"), cu["id"])
-        if url:
-            return f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="{e(url)}">Open Hyperstead</a></p><p class="note">Sign in with the same user name and password.</p>'
-        tp = IN.tls_port(cu["id"])
-        if tp and base_url().startswith("https://"):  # ohne eigene Domain, aber mit HTTPS ueber Caddy
-            host = urlparse(base_url()).hostname
-            return (f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="https://{e(host)}:{tp}">Open Hyperstead</a></p>'
-                    '<p class="note">Sign in with the same user name and password.</p>')
-        port = IN.instance_port(cu["id"])
-        if port:  # Test im Heimnetz ohne Domain
-            url = f"http://{request.host.rsplit(':', 1)[0] if not request.host.startswith('[') else request.host.split(']')[0] + ']'}:{port}"
-            return f'<p>Your own Hyperstead is running.</p><p><a class="btn" href="{e(url)}">Open Hyperstead</a></p><p class="note">Test address in your local network. Sign in with the same user name and password.</p>'
+        if instance_link(cu):
+            return '<p>Your own Hyperstead is running.</p><p><a class="btn" href="/open">Open Hyperstead</a></p><p class="note">You are signed in automatically.</p>'
         return "<p>Your own Hyperstead is running. The address will be shown here as soon as the operator has set it up.</p>"
     if cu["inst_note"]:
         return ("<p>Your own Hyperstead could not be started yet. The operator can see the reason and fixes it. "
                 "Reload this page in a few minutes to try again.</p>")
     return "<p>Your own Hyperstead is being prepared. Reload this page in a minute.</p>"
+
+
+@app.get("/open")
+def open_instance():
+    """Nach der Anmeldung direkt in die eigene Instanz: starten falls noetig, warten, dann mit Einmal-Ticket hinein."""
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    cu = ensure_instance(cu)
+    url = instance_link(cu) if cu["inst"] == "running" else ""
+    if url:
+        tok = IN.sso_make(IN.instance_key(IN.label(cu["id"])))
+        return redirect(f"{url}/sso?t={tok}")
+    if cu["inst_note"] or not IN.enabled():
+        return redirect("/account")  # dort steht der Grund (oder dass der Betreiber es noch einrichten muss)
+    return page("Starting", '<meta http-equiv="refresh" content="3"><div class="form"><h1>Starting your Hyperstead</h1>'
+                '<p>This takes about a minute the first time. You will be taken there automatically.</p></div>', 200)
 
 
 @app.get("/_domain_ok")
@@ -1606,6 +1630,55 @@ def instance_design(label):
     if d and (d["price"] and not q1("SELECT 1 FROM licenses WHERE customer=? AND design=?", (int(m.group(1)), d["id"]))):
         d = None  # bezahltes Design ohne Lizenz wird nie ausgeliefert
     return jsonify({"design": json.loads(d["live"]) if d else None})
+
+
+def _inst_auth(label):
+    m = re.fullmatch(r"c([0-9]{1,9})", label)
+    if not m:
+        abort(404)
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+    if not got or not hmac.compare_digest(got, IN.design_token(IN.instance_key(label))):
+        abort(401)
+    cu = q1("SELECT * FROM customers WHERE id=?", (int(m.group(1)),))
+    if not cu:
+        abort(404)
+    return cu
+
+
+@app.get("/api/instance-designs/<label>")
+def instance_designs(label):
+    """Fuer die Design-Auswahl IN der Instanz: alle freigegebenen Designs mit Farbfeldern, ob der Kunde sie nutzen darf und welches aktiv ist."""
+    cu = _inst_auth(label)
+    out = []
+    for d in q_all("SELECT * FROM designs WHERE status='approved' AND live!='' ORDER BY id DESC LIMIT 100"):
+        try:
+            cols = DS.validate(d["data"]).get("colors", {})
+        except DS.DesignError:
+            continue
+        out.append({"id": d["id"], "name": d["name"], "descr": d["descr"], "price": d["price"], "price_label": eur(d["price"]),
+                    "colors": [cols[k] for k in ("bg", "panel", "accent", "accent2", "text") if k in cols],
+                    "allowed": bool(has_license(cu, d["id"]) or (not d["price"] and plan_allows_design(cu, d))), "active": cu["design"] == d["id"]})
+    return jsonify({"designs": out, "default_active": not cu["design"], "shop": base_url() + "/designs"})
+
+
+@app.post("/api/instance-designs/<label>/select")
+def instance_design_select(label):
+    cu = _inst_auth(label)
+    try:
+        did = int((request.get_json(silent=True) or {}).get("id", 0))
+    except (TypeError, ValueError):
+        abort(400)
+    if did == 0:
+        ex("UPDATE customers SET design=0 WHERE id=?", (cu["id"],))
+        return jsonify({"ok": True})
+    d = q1("SELECT * FROM designs WHERE id=? AND status='approved' AND live!=''", (did,))
+    if not d:
+        abort(404)
+    if not (has_license(cu, did) or (not d["price"] and plan_allows_design(cu, d))):
+        return jsonify({"error": "This design needs a purchase or a higher plan.", "shop": f"{base_url()}/designs/{did}"}), 403
+    ex("UPDATE customers SET design=? WHERE id=?", (did, cu["id"]))
+    ex("INSERT OR IGNORE INTO licenses(customer,design,source,ts) VALUES(?,?,?,?)", (cu["id"], did, "paid" if d["price"] else "free", time.time()))
+    return jsonify({"ok": True})
 
 
 @app.route("/admin/designs", methods=["GET", "POST"])

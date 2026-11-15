@@ -183,3 +183,7 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 
 ### Instanz übernimmt neue Einstellungen
 - `provision` im Verwalter vergleicht die Port-Bindung des vorhandenen Containers mit der aktuellen (`PORTAL_BIND`, `PCL_INSTANCE_PORT_BASE`) und legt ihn bei Abweichung neu an (Datenvolumen bleibt, Umgebung und Firmenzahl werden übernommen). Auslöser: Betreiberbereich → beim Kunden „Apply settings to instance“ bzw. „Retry instance“. Dort lässt sich auch die öffentliche Adresse ändern (`/admin/address`).
+
+### Kunde kommt nach der Anmeldung direkt in seine Instanz
+Nach Registrierung, Anmeldung und Social-Login führt das Portal auf `/open`: Instanz bei Bedarf starten (Wartesite lädt alle 3 s neu), dann Weiterleitung auf `<Instanz>/sso?t=<Ticket>`. Das Ticket (`exp.nonce.sig`, HMAC mit dem Schlüssel der Instanz, 2 Minuten gültig, einmal einlösbar) meldet den Besitzer ohne zweite Anmeldung an. Gelingt das nicht, steht die normale Anmeldeseite der Instanz da.
+Das Design wählt der Kunde in der Instanz (Menü „🎨 Design“). Die Instanz fragt das Portal über `/api/instance-designs/<label>` (Liste) und `/api/instance-designs/<label>/select` (wählen), beides mit dem Design-Token der Instanz. Das Portal prüft Stufe und Lizenz; bezahlte Designs führen zum Shop (`PCL_PORTAL_PUBLIC`). Nach dem Wechsel gilt das Design sofort.

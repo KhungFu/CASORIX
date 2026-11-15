@@ -145,7 +145,9 @@ def test_konto_seite_legt_instanz_an_und_zeigt_link(PP):
     cid, plan, env = PP.calls["create"][0]
     assert plan == "trial" and env["PCL_OWNER_USER"] == "anna" and env["PCL_OWNER_PWHASH"].startswith("scrypt$")
     assert env["PCL_BASE_URL"] == f"https://c{cid}.apps.example.com"
-    assert f"https://c{cid}.apps.example.com" in h and "Open Hyperstead" in h
+    assert 'href="/open"' in h and "Open Hyperstead" in h
+    r = c.get("/open")
+    assert r.status_code == 302 and r.headers["Location"].startswith(f"https://c{cid}.apps.example.com/sso?t=")
     c.get("/account")
     assert len(PP.calls["create"]) == 1  # laeuft schon: nicht nochmal
 
@@ -286,10 +288,10 @@ def test_portal_zeigt_testadresse_im_heimnetz(PP, monkeypatch):
     cu = dict(PP.q1("SELECT * FROM customers"))
     cu["inst"] = "running"
     with PP.app.test_request_context("/", headers={"Host": "192.168.1.20:8800"}):
-        assert f"http://192.168.1.20:{9100 + cu['id']}" in PP.inst_html(cu)
+        assert PP.instance_link(cu) == f"http://192.168.1.20:{9100 + cu['id']}"
     monkeypatch.delenv("PCL_INSTANCE_PORT_BASE")
     with PP.app.test_request_context("/", headers={"Host": "192.168.1.20:8800"}):
-        assert "http://" not in PP.inst_html(cu)
+        assert PP.instance_link(cu) == "" and "address will be shown" in PP.inst_html(cu)
 
 
 def test_betreiber_kann_instanz_neu_versuchen(PP, monkeypatch):
@@ -318,7 +320,8 @@ def test_instanz_link_mit_https_ueber_caddy_ohne_domain(PP, monkeypatch):
     c = kunde_login(PP)
     h = c.get("/account").get_data(as_text=True)
     cid = PP.q1("SELECT id FROM customers")["id"]
-    assert f'href="https://assis.example.com:{9200 + cid}"' in h
+    assert 'href="/open"' in h
+    assert c.get("/open").headers["Location"].startswith(f"https://assis.example.com:{9200 + cid}/sso?t=")
     # Caddyfile und Compose kennen genau diese Ports
     cf = open("deploy/cloud/Caddyfile.simple", encoding="utf-8").read()
     assert f"{{$PORTAL_HOST}}:{9200 + cid}" in cf and "import inst" in cf

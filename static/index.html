@@ -619,6 +619,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnCoop" title="Companies working together: partnerships and outsourcing assignments to other companies">🤝 Collaboration</button>
         <button class="side-btn" id="btnKeys" title="Enter your own API keys (stored encrypted, never shown again)">🔑 API keys</button>
         <button class="side-btn" id="btnBilling" title="Your billing profile: company, address and VAT number (or that you have none)">🧾 Billing profile</button>
+        <button class="side-btn" id="btnDesign" style="display:none" title="Choose how your Hyperstead looks">🎨 Design</button>
         <button class="side-btn" id="btnAccount" style="display:none" title="Your account: trial time, change password, sign out">👤 Account</button>
       </details>
       <details class="side-grp" data-grp="daten">
@@ -1845,10 +1846,26 @@ async function showAccount(){
   if($('#ac_notify')) $('#ac_notify').onchange=async()=>{ try{ await api('/account/notify','PUT',{on:$('#ac_notify').checked}); toast('Saved'); }catch(e){} };
   $('#ac_save').onclick=async()=>{ try{ await api('/account/password','POST',{current:$('#ac_cur').value,new:$('#ac_new').value}); toast('Password changed'); $('#ac_cur').value=''; $('#ac_new').value=''; }catch(e){} };
 }
+async function showDesigns(){
+  openOv('🎨 Design'); const body=$('#ovbody'); body.innerHTML='<p>Loading …</p>';
+  let d; try{ const r=await fetch('/api/designs',{headers:{'X-PCL':'1'}}); d=await r.json(); if(!r.ok) throw new Error(d.error||('Error '+r.status)); }
+  catch(e){ body.innerHTML='<p>'+esc(e.message||'Designs are not available right now.')+'</p>'; return; }
+  const sw=c=>(c||[]).map(x=>`<span style="display:inline-block;width:22px;height:22px;border-radius:6px;margin-right:4px;border:1px solid #8884;background:${esc(x)}"></span>`).join('');
+  const card=(id,name,descr,colors,act)=>`<div class="task" style="padding:10px;margin-bottom:10px"><b>${esc(name)}</b><div style="margin:6px 0">${sw(colors)}</div><small>${esc(descr||'')}</small><div class="row" style="margin-top:8px">${act}</div></div>`;
+  body.innerHTML=card(0,'Standard','The original look.',[],d.default_active?'<span>✅ Active</span>':'<button class="btn pri" data-d="0" title="Go back to the original look">Use</button>')
+    +d.designs.map(x=>card(x.id,x.name,x.descr,x.colors,x.active?'<span>✅ Active</span>':x.allowed?`<button class="btn pri" data-d="${x.id}" title="Use this design now">Use</button>`:`<a class="btn" target="_blank" rel="noopener" href="${esc(d.shop)}/${x.id}" title="Buy or unlock this design in the shop">${x.price?'Buy · '+esc(x.price_label):'Needs a higher plan'}</a>`)).join('')
+    +(d.designs.length?'':'<p>No designs in the shop yet.</p>')+`<p><a href="${esc(d.shop)}" target="_blank" rel="noopener">Open the design shop</a></p>`;
+  body.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
+    const r=await fetch('/api/designs/select',{method:'POST',headers:{'Content-Type':'application/json','X-PCL':'1'},body:JSON.stringify({id:+b.dataset.d})}); const j=await r.json().catch(()=>({}));
+    if(!r.ok){ toast(j.error||'Could not change the design'); return; }
+    toast('Design changed'); await applyDesign(); showDesigns();
+  });
+}
+$('#btnDesign').onclick=showDesigns;
 $('#btnAccount').onclick=showAccount;
 async function trialBar(){
   if(!S.info.accounts) return;
-  $('#btnAccount').style.display='';
+  $('#btnAccount').style.display=''; if(S.info.cloud_mode) $('#btnDesign').style.display='';
   let a; try{ a=await api('/account'); }catch(e){ return; }
   let b=$('#trialbar'); if(!b){ b=document.createElement('div'); b.id='trialbar'; document.body.appendChild(b); }
   if(a.paid||(!a.locked&&a.trial_days_left>7)){ b.style.display='none'; return; }
@@ -2281,6 +2298,7 @@ const HELP=[
 <li><b>🌓</b> switches light/dark. Under ⓘ you can turn off motion and celebration effects.</li></ul>`},
  {id:'konto',t:'👤 Account and trial',h:`<p>In the cloud version you sign in with your user name and password. Registration sends a confirmation link to your e-mail address (when the service has a mail server).</p>
 <ul><li><b>Trial:</b> 30 days from registration. A bar at the bottom warns you in the last 7 days. After the trial your data is kept, but you cannot work until the plan is active.</li>
+<li><b>🎨 Design:</b> choose the look of your Hyperstead right here. Free designs apply at once; paid ones link to the shop. After sign-in from the website you land in your Hyperstead directly.</li>
 <li><b>👤 Account:</b> shows the remaining days and changes your password. Changing it signs out all other devices.</li>
 <li><b>Too many wrong passwords:</b> sign-in is blocked for 10 minutes.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
@@ -2353,7 +2371,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Taxes','dateien'],['Billing','dateien'],['Account','konto'],['Setup guide','start'],['New company','start']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Taxes','dateien'],['Billing','dateien'],['Account','konto'],['Design','konto'],['Setup guide','start'],['New company','start']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');

@@ -4619,6 +4619,54 @@ def api_account():
     return jsonify(dict(acc_state(acc), notify_email=get_setting("notify_email") != "0", mail_available=bool(KO.mail_cfg())))
 
 
+_sso_used = {}
+
+
+@app.get("/sso")
+def sso():
+    """Einmal-Ticket vom Portal: der Besitzer kommt ohne zweite Anmeldung herein. Nur Cloud, Ticket 2 Minuten gueltig, einmal einloesbar."""
+    import instances as _IN
+    nonce = _IN.sso_check(os.environ.get("PCL_SECRET_KEY", ""), request.args.get("t", "")) if CLOUD and ACCOUNTS else None
+    now = time.time()
+    for k in [k for k, t in _sso_used.items() if t < now]:
+        _sso_used.pop(k, None)
+    acc = q1("SELECT * FROM accounts WHERE verified=1 ORDER BY id LIMIT 1") if nonce and nonce not in _sso_used else None
+    if not acc:
+        return redirect("/login")
+    _sso_used[nonce] = now + 300
+    log("sso_login", client_ip())
+    # Absichtlich eine Seite statt Redirect: das Cookie ist SameSite=Strict und kaeme nach dem Sprung vom Portal sonst nicht mit.
+    return _set_session(Response('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>Hyperstead</title><p><a href="/">Continue</a></p>', mimetype="text/html"), acc)
+
+
+def _portal_call(method, path, body=None):
+    import instances as _IN
+    url, label = os.environ.get("PCL_PORTAL_URL", "").rstrip("/"), os.environ.get("PCL_LABEL", "")
+    if not (CLOUD and url and label):
+        abort(404)
+    try:
+        r = requests.request(method, f"{url}{path.replace('<label>', label)}", json=body, timeout=8,
+                             headers={"Authorization": "Bearer " + _IN.design_token(os.environ.get("PCL_SECRET_KEY", ""))})
+        data = r.json()
+    except Exception:
+        return {"error": "The design service is not reachable right now. Please try again in a moment."}, 502
+    return data, r.status_code
+
+
+@app.get("/api/designs")
+def api_designs():
+    data, code = _portal_call("GET", "/api/instance-designs/<label>")
+    return jsonify(data), code
+
+
+@app.post("/api/designs/select")
+def api_designs_select():
+    data, code = _portal_call("POST", "/api/instance-designs/<label>/select", {"id": (request.get_json(force=True) or {}).get("id", 0)})
+    if code == 200:
+        _design_cache["t"] = 0  # sofort neu holen
+    return jsonify(data), code
+
+
 _design_cache = {"t": 0, "v": {}}
 
 
@@ -5064,7 +5112,7 @@ def api_taxes_put(pid):
 
 @app.before_request
 def guard():
-    if request.path in ("/login", "/_domain_ok") or request.path.startswith(("/files/", "/hook/", "/static/logo/")):
+    if request.path in ("/login", "/_domain_ok", "/sso") or request.path.startswith(("/files/", "/hook/", "/static/logo/")):
         return  # /hook/ prueft sein Projekt-Token selbst  # /files/ prueft ein Link-Token selbst (Vorschauseiten laden Bilder ohne Cookie nach)
     if ACCOUNTS:
         if request.path in ("/register", "/verify", "/resend"):
