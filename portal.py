@@ -56,6 +56,7 @@ def init_db():
                   " inst TEXT DEFAULT '', inst_note TEXT DEFAULT '', inst_try REAL DEFAULT 0)")
         have = {r["name"] for r in c.execute("PRAGMA table_info(customers)")}
         c.execute("CREATE TABLE IF NOT EXISTS identities(provider TEXT, subject TEXT, customer INTEGER, PRIMARY KEY(provider, subject))")
+        c.execute("CREATE TABLE IF NOT EXISTS op_identities(provider TEXT, subject TEXT, PRIMARY KEY(provider, subject))")
         c.execute("CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, ts REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS designs(id INTEGER PRIMARY KEY, owner INTEGER, name TEXT, descr TEXT, price INTEGER DEFAULT 0, data TEXT, live TEXT DEFAULT '',"
                   " status TEXT, report TEXT DEFAULT '', created REAL, updated REAL)")
@@ -548,8 +549,18 @@ def social_start(prov):
     if not _cu_login_limit.hit(client_ip(), 20, 600):
         return site("Sign in", '<div class="form"><p>Too many attempts. Please wait a few minutes.</p></div>', 429)
     nonce = secrets.token_urlsafe(24)
+    mode = request.args.get("as", "")
+    if mode == "link":  # Betreiber verknuepft sein Konto: nur angemeldet, und der Rueckweg prueft den einmaligen Wert (das Strict-Cookie kommt von Google nicht mit)
+        if not op_from_cookie():
+            abort(403)
+        put("op_link_pending", f"{nonce}|{int(time.time())}")
+    elif mode == "op":
+        if not q1("SELECT 1 FROM op_identities WHERE provider=?", (prov,)):
+            abort(404)
+    else:
+        mode = "customer"
     r = redirect(SO.auth_url(prov, cfg[0], social_redirect(prov), nonce))
-    r.set_cookie("pcl_oas", f"{prov}|{nonce}", httponly=True, samesite="Lax", secure=https(), max_age=900)  # Lax: kommt beim Rueckweg von Google mit
+    r.set_cookie("pcl_oas", f"{prov}|{nonce}|{mode}", httponly=True, samesite="Lax", secure=https(), max_age=900)  # Lax: kommt beim Rueckweg von Google mit
     return r
 
 
@@ -568,16 +579,37 @@ def _free_username(base):
     return name
 
 
+def _social_operator(prov, idn, mode, state):
+    # Seiten statt Redirect: das Betreiber-Cookie ist SameSite=Strict und wird nach dem Sprung von Google nicht mitgeschickt.
+    go = '<meta http-equiv="refresh" content="0;url=/admin"><p><a href="/admin">Continue</a></p>'
+    if mode == "link":
+        pend = get("op_link_pending")
+        put("op_link_pending", "")
+        nonce, _, ts = pend.partition("|")
+        if not nonce or not hmac.compare_digest(nonce.encode(), state.encode()) or time.time() - int(ts or 0) > 900:
+            return _social_fail("This link request is not valid any more. Please start again in the operator area.")
+        ex("INSERT OR IGNORE INTO op_identities(provider,subject) VALUES(?,?)", (prov, idn["id"]))
+        return page("Social sign-in", f'<h1>Linked</h1><p class="ok">Your operator account can now sign in with {e(SO.PROVIDERS[prov]["name"])}.</p>{go}')
+    if not _login_limit.hit(client_ip(), 10, 600):
+        return page("Login", "<p>Too many attempts. Please wait a few minutes.</p>", 429)
+    if not q1("SELECT 1 FROM op_identities WHERE provider=? AND subject=?", (prov, idn["id"])) or not operator():
+        return _social_fail("This account is not linked to the operator account.")
+    r = page("Signed in", f'<h1>Signed in</h1>{go}')
+    r.set_cookie("pcl_op", cookie_for(operator()), httponly=True, samesite="Strict", secure=https(), max_age=SESSION_DAYS * 86400)
+    return r
+
+
 @app.get("/social/<prov>/callback")
 def social_callback(prov):
     cfg = social_cfg(prov) if prov in SO.PROVIDERS else None
     if not cfg:
         abort(404)
     ck = request.cookies.get("pcl_oas", "")
-    want = ck.partition("|")
+    parts = (ck.split("|") + ["", "", "customer"])[:3]
     state = request.args.get("state", "")
+    mode = parts[2] if parts[2] in ("customer", "link", "op") else "customer"
     resp = lambda r: (r.delete_cookie("pcl_oas") or r)
-    if want[0] != prov or not want[2] or not hmac.compare_digest(want[2].encode(), state.encode()):
+    if parts[0] != prov or not parts[1] or not hmac.compare_digest(parts[1].encode(), state.encode()):
         return resp(_social_fail("This sign-in link is not valid any more. Please try again."))
     if request.args.get("error") or not request.args.get("code"):
         return resp(_social_fail("The sign-in was cancelled."))
@@ -587,6 +619,8 @@ def social_callback(prov):
         return resp(_social_fail(str(ex_)))
     if not idn["id"]:
         return resp(_social_fail("The provider did not identify you."))
+    if mode != "customer":
+        return resp(_social_operator(prov, idn, mode, state))
     row = q1("SELECT customer FROM identities WHERE provider=? AND subject=?", (prov, idn["id"]))
     cu = q1("SELECT * FROM customers WHERE id=?", (row["customer"],)) if row else None
     if not cu:
@@ -651,10 +685,19 @@ def admin_social():
                    f'<code>{e(social_redirect(k))}</code></small></p>'
                    f'<label>Client ID</label><input name="{k}_id" value="{e(get(f"social_{k}_id"))}" autocomplete="off">'
                    f'<label>Client secret (leave empty to keep)</label><input type="password" name="{k}_secret" autocomplete="new-password">')
+    links = ""
+    if https_ok:
+        for k in SO.ORDER:
+            if social_cfg(k):
+                done = " (linked)" if q1("SELECT 1 FROM op_identities WHERE provider=?", (k,)) else ""
+                links += f'<a class="btn sec" style="display:inline-block;margin:4px 6px 4px 0" href="/social/{k}/start?as=link">Link my operator account with {SO.PROVIDERS[k]["name"]}{done}</a>'
+    if links:
+        links = ('<h2>Your own sign-in</h2><p><small>Link your operator account once. Then the operator login page offers the button. '
+                 'The password login stays available.</small></p>' + links)
     warn = "" if https_ok else '<p class="err">The public address is not https. The buttons stay hidden until it is (providers require https).</p>'
     return page("Social sign-in", f'<h1>Sign in with Google, Microsoft, Facebook</h1><p>Customers see a button for every provider that has ID and secret. '
                 f'Google uses the mail sign-in credentials if you leave it empty.</p>{warn}<form method="post" action="/admin/social"><input type="hidden" name="_csrf" value="{csrf()}">'
-                f'{blocks}<div class="ok">{e(ok)}</div><button>Save</button></form><p><a href="/admin">Back</a></p>')
+                f'{blocks}<div class="ok">{e(ok)}</div><button>Save</button></form>{links}<p><a href="/admin">Back</a></p>')
 
 
 RESET_HOURS = 1
@@ -945,7 +988,7 @@ def admin_login():
     if not operator():
         return redirect("/setup")
     if request.method == "GET":
-        return page("Login", '<h1>Operator login</h1>' + _login_form())
+        return page("Login", '<h1>Operator login</h1>' + op_social_buttons() + _login_form())
     if not _login_limit.hit(client_ip(), 10, 600):
         return page("Login", "<p>Too many attempts. Please wait a few minutes.</p>", 429)
     if not csrf_ok():
@@ -958,6 +1001,14 @@ def admin_login():
         r.set_cookie("pcl_op", cookie_for(op), httponly=True, samesite="Strict", secure=https(), max_age=SESSION_DAYS * 86400)
         return r
     return page("Login", '<h1>Operator login</h1>' + _login_form("Wrong user name or password."), 401)
+
+
+def op_social_buttons():
+    on = [k for k in SO.ORDER if social_cfg(k) and q1("SELECT 1 FROM op_identities WHERE provider=?", (k,))]
+    if not on or not base_url().startswith("https://"):
+        return ""
+    return "".join(f'<a class="btn sec" style="display:block;margin:6px 0;text-align:center" href="/social/{k}/start?as=op">Operator sign-in with {SO.PROVIDERS[k]["name"]}</a>'
+                   for k in on) + '<p><small>or with user name and password</small></p>'
 
 
 def _login_form(msg=""):
@@ -1641,9 +1692,59 @@ def headers(resp):
     return resp
 
 
+def seed_from_env():
+    """Werte aus der .env uebernehmen, aber nur wo im Portal noch nichts steht (was im Browser eingetragen wurde, gewinnt).
+    Fehlerhafte Werte werden uebersprungen und im Log genannt. Gibt die Meldungen zurueck."""
+    env, notes = os.environ.get, []
+
+    def seed(k, v):
+        if v and not get(k):
+            put(k, v)
+    try:
+        u, em, pw = (env("PCL_OPERATOR_USER") or "").strip(), (env("PCL_OPERATOR_EMAIL") or "").strip(), env("PCL_OPERATOR_PASSWORD") or ""
+        if u and em and pw and not operator():
+            u, em = KO.check_username(u), KO.check_email(em)
+            ex("INSERT INTO operator(username,email,pw,created) VALUES(?,?,?,?)", (u, em, KO.hash_password(KO.check_password(pw, u, em)), time.time()))
+            notes.append("operator account created from .env")
+    except (KO.AccountError, sqlite3.IntegrityError) as ex_:
+        notes.append(f"PCL_OPERATOR_*: {ex_}")
+    try:
+        if env("PCL_BASE_URL") and not get("base_url"):
+            put("base_url", check_base(env("PCL_BASE_URL")))
+    except ValueError as ex_:
+        notes.append(f"PCL_BASE_URL: {ex_}")
+    try:
+        host = (env("PCL_MAIL_HOST") or "").strip()
+        if host and not get("mail_host"):
+            host, port = check_host(host), check_port(env("PCL_MAIL_PORT"), 587)
+            user = (env("PCL_MAIL_USER") or "").strip()[:254]
+            for k, v in (("mail_host", host), ("mail_port", str(port)), ("mail_user", user), ("mail_pass", enc(env("PCL_MAIL_PASSWORD") or "")),
+                         ("mail_from", (env("PCL_MAIL_FROM") or user).strip()), ("send_ok", "1")):
+                put(k, v)
+            ih = (env("PCL_IMAP_HOST") or "").strip() or re.sub(r"^smtp\.", "imap.", host)
+            put("imap_host", check_host(ih))
+            put("imap_port", str(check_port(env("PCL_IMAP_PORT"), 993)))
+            put("recv_ok", "1")  # aus der .env uebernommen, nicht getestet: Test unter Mail im Betreiberbereich
+            notes.append("mail account taken from .env (not tested)")
+    except ValueError as ex_:
+        notes.append(f"PCL_MAIL_*: {ex_}")
+    for k in SO.ORDER:
+        cid, sec = (env(f"PCL_SOCIAL_{k.upper()}_ID") or "").strip(), env(f"PCL_SOCIAL_{k.upper()}_SECRET") or ""
+        if cid and sec and not get(f"social_{k}_id"):
+            put(f"social_{k}_id", cid[:200])
+            put(f"social_{k}_secret", enc(sec))
+            notes.append(f"{k} sign-in taken from .env")
+    s = state()
+    if s["operator"] and s["address"] and s["send"] and s["recv"] and not s["done"]:
+        put("setup_done", "1")
+    return notes
+
+
 def main():
     secret()  # bricht mit klarer Meldung ab
     init_db()
+    for n in seed_from_env():
+        print("NOTE:", n, flush=True)
     tok = start_setup_token()
     if tok:
         print("=" * 60, flush=True)

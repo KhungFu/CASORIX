@@ -441,3 +441,69 @@ def test_social_facebook_ohne_mail(P, monkeypatch):
     c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "facebook_id": "i", "facebook_secret": "s"})
     r = _social_login(c, "facebook")
     assert r.status_code == 400 and "did not share an e-mail" in r.get_data(as_text=True)
+
+
+# ---------- Werte aus der .env ----------
+def test_env_wird_uebernommen_aber_ueberschreibt_nichts(P, monkeypatch):
+    for k, v in (("PCL_OPERATOR_USER", "boss"), ("PCL_OPERATOR_EMAIL", "boss@example.com"), ("PCL_OPERATOR_PASSWORD", "correct horse battery"),
+                 ("PCL_BASE_URL", "https://hs.example.com/"), ("PCL_MAIL_HOST", "smtp.example.com"), ("PCL_MAIL_USER", "me@example.com"),
+                 ("PCL_MAIL_PASSWORD", "geheim"), ("PCL_SOCIAL_GOOGLE_ID", "gid"), ("PCL_SOCIAL_GOOGLE_SECRET", "gsec")):
+        monkeypatch.setenv(k, v)
+    notes = P.seed_from_env()
+    assert any("operator account" in n for n in notes)
+    assert P.operator()["username"] == "boss" and P.get("base_url") == "https://hs.example.com"
+    assert P.dec(P.get("mail_pass")) == "geheim" and P.get("imap_host") == "imap.example.com"
+    assert P.dec(P.get("social_google_secret")) == "gsec" and "gsec" not in P.get("social_google_secret")
+    assert P.state()["done"] and P.get("setup_done") == "1"
+    # zweiter Start mit anderer .env: bereits eingetragene Werte bleiben
+    monkeypatch.setenv("PCL_MAIL_HOST", "smtp.other.com")
+    monkeypatch.setenv("PCL_BASE_URL", "https://other.example.com")
+    P.seed_from_env()
+    assert P.get("mail_host") == "smtp.example.com" and P.get("base_url") == "https://hs.example.com"
+    # ohne Setup-Code: Betreiber kann sich direkt anmelden
+    c = P.app.test_client()
+    r = c.post("/admin/login", data={"_csrf": tokens(P, c, "/admin/login"), "user": "boss", "password": "correct horse battery"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/admin")
+
+
+def test_env_fehlerhafte_werte_werden_gemeldet(P, monkeypatch):
+    monkeypatch.setenv("PCL_BASE_URL", "ftp://x")
+    monkeypatch.setenv("PCL_OPERATOR_USER", "boss")
+    monkeypatch.setenv("PCL_OPERATOR_EMAIL", "boss@example.com")
+    monkeypatch.setenv("PCL_OPERATOR_PASSWORD", "kurz")
+    notes = P.seed_from_env()
+    assert any("PCL_BASE_URL" in n for n in notes) and any("PCL_OPERATOR" in n for n in notes)
+    assert P.operator() is None and P.get("base_url") == ""
+
+
+# ---------- Betreiber-Anmeldung mit Google & Co ----------
+def test_betreiber_social_verknuepfen_und_anmelden(P, monkeypatch):
+    import social as SO
+    monkeypatch.setattr(SO, "identity", lambda prov, cid, sec, code, redirect: {"id": "op-1", "email": "boss@example.com", "verified": True, "name": "B"})
+    c = P.app.test_client()
+    make_operator(P, c)
+    t = tokens(P, c)
+    c.post("/setup", data={"_csrf": t, "step": "address", "base": "https://hs.example.com"})
+    c.post("/setup", data={"_csrf": t, "step": "skip"})
+    c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "google_id": "gid", "google_secret": "gsec"})
+    # Verknuepfen geht nur angemeldet
+    assert P.app.test_client().get("/social/google/start?as=link").status_code == 403
+    r = c.get("/social/google/start?as=link")
+    assert r.status_code == 302
+    state = c.get_cookie("pcl_oas").value.split("|")[1]
+    assert "Linked" in c.get(f"/social/google/callback?state={state}&code=x").get_data(as_text=True)
+    assert P.q1("SELECT COUNT(*) n FROM op_identities")["n"] == 1
+    assert c.get(f"/social/google/callback?state={state}&code=x").status_code == 400  # einmalig
+    # Anmelden ohne Sitzung
+    c2 = P.app.test_client()
+    assert "Operator sign-in with Google" in c2.get("/admin/login").get_data(as_text=True)
+    assert c2.get("/social/google/start?as=op").status_code == 302
+    st2 = c2.get_cookie("pcl_oas").value.split("|")[1]
+    r = c2.get(f"/social/google/callback?state={st2}&code=x")
+    assert r.status_code == 200 and c2.get("/admin").status_code == 200
+    # fremde Identitaet kommt nicht rein
+    monkeypatch.setattr(SO, "identity", lambda *a: {"id": "other", "email": "x@x.de", "verified": True, "name": ""})
+    c3 = P.app.test_client()
+    c3.get("/social/google/start?as=op")
+    st3 = c3.get_cookie("pcl_oas").value.split("|")[1]
+    assert c3.get(f"/social/google/callback?state={st3}&code=x").status_code == 400
