@@ -372,7 +372,15 @@ section{padding:36px 0}h2{font-size:26px;margin:0 0 6px}.sub{color:var(--mu);mar
 label{font-size:13px;color:var(--mu);display:block;margin-top:8px}.err{color:#ff8a8a;font-size:14px;min-height:18px}.ok{color:#8ad9a0;font-size:14px}
 .hp{position:absolute;left:-9999px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 @media(max-width:600px){nav a:not(.btn){display:none}nav a:not(.btn):last-child{display:inline}header .w{gap:8px}.btn,button{padding:9px 14px}nav .btn{white-space:nowrap}}
-.pill{border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mu)}</style></head><body>
+.pill{border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mu)}
+.auth{background:#161618;border:1px solid var(--line);border-radius:22px;padding:30px 26px;width:min(420px,100% - 24px);margin:36px auto}
+.auth h1{font-size:24px;margin:0 0 6px;text-align:center}.auth .lead{color:var(--mu);font-size:14px;text-align:center;margin:0 0 20px}
+.pillbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0;padding:13px 16px;border-radius:99px;border:1px solid #3a3a40;background:#1f1f23;color:var(--tx);font-weight:500;text-decoration:none}
+.pillbtn:hover{background:#2a2a2f}.pillbtn svg{width:20px;height:20px}
+.or{display:flex;align-items:center;gap:12px;color:var(--mu);font-size:13px;margin:18px 0 8px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.auth input{border-radius:99px;padding:14px 18px;background:#0b0b0c;border:1px solid #3a3a40}.auth input:focus{outline:2px solid var(--ac);border-color:transparent}
+.auth .go{width:100%;margin-top:12px;border-radius:99px;padding:14px;background:#f3f3f4;color:#111;font-weight:600}.auth .go:hover{background:#fff}
+.auth .mail{text-align:center;font-weight:600;margin:0 0 10px;word-break:break-all}.auth .links{text-align:center;font-size:13px;color:var(--mu);margin-top:16px}</style></head><body>
 <header><div class="w"><img src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b>
 <nav><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a>__NAV__</nav></div></header>
 __BODY__
@@ -439,16 +447,59 @@ def base_url():
     return get("base_url") or request.host_url.rstrip("/")
 
 
+def auth_card(title, lead, inner, status=200):
+    return site(title, f'<div class="auth"><h1>{e(title)}</h1><p class="lead">{lead}</p>{inner}</div>', status)
+
+
+def entry_form(msg="", email="", plan=""):
+    """Eine Seite fuer Anmeldung und Registrierung: soziale Anmeldung, ODER, E-Mail, Weiter (Wunsch ABI 2026-11-16)."""
+    inner = (f'{social_buttons()}<form method="post" action="/auth/email"><input type="hidden" name="_csrf" value="{csrf()}">'
+             f'<input type="hidden" name="plan" value="{e(plan)}"><input name="email" type="email" value="{e(email)}" placeholder="E-mail address" '
+             f'autocomplete="email" required><div class="err">{e(msg)}</div><button class="go">Continue</button></form>'
+             f'<p class="links">You get {KO.TRIAL_DAYS} days free. No card needed.</p>')
+    return auth_card("Sign in or register", "Use your e-mail address or an account you already have.", inner, 400 if msg else 200)
+
+
+def password_form(email, msg=""):
+    inner = (f'<p class="mail">{e(email)}</p><form method="post" action="/login"><input type="hidden" name="_csrf" value="{csrf()}">'
+             f'<input type="hidden" name="user" value="{e(email)}"><input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>'
+             f'<div class="err">{e(msg)}</div><button class="go">Continue</button></form>'
+             f'<p class="links"><a href="/forgot">Forgot your password?</a> · <a href="/login">Use another e-mail</a></p>')
+    return auth_card("Welcome back", "Enter your password to continue.", inner, 401 if msg else 200)
+
+
+def login_form(msg="", ident=""):
+    return password_form(ident, msg) if "@" in ident else entry_form(msg)
+
+
 def reg_form(msg="", user="", email="", plan=""):
     plan = plan if PL.by_key(plan) else PL.TRIAL_KEY
     mail_on = bool(cfg_send())
     note = f"You get a {KO.TRIAL_DAYS}-day trial." + (" We send a confirmation link to your e-mail address." if mail_on else "")
-    return site("Register", f'''<div class="form"><h1>Create your account</h1>{social_buttons()}<form method="post" action="/register"><input type="hidden" name="_csrf" value="{csrf()}">
-<input type="hidden" name="plan" value="{e(plan)}"><label>User name</label><input name="user" value="{e(user)}" autocomplete="username">
-<label>E-mail address</label><input name="email" type="email" value="{e(email)}" autocomplete="email">
-<label>Password (at least {KO.PW_MIN} characters)</label><input type="password" name="password" autocomplete="new-password">
-<input class="hp" name="website" tabindex="-1" autocomplete="off"><div class="err">{e(msg)}</div><button>Create account</button>
-<p class="note">{e(note)} Already registered? <a href="/login">Sign in</a></p></form></div>''', 400 if msg else 200)
+    inner = (f'<form method="post" action="/register"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="plan" value="{e(plan)}">'
+             f'<input type="hidden" name="user" value="{e(user)}"><input name="email" type="email" value="{e(email)}" placeholder="E-mail address" autocomplete="email" required>'
+             f'<input type="password" name="password" placeholder="Password (at least {KO.PW_MIN} characters)" autocomplete="new-password" autofocus required>'
+             f'<input class="hp" name="website" tabindex="-1" autocomplete="off"><div class="err">{e(msg)}</div><button class="go">Continue</button></form>'
+             f'<p class="links">{e(note)} <a href="/login">Back</a></p>')
+    return auth_card("Create your account", "Choose a password. You are in your own Hyperstead a moment later.", inner, 400 if msg else 200)
+
+
+@app.post("/auth/email")
+def auth_email():
+    if not state()["done"]:
+        return redirect("/setup")
+    if not csrf_ok():
+        abort(403)
+    if not _cu_login_limit.hit(client_ip(), 20, 600):
+        return site("Sign in", '<div class="form"><p>Too many attempts. Please wait a few minutes.</p></div>', 429)
+    plan = request.form.get("plan", "")
+    try:
+        email = KO.check_email(request.form.get("email"))
+    except KO.AccountError as ex_:
+        return entry_form(str(ex_), request.form.get("email", ""), plan)
+    if q1("SELECT 1 FROM customers WHERE email=?", (email,)):
+        return password_form(email)
+    return reg_form(email=email, plan=plan)
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -456,7 +507,7 @@ def register():
     if not state()["done"]:
         return redirect("/setup")
     if request.method == "GET":
-        return reg_form(plan=request.args.get("plan", ""))
+        return entry_form(plan=request.args.get("plan", ""))
     if not csrf_ok():
         abort(403)
     mail_on = bool(cfg_send())
@@ -466,7 +517,8 @@ def register():
     if f.get("website"):
         return reg_form("Please try again.")
     try:
-        user, email = KO.check_username(f.get("user")), KO.check_email(f.get("email"))
+        email = KO.check_email(f.get("email"))
+        user = KO.check_username(f.get("user")) if (f.get("user") or "").strip() else _free_username(email.split("@")[0])
         pw = KO.check_password(f.get("password"), user, email)
     except KO.AccountError as ex_:
         return reg_form(str(ex_), f.get("user", ""), f.get("email", ""), f.get("plan", ""))
@@ -481,7 +533,7 @@ def register():
         cid = ex("INSERT INTO customers(username,email,pw,verified,vtoken,vexp,wanted,created) VALUES(?,?,?,?,?,?,?,?)",
                  (user, email, KO.hash_password(pw), 0 if mail_on else 1, th if mail_on else "", time.time() + KO.VERIFY_HOURS * 3600, wanted, time.time()))
     except sqlite3.IntegrityError:
-        return reg_form("This user name or e-mail address is already taken.", "", "", f.get("plan", ""))
+        return entry_form("This e-mail address is already registered. Enter it below and sign in.", email, f.get("plan", ""))
     if not mail_on:
         return set_cu(redirect("/open"), q1("SELECT * FROM customers WHERE id=?", (cid,)))  # die Instanz entsteht beim Aufruf von /open
     try:
@@ -502,12 +554,6 @@ def verify():
     return site("Confirmed", '<div class="form"><h1>E-mail confirmed</h1><p>You can sign in now.</p><a class="btn" href="/login">Sign in</a></div>')
 
 
-def login_form(msg=""):
-    return site("Sign in", f'''<div class="form"><h1>Sign in</h1>{social_buttons()}<form method="post" action="/login"><input type="hidden" name="_csrf" value="{csrf()}">
-<input name="user" placeholder="User name or e-mail" autocomplete="username"><input type="password" name="password" placeholder="Password" autocomplete="current-password">
-<div class="err">{e(msg)}</div><button>Sign in</button><p class="note"><a href="/forgot">Forgot your password?</a><br>No account yet? <a href="/register">Start your free trial</a></p></form></div>''', 401 if msg else 200)
-
-
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
@@ -521,9 +567,9 @@ def login():
     good = KO.verify_password(request.form.get("password", ""), cu["pw"] if cu else KO.DUMMY_HASH)
     if cu and good:
         if not cu["verified"]:
-            return login_form("Please confirm your e-mail address first (open the link we sent you).")
+            return login_form("Please confirm your e-mail address first (open the link we sent you).", cu["email"])
         return set_cu(redirect("/open"), cu)
-    return login_form("Wrong user name or password.")
+    return login_form("Wrong e-mail address or password.", ident if "@" in ident else (cu["email"] if cu else ""))
 
 
 
@@ -536,12 +582,19 @@ def social_cfg(prov):
     return (cid, sec) if cid and sec else None
 
 
+_ICONS = {
+    "google": '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.9-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.3-7.6 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>',
+    "microsoft": '<svg viewBox="0 0 24 24"><path fill="#F25022" d="M1 1h10v10H1z"/><path fill="#7FBA00" d="M13 1h10v10H13z"/><path fill="#00A4EF" d="M1 13h10v10H1z"/><path fill="#FFB900" d="M13 13h10v10H13z"/></svg>',
+    "facebook": '<svg viewBox="0 0 24 24"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4h-3V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>',
+}
+
+
 def social_buttons():
     on = [k for k in SO.ORDER if social_cfg(k)]
     if not on or not base_url().startswith("https://"):
         return ""
-    btns = "".join(f'<a class="btn sec" style="display:block;margin:6px 0;text-align:center" href="/social/{k}/start">Continue with {SO.PROVIDERS[k]["name"]}</a>' for k in on)
-    return f'{btns}<p class="note" style="text-align:center">or with e-mail</p>'
+    btns = "".join(f'<a class="pillbtn" href="/social/{k}/start">{_ICONS.get(k, "")}Continue with {SO.PROVIDERS[k]["name"]}</a>' for k in on)
+    return f'{btns}<div class="or">OR</div>'
 
 
 def social_redirect(prov):
@@ -819,7 +872,7 @@ def account():
                if cfg and cu["stripe_cus"] else "")
     paid_msg = '<p class="ok">Thank you. Your plan is activated as soon as Stripe confirms the payment (usually a few seconds). Reload this page.</p>' if request.args.get("paid") else ""
     pay_note = f'<p class="note">{e(cu["pay_note"])}</p>' if cu["pay_note"] and cu["pay_note"] != "paid" else ""
-    return site("Account", f'''<div class="w"><section><h2>Hello, {e(cu["username"])}</h2><p class="sub">{e(status)}</p>
+    return site("Account", f'''<div class="w"><section><h2>Your profile</h2><p class="sub">{e(cu["username"])} · {e(cu["email"])}</p><p class="sub">{e(status)}</p>
 <div class="card"><h3>Your instance</h3>{inst_html(cu)}</div>
 <p style="margin-top:14px"><a class="btn sec" href="/designs">Design shop</a> <a class="btn sec" href="/account/designs">My designs</a></p>
 <h2 style="margin-top:28px">Choose a plan</h2><p class="sub">{e(hint)}</p>{paid_msg}{req if not cfg else ""}{pay_note}

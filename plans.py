@@ -16,13 +16,12 @@ COMMON = [
     "All AI agents and roles",
     "Printing to office printers (IPP, CUPS, e-mail)",
     "Your own API keys, stored encrypted",
-    "Your own website and domain",
     "Your data stays in your own, separate instance",
 ]
 EXTRAS = {
-    "starter": ["1 design included, change against a fee"],
-    "business": ["Designs from the design shop"],
-    "pro": ["Full performance of a dedicated server", "Designs from the design shop"],
+    "starter": ["Your own website and domain", "1 design included, change against a fee"],
+    "business": ["Your own website and domain", "Designs from the design shop"],
+    "pro": ["Your own website and domain", "Designs from the design shop", "Full performance of a dedicated server"],
 }
 SHARED_NOTE = "Starter and Business share a server with other customers. Pro runs on its own server with full performance."
 FEATURES = [

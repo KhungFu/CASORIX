@@ -235,7 +235,7 @@ def test_doppelter_name_und_limit(P):
     fertig(P, P.app.test_client())
     kunde(P, user="dora")
     c, r = kunde(P, user="dora")
-    assert r.status_code == 400 and "already taken" in r.get_data(as_text=True)
+    assert r.status_code == 400 and "already registered" in r.get_data(as_text=True)
     P._reg_limit.h.clear()
     P._reg_made.h.clear()
     c = P.app.test_client()
@@ -539,3 +539,36 @@ def test_betreiber_setzt_kundenpasswort(P):
     c2 = P.app.test_client()
     r = c2.post("/login", data={"_csrf": tokens(P, c2, "/login"), "user": "kunde", "password": "Qwertz12345!"})
     assert r.status_code == 302
+
+
+def test_anmeldung_ein_formular_erst_mail_dann_passwort_oder_registrieren(P):
+    fertig(P, P.app.test_client())
+    P.put("mail_host", "")
+    c = P.app.test_client()
+    h = c.get("/login").get_data(as_text=True)
+    assert "Sign in or register" in h and 'name="email"' in h and 'class="or"' not in h  # ohne soziale Anbieter keine Trennlinie
+    assert c.get("/register").get_data(as_text=True) == c.get("/register").get_data(as_text=True) and "Sign in or register" in c.get("/register").get_data(as_text=True)
+    t = tokens(P, c, "/login")
+    # neue Adresse -> Registrierung nur mit Passwort, Benutzername entsteht aus der Adresse
+    r = c.post("/auth/email", data={"_csrf": t, "email": "Neu.Kunde@Example.com"})
+    assert "Create your account" in r.get_data(as_text=True) and "neu.kunde@example.com" in r.get_data(as_text=True)
+    r = c.post("/register", data={"_csrf": tokens(P, c, "/login"), "user": "", "email": "neu.kunde@example.com", "password": "correct horse battery"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/open")
+    assert P.q1("SELECT username FROM customers WHERE email='neu.kunde@example.com'")["username"] == "neu.kunde"
+    # bekannte Adresse -> Passwortschritt, falsches Passwort bleibt dort
+    c2 = P.app.test_client()
+    t2 = tokens(P, c2, "/login")
+    r = c2.post("/auth/email", data={"_csrf": t2, "email": "neu.kunde@example.com"})
+    assert "Welcome back" in r.get_data(as_text=True)
+    r = c2.post("/login", data={"_csrf": tokens(P, c2, "/login"), "user": "neu.kunde@example.com", "password": "falsch"})
+    assert r.status_code == 401 and "Welcome back" in r.get_data(as_text=True) and "Wrong e-mail address or password" in r.get_data(as_text=True)
+    r = c2.post("/auth/email", data={"_csrf": t2, "email": "kaputt"})
+    assert r.status_code == 400
+    assert c2.post("/auth/email", data={"email": "a@b.de"}).status_code == 403
+
+
+def test_tarife_trial_ohne_website_pro_letzter_punkt(P):
+    import plans as PL
+    feats = lambda k: PL.COMMON + PL.EXTRAS.get(k, [])
+    assert "Your own website and domain" not in feats("trial") and "Your own website and domain" in feats("business")
+    assert PL.EXTRAS["pro"][-1] == "Full performance of a dedicated server"

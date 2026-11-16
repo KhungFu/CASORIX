@@ -604,7 +604,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
       <button class="side-btn" id="btnHelp" title="Guide: how Hyperstead works, chapters with search, plus the help mode for phones">📖 Guide</button>
       <details class="side-grp" data-grp="arbeit" open>
         <summary title="Mail, approvals, running work, goals and schedule (tap to expand or collapse)">📬 Daily business<span class="grp-dot" aria-hidden="true"></span></summary>
-        <button class="side-btn" id="btnSetup" title="Step by step to a working company: AI key, team, knowledge, first assignment, website">🚀 Setup guide <span class="badge" id="setupbadge" style="display:none">0</span></button>
+        <button class="side-btn" id="btnSetup" style="display:none" title="Step by step to a working company: AI key, team, knowledge, first assignment, website">🚀 Setup guide <span class="badge" id="setupbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnInbox">📬 Mail <span class="badge" id="inbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnApprovals">✋ Approvals <span class="badge" id="apbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnOps" title="What is running, waiting or went wrong, and what it costs today">🛰 Operations center</button>
@@ -618,9 +618,9 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnKnow" title="What all agents of this project should always know">🧠 Company knowledge</button>
         <button class="side-btn" id="btnCoop" title="Companies working together: partnerships and outsourcing assignments to other companies">🤝 Collaboration</button>
         <button class="side-btn" id="btnKeys" title="Enter your own API keys (stored encrypted, never shown again)">🔑 API keys</button>
-        <button class="side-btn" id="btnBilling" title="Your billing profile: company, address and VAT number (or that you have none)">🧾 Billing profile</button>
+        <button class="side-btn" id="btnBilling" style="display:none" title="Your billing profile: company, address and VAT number (or that you have none)">🧾 Billing profile</button>
         <button class="side-btn" id="btnDesign" style="display:none" title="Choose how your Hyperstead looks">🎨 Design</button>
-        <button class="side-btn" id="btnAccount" style="display:none" title="Your account: trial time, change password, sign out">👤 Account</button>
+        <button class="side-btn" id="btnAccount" style="display:none" title="Your profile: setup guide, tax numbers, billing, design shop, password, sign out">👤 Profile <span class="badge" id="profbadge" style="display:none">0</span></button>
       </details>
       <details class="side-grp" data-grp="daten">
         <summary title="Project files, cloud upload and webhooks (tap to expand or collapse)">📁 Files &amp; connections<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -629,7 +629,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnPrint" title="Choose the printer for the evening reports and allow or block printing">🖨 Printer</button>
         <button class="side-btn" id="btnConn" title="Webhooks: agents call your services, orders come in from outside">🔌 Connections</button>
         <button class="side-btn" id="btnPublic" title="Real website of this company on the internet: own domain, imprint, privacy page and order form">🌐 Website</button>
-        <button class="side-btn" id="btnTaxes" title="VAT registrations of this company: agents only charge VAT where you are registered">🧾 Taxes</button>
+        <button class="side-btn" id="btnTaxes" style="display:none" title="VAT registrations of this company: agents only charge VAT where you are registered">🧾 Taxes</button>
       </details>
       <details class="side-grp" data-grp="auswertung">
         <summary title="Costs and history (tap to expand or collapse)">📊 Reports<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -1835,33 +1835,26 @@ $('#btnBilling').onclick=showBilling;
 /* ---------- Konto (nur Cloud-Version): Testzeit, Passwort aendern ---------- */
 async function showAccount(){
   openOv('👤 Account'); const body=$('#ovbody');
-  const a=await api('/account');
+  const a=await api('/account'); const sb=$('#setupbadge');
+  const big=(id,txt,tip)=>`<button class="btn" id="${id}" title="${tip}" style="width:100%;text-align:left;margin-bottom:6px">${txt}</button>`;
   body.innerHTML=`<div style="font-size:13px;margin-bottom:8px">Signed in as <b>${esc(a.username)}</b> (${esc(a.email)})</div>
     <div class="task" style="padding:10px;margin-bottom:12px">${a.paid?'✅ Your plan is active.':a.locked?'⛔ The trial has ended. Your data is kept.':'🕒 Trial: <b>'+a.trial_days_left+'</b> of '+a.trial_days+' days left.'}<br>Plan: <b>${esc(a.plan_name)}</b> · companies: <b>${a.firms}</b> of ${a.firm_limit?a.firm_limit:'unlimited'}</div>
+    ${big('pf_setup','🚀 Setup guide'+(sb&&sb.style.display!=='none'?' ('+esc(sb.textContent)+')':''),'Step by step to a working company')}
+    ${big('pf_tax','🧾 Tax numbers','VAT registrations of the open company')}
+    ${a.cloud?big('pf_bill','🧾 Billing profile'+(a.billing_done?'':' – please complete'),'Company, address and VAT number for your invoices'):''}
+    ${big('pf_design','🎨 Choose design','Change the look of your Hyperstead')}
+    ${a.shop_url?`<a class="btn" style="display:block;margin-bottom:6px" target="_blank" rel="noopener" href="${esc(a.shop_url)}" title="Browse and buy designs">🛍 Design shop</a>`:''}
+    ${a.portal_url?`<a class="btn" style="display:block;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(a.portal_url)}" title="Plan, payment and your own designs">💳 Plan and payment</a>`:''}
     ${a.mail_available?`<div class="chk"><input type="checkbox" id="ac_notify" ${a.notify_email?'checked':''}><div>Send me notifications by e-mail<small>New mail from your team, approvals and results arrive at ${esc(a.email)}. At most 20 a hour.</small></div></div>`:''}
     <label for="ac_cur">Current password</label><input type="password" id="ac_cur" autocomplete="current-password">
     <label for="ac_new">New password (at least 10 characters)</label><input type="password" id="ac_new" autocomplete="new-password">
     <div class="row" style="margin-top:10px"><button class="btn pri" id="ac_save" title="Change your password. Other devices are signed out.">Change password</button>
     <a class="btn" href="/logout" title="Sign out on this device">Sign out</a></div>`;
+  const go=(id,sel)=>{ const b=$('#'+id); if(b) b.onclick=()=>{ closeOv(); setTimeout(()=>$(sel).click(),0); }; };
+  go('pf_setup','#btnSetup'); go('pf_tax','#btnTaxes'); go('pf_bill','#btnBilling'); go('pf_design','#btnDesign');
   if($('#ac_notify')) $('#ac_notify').onchange=async()=>{ try{ await api('/account/notify','PUT',{on:$('#ac_notify').checked}); toast('Saved'); }catch(e){} };
   $('#ac_save').onclick=async()=>{ try{ await api('/account/password','POST',{current:$('#ac_cur').value,new:$('#ac_new').value}); toast('Password changed'); $('#ac_cur').value=''; $('#ac_new').value=''; }catch(e){} };
 }
-async function showDesigns(){
-  openOv('🎨 Design'); const body=$('#ovbody'); body.innerHTML='<p>Loading …</p>';
-  let d; try{ const r=await fetch('/api/designs',{headers:{'X-PCL':'1'}}); d=await r.json(); if(!r.ok) throw new Error(d.error||('Error '+r.status)); }
-  catch(e){ body.innerHTML='<p>'+esc(e.message||'Designs are not available right now.')+'</p>'; return; }
-  const sw=c=>(c||[]).map(x=>`<span style="display:inline-block;width:22px;height:22px;border-radius:6px;margin-right:4px;border:1px solid #8884;background:${esc(x)}"></span>`).join('');
-  const card=(id,name,descr,colors,act)=>`<div class="task" style="padding:10px;margin-bottom:10px"><b>${esc(name)}</b><div style="margin:6px 0">${sw(colors)}</div><small>${esc(descr||'')}</small><div class="row" style="margin-top:8px">${act}</div></div>`;
-  body.innerHTML=card(0,'Standard','The original look.',[],d.default_active?'<span>✅ Active</span>':'<button class="btn pri" data-d="0" title="Go back to the original look">Use</button>')
-    +d.designs.map(x=>card(x.id,x.name,x.descr,x.colors,x.active?'<span>✅ Active</span>':x.allowed?`<button class="btn pri" data-d="${x.id}" title="Use this design now">Use</button>`:`<a class="btn" target="_blank" rel="noopener" href="${esc(d.shop)}/${x.id}" title="Buy or unlock this design in the shop">${x.price?'Buy · '+esc(x.price_label):'Needs a higher plan'}</a>`)).join('')
-    +(d.designs.length?'':'<p>No designs in the shop yet.</p>')+`<p><a href="${esc(d.shop)}" target="_blank" rel="noopener">Open the design shop</a></p>`;
-  body.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
-    const r=await fetch('/api/designs/select',{method:'POST',headers:{'Content-Type':'application/json','X-PCL':'1'},body:JSON.stringify({id:+b.dataset.d})}); const j=await r.json().catch(()=>({}));
-    if(!r.ok){ toast(j.error||'Could not change the design'); return; }
-    toast('Design changed'); await applyDesign(); showDesigns();
-  });
-}
-$('#btnDesign').onclick=showDesigns;
 $('#btnAccount').onclick=showAccount;
 async function trialBar(){
   if(!S.info.accounts) return;

@@ -96,10 +96,10 @@ def test_registrierungen_und_agentenregel(vies):
 def test_api_firma_impressum_und_prompt(client, vies):
     pid = make_project("Laden")
     st = {s["key"]: s["done"] for s in client.get(f"/api/projects/{pid}/setup").json["steps"]}
-    assert st["taxes"] is False
+    assert "taxes" not in st and "billing" not in st  # Steuernummern und Rechnungsprofil stehen im Profil, nicht im Leitfaden
     r = client.put(f"/api/projects/{pid}/taxes", json={"regs": [{"country": "DE", "kind": "local", "number": "DE123456789"}]}, headers=H).json
     assert r["done"] and r["regs"][0]["status"] == "verified" and r["regs"][0]["display"] == "DE123456789"
-    assert {s["key"]: s["done"] for s in client.get(f"/api/projects/{pid}/setup").json["steps"]}["taxes"]
+    assert A.tax_view(A.tax_cfg(pid))["done"]
     audit = " ".join(x["detail"] for x in A.q("SELECT detail FROM audit WHERE event='taxes_changed'"))
     assert "123456789" not in audit  # keine Nummern im Audit
     assert A.public_legal(pid, A.public_cfg(pid))["vat"] == "DE123456789"

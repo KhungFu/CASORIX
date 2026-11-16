@@ -4616,7 +4616,10 @@ def api_account():
     acc = acc_from_cookie(request.cookies.get("pcl")) if ACCOUNTS else None
     if not acc:
         abort(404)
-    return jsonify(dict(acc_state(acc), notify_email=get_setting("notify_email") != "0", mail_available=bool(KO.mail_cfg())))
+    pub = os.environ.get("PCL_PORTAL_PUBLIC", "").rstrip("/")
+    return jsonify(dict(acc_state(acc), notify_email=get_setting("notify_email") != "0", mail_available=bool(KO.mail_cfg()),
+                        shop_url=pub + "/designs" if pub else "", portal_url=pub + "/account" if pub else "", cloud=CLOUD,
+                        billing_done=not TAX.profile_missing(billing_profile()) if CLOUD else True))
 
 
 _sso_used = {}
@@ -6769,12 +6772,7 @@ def setup_steps(pid):
         ("website", "Set up your website address", "Your own domain and the legal details (name, address, e-mail).",
          pub["configured"] and not pub["missing"]),
         ("live", "Put the website online", "Visitors find your company and can send orders.", pub["live"]),
-        ("taxes", "Enter your tax numbers", "Add your VAT registrations (or say you have none). Agents only charge VAT where you are registered.",
-         tax_view(tax_cfg(pid))["done"]),
     ]
-    if CLOUD:  # Abo-Dienst: wie Shopify verlangt das Rechnungsprofil in Europa USt-IdNr. ODER "habe keine"
-        steps.append(("billing", "Complete your billing profile", "Company, address and VAT number (or “I don't have one”) for your subscription invoices.",
-                      not TAX.profile_missing(billing_profile())))
     return [{"key": k, "title": t, "text": x, "done": bool(d)} for k, t, x, d in steps]
 
 

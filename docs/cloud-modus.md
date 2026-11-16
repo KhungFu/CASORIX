@@ -187,3 +187,8 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 ### Kunde kommt nach der Anmeldung direkt in seine Instanz
 Nach Registrierung, Anmeldung und Social-Login führt das Portal auf `/open`: Instanz bei Bedarf starten (Wartesite lädt alle 3 s neu), dann Weiterleitung auf `<Instanz>/sso?t=<Ticket>`. Das Ticket (`exp.nonce.sig`, HMAC mit dem Schlüssel der Instanz, 2 Minuten gültig, einmal einlösbar) meldet den Besitzer ohne zweite Anmeldung an. Gelingt das nicht, steht die normale Anmeldeseite der Instanz da.
 Das Design wählt der Kunde in der Instanz (Menü „🎨 Design“). Die Instanz fragt das Portal über `/api/instance-designs/<label>` (Liste) und `/api/instance-designs/<label>/select` (wählen), beides mit dem Design-Token der Instanz. Das Portal prüft Stufe und Lizenz; bezahlte Designs führen zum Shop (`PCL_PORTAL_PUBLIC`). Nach dem Wechsel gilt das Design sofort.
+
+### Profil, Login im Einheits-Formular (Wunsch ABI 2026-11-16)
+- Portal: `/login` und `/register` zeigen dasselbe Formular „Sign in or register“ (Google/Microsoft/Facebook-Knöpfe, ODER, E-Mail, Continue). `POST /auth/email` entscheidet: bekannte Adresse → Passwortschritt, neue Adresse → Registrierung nur mit Passwort (Benutzername wird aus der Adresse gebildet). Apple und Telefonnummer gibt es nicht (brauchen eigene Anbieter-Konten).
+- Instanz: „👤 Profile“ enthält Setup guide, Steuernummern, Rechnungsprofil, Design, Design-Shop-Link, Passwort und Abmelden. Steuernummern und Rechnungsprofil sind keine Schritte des Setup guide mehr.
+- Tarife: „Your own website and domain“ steht nicht mehr beim Test; bei Pro steht „Full performance of a dedicated server“ zuletzt.
