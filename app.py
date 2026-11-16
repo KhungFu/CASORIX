@@ -4606,7 +4606,8 @@ def login():
 
 @app.route("/logout")
 def logout():
-    resp = redirect("/login" if (TOKEN or ACCOUNTS) else "/")
+    pub = os.environ.get("PCL_PORTAL_PUBLIC", "").rstrip("/")
+    resp = redirect(pub + "/" if (CLOUD and pub) else ("/login" if (TOKEN or ACCOUNTS) else "/"))  # Cloud: zurueck auf die Startseite des Dienstes
     resp.delete_cookie("pcl")
     return resp
 

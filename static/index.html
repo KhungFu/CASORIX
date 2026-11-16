@@ -618,7 +618,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnKnow" title="What all agents of this project should always know">🧠 Company knowledge</button>
         <button class="side-btn" id="btnCoop" title="Companies working together: partnerships and outsourcing assignments to other companies">🤝 Collaboration</button>
         <button class="side-btn" id="btnKeys" title="Enter your own API keys (stored encrypted, never shown again)">🔑 API keys</button>
-        <button class="side-btn" id="btnBilling" style="display:none" title="Your billing profile: company, address and VAT number (or that you have none)">🧾 Billing profile</button>
+        <button class="side-btn" id="btnBilling" style="display:none" title="Billing information: invoice address, VAT number and the tax numbers of your company">🧾 Billing information</button>
         <button class="side-btn" id="btnDesign" style="display:none" title="Choose how your Hyperstead looks">🎨 Design</button>
         <button class="side-btn" id="btnAccount" style="display:none" title="Your profile: setup guide, tax numbers, billing, design shop, password, sign out">👤 Profile <span class="badge" id="profbadge" style="display:none">0</span></button>
       </details>
@@ -654,6 +654,14 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
       <input id="pname" type="text" placeholder="Project name" disabled>
       <input id="pgoal" type="text" placeholder="Project goal (all agents know it)" disabled>
       <button class="btn danger sm" id="btnDelProj" style="display:none">Delete project</button>
+      <button class="icon-btn" id="btnProfile" style="display:none;margin-left:auto;border-radius:50%;width:34px;height:34px;font-weight:700" aria-haspopup="true" aria-expanded="false" title="Your profile: setup guide, billing, design, sign out">?</button>
+    </div>
+    <div id="profMenu" role="menu" hidden style="position:fixed;top:56px;right:12px;z-index:60;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 30px #0008">
+      <button class="side-btn" role="menuitem" data-pm="profile" title="Account, plan and password">👤 Profile</button>
+      <button class="side-btn" role="menuitem" data-pm="setup" title="Step by step to a working company">🚀 Setup guide</button>
+      <button class="side-btn" role="menuitem" data-pm="billing" title="Invoice address, VAT number and tax numbers">🧾 Billing information</button>
+      <button class="side-btn" role="menuitem" data-pm="design" title="Change the look of your Hyperstead">🎨 Design</button>
+      <button class="side-btn" role="menuitem" data-pm="logout" title="Sign out on this device">🚪 Sign out</button>
     </div>
     <div id="growth" aria-live="polite">
       <div class="g-stage"><span class="g-ico" id="gIco"></span><div><div class="g-name" id="gName"></div><div class="g-sub" id="gSub"></div></div></div>
@@ -1775,9 +1783,9 @@ $('#btnPublic').onclick=showPublic;
 /* ---------- USt-Nummern wie bei Shopify (steuer.py): Registrierungen je Firma + Rechnungsprofil ---------- */
 const TAX_ST={verified:['done','✅ verified'],format_ok:['todo','format checked'],pending:['waiting_approval','⏳ pending'],invalid:['failed','❌ invalid']};
 const taxChip=(st,note)=>{ const c=TAX_ST[st]; return c?`<span class="chip ${c[0]}" title="${esc(note||'')}">${c[1]}</span>`:''; };
-async function showTaxes(){
-  if(!S.pid){ toast('Choose a project first.'); return; }
-  openOv('🧾 Taxes'); const body=$('#ovbody');
+async function showTaxes(into){
+  if(!S.pid){ if(!into) toast('Choose a project first.'); return; }
+  let body=into; if(!body){ openOv('🧾 Taxes'); body=$('#ovbody'); }  // into = eingebettet in „Billing information“
   const r=await api('/projects/'+S.pid+'/taxes');
   const opts=(o,sel)=>Object.entries(o).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(v)}</option>`).join('');
   const row=(x,i)=>`<div class="task" style="padding:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap" data-reg="${i}">
@@ -1797,7 +1805,7 @@ async function showTaxes(){
     const read=()=>body.querySelectorAll('[data-reg]').forEach(d=>{ const x=regs[+d.dataset.reg]; d.querySelectorAll('[data-f]').forEach(i=>x[i.dataset.f]=i.value); });
     $('#tx_add').onclick=()=>{ read(); regs.push({country:'DE',kind:'local',number:''}); draw(); };
     body.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{ read(); regs.splice(+b.dataset.rdel,1); draw(); });
-    const save=async extra=>{ read(); try{ await api('/projects/'+S.pid+'/taxes','PUT',{regs:regs.map((x,i)=>({country:x.country,kind:x.kind,number:x.number,recheck:extra===i})),none:$('#tx_none')?$('#tx_none').checked:false}); toast('Saved'); showTaxes(); setupBadge(); }catch(e){ toast(e.message); } };
+    const save=async extra=>{ read(); try{ await api('/projects/'+S.pid+'/taxes','PUT',{regs:regs.map((x,i)=>({country:x.country,kind:x.kind,number:x.number,recheck:extra===i})),none:$('#tx_none')?$('#tx_none').checked:false}); toast('Saved'); showTaxes(into); setupBadge(); }catch(e){ toast(e.message); } };
     $('#tx_save').onclick=()=>save(-1);
     body.querySelectorAll('[data-recheck]').forEach(b=>b.onclick=()=>save(+b.dataset.recheck));
   };
@@ -1805,7 +1813,7 @@ async function showTaxes(){
 }
 $('#btnTaxes').onclick=showTaxes;
 async function showBilling(){
-  openOv('🧾 Billing profile'); const body=$('#ovbody');
+  openOv('🧾 Billing information'); const body=$('#ovbody');
   const r=await api('/billing'); const p=r.profile;
   const draw=()=>{
     if($('#bp_country')){ p.country=$('#bp_country').value; p.company=$('#bp_company').value; p.address=$('#bp_address').value; if($('#bp_num')) p.vat_number=$('#bp_num').value; }  // Eingaben beim Neuzeichnen behalten
@@ -1828,6 +1836,7 @@ async function showBilling(){
     const save=async recheck=>{ try{ await api('/billing','PUT',{country:$('#bp_country').value,company:$('#bp_company').value,address:$('#bp_address').value,
       vat_choice:(body.querySelector('[name=bp_vat]:checked')||{}).value||'',vat_number:$('#bp_num')?$('#bp_num').value:'',recheck}); toast('Saved'); showBilling(); setupBadge(); }catch(e){ toast(e.message); } };
     $('#bp_save').onclick=()=>save(false); if($('#bp_re')) $('#bp_re').onclick=()=>save(true);
+    if(S.pid){ const t=document.createElement('div'); t.innerHTML='<h3 style="margin:18px 0 6px;font-size:14px">Tax numbers of the open company</h3><div id="bp_tax"></div>'; body.appendChild(t); showTaxes($('#bp_tax')); }
   };
   draw();
 }
@@ -1840,8 +1849,7 @@ async function showAccount(){
   body.innerHTML=`<div style="font-size:13px;margin-bottom:8px">Signed in as <b>${esc(a.username)}</b> (${esc(a.email)})</div>
     <div class="task" style="padding:10px;margin-bottom:12px">${a.paid?'✅ Your plan is active.':a.locked?'⛔ The trial has ended. Your data is kept.':'🕒 Trial: <b>'+a.trial_days_left+'</b> of '+a.trial_days+' days left.'}<br>Plan: <b>${esc(a.plan_name)}</b> · companies: <b>${a.firms}</b> of ${a.firm_limit?a.firm_limit:'unlimited'}</div>
     ${big('pf_setup','🚀 Setup guide'+(sb&&sb.style.display!=='none'?' ('+esc(sb.textContent)+')':''),'Step by step to a working company')}
-    ${big('pf_tax','🧾 Tax numbers','VAT registrations of the open company')}
-    ${a.cloud?big('pf_bill','🧾 Billing profile'+(a.billing_done?'':' – please complete'),'Company, address and VAT number for your invoices'):''}
+    ${a.cloud?big('pf_bill','🧾 Billing information'+(a.billing_done?'':' – please complete'),'Invoice address, VAT number and the tax numbers of your company'):''}
     ${big('pf_design','🎨 Choose design','Change the look of your Hyperstead')}
     ${a.shop_url?`<a class="btn" style="display:block;margin-bottom:6px" target="_blank" rel="noopener" href="${esc(a.shop_url)}" title="Browse and buy designs">🛍 Design shop</a>`:''}
     ${a.portal_url?`<a class="btn" style="display:block;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(a.portal_url)}" title="Plan, payment and your own designs">💳 Plan and payment</a>`:''}
@@ -1851,15 +1859,26 @@ async function showAccount(){
     <div class="row" style="margin-top:10px"><button class="btn pri" id="ac_save" title="Change your password. Other devices are signed out.">Change password</button>
     <a class="btn" href="/logout" title="Sign out on this device">Sign out</a></div>`;
   const go=(id,sel)=>{ const b=$('#'+id); if(b) b.onclick=()=>{ closeOv(); setTimeout(()=>$(sel).click(),0); }; };
-  go('pf_setup','#btnSetup'); go('pf_tax','#btnTaxes'); go('pf_bill','#btnBilling'); go('pf_design','#btnDesign');
+  go('pf_setup','#btnSetup'); go('pf_bill','#btnBilling'); go('pf_design','#btnDesign');
   if($('#ac_notify')) $('#ac_notify').onchange=async()=>{ try{ await api('/account/notify','PUT',{on:$('#ac_notify').checked}); toast('Saved'); }catch(e){} };
   $('#ac_save').onclick=async()=>{ try{ await api('/account/password','POST',{current:$('#ac_cur').value,new:$('#ac_new').value}); toast('Password changed'); $('#ac_cur').value=''; $('#ac_new').value=''; }catch(e){} };
 }
+(function(){
+  const b=$('#btnProfile'), m=$('#profMenu'); if(!b||!m) return;
+  const close=()=>{ m.hidden=true; b.setAttribute('aria-expanded','false'); };
+  b.onclick=e=>{ e.stopPropagation(); m.hidden=!m.hidden; b.setAttribute('aria-expanded',String(!m.hidden)); };
+  document.addEventListener('click',e=>{ if(!m.hidden && !m.contains(e.target)) close(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+  m.querySelectorAll('[data-pm]').forEach(x=>x.onclick=()=>{ close(); const k=x.dataset.pm;
+    if(k==='logout') location.href='/logout'; else if(k==='profile') showAccount(); else if(k==='setup') $('#btnSetup').click();
+    else if(k==='billing') showBilling(); else if(k==='design') showDesigns(); });
+})();
 $('#btnAccount').onclick=showAccount;
 async function trialBar(){
   if(!S.info.accounts) return;
-  $('#btnAccount').style.display=''; if(S.info.cloud_mode) $('#btnDesign').style.display='';
+  $('#btnProfile').style.display='';
   let a; try{ a=await api('/account'); }catch(e){ return; }
+  $('#btnProfile').textContent=(a.username||'?').slice(0,1).toUpperCase();
   let b=$('#trialbar'); if(!b){ b=document.createElement('div'); b.id='trialbar'; document.body.appendChild(b); }
   if(a.paid||(!a.locked&&a.trial_days_left>7)){ b.style.display='none'; return; }
   b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;padding:8px 14px;text-align:center;font-size:13px;background:'+(a.locked?'#7a1f1f':'#5a4310')+';color:#fff';

@@ -434,3 +434,20 @@ def test_instanz_sso_und_designproxy(monkeypatch, tmp_path):
     assert r.status_code == 403 and calls[0][1] == "http://portal.test/api/instance-designs/c5/select"
     assert calls[0][2]["headers"]["Authorization"] == "Bearer " + I.design_token(key) and calls[0][2]["json"] == {"id": 3}
     assert A.app.test_client().get("/api/designs").status_code in (302, 401)  # ohne Sitzung nichts
+
+
+def test_instanz_logout_fuehrt_auf_die_startseite_des_dienstes(monkeypatch):
+    import app as A
+    monkeypatch.setattr(A, "CLOUD", True)
+    monkeypatch.setenv("PCL_PORTAL_PUBLIC", "https://hs.example.com/")
+    A.app.testing = True
+    r = A.app.test_client().get("/logout")
+    assert r.status_code == 302 and r.headers["Location"] == "https://hs.example.com/"
+    monkeypatch.delenv("PCL_PORTAL_PUBLIC")
+    assert A.app.test_client().get("/logout").headers["Location"].endswith("/login") or A.app.test_client().get("/logout").headers["Location"] == "/"
+
+
+def test_oberflaeche_profilmenue_und_steuern_in_rechnungsangaben():
+    html = open("static/index.html", encoding="utf-8").read()
+    assert 'id="btnProfile"' in html and 'id="profMenu"' in html and "Billing information" in html
+    assert "showTaxes($('#bp_tax'))" in html and "pf_tax" not in html
