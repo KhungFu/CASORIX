@@ -456,7 +456,7 @@ def entry_form(msg="", email="", plan=""):
     inner = (f'{social_buttons()}<form method="post" action="/auth/email"><input type="hidden" name="_csrf" value="{csrf()}">'
              f'<input type="hidden" name="plan" value="{e(plan)}"><input name="email" type="email" value="{e(email)}" placeholder="E-mail address" '
              f'autocomplete="email" required><div class="err">{e(msg)}</div><button class="go">Continue</button></form>'
-             f'<p class="links">You get {KO.TRIAL_DAYS} days free. No card needed.</p>')
+             f'<p class="links">You get {KO.TRIAL_DAYS} days free. No card needed.<br>Already registered? Enter the same e-mail address or use the same button above to sign in.</p>')
     return auth_card("Sign in or register", "Use your e-mail address or an account you already have.", inner, 400 if msg else 200)
 
 
@@ -715,7 +715,9 @@ def social_callback(prov):
         ex("INSERT OR IGNORE INTO identities(provider,subject,customer) VALUES(?,?,?)", (prov, idn["id"], cu["id"]))
     if not cu["verified"]:
         return resp(_social_fail("Please confirm your e-mail address first (open the link we sent you)."))
-    r = set_cu(redirect("/open"), cu)
+    # Absichtlich eine Seite statt Redirect: das Kunden-Cookie ist SameSite=Strict. Nach dem Sprung von Google gilt ein Redirect als fremde Anfrage,
+    # das Cookie kaeme nicht mit und der Kunde stuende wieder auf der Anmeldeseite.
+    r = set_cu(page("Signing in", '<meta http-equiv="refresh" content="0;url=/open"><h1>Signed in</h1><p><a href="/open">Continue to your Hyperstead</a></p>'), cu)
     r.delete_cookie("pcl_oas")
     return r
 

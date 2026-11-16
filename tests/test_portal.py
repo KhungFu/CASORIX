@@ -410,10 +410,10 @@ def test_social_neues_konto_und_wiederkehr(P, monkeypatch):
     c, t = _social_setup(P, monkeypatch, {"id": "g1", "email": "neu@x.de", "verified": True, "name": "Neu Kunde"})
     c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "google_id": "gid", "google_secret": "gsec"})
     r = _social_login(c, "google")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/open")
+    assert r.status_code == 200 and "url=/open" in r.get_data(as_text=True) and "pcl_cu=" in r.headers.get("Set-Cookie", "")  # Seite statt Redirect (Strict-Cookie)
     cu = P.q1("SELECT * FROM customers WHERE email='neu@x.de'")
     assert cu and cu["verified"] == 1 and cu["username"] == "neukunde"
-    assert _social_login(c, "google").status_code == 302  # zweites Mal: gleiche Identitaet, kein neues Konto
+    assert _social_login(c, "google").status_code == 200  # zweites Mal: gleiche Identitaet, kein neues Konto
     assert P.q1("SELECT COUNT(*) n FROM customers WHERE email='neu@x.de'")["n"] == 1
 
 
@@ -433,7 +433,7 @@ def test_social_google_verknuepft_bestehendes_konto(P, monkeypatch):
     c, t = _social_setup(P, monkeypatch, {"id": "g9", "email": "alt@x.de", "verified": True, "name": "Alt"})
     P.ex("INSERT INTO customers(username,email,pw,verified,created) VALUES('alt','alt@x.de','x',0,0)")
     c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "google_id": "gid", "google_secret": "gsec"})
-    assert _social_login(c, "google").status_code == 302
+    assert _social_login(c, "google").status_code == 200
     assert P.q1("SELECT verified FROM customers WHERE email='alt@x.de'")["verified"] == 1
     assert P.q1("SELECT COUNT(*) n FROM identities")["n"] == 1
 
