@@ -200,3 +200,13 @@ Das Design wählt der Kunde in der Instanz (Menü „🎨 Design“). Die Instan
 - **Verwalter:** Instanz-Namen werden mit `fullmatch` geprüft (vorher passte `c1\n`).
 - **Aufgeräumt:** ungenutzte Funktionen (`cfg_recv`, `valid_server`, `remote_split`), die Konstante `HOURS_DEFAULT` sowie ungenutzte Importe und Variablen entfernt.
 - **Bekannte Grenzen (nicht geändert):** Alle Instanzen hängen im selben Docker-Netz `hyperstead-net`; ein gekaperter Container erreicht die anderen und den Verwalter (der braucht aber sein Token). Der Verwalter hält den Docker-Socket: Wer ihn übernimmt, übernimmt den Rechner. Das Sicherungsvolumen liegt unverschlüsselt auf der Platte. Die Domain-Prüfung per TXT-Eintrag für Firmen-Webseiten fehlt noch.
+
+
+## GitHub-Werkzeug für Firmen (Weg A, Wunsch ABI 2026-11-17)
+Firmen können über die GitHub-Schnittstelle an einem Repository arbeiten, auch im Cloud-Modus, ohne Shell und ohne Ausführen.
+- Einrichtung: unter 🔑 API keys → „GitHub development“ `GITHUB_DEV_TOKEN` (feingranulares Token nur für dieses Repository: Contents und Pull requests lesen/schreiben, Checks lesen) und `GITHUB_DEV_REPO` (`owner/name`). Dazu das Recht „May work on your GitHub repository“ bei den Agenten, die es brauchen (CTO, Entwickler, QA). Der Agent kann nie ein anderes Repository wählen.
+- Sofort: Dateien auflisten und lesen, Zweige, Testergebnisse (GitHub Actions) eines Zweigs, Datei in den Projektordner holen (`work/github/`).
+- Nur nach Freigabe: Dateien senden (aus dem Projektordner auf einen Feature-Zweig), Pull Request öffnen, Merge (Squash). Die Freigabe zeigt Pfade, Dateianfang und beim Merge die Testergebnisse genau dieses Stands.
+- Schranken: nie auf den Hauptzweig (`main`, `master`, Standardzweig des Repos und weitere geschützte Namen), nie nach `.github/` oder `.git` (sonst könnte ein Agent per Workflow Geheimnisse auslesen), keine Pfade mit `..`, höchstens 20 Dateien je Freigabe und 1 MB je Datei. Ändert sich eine Datei nach der Freigabe, wird nichts gesendet. Ein Merge gilt nur für den Stand, der in der Freigabe stand (GitHub prüft die Prüfsumme mit). Das Token steht nie in Meldungen. Texte aus dem Repository sind Daten, keine Anweisungen.
+- Grenze: Es wird nichts ausgeführt. Tests laufen in den GitHub Actions des Kunden, die Agenten lesen nur das Ergebnis. Echtes Ausführen (Sandbox je Kunde, Weg B) kommt erst mit dem Webserver, siehe oben unter „Noch nicht enthalten“.
+- Tests: `tests/test_github.py` (GitHub als Attrappe). Echtes GitHub ist ungetestet.

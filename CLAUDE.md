@@ -411,3 +411,9 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 - `firmenpost.py` + Recht `mail`: lesen per IMAP, Antworten nur als Entwurf (`approvals.kind='mail'`), Mailtext = nicht vertrauenswuerdige Daten. Benachrichtigung per E-Mail statt Telegram (`notify_mail`).
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
+
+## GitHub-Werkzeug fuer Firmen (Cloud-Repo, Wunsch ABI 2026-11-17, Doku `docs/cloud-modus.md`)
+- `github_repo.py` (GH) + Recht `github` (Standard aus, nicht in `RECRUIT_PERMS`): Repository des Kunden NUR ueber api.github.com (keine Shell, nichts wird ausgefuehrt, `allow_redirects=False`).
+  Schluessel `GITHUB_DEV_TOKEN`/`GITHUB_DEV_REPO` (KS-Gruppe „GitHub development“), genau EIN Repo, der Agent waehlt nie ein anderes.
+- Lesen sofort (`files/read/get/branches/ci`), `push/pr/merge` immer `approvals.kind='github'` (`github_tool`, Ausfuehrung `github_run` im Thread): nie auf Hauptzweig/Standardzweig/geschuetzte Namen,
+  nie nach `.github/`/`.git`, Datei-Hash wird nach der Freigabe geprueft, Merge nur fuer den freigegebenen Stand (`sha`). Tests `tests/test_github.py` (GitHub-Attrappe). Weg B (Sandbox) erst mit Webserver.

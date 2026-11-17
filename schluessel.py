@@ -36,6 +36,7 @@ GROUPS = [
     ("Cloud upload", [("GITHUB_UPLOAD_TOKEN", "GitHub token"), ("GITHUB_UPLOAD_REPO", "GitHub repository (owner/repo)"),
                       ("GDRIVE_CLIENT_ID", "Google Drive client ID"), ("GDRIVE_CLIENT_SECRET", "Google Drive client secret"),
                       ("ONEDRIVE_CLIENT_ID", "OneDrive client ID")]),
+    ("GitHub development", [("GITHUB_DEV_TOKEN", "GitHub token (fine-grained, one repository)"), ("GITHUB_DEV_REPO", "GitHub repository (owner/repo)")]),
     ("Company e-mail", [("MAIL_IMAP_HOST", "Incoming mail server (IMAP host)"), ("MAIL_IMAP_PORT", "IMAP port (993 or 143)"),
                         ("MAIL_IMAP_USER", "IMAP user name"), ("MAIL_IMAP_PASSWORD", "IMAP password"),
                         ("MAIL_SMTP_HOST", "Outgoing mail server (SMTP host)"), ("MAIL_SMTP_PORT", "SMTP port (587 or 465)"),
