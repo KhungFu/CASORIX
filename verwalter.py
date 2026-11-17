@@ -1,7 +1,6 @@
 """Verwalter (Cloud, Wunsch ABI 2026-11-12): startet je Kunde eine eigene, abgeschottete Hyperstead-Instanz als Docker-Container.
 Eigener Dienst mit dem Docker-Socket, NUR im internen Netz erreichbar und nur mit Token. Er nimmt keine freien Docker-Befehle an: Image, Netz, Volumen,
 Grenzen und Sicherheitsoptionen baut er selbst. Das Portal darf nur Label (c<Nummer>), Stufe und eine Liste erlaubter Werte schicken."""
-import hashlib
 import hmac
 import os
 import re
@@ -21,7 +20,7 @@ NETWORK = os.environ.get("PCL_INSTANCE_NETWORK", "hyperstead-net")
 MAX_INSTANCES = int(os.environ.get("VERWALTER_MAX", "50"))
 # Nur diese Werte darf das Portal an die Instanz durchreichen (alles andere wird verworfen)
 PASS_ENV = ("PCL_MAIL_HOST", "PCL_MAIL_PORT", "PCL_MAIL_USER", "PCL_MAIL_PASSWORD", "PCL_MAIL_FROM", "PCL_MAIL_OAUTH_CLIENT_ID", "PCL_MAIL_OAUTH_CLIENT_SECRET", "PCL_MAIL_OAUTH_REFRESH", "PCL_BASE_URL", "PCL_TZ",
-            "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH", "PCL_FIRM_LIMIT", "PCL_PORTAL_PUBLIC")
+            "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH", "PCL_FIRM_LIMIT", "PCL_PORTAL_PUBLIC", "PCL_PROXY_KEY")
 GB = 1024 ** 3
 RES = {"shared": {"mem": 1 * GB, "cpu": 0.5, "pids": 256}, "dedicated": {"mem": 4 * GB, "cpu": 2.0, "pids": 512}}
 
@@ -179,7 +178,7 @@ def backup_all():
         D.ensure_volume(BACKUP_VOLUME)
         for n, _s in D.list_managed():
             label = n[3:] if n.startswith("hs-") else n
-            if not LABEL_RE.match(label):
+            if not LABEL_RE.fullmatch(label):
                 continue
             try:
                 backup_one(label)
@@ -215,7 +214,7 @@ def auth():
 
 
 def _label(label):
-    if not LABEL_RE.match(label):
+    if not LABEL_RE.fullmatch(label):
         abort(400, "bad label")
     return label
 

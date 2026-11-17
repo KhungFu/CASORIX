@@ -453,8 +453,6 @@ def test_pi_nicht_erreichbar(monkeypatch):
 def test_pi_adresse_pruefen(client):
     assert client.put("/api/printers", json={"remote_printers": "dexter; rm -rf /"}).status_code == 400
     assert client.put("/api/printers", json={"cups_server": "dexter.local"}).get_json()["remote_printers"] == "dexter.local"
-    assert P.remote_split("Buero @ dexter.local", "dexter.local") == ("Buero", "dexter.local")
-    assert P.remote_split("Buero @ anders", "dexter.local") == ("Buero @ anders", "")
 
 
 def test_windows_eigene_drucker_ohne_powershell(monkeypatch):

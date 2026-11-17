@@ -138,12 +138,20 @@ def op_from_cookie():
     return None
 
 
+def proxy_trusted():
+    """X-Forwarded-* nur glauben, wenn Caddy den geheimen Kopf X-PCL-Proxy (PCL_PROXY_KEY) mitschickt. Ohne Schluessel (alte Installation) wie bisher."""
+    if os.environ.get("TRUST_PROXY", "0") != "1":
+        return False
+    key = os.environ.get("PCL_PROXY_KEY", "")
+    return not key or hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
+
+
 def https():
-    return request.is_secure or request.headers.get("X-Forwarded-Proto", "") == "https"
+    return request.is_secure or (proxy_trusted() and request.headers.get("X-Forwarded-Proto", "") == "https")
 
 
 def client_ip():
-    if os.environ.get("TRUST_PROXY", "0") == "1":
+    if proxy_trusted():
         return (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "?")
     return request.remote_addr or "?"
 
@@ -179,12 +187,6 @@ def cfg_send():
     h = get("mail_host")
     return {"host": h, "port": int(get("mail_port", "587") or 587), "user": get("mail_user"), "password": dec(get("mail_pass")),
             "from": get("mail_from") or get("mail_user"), "oauth": oauth_cfg()} if h else None
-
-
-def cfg_recv():
-    h = get("imap_host")
-    return {"host": h, "port": int(get("imap_port", "993") or 993), "user": get("mail_user"), "password": dec(get("mail_pass")),
-            "oauth": oauth_cfg()} if h else None
 
 
 def check_base(u):
@@ -832,6 +834,8 @@ def instance_env(cu):
     if url:
         env["PCL_BASE_URL"] = url
     env["PCL_FIRM_LIMIT"] = str(firms_of(cu["plan"]))
+    if os.environ.get("PCL_PROXY_KEY"):
+        env["PCL_PROXY_KEY"] = os.environ["PCL_PROXY_KEY"]  # damit die Instanz nur dem eigenen Caddy glaubt
     if get("base_url"):
         env["PCL_PORTAL_PUBLIC"] = get("base_url")  # damit die Instanz auf den Design-Shop (Kauf) verweisen kann
     return env
@@ -892,7 +896,9 @@ def instance_link(cu):
         return f"https://{urlparse(base_url()).hostname}:{tp}"
     port = IN.instance_port(cu["id"])
     if port:  # Test im Heimnetz ohne Domain
-        host = request.host.rsplit(":", 1)[0] if not request.host.startswith("[") else request.host.split("]")[0] + "]"
+        host = urlparse(get("base_url")).hostname if get("base_url") else ""  # nie aus dem Host-Kopf: das Einmal-Ticket ginge sonst an eine erfundene Adresse
+        if not host:
+            host = request.host.rsplit(":", 1)[0] if not request.host.startswith("[") else request.host.split("]")[0] + "]"
         return f"http://{host}:{port}"
     return ""
 
@@ -1044,7 +1050,7 @@ def setup():
             if not _mail_limit.hit("recv", 20, 3600):
                 return render_setup("Too many checks. Please wait a little.", status=429)
             cfg = dict(cfg_send() or {}, host=host, port=port)
-            logged_in, found, count = PM.imap_check(cfg, get("test_code"))
+            _, found, count = PM.imap_check(cfg, get("test_code"))
             put("imap_host", host)
             put("imap_port", str(port))
             if not found:
@@ -1886,6 +1892,10 @@ def headers(resp):
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
     resp.headers["Cache-Control"] = "no-store"
+    resp.headers.setdefault("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                                                       "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    if https():
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000"
     return resp
 
 

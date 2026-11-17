@@ -192,3 +192,11 @@ Das Design wählt der Kunde in der Instanz (Menü „🎨 Design“). Die Instan
 - Portal: `/login` und `/register` zeigen dasselbe Formular „Sign in or register“ (Google/Microsoft/Facebook-Knöpfe, ODER, E-Mail, Continue). `POST /auth/email` entscheidet: bekannte Adresse → Passwortschritt, neue Adresse → Registrierung nur mit Passwort (Benutzername wird aus der Adresse gebildet). Apple und Telefonnummer gibt es nicht (brauchen eigene Anbieter-Konten).
 - Instanz: „👤 Profile“ enthält Setup guide, Steuernummern, Rechnungsprofil, Design, Design-Shop-Link, Passwort und Abmelden. Steuernummern und Rechnungsprofil sind keine Schritte des Setup guide mehr.
 - Tarife: „Your own website and domain“ steht nicht mehr beim Test; bei Pro steht „Full performance of a dedicated server“ zuletzt.
+
+### Sicherheitsprüfung 2026-11-17
+- **Erfundene Absenderadresse:** Instanzen und Portal glaubten `X-Forwarded-For` jedem, der den Instanz-Port direkt ansprach (Heimnetz-Test, `PORTAL_BIND=0.0.0.0`). So ließen sich die Sperren gegen Passwort-Raten umgehen. Jetzt schickt Caddy den geheimen Kopf `X-PCL-Proxy` (`PCL_PROXY_KEY`, setzt `start.sh`), nur dann wird `X-Forwarded-For`/`-Proto` geglaubt. Ohne Schlüssel (alte Installation) bleibt das alte Verhalten, bis `start.sh` läuft.
+- **Portal-Kopfzeilen:** Content-Security-Policy (`frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'none'`) und HSTS hinter HTTPS.
+- **Einmal-Ticket:** Der Link in die Instanz baut seine Adresse aus der eingetragenen Portal-Adresse, nicht mehr aus dem Host-Kopf.
+- **Verwalter:** Instanz-Namen werden mit `fullmatch` geprüft (vorher passte `c1\n`).
+- **Aufgeräumt:** ungenutzte Funktionen (`cfg_recv`, `valid_server`, `remote_split`), die Konstante `HOURS_DEFAULT` sowie ungenutzte Importe und Variablen entfernt.
+- **Bekannte Grenzen (nicht geändert):** Alle Instanzen hängen im selben Docker-Netz `hyperstead-net`; ein gekaperter Container erreicht die anderen und den Verwalter (der braucht aber sein Token). Der Verwalter hält den Docker-Socket: Wer ihn übernimmt, übernimmt den Rechner. Das Sicherungsvolumen liegt unverschlüsselt auf der Platte. Die Domain-Prüfung per TXT-Eintrag für Firmen-Webseiten fehlt noch.

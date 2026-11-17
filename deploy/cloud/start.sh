@@ -66,6 +66,8 @@ if ! grep -q '^PCL_SECRET_KEY=.\{32,\}' "$ENVF"; then
   setv PCL_SECRET_KEY "$(head -c 48 /dev/urandom | base64 | tr -d '=+/\n' | head -c 48)"
   echo "  Hauptschluessel fehlte oder war zu kurz: neuer zufaelliger Schluessel eingetragen."
 fi
+# Geheimer Kopf zwischen Caddy und den Diensten: nur so wird X-Forwarded-For geglaubt (kein Erfinden der Adresse beim direkten Zugriff auf Instanz-Ports)
+grep -q '^PCL_PROXY_KEY=.\{16,\}' "$ENVF" || setv PCL_PROXY_KEY "$(head -c 32 /dev/urandom | base64 | tr -d '=+/\n' | head -c 32)"
 TZV="$(getv PCL_TZ)"; [ -z "$TZV" ] && TZV="$(cat /etc/timezone 2>/dev/null || echo Europe/Berlin)"
 setv PCL_TZ "$TZV"
 setv DOCKER_GID "$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 999)"

@@ -2242,7 +2242,6 @@ TRANSFER_SKIP = ("input", "handover", "partner")
 def transfer_files(src_root, rels, dst_dir):
     """Dateien/Ordner aus src_root nach dst_dir kopieren (keine Dotpfade, keine Symlinks, Limits wie copy_files).
     Gibt (Liste der Zielpfade relativ zu dst_dir, Hinweise) zurueck."""
-    import shutil
     src_root = Path(src_root).resolve()
     picked, notes = [], []
     for rel in rels:
@@ -4022,7 +4021,6 @@ def start_telegram():
 # ----------------------------------------------------------------- Worker
 # ------------------------------------------------- Oeffnungszeiten + Zeitplaene
 MAX_RESUMES = int(os.environ.get("PCL_MAX_RESUMES", "2"))   # Wiederaufnahmen je fehlgeschlagener Aufgabe
-HOURS_DEFAULT = {"enabled": False, "start": "08:00", "end": "17:00", "days": [0, 1, 2, 3, 4], "gate_all": False, "resume": True}
 
 
 def _hm(v, default):
@@ -4324,8 +4322,17 @@ def verify_cookie(v):
         return False
 
 
+def proxy_trusted():
+    """X-Forwarded-* nur glauben, wenn die Anfrage wirklich vom vorgeschalteten Caddy kommt. Mit PCL_PROXY_KEY setzt Caddy einen geheimen Kopf
+    (X-PCL-Proxy); wer den Instanz-Port direkt anspricht, kann Adresse und Protokoll sonst frei erfinden und die Sperren umgehen."""
+    if not TRUST_PROXY:
+        return False
+    key = os.environ.get("PCL_PROXY_KEY", "")
+    return not key or hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
+
+
 def client_ip():
-    if TRUST_PROXY:
+    if proxy_trusted():
         ip = request.headers.get("CF-Connecting-IP") or request.headers.get("X-Forwarded-For", "")
         ip = ip.split(",")[0].strip()
         if ip:
@@ -4334,7 +4341,7 @@ def client_ip():
 
 
 def is_https():
-    return request.is_secure or (TRUST_PROXY and request.headers.get("X-Forwarded-Proto") == "https")
+    return request.is_secure or (proxy_trusted() and request.headers.get("X-Forwarded-Proto") == "https")
 
 
 _fails = {}  # ip -> [fehlversuche, fensterstart, gesperrt_bis]
@@ -6820,7 +6827,6 @@ def api_project_from_template():
     kids = {}
     for sp in specs:
         kids.setdefault(sp["parent"], []).append(sp["key"])
-    by_key = {sp["key"]: sp for sp in specs}
     pos, leaf = {}, [0]
 
     def place(key, depth):  # Blaetter nebeneinander, Eltern mittig ueber ihren Kindern

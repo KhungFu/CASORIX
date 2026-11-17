@@ -287,8 +287,12 @@ def test_portal_zeigt_testadresse_im_heimnetz(PP, monkeypatch):
     kunde_login(PP)
     cu = dict(PP.q1("SELECT * FROM customers"))
     cu["inst"] = "running"
+    PP.put("base_url", "")
     with PP.app.test_request_context("/", headers={"Host": "192.168.1.20:8800"}):
-        assert PP.instance_link(cu) == f"http://192.168.1.20:{9100 + cu['id']}"
+        assert PP.instance_link(cu) == f"http://192.168.1.20:{9100 + cu['id']}"  # ohne eingetragene Adresse: aus dem Host-Kopf
+    PP.put("base_url", "http://192.168.1.20:8800")
+    with PP.app.test_request_context("/", headers={"Host": "boese.example.net"}):
+        assert PP.instance_link(cu) == f"http://192.168.1.20:{9100 + cu['id']}"  # mit eingetragener Adresse zaehlt ein erfundener Host-Kopf nicht
     monkeypatch.delenv("PCL_INSTANCE_PORT_BASE")
     with PP.app.test_request_context("/", headers={"Host": "192.168.1.20:8800"}):
         assert PP.instance_link(cu) == "" and "address will be shown" in PP.inst_html(cu)

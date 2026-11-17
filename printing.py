@@ -533,10 +533,6 @@ REASONS = {"media-empty": "out of paper", "media-needed": "out of paper", "media
            "cover-open": "a cover is open", "offline": "offline", "paused": "paused", "input-tray-missing": "paper tray missing"}
 
 
-def valid_server(server):
-    return bool(server) and len(server) <= 120 and bool(re.fullmatch(_HOST, server))
-
-
 def parse_remote(addr):
     """Eine Adresse -> {addr, kind: mail|host|url, base, path} oder None. host = Rechner mit CUPS ODER Drucker (wird geprueft)."""
     a = (addr or "").strip()
@@ -593,12 +589,6 @@ def resolve(printer, remotes=""):
             if e["addr"] == a and e["kind"] == "host":
                 return {"type": "cups", "entry": e, "queue": q}
     return None
-
-
-def remote_split(printer, server=""):
-    """Alte Schnittstelle: 'Buero @ host' -> ('Buero', 'host')."""
-    t = resolve(printer, server)
-    return (t["queue"], t["entry"]["addr"]) if t and t["type"] == "cups" else (printer, "")
 
 
 def _attr(tag, name, value):

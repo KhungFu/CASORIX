@@ -451,3 +451,36 @@ def test_oberflaeche_profilmenue_und_steuern_in_rechnungsangaben():
     html = open("static/index.html", encoding="utf-8").read()
     assert 'id="btnProfile"' in html and 'id="profMenu"' in html and "Billing information" in html
     assert "showTaxes($('#bp_tax'))" in html and "pf_tax" not in html
+
+
+# ---------- Sicherheit (Pruefung 2026-11-17) ----------
+def test_proxy_kopf_ohne_schluessel_wird_x_forwarded_for_nicht_geglaubt(monkeypatch):
+    import app as A
+    monkeypatch.setattr(A, "TRUST_PROXY", True)
+    A.app.testing = True
+    seen = {}
+    with A.app.test_request_context("/", headers={"X-Forwarded-For": "6.6.6.6", "X-Forwarded-Proto": "https"}, environ_base={"REMOTE_ADDR": "10.0.0.9"}):
+        monkeypatch.delenv("PCL_PROXY_KEY", raising=False)
+        assert A.client_ip() == "6.6.6.6" and A.is_https()  # alte Installation ohne Schluessel: wie bisher
+        monkeypatch.setenv("PCL_PROXY_KEY", "geheim-geheim-1234")
+        seen["ip"], seen["https"] = A.client_ip(), A.is_https()
+    assert seen == {"ip": "10.0.0.9", "https": False}  # direkter Zugriff auf den Instanz-Port: erfundener Kopf zaehlt nicht
+    with A.app.test_request_context("/", headers={"X-Forwarded-For": "6.6.6.6", "X-PCL-Proxy": "geheim-geheim-1234", "X-Forwarded-Proto": "https"}):
+        assert A.client_ip() == "6.6.6.6" and A.is_https()  # echter Caddy
+
+
+def test_portal_proxy_kopf_und_kopfzeilen(P, monkeypatch):
+    monkeypatch.setenv("TRUST_PROXY", "1")
+    monkeypatch.setenv("PCL_PROXY_KEY", "k" * 20)
+    with P.app.test_request_context("/", headers={"X-Forwarded-For": "6.6.6.6"}, environ_base={"REMOTE_ADDR": "10.0.0.9"}):
+        assert P.client_ip() == "10.0.0.9"
+    with P.app.test_request_context("/", headers={"X-Forwarded-For": "6.6.6.6", "X-PCL-Proxy": "k" * 20}):
+        assert P.client_ip() == "6.6.6.6"
+    r = P.app.test_client().get("/login", headers={"X-PCL-Proxy": "k" * 20, "X-Forwarded-Proto": "https"})
+    assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"] and "max-age" in r.headers["Strict-Transport-Security"]
+    assert "Strict-Transport-Security" not in P.app.test_client().get("/login", headers={"X-Forwarded-Proto": "https"}).headers
+
+
+def test_verwalter_label_streng():
+    import verwalter as V
+    assert V.LABEL_RE.fullmatch("c12") and not V.LABEL_RE.fullmatch("c12\n") and not V.LABEL_RE.fullmatch("c1/../x")

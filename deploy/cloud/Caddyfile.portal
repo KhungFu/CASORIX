@@ -9,7 +9,9 @@
 }
 
 {$PORTAL_HOST} {
-	reverse_proxy hyperstead-portal:8787
+	reverse_proxy hyperstead-portal:8787 {
+		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+	}
 }
 
 *.{$INSTANCE_DOMAIN} {
@@ -21,7 +23,9 @@
 	}
 	@inst host_regexp inst ^(c[0-9]+)\.
 	handle @inst {
-		reverse_proxy hs-{re.inst.1}:8787
+		reverse_proxy hs-{re.inst.1}:8787 {
+		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+	}
 	}
 	respond 404
 }

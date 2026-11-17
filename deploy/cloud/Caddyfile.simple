@@ -4,7 +4,9 @@
 }
 
 {$PORTAL_HOST} {
-	reverse_proxy hyperstead-portal:8787
+	reverse_proxy hyperstead-portal:8787 {
+		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+	}
 }
 
 # Kunden-Instanzen ohne eigene Domain: https://<PORTAL_HOST>:9201 = Instanz c1, :9202 = c2 ... (Port 9200 + Nummer, bis 9209).
@@ -13,7 +15,9 @@
 	request_body {
 		max_size 100MB
 	}
-	reverse_proxy hs-{args[0]}:8787
+	reverse_proxy hs-{args[0]}:8787 {
+		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+	}
 }
 {$PORTAL_HOST}:9201 {
 	import inst c1
