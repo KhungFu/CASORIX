@@ -102,6 +102,28 @@ def provision(label, plan_key, env_in):
     return status(label)
 
 
+def refresh_image(label):
+    """Ersetzt eine Instanz durch das lokal gebaute Image (neuer Code). Datenvolumen, Stufe, Einstellungen und
+    Laufzustand bleiben: eine gestoppte Instanz bleibt gestoppt."""
+    i = D.inspect(cname(label))
+    if not i:
+        raise D.DockerError(404, "no such instance")
+    labels = i["Config"].get("Labels") or {}
+    plan_key = labels.get("hyperstead.plan") or PL.TRIAL_KEY
+    env = dict(e.split("=", 1) for e in i["Config"].get("Env", []) if "=" in e)
+    keep = {k: v for k, v in env.items() if k in PASS_ENV}
+    was_running = i.get("State", {}).get("Status") == "running"
+    try:
+        D.stop(cname(label))
+    except D.DockerError:
+        pass
+    D.remove(cname(label))
+    D.create(cname(label), build_spec(label, plan_key, keep))
+    if was_running:
+        D.start(cname(label))
+    return status(label)
+
+
 def change_plan(label, plan_key, firms=None):
     """Neue Stufe: Container mit gleichen Werten neu anlegen, das Datenvolumen bleibt."""
     i = D.inspect(cname(label))

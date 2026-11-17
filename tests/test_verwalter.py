@@ -361,3 +361,19 @@ def test_betreiber_aendert_oeffentliche_adresse(PP):
     assert op.post("/admin/address", data={"_csrf": t, "base": "ftp://x"}).status_code == 400
     assert op.post("/admin/address", data={"_csrf": t, "base": "https://assis.example.com/"}).status_code == 302
     assert PP.get("base_url") == "https://assis.example.com"
+
+
+def test_image_aktualisieren_behaelt_stufe_einstellungen_und_zustand(V):
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c1", "plan": "business", "env": {"PCL_FIRM_LIMIT": "7"}}, headers=H(V))
+    c.post("/instances", json={"label": "c2", "plan": "starter"}, headers=H(V))
+    V.fake.c["hs-c2"]["state"] = "exited"
+    V.fake.log.clear()
+    assert V.refresh_image("c1")["state"] == "running"
+    assert V.refresh_image("c2")["state"] != "running"  # gestoppt bleibt gestoppt
+    assert ("remove", "hs-c1") in V.fake.log and ("create", "hs-c1") in V.fake.log
+    spec = V.fake.c["hs-c1"]["spec"]
+    assert "PCL_FIRM_LIMIT=7" in spec["Env"] and spec["Labels"]["hyperstead.plan"] == "business"
+    assert any(m["Source"] == "hs-data-c1" for m in spec["HostConfig"]["Mounts"])  # Datenvolumen bleibt
+    with pytest.raises(D.DockerError):
+        V.refresh_image("c9")
