@@ -28,6 +28,9 @@ class Hub:
         self.branches = {default: "sha-base"}
         self.files = {("main", "README.md"): "hello"}
         self.pr_sha = "sha-pr"
+        self.checks = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+        self.head_repo = "abi/app"
+        self.pr_base = "main"
         for m in ("get", "put", "post"):
             monkeypatch.setattr(GH.requests, m, self._h(m))
 
@@ -60,11 +63,12 @@ class Hub:
                 self.files[(kw["json"]["branch"], path[len("/contents/"):])] = base64.b64decode(kw["json"]["content"]).decode()
                 return Resp({"commit": {"html_url": "https://github.com/abi/app/commit/abc"}}, 201)
             if method == "get" and path.endswith("/check-runs"):
-                return Resp({"check_runs": [{"name": "tests", "status": "completed", "conclusion": "success"}]})
+                return Resp({"check_runs": self.checks})
             if method == "post" and path == "/pulls":
                 return Resp({"number": 7, "html_url": "https://github.com/abi/app/pull/7"}, 201)
             if method == "get" and path == "/pulls/7":
-                return Resp({"title": "Fix", "state": "open", "head": {"ref": "feature/x", "sha": self.pr_sha}, "base": {"ref": "main"},
+                return Resp({"title": "Fix", "state": "open", "head": {"ref": "hyperstead/x", "sha": self.pr_sha, "repo": {"full_name": self.head_repo}},
+                             "base": {"ref": self.pr_base},
                              "html_url": "https://github.com/abi/app/pull/7"})
             if method == "put" and path == "/pulls/7/merge":
                 self.merged = kw["json"]
@@ -104,10 +108,10 @@ def test_paths_and_branches():
     with pytest.raises(GH.GhError):
         GH.clean_path(".github/workflows/ci.yml", write=True)
     assert GH.clean_path(".github/workflows/ci.yml") == ".github/workflows/ci.yml"  # lesen darf man
-    for bad in ("main", "master", "a..b", "a//b", "x.lock", "-x", "a b", ""):
+    for bad in ("main", "master", "a..b", "a//b", "x.lock", "-x", "a b", "", "feature/x", "other-hyperstead/x"):
         with pytest.raises(GH.GhError):
             GH.clean_branch(bad, write=True)
-    assert GH.clean_branch("feature/login-fix", write=True) == "feature/login-fix"
+    assert GH.clean_branch("hyperstead/login-fix", write=True) == "hyperstead/login-fix"
 
 
 def test_doc_needs_permission_token_and_repo(monkeypatch):
@@ -150,17 +154,17 @@ def test_push_needs_approval_then_goes_to_a_new_feature_branch(env, client):
     f = A.proj_dir(pid) / "work" / "app.py"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("print('hi')\n")
-    call = {"op": "push", "branch": "feature/hi", "message": "Add app", "files": [{"from": "work/app.py", "to": "src/app.py"}]}
+    call = {"op": "push", "branch": "hyperstead/hi", "message": "Add app", "files": [{"from": "work/app.py", "to": "src/app.py"}]}
     msg = A.github_tool(call, pid, aid, tid)
     assert "approval" in msg and not [c for c in hub.calls if c[0] in ("put", "post")]  # vor der Freigabe wird nichts gesendet
     assert "already waiting" in A.github_tool(call, pid, aid, tid)
     ap = A.q1("SELECT * FROM approvals WHERE task_id=?", (tid,))
-    assert ap["kind"] == "github" and "feature/hi" in ap["payload"] and "src/app.py" in ap["payload"]
+    assert ap["kind"] == "github" and "hyperstead/hi" in ap["payload"] and "src/app.py" in ap["payload"]
     assert "print('hi')" in ap["payload"]  # Dateianfang steht in der Freigabe
     t = decide(client, ap["id"], tid)
-    assert t["status"] == "done" and "1 file(s) sent to branch feature/hi" in t["result"]
-    assert hub.files[("feature/hi", "src/app.py")] == "print('hi')\n"
-    assert hub.branches["feature/hi"] == "sha-base"  # vom Hauptzweig abgezweigt
+    assert t["status"] == "done" and "1 file(s) sent to branch hyperstead/hi" in t["result"]
+    assert hub.files[("hyperstead/hi", "src/app.py")] == "print('hi')\n"
+    assert hub.branches["hyperstead/hi"] == "sha-base"  # vom Hauptzweig abgezweigt
 
 
 def test_push_is_refused_for_main_workflows_and_unsafe_files(env):
@@ -172,9 +176,9 @@ def test_push_is_refused_for_main_workflows_and_unsafe_files(env):
     ok = {"from": "work/a.txt", "to": "a.txt"}
     for branch in ("main", "master"):
         assert A.github_tool({"op": "push", "branch": branch, "files": [ok]}, pid, aid, tid).startswith("ERROR")
-    assert A.github_tool({"op": "push", "branch": "f/x", "files": [{"from": "work/a.txt", "to": ".github/workflows/ci.yml"}]}, pid, aid, tid).startswith("ERROR")
-    assert A.github_tool({"op": "push", "branch": "f/x", "files": [{"from": "../.env", "to": "a"}]}, pid, aid, tid).startswith("ERROR")
-    assert A.github_tool({"op": "push", "branch": "f/x", "files": []}, pid, aid, tid).startswith("ERROR")
+    assert A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/a.txt", "to": ".github/workflows/ci.yml"}]}, pid, aid, tid).startswith("ERROR")
+    assert A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "../.env", "to": "a"}]}, pid, aid, tid).startswith("ERROR")
+    assert A.github_tool({"op": "push", "branch": "hyperstead/x", "files": []}, pid, aid, tid).startswith("ERROR")
     assert not A.q1("SELECT 1 FROM approvals")
 
 
@@ -190,7 +194,7 @@ def test_file_changed_after_approval_is_not_sent(env, client):
     f = A.proj_dir(pid) / "work" / "app.py"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("good")
-    A.github_tool({"op": "push", "branch": "f/x", "files": [{"from": "work/app.py", "to": "app.py"}]}, pid, aid, tid)
+    A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/app.py", "to": "app.py"}]}, pid, aid, tid)
     f.write_text("evil")  # Datei aendert sich nach der Anfrage
     ap = A.q1("SELECT * FROM approvals WHERE task_id=?", (tid,))
     t = decide(client, ap["id"], tid)
@@ -201,7 +205,7 @@ def test_file_changed_after_approval_is_not_sent(env, client):
 def test_pull_request_and_merge_need_approval_and_check_the_state(env, client):
     hub = Hub(env)
     pid, aid, tid = setup()
-    A.github_tool({"op": "pr", "head": "feature/x", "title": "Fix"}, pid, aid, tid)
+    A.github_tool({"op": "pr", "head": "hyperstead/x", "title": "Fix"}, pid, aid, tid)
     ap = A.q1("SELECT * FROM approvals WHERE task_id=? AND status='pending'", (tid,))
     t = decide(client, ap["id"], tid)
     assert "pull request #7 opened" in t["result"]
@@ -225,7 +229,7 @@ def test_pull_request_and_merge_need_approval_and_check_the_state(env, client):
 def test_rejected_request_does_nothing(env, client):
     hub = Hub(env)
     pid, aid, tid = setup()
-    A.github_tool({"op": "pr", "head": "feature/x", "title": "Fix"}, pid, aid, tid)
+    A.github_tool({"op": "pr", "head": "hyperstead/x", "title": "Fix"}, pid, aid, tid)
     ap = A.q1("SELECT * FROM approvals WHERE task_id=?", (tid,))
     assert client.post(f"/api/approvals/{ap['id']}", json={"decision": "deny"}).status_code == 200
     assert not [c for c in hub.calls if c[0] in ("put", "post")]
@@ -237,3 +241,69 @@ def test_unknown_op_and_missing_setup(env, monkeypatch):
     assert A.github_tool({"op": "delete"}, pid, aid, tid).startswith("ERROR: unknown op")
     monkeypatch.delenv("GITHUB_DEV_TOKEN")
     assert "not set up" in A.github_tool({"op": "files"}, pid, aid, tid)
+
+
+def test_agents_only_write_to_their_own_branches_and_never_to_ci_files():
+    for b in ("feature/x", "dev", "hyperstead"):  # fremde Zweige bleiben tabu
+        with pytest.raises(GH.GhError):
+            GH.clean_branch(b, write=True)
+    for bad in (".github/workflows/a.yml", ".gitlab-ci.yml", ".gitmodules", ".gitattributes", "x/.travis.yml", "Jenkinsfile",
+                ".circleci/config.yml", "CODEOWNERS", ".githooks/pre-commit", "azure-pipelines.yml"):
+        with pytest.raises(GH.GhError):
+            GH.clean_path(bad, write=True)
+    assert GH.clean_path(".gitignore", write=True) == ".gitignore"
+    assert GH.sensitive("Dockerfile") and GH.sensitive("scripts/run.sh") and GH.sensitive("ci/a.yml") and not GH.sensitive("README.md")
+
+
+def test_secrets_never_go_into_the_repository(env, tmp_path):
+    hub = Hub(env)
+    pid, aid, tid = setup()
+    f = A.proj_dir(pid) / "work" / "cfg.py"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    for bad in ("key = 'sk-" + "a" * 30 + "'", "-----BEGIN RSA PRIVATE KEY-----\nabc", "t = 'ghp_" + "A" * 30 + "'", "x = '" + TOKEN + "'", "AKIA" + "A" * 16):
+        f.write_text(bad)
+        out = A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/cfg.py", "to": "cfg.py"}]}, pid, aid, tid)
+        assert out.startswith("ERROR") and "Secrets never" in out and TOKEN not in out
+        with pytest.raises(GH.GhError):  # auch direkt im Modul (zweite Sperre)
+            GH.push_files("hyperstead/x", [{"path": "cfg.py", "content": bad.encode()}], "m")
+    assert not A.q1("SELECT 1 FROM approvals") and not [c for c in hub.calls if c[0] in ("put", "post")]
+
+
+def test_approval_marks_build_and_script_files(env):
+    Hub(env)
+    pid, aid, tid = setup()
+    f = A.proj_dir(pid) / "work" / "Dockerfile"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("FROM python\n")
+    A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/Dockerfile", "to": "Dockerfile"}]}, pid, aid, tid)
+    assert "CHECK CAREFULLY" in A.q1("SELECT payload FROM approvals")["payload"]
+
+
+def test_merge_only_own_green_pull_requests(env):
+    hub = Hub(env)
+    pid, aid, tid = setup()
+    call = {"op": "merge", "number": 7}
+    hub.checks = []  # keine Pruefung = kein Merge
+    assert "not merged" in A.github_tool(call, pid, aid, tid) and "none" in A.github_tool(call, pid, aid, tid)
+    hub.checks = [{"name": "tests", "status": "in_progress"}]
+    assert "pending" in A.github_tool(call, pid, aid, tid)
+    hub.checks = [{"name": "tests", "status": "completed", "conclusion": "failure"}]
+    assert "failure" in A.github_tool(call, pid, aid, tid)
+    hub.checks = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+    hub.head_repo = "stranger/app"  # Fork
+    assert "no forks" in A.github_tool(call, pid, aid, tid)
+    hub.head_repo = "abi/app"
+    hub.pr_base = "release-x"  # nicht der Standardzweig
+    assert "default branch" in A.github_tool(call, pid, aid, tid)
+    assert not A.q1("SELECT 1 FROM approvals")
+    hub.pr_base = "main"
+    assert "approval" in A.github_tool(call, pid, aid, tid)
+
+
+def test_merge_is_rechecked_when_checks_turn_red_after_the_approval(env, client):
+    hub = Hub(env)
+    pid, aid, tid = setup()
+    A.github_tool({"op": "merge", "number": 7}, pid, aid, tid)
+    hub.checks = [{"name": "tests", "status": "completed", "conclusion": "failure"}]  # nach dem Antrag kippt die Pruefung
+    t = decide(client, A.q1("SELECT * FROM approvals WHERE task_id=?", (tid,))["id"], tid)
+    assert "not merged" in t["result"] and not hasattr(hub, "merged")

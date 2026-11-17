@@ -415,5 +415,5 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 ## GitHub-Werkzeug fuer Firmen (Cloud-Repo, Wunsch ABI 2026-11-17, Doku `docs/cloud-modus.md`)
 - `github_repo.py` (GH) + Recht `github` (Standard aus, nicht in `RECRUIT_PERMS`): Repository des Kunden NUR ueber api.github.com (keine Shell, nichts wird ausgefuehrt, `allow_redirects=False`).
   Schluessel `GITHUB_DEV_TOKEN`/`GITHUB_DEV_REPO` (KS-Gruppe „GitHub development“), genau EIN Repo, der Agent waehlt nie ein anderes.
-- Lesen sofort (`files/read/get/branches/ci`), `push/pr/merge` immer `approvals.kind='github'` (`github_tool`, Ausfuehrung `github_run` im Thread): nie auf Hauptzweig/Standardzweig/geschuetzte Namen,
-  nie nach `.github/`/`.git`, Datei-Hash wird nach der Freigabe geprueft, Merge nur fuer den freigegebenen Stand (`sha`). Tests `tests/test_github.py` (GitHub-Attrappe). Weg B (Sandbox) erst mit Webserver.
+- Lesen sofort (`files/read/get/branches/ci`), `push/pr/merge` immer `approvals.kind='github'` (`github_tool`, Ausfuehrung `github_run` im Thread): nur Zweige `hyperstead/…` (`AGENT_PREFIX`), nie Haupt-/Standardzweig/geschuetzte Namen,
+  nie CI-/Git-Dateien (`CI_NAMES`, `.github/`, `.git*`), Geheimnis-Sperre (`find_secret`), Datei-Hash wird nach der Freigabe geprueft, Merge nur fuer eigene PRs (`merge_check`: kein Fork, `hyperstead/`, Standardzweig) mit gruenen Pruefungen (`ci_state`), vor der Anfrage UND vor dem Merge, nur fuer den freigegebenen Stand (`sha`). Tests `tests/test_github.py` (GitHub-Attrappe). Weg B (Sandbox) erst mit Webserver.
