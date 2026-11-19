@@ -139,11 +139,11 @@ def op_from_cookie():
 
 
 def proxy_trusted():
-    """X-Forwarded-* nur glauben, wenn Caddy den geheimen Kopf X-PCL-Proxy (PCL_PROXY_KEY) mitschickt. Ohne Schluessel (alte Installation) wie bisher."""
+    """X-Forwarded-* nur glauben, wenn Caddy den geheimen Kopf X-PCL-Proxy (PCL_PROXY_KEY) mitschickt. Ohne Schluessel: nie vertrauen (fail-closed)."""
     if os.environ.get("TRUST_PROXY", "0") != "1":
         return False
     key = os.environ.get("PCL_PROXY_KEY", "")
-    return not key or hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
+    return bool(key) and hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
 
 
 def https():

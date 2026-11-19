@@ -461,7 +461,10 @@ def test_proxy_kopf_ohne_schluessel_wird_x_forwarded_for_nicht_geglaubt(monkeypa
     seen = {}
     with A.app.test_request_context("/", headers={"X-Forwarded-For": "6.6.6.6", "X-Forwarded-Proto": "https"}, environ_base={"REMOTE_ADDR": "10.0.0.9"}):
         monkeypatch.delenv("PCL_PROXY_KEY", raising=False)
-        assert A.client_ip() == "6.6.6.6" and A.is_https()  # alte Installation ohne Schluessel: wie bisher
+        assert A.client_ip() == "6.6.6.6" and A.is_https()  # lokal ohne Schluessel: wie bisher
+        monkeypatch.setattr(A, "CLOUD", True)
+        assert A.client_ip() == "10.0.0.9" and not A.is_https()  # Cloud-Modus ohne Schluessel: fail-closed
+        monkeypatch.setattr(A, "CLOUD", False)
         monkeypatch.setenv("PCL_PROXY_KEY", "geheim-geheim-1234")
         seen["ip"], seen["https"] = A.client_ip(), A.is_https()
     assert seen == {"ip": "10.0.0.9", "https": False}  # direkter Zugriff auf den Instanz-Port: erfundener Kopf zaehlt nicht
@@ -479,6 +482,13 @@ def test_portal_proxy_kopf_und_kopfzeilen(P, monkeypatch):
     r = P.app.test_client().get("/login", headers={"X-PCL-Proxy": "k" * 20, "X-Forwarded-Proto": "https"})
     assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"] and "max-age" in r.headers["Strict-Transport-Security"]
     assert "Strict-Transport-Security" not in P.app.test_client().get("/login", headers={"X-Forwarded-Proto": "https"}).headers
+
+
+def test_portal_ohne_schluessel_fail_closed(P, monkeypatch):
+    monkeypatch.setenv("TRUST_PROXY", "1")
+    monkeypatch.delenv("PCL_PROXY_KEY", raising=False)
+    with P.app.test_request_context("/", headers={"X-Forwarded-For": "6.6.6.6", "X-PCL-Proxy": ""}, environ_base={"REMOTE_ADDR": "10.0.0.9"}):
+        assert P.client_ip() == "10.0.0.9" and not P.https()
 
 
 def test_verwalter_label_streng():

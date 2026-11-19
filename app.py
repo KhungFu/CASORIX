@@ -4461,7 +4461,9 @@ def proxy_trusted():
     if not TRUST_PROXY:
         return False
     key = os.environ.get("PCL_PROXY_KEY", "")
-    return not key or hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
+    if not key:
+        return not CLOUD  # Cloud-Modus: ohne Schluessel nie vertrauen (fail-closed); lokal wie bisher (Tailscale/Tunnel)
+    return hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
 
 
 def client_ip():
