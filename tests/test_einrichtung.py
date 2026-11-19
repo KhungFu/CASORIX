@@ -28,7 +28,10 @@ def test_dienstleister_vorlage_mit_ki_spaeter(client):
     assert A.perms_of(web)["publish"] and A.perms_of(web)["write_files"]
 
 
-def test_leitfaden_hakt_nur_echte_schritte_ab(client):
+def test_leitfaden_hakt_nur_echte_schritte_ab(client, monkeypatch):
+    # Hermetisch: der Test geht von "keine echte KI eingerichtet" aus. Auf einem Rechner mit laufendem Ollama oder installiertem
+    # claude/codex-CLI waere der Schritt "ai" sonst schon erledigt (Umgebung statt Code).
+    monkeypatch.setattr(A, "provider_configured", lambda pv: pv == "mock")
     pid = make_project("Laden")
     st = client.get(f"/api/projects/{pid}/setup").json
     assert st["total"] == 7 and st["done"] == 0 and not st["hidden"]

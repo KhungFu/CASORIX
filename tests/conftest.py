@@ -1,6 +1,7 @@
 """Gemeinsame Testumgebung: eigene Datenbank und eigener Arbeitsordner, Anbieter 'mock' (ohne Internet, ohne Keys)."""
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -8,11 +9,26 @@ from pathlib import Path
 import pytest
 
 _TMP = tempfile.mkdtemp(prefix="pcl-test-")
+
+
+def _hermetic_env():
+    """Host-Umgebung und .env duerfen die Tests nicht beeinflussen: Bild-/Claude-Einstellungen und Konnektoren raus."""
+    for k in list(os.environ):
+        if k.startswith(("IMAGE_", "CLAUDE")) or k in ("PCL_TOKENS_DIR", "PCL_CLAUDE_MCP", "PCL_CLAUDE_CONNECTORS"):
+            del os.environ[k]
+        elif not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):  # kaputte Namen (Kommentarzeile aus .env.example ohne '#') sind nie echt
+            del os.environ[k]
+    os.environ["PCL_TOKENS_DIR"] = f"{_TMP}/tokens"  # Temp-Ordner statt echtem tokens/ (setdefault in load_env laesst ihn stehen)
+
+
+_hermetic_env()
 os.environ.update(PCL_DB=f"{_TMP}/test.db", PCL_WORKSPACE=f"{_TMP}/ws", PCL_WORKERS="3", PCL_SELF_CHECKS="0", PCL_TRANSLATE="0",
                   APP_TOKEN="", TELEGRAM_BOT_TOKEN="", PCL_LLM_RETRIES="0")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app as A  # noqa: E402
+
+_hermetic_env()  # load_env() hat beim Import evtl. IMAGE_*/CLAUDE* aus einer .env gesetzt: wieder entfernen (werden zur Laufzeit gelesen)
 
 A.init_db()
 TABLES = ("tasks", "agents", "projects", "approvals", "goals", "llm_calls", "usage", "settings", "schedules", "chats", "audit",
