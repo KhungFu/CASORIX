@@ -60,6 +60,8 @@ def load_env():
             v = v[1:end] if end > 0 else v[1:]
         else:  # sonst: Kommentar hinter dem Wert ("KEY=wert   # Hinweis") abschneiden
             v = re.split(r"\s+#", v, maxsplit=1)[0].strip()
+            if v.startswith("#"):  # "KEY=# Hinweis": nur Kommentar, kein Wert (sonst wurde er z. B. zum Ordnernamen)
+                v = ""
         os.environ.setdefault(k.strip(), v)
 
 

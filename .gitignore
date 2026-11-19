@@ -31,3 +31,12 @@ models/
 
 # Cloud-Instanzen: Passwoerter und Hauptschluessel der Kunden
 deploy/cloud/*.env
+
+# Schluessel und Zertifikate nie in den Arbeitsbaum (E1: Hauptschluessel landete unter einem Kommentar-Namen)
+.schluessel*
+*.key
+*.pem
+\# leer*
+.hs-quarantine/
+.env.*
+!.env.example
