@@ -594,6 +594,78 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
 #tipbox.on{display:block}
 #helpbar{position:fixed;z-index:94;left:50%;bottom:12px;transform:translateX(-50%);display:none;gap:8px;align-items:center;width:min(420px,calc(100vw - 24px));background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:6px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 :root[data-helpmode="on"] #helpbar{display:flex}
+
+/* Hyperstead workspace UI — Shopify-inspired clarity, original Hyperstead identity */
+:root{
+  --bg:#080f1c;--panel:#0d1727;--panel2:#132238;--line:#263952;--text:#edf4fc;--mute:#91a5bf;
+  --accent:#4fd1e5;--accent2:#9285ff;--blue:#73b4ff;--chip:#192b43;--dotgrid:#20334d;--edge:#7087a3;--hover:#405a78;--ground:#0d1c30;
+}
+:root[data-theme="light"]{
+  --bg:#f4f7fb;--panel:#fff;--panel2:#f6f9fd;--line:#dce5ef;--text:#17253a;--mute:#64758b;
+  --accent:#087f9b;--accent2:#6558d3;--blue:#2874c7;--chip:#eaf1f8;--dotgrid:#dce6f0;--edge:#9aabc0;--hover:#bdcbd9;--ground:#edf3fa;
+}
+#app{grid-template-columns:256px minmax(0,1fr) 0}
+#app.panel-open{grid-template-columns:256px minmax(0,1fr) 400px}
+#side{background:var(--panel);border-right:1px solid var(--line)}
+.brand{min-height:68px;padding:17px 18px;border-bottom:1px solid var(--line);gap:12px}
+.brand b{font-size:15px;font-weight:750;letter-spacing:.07em}
+.logo{width:34px;height:34px;border-radius:11px;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+#sidemenu{padding:13px 10px 18px;overflow-y:auto;overscroll-behavior:contain}
+.side-kicker{padding:9px 11px 7px;color:var(--mute);font-size:10px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}
+.side-grp{margin:5px 0;border:1px solid transparent;border-radius:11px}
+.side-grp[open]{background:color-mix(in srgb,var(--panel2) 48%,transparent);border-color:color-mix(in srgb,var(--line) 75%,transparent)}
+.side-grp>summary{padding:10px 11px;font-size:10px;letter-spacing:.13em;color:var(--mute)}
+.side-grp>summary::after{content:'⌄';font-size:14px}
+.side-grp[open]>summary::after{transform:rotate(180deg)}
+.side-grp>.side-btn{margin:1px 5px;width:calc(100% - 10px);padding:9px 11px 9px 14px;border-radius:8px;font-size:13px;gap:10px}
+.side-btn{transition:background .16s ease,color .16s ease,border-color .16s ease}
+.side-btn:hover{background:color-mix(in srgb,var(--accent) 9%,var(--panel2));color:var(--text)}
+.side-btn.active{background:color-mix(in srgb,var(--accent) 14%,var(--panel2));box-shadow:inset 2px 0 0 var(--accent);color:var(--text)}
+.side-grp>summary:hover{color:var(--text)}
+.side-grp[data-grp="account"]:not(:has(.side-btn:not([style*="display:none"]))){display:none}
+.side-sec.pnew{padding:10px 14px 8px}
+#btnNewProj{justify-content:center;background:var(--accent);color:#071522;font-weight:750;border-radius:10px;padding:10px 12px}
+#btnNewProj:hover{filter:brightness(1.08);background:var(--accent)}
+#projwrap{padding:6px 10px}
+.proj-search{padding:4px 2px 9px;position:sticky;top:0;z-index:2;background:var(--panel)}
+.proj-search input{width:100%;min-height:36px;padding:7px 10px 7px 34px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-size:13px;outline:none}
+.proj-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.proj-search:before{content:"⌕";position:absolute;left:13px;top:8px;color:var(--mute);font-size:19px;pointer-events:none}
+#projEmpty{padding:10px 9px;color:var(--mute);font-size:12px;line-height:1.45}
+#projEmpty[hidden]{display:none}
+#projgrp>summary{padding:10px 11px}
+#topbar{min-height:64px;padding:11px 18px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px)}
+#pname,#pgoal{background:var(--panel2);border-color:var(--line);border-radius:10px;min-height:39px}
+#pname{font-weight:650}
+#pgoal{color:var(--mute)}
+#palette{padding:9px 18px;background:var(--panel);border-bottom-color:var(--line)}
+.pal{border-radius:9px;background:var(--panel2)}
+#vp{background-size:22px 22px}
+#profMenu{backdrop-filter:blur(18px);border-color:var(--line)!important;border-radius:14px!important;padding:8px!important}
+#profMenu .side-btn{font-size:13px;padding:10px 12px}
+#growth{padding:9px 18px}
+#panel{background:var(--panel);border-left-color:var(--line)}
+@media(max-width:820px){
+  #app,#app.panel-open{grid-template-columns:minmax(0,1fr)}
+  #app.side-open #side{width:min(320px,88vw);padding-bottom:env(safe-area-inset-bottom);border-radius:0 18px 18px 0}
+  #sidemenu{overflow-y:auto;overscroll-behavior:contain}
+  #topbar{padding:9px 12px;min-height:56px}
+  #btnMenu{width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+  #pname{min-height:38px;flex-basis:132px}
+  #palette{padding:7px 12px}
+}
+@media(prefers-reduced-motion:reduce){.side-btn{transition:none}}
+@media(max-width:560px){
+  /* Kompakte Kopfzeile: Projektname und Ziel bekommen eigene, gut bedienbare Zeilen. */
+  #topbar{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center}
+  #btnMenu{grid-column:1;grid-row:1}
+  #pname{grid-column:2 / 4;grid-row:1;width:100%;min-width:0;flex:none}
+  #pgoal{grid-column:1 / -1;grid-row:2;width:100%;min-width:0}
+  #btnDelProj{grid-column:2;grid-row:3;justify-self:start}
+  #btnProfile{grid-column:3;grid-row:3;justify-self:end;margin-left:0!important}
+}
+
+
 </style>
 </head>
 <body>
@@ -601,45 +673,51 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
   <aside id="side">
     <div class="brand"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b></div>
     <div class="side-sec" id="sidemenu">
-      <button class="side-btn" id="btnHelp" title="Guide: how Hyperstead works, chapters with search, plus the help mode for phones">📖 Guide</button>
+      <div class="side-kicker">Manage</div>
+      <button class="side-btn" id="btnHelp" title="Guides, walkthroughs and help">⌂ Help &amp; guide</button>
       <details class="side-grp" data-grp="arbeit" open>
-        <summary title="Mail, approvals, running work, goals and schedule (tap to expand or collapse)">📬 Daily business<span class="grp-dot" aria-hidden="true"></span></summary>
-        <button class="side-btn" id="btnSetup" style="display:none" title="Step by step to a working company: AI key, team, knowledge, first assignment, website">🚀 Setup guide <span class="badge" id="setupbadge" style="display:none">0</span></button>
-        <button class="side-btn" id="btnInbox">📬 Mail <span class="badge" id="inbadge" style="display:none">0</span></button>
-        <button class="side-btn" id="btnApprovals">✋ Approvals <span class="badge" id="apbadge" style="display:none">0</span></button>
-        <button class="side-btn" id="btnOps" title="What is running, waiting or went wrong, and what it costs today">🛰 Operations center</button>
-        <button class="side-btn" id="btnGoals" title="Goals and sub-goals of the project with progress">🎯 Goals</button>
-        <button class="side-btn" id="btnSched" title="Business hours of the company and daily tasks per employee">🕘 Schedule <span class="badge" id="schbadge" style="display:none">closed</span></button>
+        <summary title="Daily work and tasks">Work<span class="grp-dot" aria-hidden="true"></span></summary>
+        <button class="side-btn" id="btnSetup" style="display:none" title="A guided path to your first working company">✦ Getting started <span class="badge" id="setupbadge" style="display:none">0</span></button>
+        <button class="side-btn" id="btnInbox">Inbox <span class="badge" id="inbadge" style="display:none">0</span></button>
+        <button class="side-btn" id="btnApprovals">Approvals <span class="badge" id="apbadge" style="display:none">0</span></button>
+        <button class="side-btn" id="btnOps" title="See what is running, waiting or needs attention">Operations</button>
+        <button class="side-btn" id="btnGoals" title="Goals and progress for this company">Goals</button>
+        <button class="side-btn" id="btnSched" title="Working hours and team schedules">Schedule <span class="badge" id="schbadge" style="display:none">closed</span></button>
       </details>
       <details class="side-grp" data-grp="team">
-        <summary title="AI models of the agents and company knowledge (tap to expand or collapse)">🤖 Team &amp; AI<span class="grp-dot" aria-hidden="true"></span></summary>
-        <button class="side-btn" id="btnGroupAI" title="Select several agents and switch them to one AI / model together">🔀 AI for group</button>
-        <button class="side-btn" id="btnModels" title="Switch agents whose AI model no longer exists to another one">⚠ Models <span class="badge" id="mdbadge" style="display:none">0</span></button>
-        <button class="side-btn" id="btnKnow" title="What all agents of this project should always know">🧠 Company knowledge</button>
-        <button class="side-btn" id="btnCoop" title="Companies working together: partnerships and outsourcing assignments to other companies">🤝 Collaboration</button>
-        <button class="side-btn" id="btnKeys" title="Enter your own API keys (stored encrypted, never shown again)">🔑 API keys</button>
-        <button class="side-btn" id="btnBilling" style="display:none" title="Billing information: invoice address, VAT number and the tax numbers of your company">🧾 Billing information</button>
-        <button class="side-btn" id="btnDesign" style="display:none" title="Choose how your Hyperstead looks">🎨 Design</button>
-        <button class="side-btn" id="btnAccount" style="display:none" title="Your profile: setup guide, tax numbers, billing, design shop, password, sign out">👤 Profile <span class="badge" id="profbadge" style="display:none">0</span></button>
+        <summary title="People, AI and how your companies work together">AI team<span class="grp-dot" aria-hidden="true"></span></summary>
+        <button class="side-btn" id="btnGroupAI" title="Apply one AI model to several agents">AI for teams</button>
+        <button class="side-btn" id="btnModels" title="Review unavailable or outdated AI models">AI models <span class="badge" id="mdbadge" style="display:none">0</span></button>
+        <button class="side-btn" id="btnKnow" title="Shared knowledge for all agents in this company">Company knowledge</button>
+        <button class="side-btn" id="btnCoop" title="Partnerships and work shared with other companies">Collaboration</button>
+        <button class="side-btn" id="btnKeys" title="Manage encrypted API keys for your AI providers">API keys</button>
       </details>
       <details class="side-grp" data-grp="daten">
-        <summary title="Project files, cloud upload and webhooks (tap to expand or collapse)">📁 Files &amp; connections<span class="grp-dot" aria-hidden="true"></span></summary>
-        <button class="side-btn" id="btnFiles">📁 Files of this project</button>
-        <button class="side-btn" id="btnCloud" title="GitHub, Google Drive and OneDrive: where files are uploaded">☁️ Cloud</button>
-        <button class="side-btn" id="btnPrint" title="Choose the printer for the evening reports and allow or block printing">🖨 Printer</button>
-        <button class="side-btn" id="btnConn" title="Webhooks: agents call your services, orders come in from outside">🔌 Connections</button>
-        <button class="side-btn" id="btnPublic" title="Real website of this company on the internet: own domain, imprint, privacy page and order form">🌐 Website</button>
-        <button class="side-btn" id="btnTaxes" style="display:none" title="VAT registrations of this company: agents only charge VAT where you are registered">🧾 Taxes</button>
+        <summary title="Your files, services and external connections">Workspace<span class="grp-dot" aria-hidden="true"></span></summary>
+        <button class="side-btn" id="btnFiles">Files</button>
+        <button class="side-btn" id="btnCloud" title="Connect GitHub, Google Drive and OneDrive">Cloud connections</button>
+        <button class="side-btn" id="btnPrint" title="Choose a printer for reports">Printer</button>
+        <button class="side-btn" id="btnConn" title="Connect external services with webhooks">Integrations</button>
+        <button class="side-btn" id="btnPublic" title="Publish and manage your company's public website">Website</button>
       </details>
       <details class="side-grp" data-grp="auswertung">
-        <summary title="Costs and history (tap to expand or collapse)">📊 Reports<span class="grp-dot" aria-hidden="true"></span></summary>
-        <button class="side-btn" id="btnUsage" title="Calls, tokens and estimated costs per project, agent and model">📊 Usage &amp; costs</button>
-        <button class="side-btn" id="btnAudit">📜 History (audit log)</button>
+        <summary title="Understand usage, costs and changes">Insights<span class="grp-dot" aria-hidden="true"></span></summary>
+        <button class="side-btn" id="btnUsage" title="Calls, tokens and estimated costs by project, agent and model">Usage &amp; costs</button>
+        <button class="side-btn" id="btnAudit">Activity history</button>
       </details>
-        <button class="side-btn" id="btnLogout" style="display:none" onclick="location.href='/logout'">🚪 Log out</button>
+      <details class="side-grp" data-grp="account">
+        <summary title="Personal and company account settings">Account<span class="grp-dot" aria-hidden="true"></span></summary>
+        <button class="side-btn" id="btnBilling" style="display:none" title="Invoice address, VAT number and company tax details">Billing</button>
+        <button class="side-btn" id="btnTaxes" style="display:none" title="VAT registrations for this company">Tax registrations</button>
+        <button class="side-btn" id="btnDesign" style="display:none" title="Choose the appearance of Hyperstead">Appearance &amp; design</button>
+        <button class="side-btn" id="btnAccount" style="display:none" title="Profile, plan, password and account details">Profile <span class="badge" id="profbadge" style="display:none">0</span></button>
+        <button class="side-btn" id="btnLogout" style="display:none" onclick="location.href='/logout'">Sign out</button>
+      </details>
     </div>
     <div class="side-sec pnew"><button class="side-btn" id="btnNewProj" title="Create a new project: empty or as a ready-made company from a template (web agency, accounting, retail …)">＋ New project</button></div>
     <div class="side-sec" id="projwrap">
+      <div class="proj-search" role="search"><input id="projSearch" type="search" placeholder="Find a project…" aria-label="Find a project" autocomplete="off"></div>
+      <div id="projEmpty" hidden>No projects match your search.</div>
       <details class="side-grp" id="projgrp" data-grp="projekte" open>
         <summary title="Your companies (projects): tap to expand or collapse the list">🏢 Projects<span class="pcount" id="projcount"></span><span class="grp-dot" aria-hidden="true"></span></summary>
         <div id="projlist"></div>
@@ -787,7 +865,16 @@ async function loadProjects(){
     el.appendChild(b);
   });
   $('#projcount').textContent = S.projects.length || '';
+  filterProjectList();
 }
+function filterProjectList(){
+  const q=($('#projSearch')?.value || '').trim().toLocaleLowerCase();
+  const items=[...$('#projlist').children]; let shown=0;
+  items.forEach(b=>{ const match=!q || b.textContent.toLocaleLowerCase().includes(q); b.hidden=!match; if(match) shown++; });
+  $('#projEmpty').hidden=shown!==0 || items.length===0;
+}
+$('#projSearch').addEventListener('input',filterProjectList);
+$('#projSearch').addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.currentTarget.value=''; filterProjectList(); } });
 async function openProject(id){
   S.pid = id; S.sel = null; closePanel(); WORLD.g = null; WORLD.at = 0;
   if(VIEW==='hub' && HUB.inside && HUB.inside!==id){ HUB.inside=null; HUB.dep=null; HUB.agent=null; HUB.sig=''; $('#hubcard').classList.remove('on'); $('#app').classList.remove('hub-in'); drawHub(); }
