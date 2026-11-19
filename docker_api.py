@@ -3,15 +3,21 @@ Der Verwalter baut die Container-Einstellungen selbst, hier steht keine Eingabe 
 import http.client
 import json
 import os
+import re
 import socket
 
 SOCK = os.environ.get("DOCKER_SOCKET", "/var/run/docker.sock")
+LABEL_RE = re.compile(r"^c[0-9]{1,9}$")  # gleiche Regel wie im Verwalter
+NET_PREFIX = "hs-net-"
+NET_RE = re.compile(r"^hs-net-c[0-9]{1,9}$")
+CONTAINER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 
 
 class DockerError(Exception):
     def __init__(self, status, msg):
         super().__init__(f"Docker {status}: {msg}")
         self.status = status
+        self.msg = msg
 
 
 class _Conn(http.client.HTTPConnection):
@@ -88,6 +94,76 @@ def ensure_network(name):
         if e.status != 404:
             raise
         call("POST", "/networks/create", {"Name": name, "Driver": "bridge", "Internal": False})
+
+
+# --- Netz je Instanz (Paket A) ---------------------------------------------------------------------------------
+def network_name(label):
+    """Netzname je Instanz, streng aus dem Label abgeleitet: hs-net-c<Nummer>. Alles andere -> ValueError."""
+    if not isinstance(label, str) or not LABEL_RE.fullmatch(label):
+        raise ValueError("invalid instance label")
+    return NET_PREFIX + label
+
+
+def _check_net(name):
+    if not isinstance(name, str) or not NET_RE.fullmatch(name):
+        raise ValueError("invalid instance network name")
+    return name
+
+
+def _check_container(name):
+    if not isinstance(name, str) or not CONTAINER_RE.fullmatch(name):
+        raise ValueError("invalid container name")
+    return name
+
+
+def ensure_instance_network(label):
+    """Legt das eigene Bridge-Netz der Instanz an (falls fehlt). Bewusst NICHT Internal: die Instanz braucht Ausgang
+    zu den KI-Anbietern. Docker trennt verschiedene Bridge-Netze untereinander. -> Netzname."""
+    name = network_name(label)
+    try:
+        call("GET", f"/networks/{name}")
+    except DockerError as e:
+        if e.status != 404:
+            raise
+        call("POST", "/networks/create", {
+            "Name": name, "Driver": "bridge", "Internal": False, "CheckDuplicate": True,
+            "Labels": {"hyperstead.managed": "1", "hyperstead.label": label},
+        })
+    return name
+
+
+def remove_network(name):
+    """Entfernt ein Instanznetz. Fehlt es (404), ist das in Ordnung. Nur Namen hs-net-c<Nummer> sind erlaubt."""
+    _check_net(name)
+    try:
+        call("DELETE", f"/networks/{name}")
+    except DockerError as e:
+        if e.status != 404:
+            raise
+
+
+def connect(net, container):
+    """Haengt einen Container (Portal/Proxy) in ein Instanznetz. Schon verbunden ist in Ordnung."""
+    _check_net(net)
+    _check_container(container)
+    try:
+        call("POST", f"/networks/{net}/connect", {"Container": container})
+    except DockerError as e:
+        if e.status == 403 and "already exists" in (e.msg or "").lower():
+            return
+        raise
+
+
+def disconnect(net, container):
+    """Loest einen Container vom Instanznetz. Netz oder Container fehlt / nicht verbunden: in Ordnung."""
+    _check_net(net)
+    _check_container(container)
+    try:
+        call("POST", f"/networks/{net}/disconnect", {"Container": container, "Force": True})
+    except DockerError as e:
+        if e.status == 404 or (e.status in (400, 403) and "not connected" in (e.msg or "").lower()):
+            return
+        raise
 
 
 def list_managed():

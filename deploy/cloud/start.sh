@@ -97,6 +97,13 @@ for i in $(seq 1 60); do
 done
 [ "$OK" = "1" ] || { echo "  Das Portal antwortet noch nicht. Letzte Zeilen:"; "${DC[@]}" logs --tail 20 hyperstead-portal 2>&1 | sed 's/^/    /'; die "Pruefen mit: bash deploy/cloud/doctor.sh"; }
 echo "  Das Portal laeuft."
+# F-A1: Caddy/Portal nach (Neu-)Start wieder in die Netze der laufenden Kundeninstanzen haengen (Fehler hier stoppen das Skript nicht)
+"${DC[@]}" exec -T hyperstead-verwalter python -c "
+import netz
+r = netz.reconnect_all()
+bad = {l: netz.failed(v) for l, v in r.items() if netz.failed(v)}
+print('  Instanznetze: ' + str(len(r)) + ' laufende Instanz(en) geprueft' + (', NICHT verbunden: ' + str(bad) if bad else ', Portal und Caddy verbunden'))
+" 2>&1 || echo "  (Hinweis: Instanznetze konnten nicht geprueft werden; der Verwalter versucht es alle 5 Minuten selbst.)"
 CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
 
 IPTARGET="${LANIP:-<IP dieses Rechners>}"

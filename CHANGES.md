@@ -1,0 +1,17 @@
+# CHANGES
+
+## Unreleased
+
+### Network per instance (Paket A, branch feature/netz-je-instanz)
+- Every customer instance now runs in its own bridge network `hs-net-<label>` (new `netz.py`, helpers in `docker_api.py`). Only the portal and Caddy (fixed container names, `PCL_PORTAL_CONTAINER` / `PCL_PROXY_CONTAINER`) are attached to it; instances cannot see each other.
+- `verwalter.py`: create, refresh image and change plan prepare the network and connect portal/proxy; deleting an instance disconnects them and removes the network (a failure there never blocks the deletion).
+- `deploy/cloud/docker-compose.yml`: fixed `container_name` for portal and Caddy. `deploy/cloud/refresh-instances.sh` moves existing instances into their own network and shows the network; the old shared network is never deleted automatically.
+- Tests: `tests/test_netz_je_instanz.py`, extended `tests/test_verwalter.py`. README (6 languages): new row in "What happens when something is missing".
+- Not tested against real Docker/Caddy yet.
+- Docs: new `docs/netz-je-instanz.md`; `PCL_RECONNECT_INTERVAL` added to the README table "What happens when something is missing" (6 languages).
+
+### F-A1: evaluate connect_peers, reconnect Caddy/portal after restarts (branch feature/netz-je-instanz)
+- `netz.failed(res)`, `netz.proxy_name()`: evaluate the result of `connect_peers`. `verwalter.py` now checks it after create, refresh image and change plan: errors are logged (no credentials) and shown as `network_warnings` in the instance status (`NET_WARN`). A failing PROXY when creating a new instance is a hard error (502 "proxy not connected to instance network", the instance would be unreachable); a failing portal is only a warning.
+- New `netz.reconnect_all()` / `verwalter.reconnect_peers()`: attach portal and Caddy again to the networks of all RUNNING managed instances (already connected = ok). Runs at Verwalter start and every `PCL_RECONNECT_INTERVAL` seconds (default 300, 0 = only at start), because Docker does not re-attach a recreated Caddy/portal container to the `hs-net-<label>` networks.
+- `deploy/cloud/start.sh` and `deploy/cloud/refresh-instances.sh` call `netz.reconnect_all()` at the end (non-fatal).
+- Tests: `tests/test_netz_je_instanz.py` (8 new). Not tested against real Docker/Caddy yet.

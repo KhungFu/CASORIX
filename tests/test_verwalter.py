@@ -38,6 +38,12 @@ class FakeDocker:
 
     def ensure_volume(self, n): self.log.append(("volume", n))
     def ensure_network(self, n): pass
+    def ensure_instance_network(self, label):
+        self.log.append(("net", label))
+        return "hs-net-" + label
+    def connect(self, net, c): self.log.append(("connect", net, c))
+    def disconnect(self, net, c): self.log.append(("disconnect", net, c))
+    def remove_network(self, net): self.log.append(("rmnet", net))
     def list_managed(self): return [(n, s["state"]) for n, s in self.c.items()]
 
 
@@ -47,7 +53,7 @@ def V(monkeypatch):
     sys.modules.pop("verwalter", None)
     v = importlib.import_module("verwalter")
     f = FakeDocker()
-    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "list_managed", "wait", "ensure_volume"):
+    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume"):
         monkeypatch.setattr(D, n, getattr(f, n))
     v.fake = f
     v.app.testing = True
@@ -72,6 +78,7 @@ def test_spec_ist_abgeschottet(V):
     assert hc["ReadonlyRootfs"] and hc["CapDrop"] == ["ALL"] and hc["Privileged"] is False
     assert "no-new-privileges:true" in hc["SecurityOpt"] and hc["Memory"] == 1024 ** 3
     assert "Binds" not in hc and hc["Mounts"][0]["Source"] == "hs-data-c7"  # nur das eigene Volumen
+    assert hc["NetworkMode"] == "hs-net-c7" and list(spec["NetworkingConfig"]["EndpointsConfig"]) == ["hs-net-c7"]  # eigenes Netz je Instanz
     env = dict(e.split("=", 1) for e in spec["Env"])
     assert env["PCL_CLOUD"] == "1" and env["PCL_PLAN_KEY"] == "starter" and "EVIL" not in env and "PCL_OWNER_USER" not in env
     assert env["PCL_PLAN"] == "active" and env["PCL_MAIL_HOST"] == "smtp.x.com"
@@ -377,3 +384,36 @@ def test_image_aktualisieren_behaelt_stufe_einstellungen_und_zustand(V):
     assert any(m["Source"] == "hs-data-c1" for m in spec["HostConfig"]["Mounts"])  # Datenvolumen bleibt
     with pytest.raises(D.DockerError):
         V.refresh_image("c9")
+
+
+def test_instanz_bekommt_eigenes_netz_und_portal_proxy_werden_verbunden(V, monkeypatch):
+    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
+    monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c4", "plan": "starter"}, headers=H(V))
+    c.post("/instances", json={"label": "c5", "plan": "starter"}, headers=H(V))
+    assert V.fake.c["hs-c4"]["spec"]["HostConfig"]["NetworkMode"] == "hs-net-c4"
+    assert V.fake.c["hs-c5"]["spec"]["HostConfig"]["NetworkMode"] == "hs-net-c5"  # getrennt von c4
+    conns = [x for x in V.fake.log if x[0] == "connect"]
+    assert ("connect", "hs-net-c4", "hyperstead-portal") in conns and ("connect", "hs-net-c4", "hyperstead-caddy") in conns
+    assert not any(x[1] == "hs-net-c4" and x[2] == "hs-c5" for x in conns)  # keine Instanz sieht die andere
+    V.fake.log.clear()
+    assert c.delete("/instances/c4", headers=H(V)).get_json()["state"] == "missing"
+    assert ("rmnet", "hs-net-c4") in V.fake.log and ("disconnect", "hs-net-c4", "hyperstead-portal") in V.fake.log
+
+
+def test_stufe_und_image_aktualisieren_ziehen_ins_eigene_netz_um(V):
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c6", "plan": "starter"}, headers=H(V))
+    V.fake.log.clear()
+    V.refresh_image("c6")
+    V.change_plan("c6", "business")
+    assert [x for x in V.fake.log if x[0] == "net"] == [("net", "c6"), ("net", "c6")]
+    assert V.fake.c["hs-c6"]["spec"]["HostConfig"]["NetworkMode"] == "hs-net-c6"
+
+
+def test_loeschen_scheitert_nicht_am_netz(V, monkeypatch):
+    monkeypatch.setattr(D, "remove_network", lambda n: (_ for _ in ()).throw(D.DockerError(409, "network has active endpoints")))
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c8", "plan": "starter"}, headers=H(V))
+    assert c.delete("/instances/c8", headers=H(V)).get_json()["state"] == "missing"

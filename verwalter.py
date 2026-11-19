@@ -11,12 +11,12 @@ from flask import Flask, abort, jsonify, request
 
 import docker_api as D
 import instances
+import netz
 import plans as PL
 
 app = Flask(__name__)
 LABEL_RE = re.compile(r"^c[0-9]{1,9}$")
 IMAGE = os.environ.get("PCL_INSTANCE_IMAGE", "hyperstead:latest")
-NETWORK = os.environ.get("PCL_INSTANCE_NETWORK", "hyperstead-net")
 MAX_INSTANCES = int(os.environ.get("VERWALTER_MAX", "50"))
 # Nur diese Werte darf das Portal an die Instanz durchreichen (alles andere wird verworfen)
 PASS_ENV = ("PCL_MAIL_HOST", "PCL_MAIL_PORT", "PCL_MAIL_USER", "PCL_MAIL_PASSWORD", "PCL_MAIL_FROM", "PCL_MAIL_OAUTH_CLIENT_ID", "PCL_MAIL_OAUTH_CLIENT_SECRET", "PCL_MAIL_OAUTH_REFRESH", "PCL_BASE_URL", "PCL_TZ",
@@ -64,21 +64,49 @@ def build_spec(label, plan_key, env_in):
             "Mounts": [{"Type": "volume", "Source": "hs-data-" + label, "Target": "/data"}],
             "Memory": res["mem"], "MemorySwap": res["mem"], "NanoCpus": int(res["cpu"] * 1e9), "PidsLimit": res["pids"],
             "ReadonlyRootfs": True, "CapDrop": ["ALL"], "SecurityOpt": ["no-new-privileges:true"],
-            "Tmpfs": {"/tmp": "size=512m"}, "RestartPolicy": {"Name": "unless-stopped"}, "NetworkMode": NETWORK,
+            "Tmpfs": {"/tmp": "size=512m"}, "RestartPolicy": {"Name": "unless-stopped"}, "NetworkMode": D.network_name(label),
             "Privileged": False,
         },
     }
     if port:  # Test ohne Domain: Instanz zusaetzlich am Rechner erreichbar (Heimnetz, wenn PORTAL_BIND=0.0.0.0)
         spec["ExposedPorts"] = {"8787/tcp": {}}
         spec["HostConfig"]["PortBindings"] = {"8787/tcp": [{"HostIp": bind, "HostPort": str(port)}]}
+    netz.apply_spec(spec, label)  # eigenes Netz hs-net-<label> (Paket A)
     return spec
+
+
+# Letzte Netz-Warnungen je Instanz (Portal/Proxy konnte nicht ins Instanznetz gehaengt werden). Nur Namen und Docker-Meldung, keine Zugangsdaten.
+NET_WARN = {}
+
+
+def _net_check(label, res):
+    """Wertet das Ergebnis von netz.connect_peers aus: loggt Fehler und merkt sie fuer status(label). -> Liste der Warnungen (leer = ok)."""
+    bad = netz.failed(res)
+    warns = [f"{p}: {str(res[p])[:200]}" for p in bad]
+    if warns:
+        NET_WARN[label] = warns
+        print(f"WARNING: network {D.network_name(label)}: not connected: " + "; ".join(warns), flush=True)
+    else:
+        NET_WARN.pop(label, None)
+    return warns
 
 
 def status(label):
     i = D.inspect(cname(label))
     if not i:
-        return {"label": label, "state": "missing"}
-    return {"label": label, "state": i["State"].get("Status", "unknown"), "plan": i["Config"].get("Labels", {}).get("hyperstead.plan", "")}
+        return {"label": label, "state": "missing", "network_warnings": []}
+    return {"label": label, "state": i["State"].get("Status", "unknown"), "plan": i["Config"].get("Labels", {}).get("hyperstead.plan", ""),
+            "network_warnings": list(NET_WARN.get(label, []))}
+
+
+def _peers_after_start(label, strict=False):
+    """connect_peers + Auswertung. strict=True (neu angelegte Instanz): Scheitert der PROXY, ist die Instanz von aussen nicht erreichbar -> harter Fehler
+    (DockerError 502). Scheitert nur das PORTAL, laeuft die Instanz weiter und der Betreiber sieht eine Warnung (reconnect_peers heilt sie spaeter)."""
+    res = netz.connect_peers(label)
+    _net_check(label, res)
+    px = netz.proxy_name()
+    if strict and px and px in netz.failed(res):
+        raise D.DockerError(502, "proxy not connected to instance network")
 
 
 def _bindings(pb):
@@ -96,9 +124,10 @@ def provision(label, plan_key, env_in):
         return status(label)
     if len(D.list_managed()) >= MAX_INSTANCES:
         raise D.DockerError(429, "The maximum number of instances is reached.")
-    D.ensure_network(NETWORK)
+    netz.prepare(label)
     D.create(cname(label), build_spec(label, plan_key, env_in))
     D.start(cname(label))
+    _peers_after_start(label, strict=True)
     return status(label)
 
 
@@ -118,9 +147,11 @@ def refresh_image(label):
     except D.DockerError:
         pass
     D.remove(cname(label))
+    netz.prepare(label)
     D.create(cname(label), build_spec(label, plan_key, keep))
     if was_running:
         D.start(cname(label))
+        _peers_after_start(label)  # nur laufende Instanzen verbinden; Warnung, kein Abbruch (Instanz existiert bereits)
     return status(label)
 
 
@@ -138,9 +169,31 @@ def change_plan(label, plan_key, firms=None):
     except D.DockerError:
         pass
     D.remove(cname(label))
+    netz.prepare(label)
     D.create(cname(label), build_spec(label, plan_key, keep))
     D.start(cname(label))
+    _peers_after_start(label)
     return status(label)
+
+
+def reconnect_peers():
+    """Nach Neustart von Caddy/Portal: Peers in alle laufenden Instanznetze haengen und Warnungen aktualisieren. Wirft nie."""
+    try:
+        for label, res in netz.reconnect_all().items():
+            _net_check(label, res)
+    except Exception as e:  # Hintergrundarbeit darf den Verwalter nie stoppen
+        print(f"WARNING: reconnect failed: {e.__class__.__name__}", flush=True)
+
+
+RECONNECT_EVERY = int(os.environ.get("PCL_RECONNECT_INTERVAL", "300"))  # Sekunden, 0 = nur einmal beim Start
+
+
+def _reconnect_loop():
+    while True:
+        reconnect_peers()
+        if RECONNECT_EVERY <= 0:
+            return
+        time.sleep(RECONNECT_EVERY)
 
 
 BACKUP_VOLUME = os.environ.get("PCL_BACKUP_VOLUME", "hs-backups")
@@ -282,7 +335,12 @@ def api_start(label):
 
 @app.delete("/instances/<label>")
 def api_delete(label):
-    D.remove(cname(_label(label)))  # Daten bleiben im Volumen, bis der Betreiber sie loescht
+    label = _label(label)
+    D.remove(cname(label))  # Daten bleiben im Volumen, bis der Betreiber sie loescht
+    try:
+        netz.release(label)  # Portal/Proxy loesen, Instanznetz entfernen
+    except (D.DockerError, ValueError):
+        pass  # Netz bleibt notfalls liegen; die Loeschung der Instanz scheitert daran nicht
     return jsonify({"label": label, "state": "missing"})
 
 
@@ -299,6 +357,7 @@ def api_backups():
 
 def main():
     master()
+    threading.Thread(target=_reconnect_loop, daemon=True).start()
     threading.Thread(target=_backup_loop, daemon=True).start()
     app.run(host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "8790")), threaded=False)
 

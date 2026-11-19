@@ -7,11 +7,15 @@
 #
 # Der Port ist nur auf 127.0.0.1 offen: davor gehoert ein Reverse-Proxy mit HTTPS (Caddy/Traefik, Schritt 3).
 # Fuer einen Test im Heimnetz setzt PORTAL_BIND=0.0.0.0 in der .env (dann von anderen Geraeten: http://<IP-des-Rechners>:8800).
+#
+# Paket A (Netz je Instanz): Portal und Caddy haben FESTE Containernamen (container_name). Der Verwalter haengt genau diese beiden
+# Container in das eigene Netz hs-net-<label> jeder Instanz (Namen aus PCL_PORTAL_CONTAINER / PCL_PROXY_CONTAINER, Standard wie unten).
 services:
   # Das Portal: oeffentliche Seite der Plattform mit Einrichtungsassistent (Betreiber). Das ist der Standard-Start.
   hyperstead-portal:
     build: ../..
     image: hyperstead:latest
+    container_name: hyperstead-portal
     command: ["python", "portal.py"]
     env_file: ../../.env
     ports:
@@ -54,12 +58,15 @@ services:
     mem_limit: 256m
     environment:
       PORT: "8790"   # das Image setzt PORT=8787 (fuer Portal/Instanzen); das Portal erwartet den Verwalter auf 8790
+      PCL_PORTAL_CONTAINER: hyperstead-portal
+      PCL_PROXY_CONTAINER: hyperstead-caddy
     networks: [hsnet]
 
   # Caddy mit automatischem HTTPS fuer Portal und Kunden-Instanzen (nur mit: docker compose --profile proxy up -d)
   caddy:
     profiles: ["proxy"]
     image: caddy:2
+    container_name: hyperstead-caddy
     env_file: ../../.env
     ports:
       - "80:80"
@@ -94,7 +101,7 @@ services:
 
 networks:
   hsnet:
-    name: hyperstead-net   # feste Bezeichnung: der Verwalter haengt Kunden-Instanzen an dasselbe Netz
+    name: hyperstead-net   # Netz von Portal, Verwalter und Caddy. Kunden-Instanzen haengen seit Paket A NICHT mehr hier, sondern je in hs-net-<label>
 
 volumes:
   portal-data:
