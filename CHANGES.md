@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### W0: Worlds shop concept (docs only, waiting for ABI's ok)
+- New `docs/welten-shop-konzept.md` (options A/B/C, recommendation "world kit" = data-only world packages, review chain rules -> security AI -> lead -> test instance -> CEO, work packages W1-W8) and `docs/welten-anleitung.md` (simple-language guide for customers and designers). No code, keys or dependencies changed.
+
 ### Network per instance (Paket A, branch feature/netz-je-instanz)
 - Every customer instance now runs in its own bridge network `hs-net-<label>` (new `netz.py`, helpers in `docker_api.py`). Only the portal and Caddy (fixed container names, `PCL_PORTAL_CONTAINER` / `PCL_PROXY_CONTAINER`) are attached to it; instances cannot see each other.
 - `verwalter.py`: create, refresh image and change plan prepare the network and connect portal/proxy; deleting an instance disconnects them and removes the network (a failure there never blocks the deletion).
