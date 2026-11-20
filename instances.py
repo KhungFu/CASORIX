@@ -78,10 +78,11 @@ def set_plan(customer_id, plan, firms=None):
     return _req("POST", f"/instances/{label(customer_id)}/plan", {"plan": plan, "firms": firms})
 
 
-def purge(customer_id, no_backup=False):
-    """Instanz endgueltig entfernen (Container, Netz, Volumen mit Datenbank). Vorher Sicherung, ausser no_backup=True."""
+def purge(customer_id, no_backup=False, drop_backups=False):
+    """Instanz endgueltig entfernen (Container, Netz, Volumen mit Datenbank). Vorher Sicherung, ausser no_backup=True.
+    drop_backups=True entfernt zusaetzlich alle Sicherungen dieses Kunden (ausdruecklich, ohne neue Sicherung)."""
     lbl = label(customer_id)
-    return _req("POST", f"/instances/{lbl}/purge", {"confirm": lbl, "no_backup": bool(no_backup)})
+    return _req("POST", f"/instances/{lbl}/purge", {"confirm": lbl, "no_backup": bool(no_backup), "drop_backups": bool(drop_backups)})
 
 
 def port_base():

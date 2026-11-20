@@ -65,7 +65,8 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
                          ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
-                         ("design", "INTEGER DEFAULT 0"), ("rtoken", "TEXT DEFAULT ''"), ("rexp", "REAL DEFAULT 0")):
+                         ("design", "INTEGER DEFAULT 0"), ("rtoken", "TEXT DEFAULT ''"), ("rexp", "REAL DEFAULT 0"),
+                         ("deleted", "INTEGER DEFAULT 0"), ("deleting", "INTEGER DEFAULT 0")):
             if col not in have:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
     apply_live()
@@ -429,7 +430,7 @@ def customer_from_cookie():
     try:
         i, exp, sig = (request.cookies.get("pcl_cu") or "").split(".", 2)
         cu = q1("SELECT * FROM customers WHERE id=?", (int(i),))
-        if cu and int(exp) > time.time() and hmac.compare_digest(sig, _csig(cu, int(exp))):
+        if cu and not cu["deleted"] and not cu["deleting"] and int(exp) > time.time() and hmac.compare_digest(sig, _csig(cu, int(exp))):
             return cu
     except Exception:
         pass
@@ -578,7 +579,7 @@ def login():
     if not _cu_login_limit.hit(client_ip(), 10, 600):
         return site("Sign in", '<div class="form"><p>Too many attempts. Please wait a few minutes.</p></div>', 429)
     ident = (request.form.get("user") or "").strip().lower()[:254]
-    cu = q1("SELECT * FROM customers WHERE lower(username)=? OR email=?", (ident, ident))
+    cu = q1("SELECT * FROM customers WHERE deleted=0 AND (lower(username)=? OR email=?)", (ident, ident))
     good = KO.verify_password(request.form.get("password", ""), cu["pw"] if cu else KO.DUMMY_HASH)
     if cu and good:
         if not cu["verified"]:
@@ -859,7 +860,7 @@ def instance_env(cu):
 
 def ensure_instance(cu):
     """Instanz des Kunden anlegen (einmal je Minute versuchen). Ohne Verwalter oder bei Fehler bleibt sie 'pending'."""
-    if cu["inst"] == "running" or not IN.enabled() or time.time() - (cu["inst_try"] or 0) < 60:
+    if cu["inst"] == "running" or cu["deleted"] or cu["deleting"] or not IN.enabled() or time.time() - (cu["inst_try"] or 0) < 60:
         return cu
     ex("UPDATE customers SET inst_try=? WHERE id=?", (time.time(), cu["id"]))
     try:
@@ -867,7 +868,7 @@ def ensure_instance(cu):
         state_, note = ("running" if st.get("state") == "running" else "pending"), ""
     except Exception as err:
         state_, note = "pending", str(err)[:200]
-    ex("UPDATE customers SET inst=?, inst_note=? WHERE id=?", (state_, note, cu["id"]))
+    ex("UPDATE customers SET inst=?, inst_note=? WHERE id=? AND deleted=0 AND deleting=0", (state_, note, cu["id"]))  # wurde er inzwischen entfernt, nichts mehr eintragen
     return q1("SELECT * FROM customers WHERE id=?", (cu["id"],))
 
 
@@ -937,6 +938,8 @@ def open_instance():
     if not cu:
         return redirect("/login")
     cu = ensure_instance(cu)
+    if cu["deleted"] or cu["deleting"]:
+        return redirect("/login")  # wird gerade entfernt: kein Ticket, keine neue Instanz
     url = instance_link(cu) if cu["inst"] == "running" else ""
     if url:
         tok = IN.sso_make(IN.instance_key(IN.label(cu["id"])))
@@ -1256,10 +1259,22 @@ def audit(who, event, detail=""):
     ex("INSERT INTO audit(ts,who,event,detail) VALUES(?,?,?,?)", (time.time(), who, event, detail[:300]))  # nie Passwoerter oder Schluessel
 
 
+def anonymize_customer(cid):
+    """Zeile NICHT löschen, sondern leeren: So wird die Nummer (und damit das Label c<Nummer>) nie wieder vergeben, und kein späterer
+    Kunde erbt alte Designs, Lizenzen oder Verkaufszeilen. Benutzername/E-Mail beginnen mit ~ bzw. haben kein @ und können nie eingegeben werden."""
+    with _lock, db() as c:
+        c.execute("DELETE FROM identities WHERE customer=?", (cid,))
+        c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
+        c.execute("UPDATE designs SET status='withdrawn' WHERE owner=?", (cid,))
+        c.execute("UPDATE customers SET username=?, email=?, pw='', verified=0, vtoken='', vexp=0, rtoken='', rexp=0, wanted='', inst='', inst_note='',"
+                  " stripe_cus='', stripe_sub='', pay_note='', design=0, deleted=1, deleting=0 WHERE id=?", (f"~deleted-{cid}", f"deleted-{cid}", cid))  # designs/design_sales bleiben (Buchhaltung)
+
+
 @app.post("/admin/delete")
 def admin_delete():
-    """Kunde endgueltig entfernen: nur mit Betreiber-Anmeldung, Formular-Schluessel und getipptem Benutzernamen.
-    Erst die Instanz (Sicherung, Container, Netz, Volumen), dann Konto und Verknuepfungen. Scheitert die Instanz, bleibt alles stehen."""
+    """Kunde endgültig entfernen: nur mit Betreiber-Anmeldung, Formular-Schlüssel und getipptem Benutzernamen.
+    Zuerst wird der Kunde gesperrt (kein /open, keine Sitzung, keine neue Instanz), dann die Instanz entfernt (Sicherung, Container, Netz, Volumen),
+    dann die Zeile anonymisiert. Scheitert die Instanz, wird die Sperre aufgehoben und der Kunde bleibt wie er war."""
     op = op_from_cookie()
     if not op:
         abort(401)
@@ -1269,24 +1284,24 @@ def admin_delete():
         cid = int(request.form.get("id", ""))
     except ValueError:
         abort(400)
-    cu = q1("SELECT * FROM customers WHERE id=?", (cid,))
+    cu = q1("SELECT * FROM customers WHERE id=? AND deleted=0", (cid,))
     if not cu:
         abort(404)
     if (request.form.get("confirm_name") or "").strip() != cu["username"]:
-        return page("Operator", f'<h1>Not deleted</h1><p class="err">The user name you typed does not match. Nothing was deleted.</p><p><a href="/admin">Back</a></p>', 400)
-    no_backup = request.form.get("no_backup") == "1"
-    if cu["inst"] and IN.enabled():
+        return page("Operator", '<h1>Not deleted</h1><p class="err">The user name you typed does not match. Nothing was deleted.</p><p><a href="/admin">Back</a></p>', 400)
+    drop_backups = request.form.get("drop_backups") == "1"
+    no_backup = request.form.get("no_backup") == "1" or drop_backups
+    ex("UPDATE customers SET deleting=1 WHERE id=?", (cid,))  # ab hier: kein /open, kein neues Ticket, keine Sitzung
+    if IN.enabled() and cu["inst"]:  # '' = nie eine Instanz gehabt
         try:
-            IN.purge(cid, no_backup=no_backup)
+            IN.purge(cid, no_backup=no_backup, drop_backups=drop_backups)
         except Exception as err:
+            ex("UPDATE customers SET deleting=0, inst='pending' WHERE id=?", (cid,))  # der Container kann schon weg sein: beim nächsten /open wird er neu angelegt, die Entfernung lässt sich wiederholen
             audit(op["username"], "customer_delete_failed", f"id={cid} {str(err)[:150]}")
-            return page("Operator", f'<h1>Not deleted</h1><p class="err">The instance could not be removed: {e(str(err)[:200])}</p><p>The customer and the data are unchanged.</p><p><a href="/admin">Back</a></p>', 502)
-    with _lock, db() as c:
-        c.execute("DELETE FROM identities WHERE customer=?", (cid,))
-        c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
-        c.execute("UPDATE designs SET status='withdrawn' WHERE owner=?", (cid,))
-        c.execute("DELETE FROM customers WHERE id=?", (cid,))  # damit endet auch jede Sitzung (Cookie braucht die Zeile) und jedes Ticket
-    audit(op["username"], "customer_deleted", f"id={cid} backup={'no' if no_backup else 'yes'} stripe={'yes' if cu['stripe_sub'] else 'no'}")
+            return page("Operator", f'<h1>Not deleted</h1><p class="err">The instance could not be removed: {e(str(err)[:200])}</p><p>The customer is unchanged and can sign in again. You can repeat the removal.</p><p><a href="/admin">Back</a></p>', 502)
+    stripe = f" stripe_sub={cu['stripe_sub']}" if cu["stripe_sub"] else ""
+    anonymize_customer(cid)  # damit endet auch jede Sitzung und jedes Ticket
+    audit(op["username"], "customer_deleted", f"id={cid} backup={'dropped' if drop_backups else 'no' if no_backup else 'yes'}{stripe}")
     return redirect("/admin")
 
 
@@ -1318,7 +1333,7 @@ def admin():
     lines += (f'<form method="post" action="/admin/address" style="margin:0 0 14px"><input type="hidden" name="_csrf" value="{csrf()}">'
               f'<input name="base" value="{e(get("base_url"))}" placeholder="https://example.com" style="width:70%"><button class="sec">Change address</button></form>')
     with _lock, db() as c:
-        cus = c.execute("SELECT * FROM customers ORDER BY id DESC LIMIT 200").fetchall()
+        cus = c.execute("SELECT * FROM customers WHERE deleted=0 ORDER BY id DESC LIMIT 200").fetchall()
     opts = "".join(f'<option value="{p["key"]}">{e(p["name"])}</option>' for p in PL.PLANS)
     trs = "".join(
         f'<tr><td>{e(u["username"])}<br><small>{e(u["email"])}</small></td><td>{e(u["plan"])}' + (f' <span class="pill">wants {e(u["wanted"])}</span>' if u["wanted"] else "")
@@ -1329,12 +1344,14 @@ def admin():
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form>'
         f'<form method="post" action="/admin/setpw" style="margin:6px 0 0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
         '<input type="text" name="password" placeholder="New password" autocomplete="off" style="width:60%"><button class="sec">Set password</button></form>'
-        f'<form method="post" action="/admin/delete" style="margin:10px 0 0" onsubmit="return confirm(\'Delete this customer for good? The instance, its data and its database are removed. A backup is made first unless you tick the box.\')">'
+        f'<details style="margin:10px 0 0"><summary>Delete customer…</summary>'
+        f'<form method="post" action="/admin/delete" style="margin:6px 0 0"><p class="err">Removes the instance, its data and its database for good. The user name is not freed for reuse of the old data.</p>'
         f'<input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
-        f'<input type="text" name="confirm_name" placeholder="Type the user name to delete" autocomplete="off" style="width:60%">'
-        f'<label style="display:inline"><input type="checkbox" name="no_backup" value="1" style="width:auto"> no backup</label>'
+        f'<input type="text" name="confirm_name" placeholder="Type the user name to delete" autocomplete="off" required style="width:60%">'
+        f'<label style="display:block"><input type="checkbox" name="no_backup" value="1" style="width:auto"> no final backup (older backups stay)</label>'
+        f'<label style="display:block"><input type="checkbox" name="drop_backups" value="1" style="width:auto"> also delete all backups of this customer (no way back)</label>'
         + ('<small class="err">Has a Stripe subscription: cancel it in Stripe yourself.</small>' if u["stripe_sub"] else "") +
-        '<button class="sec">Delete customer</button></form></td></tr>' for u in cus)
+        '<button class="sec">Delete customer</button></form></details></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
     return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a> · <a href="/admin/social">Social sign-in</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
