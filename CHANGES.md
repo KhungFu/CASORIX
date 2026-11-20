@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### I-1 / I-2: Isolation (branch fix/isolation-i1-i2, base a754e9f + audit tests 4fc62ab)
+- I-1: `client_ip()` reads `CF-Connecting-IP` only with `PCL_TRUST_CF=1` (default: ignored, `X-Forwarded-For` from Caddy). Caddy removes the header (`header_up -CF-Connecting-IP` in all three Caddyfiles). New lock per account (10 failures / 10 min over all addresses -> 10 min lock; single-password login: one lock for the instance), in addition to the 5-per-address lock; bounded memory.
+- I-2: customer instances no longer get `PCL_MAIL_*` (incl. OAuth) or the shared `PCL_PROXY_KEY` (`PASS_ENV` in `verwalter.py`, `instance_env` in `portal.py`; refresh/plan change drop them from old containers). Mail goes through the narrow portal endpoint `POST /api/instance-mail/<label>` (own token `mail-v1`, only to the owner's address, 30/day, length limits). The instance trusts `X-Forwarded-*` only from the address of the proxy container (`PCL_PROXY_HOST`, set by the manager from `PCL_PROXY_CONTAINER`, resolved by Docker DNS in the instance's own network).
+- Tests: `tests/test_isolation_i1_i2.py` (new), `xfail` marks I-1 and I-2 removed in `tests/test_isolation_audit.py`. README (6 languages) + `docs/cloud-modus.md`. Not tested against real Docker/Caddy/SMTP.
+
 ### W0: Worlds shop concept (docs only, waiting for ABI's ok)
 - New `docs/welten-shop-konzept.md` (options A/B/C, recommendation "world kit" = data-only world packages, review chain rules -> security AI -> lead -> test instance -> CEO, work packages W1-W8) and `docs/welten-anleitung.md` (simple-language guide for customers and designers). No code, keys or dependencies changed.
 

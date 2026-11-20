@@ -11,6 +11,7 @@
 {$PORTAL_HOST} {
 	reverse_proxy hyperstead-portal:8787 {
 		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+		header_up -CF-Connecting-IP
 	}
 }
 
@@ -25,6 +26,7 @@
 	handle @inst {
 		reverse_proxy hs-{re.inst.1}:8787 {
 		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+		header_up -CF-Connecting-IP
 	}
 	}
 	respond 404

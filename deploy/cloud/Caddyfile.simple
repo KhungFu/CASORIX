@@ -6,6 +6,7 @@
 {$PORTAL_HOST} {
 	reverse_proxy hyperstead-portal:8787 {
 		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+		header_up -CF-Connecting-IP
 	}
 }
 
@@ -17,6 +18,7 @@
 	}
 	reverse_proxy hs-{args[0]}:8787 {
 		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+		header_up -CF-Connecting-IP
 	}
 }
 {$PORTAL_HOST}:9201 {

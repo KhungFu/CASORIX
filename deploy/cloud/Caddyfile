@@ -3,6 +3,7 @@
 # - jede andere Domain    = oeffentliche Firmen-Webseite. Zertifikat nur, wenn Hyperstead die Domain kennt
 #                           (/_domain_ok antwortet 200 nur fuer veroeffentlichte Firmen), sonst koennte jeder Zertifikate anfordern.
 # In .env: TRUST_PROXY=1 (Caddy setzt X-Forwarded-For, fremde Werte von Besuchern ueberschreibt er).
+# CF-Connecting-IP wird entfernt (die Instanz wertet den Kopf nur mit PCL_TRUST_CF=1 aus, sonst koennte jeder Besucher seine Adresse waehlen).
 # Mehrere Kunden-Container hinter einem Caddy: kommt mit dem Kundenportal (Domain -> Container), hier noch nicht.
 {
 	email admin@example.com
@@ -12,7 +13,9 @@
 }
 
 app.example.com {
-	reverse_proxy 127.0.0.1:8801
+	reverse_proxy 127.0.0.1:8801 {
+		header_up -CF-Connecting-IP
+	}
 }
 
 https:// {
@@ -22,5 +25,7 @@ https:// {
 	request_body {
 		max_size 1MB
 	}
-	reverse_proxy 127.0.0.1:8801
+	reverse_proxy 127.0.0.1:8801 {
+		header_up -CF-Connecting-IP
+	}
 }

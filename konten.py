@@ -102,9 +102,38 @@ def mail_cfg():
                        "refresh_token": os.environ.get("PCL_MAIL_OAUTH_REFRESH", "")} if os.environ.get("PCL_MAIL_OAUTH_CLIENT_ID") and os.environ.get("PCL_MAIL_OAUTH_REFRESH") else None)}
 
 
+def relay_cfg():
+    """Cloud-Instanz (I-2): kein Mailzugang in der Instanz. Mail geht ueber den schmalen Portal-Endpunkt /api/instance-mail/<label>
+    (Token aus dem eigenen Instanzschluessel). -> (url, label, schluessel) oder None."""
+    url, label, key = os.environ.get("PCL_PORTAL_URL", "").rstrip("/"), os.environ.get("PCL_LABEL", ""), os.environ.get("PCL_SECRET_KEY", "")
+    if os.environ.get("PCL_CLOUD", "0") == "1" and url and label and key and not os.environ.get("PCL_MAIL_HOST"):
+        return url, label, key
+    return None
+
+
+def mail_available():
+    return bool(mail_cfg() or relay_cfg())
+
+
+def _relay_send(rc, to, subject, text):
+    import requests
+    import instances as _IN
+    url, label, key = rc
+    try:
+        r = requests.post(f"{url}/api/instance-mail/{label}", json={"to": to, "subject": subject, "text": text}, timeout=20,
+                          headers={"Authorization": "Bearer " + _IN.mail_token(key)})
+    except requests.RequestException:
+        raise AccountError("The mail service is not reachable right now.")
+    if r.status_code != 200:
+        raise AccountError("The e-mail could not be sent.")
+
+
 def send_mail(to, subject, text):
     cfg = mail_cfg()
     if not cfg:
+        rc = relay_cfg()
+        if rc:
+            return _relay_send(rc, to, subject, text)
         raise AccountError("No mail server is set up for this service.")
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = cfg["from"], to, subject

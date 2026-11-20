@@ -517,7 +517,6 @@ def test_ssrf_verbindungen_im_cloud_modus_nur_oeffentlich(dns, monkeypatch):
 LUECKE = "Bekannte Luecke, siehe TEST_REPORT.md. Entfernen, sobald behoben (strict: sonst schlaegt der Test beim Beheben an)."
 
 
-@pytest.mark.xfail(strict=True, reason="I-1: " + LUECKE)
 def test_luecke_cf_connecting_ip_darf_hinter_caddy_nicht_geglaubt_werden(monkeypatch):
     """Caddy setzt X-Forwarded-For selbst, entfernt aber CF-Connecting-IP NICHT. Die Instanz zieht diesen Kopf vor: wer ihn schickt,
     waehlt seine IP frei und umgeht die Anmeldesperre (Brute Force)."""
@@ -528,7 +527,6 @@ def test_luecke_cf_connecting_ip_darf_hinter_caddy_nicht_geglaubt_werden(monkeyp
         assert A.client_ip() == "203.0.113.7"
 
 
-@pytest.mark.xfail(strict=True, reason="I-2: " + LUECKE)
 def test_luecke_betreiber_mailzugang_und_proxy_schluessel_stehen_nicht_in_der_instanz(V):
     """build_spec reicht PCL_MAIL_PASSWORD, OAuth-Secret/-Refresh des Betreibers und den gemeinsamen PCL_PROXY_KEY an JEDE Kunden-Instanz weiter."""
     e = env_of(V.build_spec("c1", "trial", {"PCL_MAIL_HOST": "smtp.example.com", "PCL_MAIL_PASSWORD": "pw", "PCL_MAIL_OAUTH_CLIENT_SECRET": "s",
