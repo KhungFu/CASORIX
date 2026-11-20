@@ -57,6 +57,7 @@ def init_db():
         have = {r["name"] for r in c.execute("PRAGMA table_info(customers)")}
         c.execute("CREATE TABLE IF NOT EXISTS identities(provider TEXT, subject TEXT, customer INTEGER, PRIMARY KEY(provider, subject))")
         c.execute("CREATE TABLE IF NOT EXISTS op_identities(provider TEXT, subject TEXT, PRIMARY KEY(provider, subject))")
+        c.execute("CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, ts REAL, who TEXT, event TEXT, detail TEXT)")  # nur Insert
         c.execute("CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, ts REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS designs(id INTEGER PRIMARY KEY, owner INTEGER, name TEXT, descr TEXT, price INTEGER DEFAULT 0, data TEXT, live TEXT DEFAULT '',"
                   " status TEXT, report TEXT DEFAULT '', created REAL, updated REAL)")
@@ -235,11 +236,16 @@ button.sec{background:#27272b}.err{color:#ff8a8a;font-size:14px}.ok{color:#8ad9a
 .steps{display:flex;gap:6px;margin:0 0 14px;padding:0;list-style:none;font-size:12px;color:#9a9aa2;flex-wrap:wrap}
 .steps li{padding:3px 9px;border-radius:99px;border:1px solid #27272b}.steps li.on{border-color:#f97316;color:#f97316}.steps li.dn{color:#8ad9a0}
 small{color:#9a9aa2;display:block;margin-top:10px}.row{display:grid;grid-template-columns:2fr 1fr;gap:8px}code{background:#0b0b0c;padding:1px 5px;border-radius:4px}</style><script src="/static/voice.js" defer></script></head>
-<body><div class="box"><img class="logo" src="/static/logo/hyperstead-192.png" alt="">__BODY__</div></body></html>"""
+<body><div class="box"><a href="__HOME__" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a>__BODY__</div></body></html>"""
+
+
+def home_href():
+    """Ziel des Logos: im Betreiberbereich dessen Startseite (Verwalter), sonst die Startseite des Portals."""
+    return "/admin" if request.path.startswith("/admin") else "/"
 
 
 def page(title, body, status=200):
-    return Response(PAGE.replace("__TITLE__", title).replace("__BODY__", body), status=status, mimetype="text/html")
+    return Response(PAGE.replace("__TITLE__", title).replace("__HOME__", home_href()).replace("__BODY__", body), status=status, mimetype="text/html")
 
 
 def e(s):
@@ -371,7 +377,7 @@ footer{margin-top:24px;padding:25px 0;color:var(--mu);font-size:13px;border-top:
 @media(max-width:820px){.hero{grid-template-columns:1fr;gap:34px;padding:60px 0 50px}.preview{max-width:620px;width:100%;margin:0 auto}.pricing-head{display:block}.pricing-head .sub{margin-top:8px}}
 @media(max-width:600px){.w{width:min(100% - 28px,1120px)}nav{gap:10px}nav a:not(.btn){display:none}nav a:not(.btn):last-child,nav a[href="/login"],nav a[href="/account"]{display:inline}header .w{gap:8px}.btn,button{padding:10px 14px}.hero{padding:48px 0 42px}.hero p{font-size:16px}.preview{padding:12px}.preview-body{grid-template-columns:84px 1fr;gap:8px}.preview-side span{font-size:9px;padding:6px}.preview-node{font-size:9px;min-height:53px}.preview-views span{font-size:8px;padding:4px 5px}section{padding:48px 0}.auth{padding:26px 20px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
-</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><img src="/static/logo/hyperstead-192.png" alt=""><b>HYPERSTEAD</b><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a>__NAV__</nav></div></header><main id="main">__BODY__</main><footer><div class="w"><span>© Hyperstead · Your company, your workspace.</span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
+</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>HYPERSTEAD</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a>__NAV__</nav></div></header><main id="main">__BODY__</main><footer><div class="w"><span>© Hyperstead · Your company, your workspace.</span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
 
 
 def site(title, body, status=200):
@@ -546,10 +552,27 @@ def verify():
     return site("Confirmed", '<div class="form"><h1>E-mail confirmed</h1><p>You can sign in now.</p><a class="btn" href="/login">Sign in</a></div>')
 
 
+NEXT_OK = ("/account", "/designs")
+
+
+def safe_next(v):
+    """Rueckkehrziel nach der Anmeldung: nur feste Seiten des Portals (kein Weg auf fremde Adressen)."""
+    v = (v or "").strip()
+    if not v.startswith("/") or v.startswith("//") or "\\" in v or any(ch < " " for ch in v):
+        return ""
+    return v if v.split("?", 1)[0].rstrip("/") in NEXT_OK or v.split("?", 1)[0].startswith(("/account/", "/designs/")) else ""
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    nxt = safe_next(request.args.get("next"))
     if request.method == "GET":
-        return login_form()
+        if nxt and customer_from_cookie():
+            return redirect(nxt)  # schon angemeldet: direkt auf die gewuenschte Seite
+        r = login_form()
+        if nxt:
+            r.set_cookie("pcl_next", nxt, httponly=True, samesite="Lax", secure=https(), max_age=900)
+        return r
     if not csrf_ok():
         abort(403)
     if not _cu_login_limit.hit(client_ip(), 10, 600):
@@ -560,7 +583,10 @@ def login():
     if cu and good:
         if not cu["verified"]:
             return login_form("Please confirm your e-mail address first (open the link we sent you).", cu["email"])
-        return set_cu(redirect("/open"), cu)
+        go = safe_next(request.cookies.get("pcl_next")) or "/open"
+        r = set_cu(redirect(go), cu)
+        r.delete_cookie("pcl_next")
+        return r
     return login_form("Wrong e-mail address or password.", ident if "@" in ident else (cu["email"] if cu else ""))
 
 
@@ -1226,6 +1252,44 @@ def backup_box():
             + f'<form method="post" action="/admin/backup" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Back up now</button></form>')
 
 
+def audit(who, event, detail=""):
+    ex("INSERT INTO audit(ts,who,event,detail) VALUES(?,?,?,?)", (time.time(), who, event, detail[:300]))  # nie Passwoerter oder Schluessel
+
+
+@app.post("/admin/delete")
+def admin_delete():
+    """Kunde endgueltig entfernen: nur mit Betreiber-Anmeldung, Formular-Schluessel und getipptem Benutzernamen.
+    Erst die Instanz (Sicherung, Container, Netz, Volumen), dann Konto und Verknuepfungen. Scheitert die Instanz, bleibt alles stehen."""
+    op = op_from_cookie()
+    if not op:
+        abort(401)
+    if not csrf_ok():
+        abort(403)
+    try:
+        cid = int(request.form.get("id", ""))
+    except ValueError:
+        abort(400)
+    cu = q1("SELECT * FROM customers WHERE id=?", (cid,))
+    if not cu:
+        abort(404)
+    if (request.form.get("confirm_name") or "").strip() != cu["username"]:
+        return page("Operator", f'<h1>Not deleted</h1><p class="err">The user name you typed does not match. Nothing was deleted.</p><p><a href="/admin">Back</a></p>', 400)
+    no_backup = request.form.get("no_backup") == "1"
+    if cu["inst"] and IN.enabled():
+        try:
+            IN.purge(cid, no_backup=no_backup)
+        except Exception as err:
+            audit(op["username"], "customer_delete_failed", f"id={cid} {str(err)[:150]}")
+            return page("Operator", f'<h1>Not deleted</h1><p class="err">The instance could not be removed: {e(str(err)[:200])}</p><p>The customer and the data are unchanged.</p><p><a href="/admin">Back</a></p>', 502)
+    with _lock, db() as c:
+        c.execute("DELETE FROM identities WHERE customer=?", (cid,))
+        c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
+        c.execute("UPDATE designs SET status='withdrawn' WHERE owner=?", (cid,))
+        c.execute("DELETE FROM customers WHERE id=?", (cid,))  # damit endet auch jede Sitzung (Cookie braucht die Zeile) und jedes Ticket
+    audit(op["username"], "customer_deleted", f"id={cid} backup={'no' if no_backup else 'yes'} stripe={'yes' if cu['stripe_sub'] else 'no'}")
+    return redirect("/admin")
+
+
 @app.post("/admin/backup")
 def admin_backup():
     if not op_from_cookie():
@@ -1264,7 +1328,13 @@ def admin():
         f'<td><form method="post" action="/admin/activate" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
         f'<select name="plan">{opts}</select><button class="sec">Set plan</button></form>'
         f'<form method="post" action="/admin/setpw" style="margin:6px 0 0"><input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
-        '<input type="text" name="password" placeholder="New password" autocomplete="off" style="width:60%"><button class="sec">Set password</button></form></td></tr>' for u in cus)
+        '<input type="text" name="password" placeholder="New password" autocomplete="off" style="width:60%"><button class="sec">Set password</button></form>'
+        f'<form method="post" action="/admin/delete" style="margin:10px 0 0" onsubmit="return confirm(\'Delete this customer for good? The instance, its data and its database are removed. A backup is made first unless you tick the box.\')">'
+        f'<input type="hidden" name="_csrf" value="{csrf()}"><input type="hidden" name="id" value="{u["id"]}">'
+        f'<input type="text" name="confirm_name" placeholder="Type the user name to delete" autocomplete="off" style="width:60%">'
+        f'<label style="display:inline"><input type="checkbox" name="no_backup" value="1" style="width:auto"> no backup</label>'
+        + ('<small class="err">Has a Stripe subscription: cancel it in Stripe yourself.</small>' if u["stripe_sub"] else "") +
+        '<button class="sec">Delete customer</button></form></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
     return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a> · <a href="/admin/social">Social sign-in</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### UI fixes: logo, shop menu, profile links, remove customer (branch fix/ui-navigation)
+- Logo now links to the start page: instance UI and instance login/register pages -> `/`, portal pages -> `/`, operator area (Verwalter) -> `/admin`.
+- Left menu (group "Account", cloud only): new entry "Design shop" (opens the shop in a new tab). The profile menu got "Design shop" and "Plan and payment".
+- Profile links: the portal login is separate from the instance session, so "Plan and payment" used to end up back in the instance. Links now go to `portal/login?next=/account`; the portal login accepts `next` only for fixed portal pages (`/account`, `/designs`, subpages; `safe_next`) and skips the form if already signed in.
+- Operator area: "Delete customer" per customer (typed user name + browser confirm + form token + operator login, audit table `audit`, insert only). Verwalter route `POST /instances/<label>/purge` (token, `confirm` = label): backup first (aborts if it fails, "no backup" only on purpose), then container, instance network, data volume with the database. Names are derived strictly from the label (`hs-data-c<N>`), other instances are never touched; a foreign container is refused. If the instance cannot be removed, the customer stays. Account, identities and licenses are removed, the customer's designs are withdrawn, design sales stay. Backups stay in the backup volume. Stripe subscriptions are NOT cancelled (the form warns).
+- Tests: extended `tests/test_verwalter.py`. Not tested against real Docker. Known: 2 tests fail on main already (`test_cloud_start_ohne_schluessel_bricht_ab`, `test_instanz_port_nur_mit_einstellung`, local `.env`).
+
 ### Voice input and read aloud (branch feature/voice-io)
 - New `static/voice.js` (no library, no key, no server audio): 🎤 dictation with the browser speech recognition (`SpeechRecognition`/`webkitSpeechRecognition`) next to chat, task, schedule, knowledge and setup fields (`data-voice`), 🔊 read aloud per reply and per result (`speechSynthesis`, plain text only, no HTML), ⚙ voice settings (language de/en/tr/sr/bs/hr or browser language, "read new replies aloud automatically"; saved in localStorage). The microphone starts only after a click; first use asks for consent with a privacy note (Chrome/Edge send the recording to the browser vendor, e.g. Google). Clear messages for missing browser support, blocked microphone, no microphone, no network.
 - Instance (`static/index.html`): script tag, `data-voice` fields, TIPS entries and a HELP chapter. Operator pages (`portal.py`): script tag and `data-voice` on the site builder texts.

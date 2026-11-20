@@ -344,6 +344,41 @@ def api_delete(label):
     return jsonify({"label": label, "state": "missing"})
 
 
+def purge(label, no_backup=False):
+    """Instanz endgueltig entfernen: (1) Sicherung ins Sicherungsvolumen (bleibt liegen), ohne Sicherung nur mit no_backup=True,
+    (2) Container, (3) Instanznetz, (4) Datenvolumen mit der Datenbank. Betrifft nur Namen, die streng aus dem Label abgeleitet sind."""
+    name, vol = cname(label), "hs-data-" + label
+    i = D.inspect(name)
+    if i:
+        lab = i.get("Config", {}).get("Labels", {}) or {}
+        if lab.get("hyperstead.managed") != "1" or lab.get("hyperstead.label") != label:
+            raise D.DockerError(409, "container is not a managed instance with this label")
+    if not no_backup:
+        try:
+            D.ensure_volume(BACKUP_VOLUME)
+            backup_one(label)
+        except Exception as err:
+            raise D.DockerError(502, "backup failed, nothing was deleted: " + str(err)[:120])
+    if i or D.inspect(name):
+        D.remove(name)
+    try:
+        netz.release(label)
+    except (D.DockerError, ValueError):
+        pass
+    D.remove_volume(vol)
+    NET_WARN.pop(label, None)
+    return {"label": label, "state": "missing", "backup": not no_backup}
+
+
+@app.post("/instances/<label>/purge")
+def api_purge(label):
+    label = _label(label)
+    d = request.get_json(force=True) or {}
+    if d.get("confirm") != label:
+        abort(400, "confirm must equal the label")
+    return jsonify(purge(label, no_backup=d.get("no_backup") is True))
+
+
 @app.post("/backups/run")
 def api_backup_run():
     threading.Thread(target=backup_all, daemon=True).start()
