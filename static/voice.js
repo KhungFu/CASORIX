@@ -13,7 +13,8 @@
 
   var PRIVACY = 'Privacy: speech input uses the speech service of your browser. In Chrome and Edge the recording is sent to the browser ' +
     'vendor (for example Google) for recognition. Nothing is sent to our server except the text you confirm and send yourself. ' +
-    'Read aloud stays on your device. Continue?';
+    'Read aloud uses the voices of your browser. Some of them are online voices (for example in Chrome, Edge and Safari): then the text being read ' +
+    'is sent to the browser vendor to create the sound. Voices that are installed on your device stay on your device. Continue?';
 
   function load(){
     var s = {lang: '', tts: false};
