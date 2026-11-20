@@ -5294,6 +5294,7 @@ def security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=(), usb=()")  # Mikrofon nur fuer die eigene Seite (Spracheingabe)
     resp.headers["Cache-Control"] = "no-cache" if request.environ.get("pcl.public") else "no-store"
     resp.headers.setdefault("Content-Security-Policy", (
         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "

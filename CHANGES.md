@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Voice input and read aloud (branch feature/voice-io)
+- New `static/voice.js` (no library, no key, no server audio): 🎤 dictation with the browser speech recognition (`SpeechRecognition`/`webkitSpeechRecognition`) next to chat, task, schedule, knowledge and setup fields (`data-voice`), 🔊 read aloud per reply and per result (`speechSynthesis`, plain text only, no HTML), ⚙ voice settings (language de/en/tr/sr/bs/hr or browser language, "read new replies aloud automatically"; saved in localStorage). The microphone starts only after a click; first use asks for consent with a privacy note (Chrome/Edge send the recording to the browser vendor, e.g. Google). Clear messages for missing browser support, blocked microphone, no microphone, no network.
+- Instance (`static/index.html`): script tag, `data-voice` fields, TIPS entries and a HELP chapter. Operator pages (`portal.py`): script tag and `data-voice` on the site builder texts.
+- Headers: new `Permissions-Policy: microphone=(self), camera=(), geolocation=(), usb=()` on instance and portal. CSP unchanged (the script is served from `self`).
+- Tests: `tests/test_voice.py`. Server-side STT/TTS is not part of this package.
+
 ### W0: Worlds shop concept (docs only, waiting for ABI's ok)
 - New `docs/welten-shop-konzept.md` (options A/B/C, recommendation "world kit" = data-only world packages, review chain rules -> security AI -> lead -> test instance -> CEO, work packages W1-W8) and `docs/welten-anleitung.md` (simple-language guide for customers and designers). No code, keys or dependencies changed.
 

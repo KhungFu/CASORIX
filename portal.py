@@ -234,7 +234,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#f97316;color:#ff
 button.sec{background:#27272b}.err{color:#ff8a8a;font-size:14px}.ok{color:#8ad9a0;font-size:14px}a{color:#f97316}
 .steps{display:flex;gap:6px;margin:0 0 14px;padding:0;list-style:none;font-size:12px;color:#9a9aa2;flex-wrap:wrap}
 .steps li{padding:3px 9px;border-radius:99px;border:1px solid #27272b}.steps li.on{border-color:#f97316;color:#f97316}.steps li.dn{color:#8ad9a0}
-small{color:#9a9aa2;display:block;margin-top:10px}.row{display:grid;grid-template-columns:2fr 1fr;gap:8px}code{background:#0b0b0c;padding:1px 5px;border-radius:4px}</style></head>
+small{color:#9a9aa2;display:block;margin-top:10px}.row{display:grid;grid-template-columns:2fr 1fr;gap:8px}code{background:#0b0b0c;padding:1px 5px;border-radius:4px}</style><script src="/static/voice.js" defer></script></head>
 <body><div class="box"><img class="logo" src="/static/logo/hyperstead-192.png" alt="">__BODY__</div></body></html>"""
 
 
@@ -1158,16 +1158,16 @@ def site_page(msg="", err="", status=200):
                  f'<label>Companies (0 = unlimited)</label><input name="{k}_firms" value="{e(c["firms"])}">'
                  f'<label>Short description</label><input name="{k}_tagline" value="{e(c["tagline"])}">'
                  f'<label>Button text</label><input name="{k}_cta" value="{e(c["cta"])}">'
-                 f'<label>Extra points (one per line)</label><textarea name="{k}_extras" rows="3">{e(chr(10).join(cfg["extras"].get(k, [])))}</textarea></div>')
+                 f'<label>Extra points (one per line)</label><textarea data-voice name="{k}_extras" rows="3">{e(chr(10).join(cfg["extras"].get(k, [])))}</textarea></div>')
     return page("Site builder", f'''<h1>Site builder</h1><p><a href="/admin">Back</a></p>
 <p>Set up your plans, prices and texts here. Nothing changes on the public page until you press <b>Publish</b>. {"A published version is online." if live else "The default values are online."}</p>
 <p class="note">Stripe has its own prices: after changing a price here, create a matching price in Stripe and enter its Price ID under <a href="/admin/payments">Payments</a>. Running customer instances restart briefly when the number of companies of their plan changes. Taxes are not calculated by the platform: write what applies (for example "Prices include VAT") into the price note.</p>
 <p class="ok">{e(msg)}</p><div class="err">{e(err)}</div>
 <form method="post" action="/admin/site"><input type="hidden" name="_csrf" value="{csrf()}">{rows}
 <div class="card" style="margin-bottom:14px"><h3>Texts and fee</h3>
-<label>Included in every plan (one per line)</label><textarea name="common" rows="6">{e(chr(10).join(cfg["common"]))}</textarea>
-<label>Note about shared and dedicated servers</label><textarea name="shared_note" rows="2">{e(cfg["shared_note"])}</textarea>
-<label>Price note (taxes, billing, terms)</label><textarea name="price_note" rows="2">{e(cfg["price_note"])}</textarea>
+<label>Included in every plan (one per line)</label><textarea data-voice name="common" rows="6">{e(chr(10).join(cfg["common"]))}</textarea>
+<label>Note about shared and dedicated servers</label><textarea data-voice name="shared_note" rows="2">{e(cfg["shared_note"])}</textarea>
+<label>Price note (taxes, billing, terms)</label><textarea data-voice name="price_note" rows="2">{e(cfg["price_note"])}</textarea>
 <label>Fee on paid design sales in percent</label><input name="fee_pct" value="{e(cfg["fee_pct"])}"></div>
 <button name="act" value="save" class="sec">Save draft</button> <button name="act" value="publish">Publish</button> <button name="act" value="reset" class="sec">Back to default values</button></form>''', status)
 
@@ -1882,6 +1882,7 @@ def headers(resp):
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
     resp.headers["Cache-Control"] = "no-store"
+    resp.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=(), usb=()")
     resp.headers.setdefault("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                                                        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
     if https():
