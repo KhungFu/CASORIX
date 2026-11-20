@@ -27,6 +27,10 @@ def test_kein_autostart_des_mikrofons():
 
 def test_datenschutzhinweis_und_einwilligung():
     assert "Privacy:" in JS and "Google" in JS and "window.confirm(PRIVACY)" in JS
+    # V1: Vorlesen ist nicht immer lokal, manche Browser-Stimmen sind Online-Stimmen
+    assert "online voices" in JS and "sent to the browser vendor to create the sound" in JS
+    assert "Read aloud stays on your device" not in JS and "Reading aloud stays on your device" not in HTML
+    assert "some of them are online voices" in HTML
 
 
 def test_fehlermeldungen():
