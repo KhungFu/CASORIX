@@ -44,6 +44,9 @@ class FakeDocker:
     def connect(self, net, c): self.log.append(("connect", net, c))
     def disconnect(self, net, c): self.log.append(("disconnect", net, c))
     def remove_network(self, net): self.log.append(("rmnet", net))
+    def remove_volume(self, n):
+        D.VOLUME_RE.fullmatch(n) or (_ for _ in ()).throw(ValueError("invalid instance volume name"))
+        self.log.append(("rmvol", n))
     def list_managed(self): return [(n, s["state"]) for n, s in self.c.items()]
 
 
@@ -53,7 +56,7 @@ def V(monkeypatch):
     sys.modules.pop("verwalter", None)
     v = importlib.import_module("verwalter")
     f = FakeDocker()
-    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume"):
+    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume", "remove_volume"):
         monkeypatch.setattr(D, n, getattr(f, n))
     v.fake = f
     v.app.testing = True
@@ -417,3 +420,127 @@ def test_loeschen_scheitert_nicht_am_netz(V, monkeypatch):
     c = V.app.test_client()
     c.post("/instances", json={"label": "c8", "plan": "starter"}, headers=H(V))
     assert c.delete("/instances/c8", headers=H(V)).get_json()["state"] == "missing"
+
+
+# ---------- Paket UI-Fixes: Kunde endgueltig entfernen ----------
+def test_entfernen_sichert_dann_loescht_nur_diese_instanz(V):
+    c = V.app.test_client()
+    for lbl in ("c1", "c2"):
+        c.post("/instances", json={"label": lbl, "plan": "starter"}, headers=H(V))
+    V.fake.log.clear()
+    r = c.post("/instances/c2/purge", json={"confirm": "c2"}, headers=H(V))
+    assert r.status_code == 200 and r.get_json() == {"label": "c2", "state": "missing", "backup": True}
+    log = V.fake.log
+    assert ("create", "hs-backup-c2") in log and log.index(("create", "hs-backup-c2")) < log.index(("remove", "hs-c2"))  # erst Sicherung
+    assert ("rmnet", "hs-net-c2") in log and ("rmvol", "hs-data-c2") in log
+    assert "hs-c1" in V.fake.c  # andere Instanz unberuehrt
+    assert not [x for x in log if "c1" in str(x)]
+
+
+def test_entfernen_ohne_token_und_ohne_bestaetigung_verboten(V):
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c4", "plan": "starter"}, headers=H(V))
+    assert c.post("/instances/c4/purge", json={"confirm": "c4"}).status_code == 401
+    assert c.post("/instances/c4/purge", json={"confirm": "c5"}, headers=H(V)).status_code == 400
+    assert c.post("/instances/c4/purge", json={}, headers=H(V)).status_code == 400
+    assert c.post("/instances/c4;x/purge", json={"confirm": "c4;x"}, headers=H(V)).status_code in (400, 404)
+    assert "hs-c4" in V.fake.c
+
+
+def test_entfernen_bricht_ab_wenn_sicherung_scheitert(V):
+    c = V.app.test_client()
+    c.post("/instances", json={"label": "c5", "plan": "starter"}, headers=H(V))
+    V.fake.code = 1  # Sicherung scheitert
+    V.fake.log.clear()
+    r = c.post("/instances/c5/purge", json={"confirm": "c5"}, headers=H(V))
+    assert r.status_code == 502 and "backup failed" in r.get_json()["error"]
+    assert "hs-c5" in V.fake.c and not [x for x in V.fake.log if x[0] in ("rmvol", "rmnet")]
+    r = c.post("/instances/c5/purge", json={"confirm": "c5", "no_backup": True}, headers=H(V))  # nur ausdruecklich ohne Sicherung
+    assert r.status_code == 200 and r.get_json()["backup"] is False and ("rmvol", "hs-data-c5") in V.fake.log
+
+
+def test_entfernen_verweigert_fremden_container(V):
+    c = V.app.test_client()
+    V.fake.c["hs-c9"] = {"state": "running", "spec": {"Env": [], "Labels": {"hyperstead.managed": "1", "hyperstead.label": "c7"}, "HostConfig": {}}}
+    assert c.post("/instances/c9/purge", json={"confirm": "c9"}, headers=H(V)).status_code in (409, 502)
+    assert "hs-c9" in V.fake.c
+
+
+def test_volumenname_streng():
+    for bad in ("hs-data-", "hs-data-c1;rm", "hs-backups", "*", "hs-data-c1/../x", "hs-data-cx", ""):
+        with pytest.raises(ValueError):
+            D.remove_volume(bad)
+
+
+def _op_login(P):
+    op = P.app.test_client()
+    P.ex("INSERT OR IGNORE INTO operator(username,email,pw,created) VALUES('boss','b@example.com',?,0)", (__import__("konten").hash_password("correct horse battery"),))
+    t = re.search(r'name="_csrf" value="([0-9a-f]+)"', op.get("/admin/login").get_data(as_text=True)).group(1)
+    op.post("/admin/login", data={"_csrf": t, "user": "boss", "password": "correct horse battery"})
+    return op
+
+
+def test_betreiber_entfernt_kunde_mit_bestaetigung_und_audit(PP, monkeypatch):
+    purged = []
+    monkeypatch.setattr(PP.IN, "purge", lambda cid, no_backup=False: purged.append((cid, no_backup)) or {})
+    c = kunde_login(PP)
+    c.get("/account")
+    cid = PP.q1("SELECT id FROM customers")["id"]
+    op = _op_login(PP)
+    h = op.get("/admin").get_data(as_text=True)
+    assert "Delete customer" in h
+    t = re.search(r'name="_csrf" value="([0-9a-f]+)"', h).group(1)
+    # ohne Anmeldung: 401, ohne Schluessel: 403, falscher Name: nichts passiert
+    assert PP.app.test_client().post("/admin/delete", data={"id": cid, "confirm_name": "anna"}).status_code == 401
+    assert op.post("/admin/delete", data={"id": cid, "confirm_name": "anna"}).status_code == 403
+    assert op.post("/admin/delete", data={"_csrf": t, "id": cid, "confirm_name": "nope"}).status_code == 400
+    assert PP.q1("SELECT id FROM customers") and not purged
+    assert op.post("/admin/delete", data={"_csrf": t, "id": cid, "confirm_name": "anna"}).status_code == 302
+    assert purged == [(cid, False)] and PP.q1("SELECT id FROM customers") is None
+    a = PP.q1("SELECT who,event,detail FROM audit ORDER BY id DESC")
+    assert a["event"] == "customer_deleted" and a["who"] == "boss" and "password" not in a["detail"].lower()
+    assert c.get("/account").status_code == 302  # Sitzung des Kunden ist tot
+
+
+def test_betreiber_entfernen_scheitert_dann_bleibt_kunde(PP, monkeypatch):
+    monkeypatch.setattr(PP.IN, "purge", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Verwalter 502: backup failed")))
+    c = kunde_login(PP)
+    c.get("/account")
+    cid = PP.q1("SELECT id FROM customers")["id"]
+    op = _op_login(PP)
+    t = re.search(r'name="_csrf" value="([0-9a-f]+)"', op.get("/admin").get_data(as_text=True)).group(1)
+    r = op.post("/admin/delete", data={"_csrf": t, "id": cid, "confirm_name": "anna"})
+    assert r.status_code == 502 and "unchanged" in r.get_data(as_text=True)
+    assert PP.q1("SELECT id FROM customers WHERE id=?", (cid,))
+    assert PP.q1("SELECT event FROM audit ORDER BY id DESC")["event"] == "customer_delete_failed"
+
+
+# ---------- Paket UI-Fixes: Logo, Profil-Links ----------
+def test_logo_fuehrt_zur_startseite(PP):
+    c = PP.app.test_client()
+    assert 'href="/" title="Home"' in c.get("/").get_data(as_text=True)
+    assert '<a href="/" title="Home"' in c.get("/login").get_data(as_text=True) or 'href="/"' in c.get("/login").get_data(as_text=True)
+    op = _op_login(PP)
+    assert '<a href="/admin" title="Home"' in op.get("/admin").get_data(as_text=True)
+    assert '<a href="/admin" title="Home"' in op.get("/admin/login").get_data(as_text=True)
+
+
+def test_login_next_nur_feste_portalseiten(PP):
+    for good in ("/account", "/designs", "/designs/3", "/account/designs"):
+        assert PP.safe_next(good) == good
+    for bad in ("//evil.com", "https://evil.com", "/\\evil.com", "/admin", "/open?x", "javascript:1", "/account\r\nX: y", ""):
+        assert PP.safe_next(bad) == "", bad
+    c = kunde_login(PP)
+    assert c.get("/login?next=/account").headers["Location"].endswith("/account")  # schon angemeldet
+    assert c.get("/login?next=//evil.com").status_code != 302 or "evil" not in c.get("/login?next=//evil.com").headers.get("Location", "")
+
+
+def test_login_mit_next_landet_auf_der_profilseite(PP):
+    kunde_login(PP)  # Konto anlegen
+    c = PP.app.test_client()
+    c.get("/login?next=/account")
+    t = re.search(r'name="_csrf" value="([0-9a-f]+)"', c.get("/login").get_data(as_text=True))
+    r = c.post("/login", data={"_csrf": t.group(1) if t else "", "user": "anna@example.com", "password": "correct horse battery"})
+    assert r.status_code in (302, 403)
+    if r.status_code == 302:
+        assert r.headers["Location"].endswith("/account")

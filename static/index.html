@@ -671,7 +671,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
 <body>
 <div id="app">
   <aside id="side">
-    <div class="brand"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b></div>
+    <div class="brand"><a href="/" title="Home: back to the start page of your Hyperstead" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b></a></div>
     <div class="side-sec" id="sidemenu">
       <div class="side-kicker">Manage</div>
       <button class="side-btn" id="btnHelp" title="Guides, walkthroughs and help">⌂ Help &amp; guide</button>
@@ -710,6 +710,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnBilling" style="display:none" title="Invoice address, VAT number and company tax details">Billing</button>
         <button class="side-btn" id="btnTaxes" style="display:none" title="VAT registrations for this company">Tax registrations</button>
         <button class="side-btn" id="btnDesign" style="display:none" title="Choose the appearance of Hyperstead">Appearance &amp; design</button>
+        <button class="side-btn" id="btnShop" style="display:none" title="Open the design shop in a new tab">Design shop</button>
         <button class="side-btn" id="btnAccount" style="display:none" title="Profile, plan, password and account details">Profile <span class="badge" id="profbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnLogout" style="display:none" onclick="location.href='/logout'">Sign out</button>
       </details>
@@ -739,6 +740,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
       <button class="side-btn" role="menuitem" data-pm="setup" title="Step by step to a working company">🚀 Setup guide</button>
       <button class="side-btn" role="menuitem" data-pm="billing" title="Invoice address, VAT number and tax numbers">🧾 Billing information</button>
       <button class="side-btn" role="menuitem" data-pm="design" title="Change the look of your Hyperstead">🎨 Design</button>
+      <button class="side-btn" role="menuitem" data-pm="shop" title="Browse and buy designs (opens the shop in a new tab)">🛍 Design shop</button>
+      <button class="side-btn" role="menuitem" data-pm="plan" title="Plan and payment (opens your account page in a new tab)">💳 Plan and payment</button>
       <button class="side-btn" role="menuitem" data-pm="logout" title="Sign out on this device">🚪 Sign out</button>
     </div>
     <div id="growth" aria-live="polite">
@@ -1941,8 +1944,8 @@ async function showAccount(){
     ${big('pf_setup','🚀 Setup guide'+(sb&&sb.style.display!=='none'?' ('+esc(sb.textContent)+')':''),'Step by step to a working company')}
     ${a.cloud?big('pf_bill','🧾 Billing information'+(a.billing_done?'':' – please complete'),'Invoice address, VAT number and the tax numbers of your company'):''}
     ${big('pf_design','🎨 Choose design','Change the look of your Hyperstead')}
-    ${a.shop_url?`<a class="btn" style="display:block;margin-bottom:6px" target="_blank" rel="noopener" href="${esc(a.shop_url)}" title="Browse and buy designs">🛍 Design shop</a>`:''}
-    ${a.portal_url?`<a class="btn" style="display:block;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(a.portal_url)}" title="Plan, payment and your own designs">💳 Plan and payment</a>`:''}
+    ${a.shop_url?`<a class="btn" style="display:block;margin-bottom:6px" target="_blank" rel="noopener" href="${esc(portalUrl(a.shop_url,'/designs'))}" title="Browse and buy designs">🛍 Design shop</a>`:''}
+    ${a.portal_url?`<a class="btn" style="display:block;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(portalUrl(a.portal_url,'/account'))}" title="Plan, payment and your own designs">💳 Plan and payment</a>`:''}
     ${a.mail_available?`<div class="chk"><input type="checkbox" id="ac_notify" ${a.notify_email?'checked':''}><div>Send me notifications by e-mail<small>New mail from your team, approvals and results arrive at ${esc(a.email)}. At most 20 a hour.</small></div></div>`:''}
     <label for="ac_cur">Current password</label><input type="password" id="ac_cur" autocomplete="current-password">
     <label for="ac_new">New password (at least 10 characters)</label><input type="password" id="ac_new" autocomplete="new-password">
@@ -1961,13 +1964,19 @@ async function showAccount(){
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
   m.querySelectorAll('[data-pm]').forEach(x=>x.onclick=()=>{ close(); const k=x.dataset.pm;
     if(k==='logout') location.href='/logout'; else if(k==='profile') showAccount(); else if(k==='setup') $('#btnSetup').click();
-    else if(k==='billing') showBilling(); else if(k==='design') showDesigns(); });
+    else if(k==='billing') showBilling(); else if(k==='design') showDesigns();
+    else if(k==='shop'||k==='plan') openPortal(k==='shop'?'shop_url':'portal_url'); });
 })();
 $('#btnAccount').onclick=showAccount;
+/* Portal-Seiten (Shop, Plan): Adresse kommt vom Server; die Anmeldung im Portal ist getrennt, darum ?next= (Rueckkehr auf genau diese Seite) */
+function portalUrl(u,path){ if(!u) return ''; const b=u.replace(/\/(designs|account)\/?$/,''); return path==='/designs'? b+'/designs' : b+'/login?next='+encodeURIComponent(path); }
+async function openPortal(key){ try{ const a=await api('/account'); const u=portalUrl(a[key],key==='shop_url'?'/designs':'/account'); if(u) window.open(u,'_blank','noopener'); else toast('The portal address is not set yet.'); }catch(e){} }
+$('#btnShop').onclick=()=>openPortal('shop_url');
 async function trialBar(){
   if(!S.info.accounts) return;
   $('#btnProfile').style.display='';
   let a; try{ a=await api('/account'); }catch(e){ return; }
+  if(a.shop_url) $('#btnShop').style.display='';
   $('#btnProfile').textContent=(a.username||'?').slice(0,1).toUpperCase();
   let b=$('#trialbar'); if(!b){ b=document.createElement('div'); b.id='trialbar'; document.body.appendChild(b); }
   if(a.paid||(!a.locked&&a.trial_days_left>7)){ b.style.display='none'; return; }

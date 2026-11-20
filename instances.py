@@ -78,6 +78,12 @@ def set_plan(customer_id, plan, firms=None):
     return _req("POST", f"/instances/{label(customer_id)}/plan", {"plan": plan, "firms": firms})
 
 
+def purge(customer_id, no_backup=False):
+    """Instanz endgueltig entfernen (Container, Netz, Volumen mit Datenbank). Vorher Sicherung, ausser no_backup=True."""
+    lbl = label(customer_id)
+    return _req("POST", f"/instances/{lbl}/purge", {"confirm": lbl, "no_backup": bool(no_backup)})
+
+
 def port_base():
     """Test ohne Domain (Heimnetz): Instanz c<N> ist am Rechner unter Port PCL_INSTANCE_PORT_BASE + N erreichbar. 0 = aus."""
     v = os.environ.get("PCL_INSTANCE_PORT_BASE", "").strip()
