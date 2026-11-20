@@ -16,8 +16,8 @@
 	request_body {
 		max_size 100MB
 	}
+	# Kein X-PCL-Proxy: die Instanz vertraut Caddy ueber dessen Adresse (PCL_PROXY_HOST), siehe N-1.
 	reverse_proxy hs-{args[0]}:8787 {
-		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
 		header_up -CF-Connecting-IP
 	}
 }

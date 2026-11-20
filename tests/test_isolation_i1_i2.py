@@ -319,3 +319,54 @@ def test_ohne_portal_oder_lokal_kein_mailweg(monkeypatch):
     monkeypatch.setenv("PCL_CLOUD", "1")
     monkeypatch.setenv("PCL_MAIL_HOST", "smtp.example.com")
     assert KO.relay_cfg() is None  # eigenes Mailkonto vorhanden (lokal/Betreiber): kein Umweg
+
+
+# ------------------------------------------------------------------ N-1: kein Proxy-Schluessel zu Instanzen
+def _reverse_proxies(text):
+    """Liefert (Ziel, Blockinhalt) je reverse_proxy-Direktive (Klammern werden gezaehlt)."""
+    out = []
+    for m in re.finditer(r"^[ \t]*reverse_proxy\s+(\S+)", text, re.M):
+        body, rest = "", text[m.end():]
+        nl = rest.find("\n")
+        first = rest[:nl] if nl >= 0 else rest
+        if "{" in first and not first.strip().startswith("#"):
+            depth, i = 1, rest.index("{") + 1
+            while depth and i < len(rest):
+                depth += {"{": 1, "}": -1}.get(rest[i], 0)
+                i += 1
+            body = rest[:i]
+        out.append((m.group(1), body))
+    return out
+
+
+def _caddyfiles():
+    files = sorted((ROOT / "deploy" / "cloud").glob("Caddyfile*"))
+    assert files, "keine Caddyfiles gefunden"
+    return files
+
+
+def test_caddyfiles_schicken_instanzen_keinen_proxy_schluessel():
+    gefunden = 0
+    for f in _caddyfiles():
+        for ziel, body in _reverse_proxies(f.read_text(encoding="utf-8")):
+            if ziel.startswith("hyperstead-portal"):
+                continue  # nur das Portal selbst glaubt dem Schluessel (portal.py)
+            gefunden += 1
+            assert "X-PCL-Proxy" not in body and "PCL_PROXY_KEY" not in body, f"{f.name}: Instanz-Block {ziel} schickt den Proxy-Schluessel"
+    assert gefunden >= 2  # portal- und simple-Datei haben Instanz-Bloecke
+
+
+def test_caddyfiles_instanzbloecke_entfernen_cf_kopf():
+    for f in _caddyfiles():
+        for ziel, body in _reverse_proxies(f.read_text(encoding="utf-8")):
+            assert "header_up -CF-Connecting-IP" in body, f"{f.name}: {ziel} entfernt CF-Connecting-IP nicht"
+
+
+def test_caddyfiles_schluessel_nur_zum_portal():
+    """Der Schluessel darf in keiner Datei ausserhalb eines Portal-Blocks stehen (auch nicht in Snippets)."""
+    for f in _caddyfiles():
+        text = f.read_text(encoding="utf-8")
+        code = "\n".join(l for l in text.splitlines() if not l.strip().startswith("#"))
+        mit = sum(1 for l in code.splitlines() if re.search(r"X-PCL-Proxy|PCL_PROXY_KEY", l))
+        portal = sum(1 for ziel, body in _reverse_proxies(text) if ziel.startswith("hyperstead-portal") and "X-PCL-Proxy" in body)
+        assert mit == portal, f"{f.name}: Schluessel ausserhalb des Portal-Blocks"
