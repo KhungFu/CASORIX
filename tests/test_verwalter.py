@@ -622,7 +622,8 @@ def test_n2_keine_inline_skripte_im_betreiberbereich(PP):
     c.get("/account")
     h = _op_login(PP).get("/admin").get_data(as_text=True)
     assert "Delete customer" in h
-    assert not re.search(r"\son(submit|click|change|load)\s*=", h, re.I) and "confirm(" not in h and "<script" not in h.lower()
+    assert not re.search(r"\son(submit|click|change|load)\s*=", h, re.I) and "confirm(" not in h
+    assert not re.search(r"<script(?![^>]*\bsrc=)", h, re.I)  # kein Inline-Skript (externe Skripte mit src sind erlaubt)
     assert re.search(r'<details[^>]*>\s*<summary>Delete customer', h) and 'name="confirm_name"' in h and " required" in h  # Bestätigung per getipptem Namen, ohne Skript
     assert "drop_backups" in h and "no_backup" in h
     assert "script-src" not in PP.app.test_client().get("/admin/login").headers["Content-Security-Policy"]  # default-src 'self': Inline-Handler wären blockiert
