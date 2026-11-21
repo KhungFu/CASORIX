@@ -31,6 +31,11 @@ def design_token(inst_key):
     return hmac.new(inst_key.encode(), b"design-v1", hashlib.sha256).hexdigest()
 
 
+def mail_token(inst_key):
+    """Token, mit dem eine Instanz beim Portal Mail an IHREN Besitzer anfordert (I-2: kein Mailzugang in der Instanz). Anderer Zweck als design_token."""
+    return hmac.new(inst_key.encode(), b"mail-v1", hashlib.sha256).hexdigest()
+
+
 def sso_make(inst_key, ttl=120):
     """Einmal-Ticket fuer die Anmeldung in der eigenen Instanz: exp.nonce.sig (Schluessel = Schluessel der Instanz)."""
     exp, nonce = int(time.time()) + ttl, secrets.token_hex(8)

@@ -347,9 +347,9 @@ def test_google_anmeldung_ablauf(P, monkeypatch):
     assert P.dec(P.get("oauth_refresh")) == "RT1" and "RT1" not in P.get("oauth_refresh")
     # Vorgang ist einmalig
     assert c.get(f"/oauth/google?state={state}&code=abc").status_code == 400
-    # Instanzen bekommen die Zugangsdaten
+    # Instanzen bekommen KEINE Mail-Zugangsdaten mehr (I-2): Mail geht ueber /api/instance-mail/<label> des Portals
     env = P.instance_env({"username": "u", "email": "u@x.de", "pw": "h", "id": 1, "plan": "trial"})
-    assert env["PCL_MAIL_OAUTH_REFRESH"] == "RT1" and env["PCL_MAIL_OAUTH_CLIENT_ID"] == "cid"
+    assert not [k for k in env if k.startswith("PCL_MAIL")] and "RT1" not in str(env)
 
 
 def test_google_braucht_https(P):

@@ -3639,7 +3639,7 @@ _notify_limit = KO.Limiter()
 
 def notify_mail(text):
     """Cloud ohne Telegram: dieselbe Meldung als E-Mail an den Besitzer (Adresse des Kontos, Mailkonto der Plattform). Hoechstens 20 je Stunde, nie mit Fehler nach aussen."""
-    if not (ACCOUNTS and KO.mail_cfg()) or get_setting("notify_email") == "0":
+    if not (ACCOUNTS and KO.mail_available()) or get_setting("notify_email") == "0":
         return
     acc = acc_first()
     if not acc or not acc["verified"] or not _notify_limit.hit("n", 20, 3600):
@@ -4455,20 +4455,43 @@ def verify_cookie(v):
         return False
 
 
+_proxy_ips = {"t": 0, "v": frozenset(), "h": ""}
+
+
+def _proxy_addrs(host):
+    """IP-Adressen des Proxy-Containers (Docker-DNS im eigenen Instanznetz), 30 s zwischengespeichert. Fehler = leere Menge (nie vertrauen)."""
+    now = time.time()
+    if _proxy_ips["h"] != host or now - _proxy_ips["t"] > 30:
+        try:
+            import socket
+            v = frozenset(a[4][0] for a in socket.getaddrinfo(host, None))
+        except OSError:
+            v = frozenset()
+        _proxy_ips.update(t=now, v=v, h=host)
+    return _proxy_ips["v"]
+
+
 def proxy_trusted():
-    """X-Forwarded-* nur glauben, wenn die Anfrage wirklich vom vorgeschalteten Caddy kommt. Mit PCL_PROXY_KEY setzt Caddy einen geheimen Kopf
-    (X-PCL-Proxy); wer den Instanz-Port direkt anspricht, kann Adresse und Protokoll sonst frei erfinden und die Sperren umgehen."""
+    """X-Forwarded-* nur glauben, wenn die Anfrage wirklich vom vorgeschalteten Caddy kommt.
+    Lokal: mit PCL_PROXY_KEY setzt Caddy den geheimen Kopf X-PCL-Proxy. Cloud-Instanz (I-2): KEIN gemeinsamer Schluessel mehr in der Instanz;
+    stattdessen kommt die Quelladresse der Anfrage vom Proxy-Container (PCL_PROXY_HOST, im eigenen Instanznetz aufgeloest). Wer den
+    Instanz-Port direkt anspricht, kommt nie von dieser Adresse. Ohne beides im Cloud-Modus: nie vertrauen (fail-closed)."""
     if not TRUST_PROXY:
         return False
     key = os.environ.get("PCL_PROXY_KEY", "")
-    if not key:
-        return not CLOUD  # Cloud-Modus: ohne Schluessel nie vertrauen (fail-closed); lokal wie bisher (Tailscale/Tunnel)
-    return hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
+    if key:
+        return hmac.compare_digest(request.headers.get("X-PCL-Proxy", ""), key)
+    if CLOUD:
+        host = os.environ.get("PCL_PROXY_HOST", "").strip()
+        return bool(host) and (request.remote_addr or "") in _proxy_addrs(host)
+    return True  # lokal wie bisher (Tailscale/Tunnel)
 
 
 def client_ip():
+    """Adresse des Aufrufers. CF-Connecting-IP nur mit ausdruecklicher Einstellung PCL_TRUST_CF=1 (I-1): sonst waehlt jeder Aufrufer
+    seine Adresse frei und umgeht die Anmeldesperre."""
     if proxy_trusted():
-        ip = request.headers.get("CF-Connecting-IP") or request.headers.get("X-Forwarded-For", "")
+        ip = (request.headers.get("CF-Connecting-IP") if os.environ.get("PCL_TRUST_CF", "0") == "1" else "") or request.headers.get("X-Forwarded-For", "")
         ip = ip.split(",")[0].strip()
         if ip:
             return ip
@@ -4479,7 +4502,30 @@ def is_https():
     return request.is_secure or (proxy_trusted() and request.headers.get("X-Forwarded-Proto") == "https")
 
 
-_fails = {}  # ip -> [fehlversuche, fensterstart, gesperrt_bis]
+_fails = {}  # ip -> [fehlversuche, fensterstart, gesperrt_bis]; zusaetzlich "u:<konto>" (Sperre je Konto, I-1)
+ACCT_FAILS = 10  # Fehlversuche je Konto in 10 Min. (ueber alle Adressen), dann 10 Min. Sperre
+LOCK_MAX_KEYS = 5000
+
+
+def _acct_locked(ident, now):
+    """Restsekunden der Kontosperre (0 = frei). ident = Benutzername/E-Mail in Kleinbuchstaben oder 'token' bei Einzelpasswort."""
+    f = _fails.get("u:" + ident)
+    return int(f[2] - now) if f and f[2] > now else 0
+
+
+def _acct_fail(ident, now):
+    if len(_fails) > LOCK_MAX_KEYS:  # Speicher nicht von erfundenen Namen fuellen lassen: Abgelaufenes raus
+        for k in [k for k, v in _fails.items() if v[2] <= now and now - v[1] > 600]:
+            _fails.pop(k, None)
+        if len(_fails) > LOCK_MAX_KEYS:
+            return
+    f = _fails.get("u:" + ident, [0, now, 0])
+    if now - f[1] > 600:
+        f = [0, now, 0]
+    f[0] += 1
+    if f[0] >= ACCT_FAILS:
+        f = [0, now, now + 600]
+    _fails["u:" + ident] = f
 
 LOGIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Hyperstead – Login</title>
@@ -4602,7 +4648,7 @@ def _login_form(msg="", ok=""):
 
 def _register_form(msg="", user="", email=""):
     code = '<input name="code" placeholder="Invitation code" autocomplete="off">' if os.environ.get("PCL_SIGNUP_CODE") else ""
-    note = (f"You get a {KO.TRIAL_DAYS}-day trial. We send a confirmation link to your e-mail address." if KO.mail_cfg()
+    note = (f"You get a {KO.TRIAL_DAYS}-day trial. We send a confirmation link to your e-mail address." if KO.mail_available()
             else f"You get a {KO.TRIAL_DAYS}-day trial.")
     return auth_page("Register", f'''<form method="post" action="/register">{_HEAD}
 <input name="user" placeholder="User name" value="{html.escape(user)}" autocomplete="username">
@@ -4622,7 +4668,7 @@ def register():
     if request.method == "GET":
         return _register_form()
     ip = client_ip()
-    mail_on = bool(KO.mail_cfg())
+    mail_on = bool(KO.mail_available())
     if not _reg_limit.hit(ip, 5 if mail_on else 3, 3600 if mail_on else 86400):  # ohne Mailbestaetigung schaerfer
         return auth_page("Register", f'''<div class="box">{_HEAD}<p>Too many attempts. Please try again later.</p></div>''', 429)
     f = request.form
@@ -4673,7 +4719,7 @@ def verify():
 
 @app.post("/resend")
 def resend():
-    if not ACCOUNTS or not KO.mail_cfg():
+    if not ACCOUNTS or not KO.mail_available():
         return redirect("/login")
     ident = (request.form.get("user") or "").strip().lower()[:254]
     if _resend_limit.hit(client_ip(), 3, 3600) and _resend_limit.hit("u:" + ident, 1, 300):
@@ -4696,14 +4742,19 @@ def login_accounts():
     if f[2] > now:
         return _login_form(f"Too many attempts. Please wait {int(f[2] - now) // 60 + 1} min.")
     ident = (request.form.get("user") or "").strip().lower()[:254]
+    left = _acct_locked(ident, now)
+    if left:
+        log("login_locked_account")  # ohne Namen
+        return _login_form(f"Too many attempts. Please wait {left // 60 + 1} min.")
     acc = q1("SELECT * FROM accounts WHERE lower(username)=? OR email=?", (ident, ident))
     good = KO.verify_password(request.form.get("password", ""), acc["pw"] if acc else KO.DUMMY_HASH)  # gleiche Rechenzeit
     if acc and good:
         if not acc["verified"]:
             extra = (f'<form method="post" action="/resend" style="margin:0"><input type="hidden" name="user" value="{html.escape(acc["username"])}">'
-                     '<button>Send a new link</button></form>') if KO.mail_cfg() else ""
+                     '<button>Send a new link</button></form>') if KO.mail_available() else ""
             return auth_page("Login", f'''<div class="box">{_HEAD}<p>Please confirm your e-mail address first. Open the link we sent you.</p>{extra}<small><a href="/login">Back</a></small></div>''', 403)
         _fails.pop(ip, None)
+        _fails.pop("u:" + ident, None)
         log("login_ok", ip)
         return _set_session(redirect("/"), acc)
     if now - f[1] > 600:
@@ -4712,6 +4763,7 @@ def login_accounts():
     if f[0] >= 5:
         f = [0, now, now + 600]
     _fails[ip] = f
+    _acct_fail(ident, now)
     log("login_failed", ip)
     return _login_form("Wrong user name or password.")
 
@@ -4728,8 +4780,13 @@ def login():
     f = _fails.get(ip, [0, now, 0])
     if f[2] > now:
         return login_page(f"Too many attempts. Please wait {int(f[2] - now) // 60 + 1} min.", 429)
+    left = _acct_locked("token", now)
+    if left:
+        log("login_locked_account")
+        return login_page(f"Too many attempts. Please wait {left // 60 + 1} min.", 429)
     if hmac.compare_digest(request.form.get("password", "").encode(), TOKEN.encode()):
         _fails.pop(ip, None)
+        _fails.pop("u:token", None)
         log("login_ok", ip)
         resp = redirect("/")
         resp.set_cookie("pcl", make_cookie(), httponly=True, samesite="Strict",
@@ -4742,6 +4799,7 @@ def login():
     if f[0] >= 5:
         f = [0, now, now + 600]  # 10 Min. Sperre pro IP
     _fails[ip] = f
+    _acct_fail("token", now)
     log("login_failed", ip)
     return login_page("Wrong password.", 401)
 
@@ -4760,7 +4818,7 @@ def api_account():
     if not acc:
         abort(404)
     pub = os.environ.get("PCL_PORTAL_PUBLIC", "").rstrip("/")
-    return jsonify(dict(acc_state(acc), notify_email=get_setting("notify_email") != "0", mail_available=bool(KO.mail_cfg()),
+    return jsonify(dict(acc_state(acc), notify_email=get_setting("notify_email") != "0", mail_available=bool(KO.mail_available()),
                         shop_url=pub + "/designs" if pub else "", portal_url=pub + "/account" if pub else "", cloud=CLOUD,
                         billing_done=not TAX.profile_missing(billing_profile()) if CLOUD else True))
 
