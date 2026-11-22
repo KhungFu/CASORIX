@@ -10,6 +10,7 @@ SOCK = os.environ.get("DOCKER_SOCKET", "/var/run/docker.sock")
 LABEL_RE = re.compile(r"^c[0-9]{1,9}$")  # gleiche Regel wie im Verwalter
 NET_PREFIX = "hs-net-"
 NET_RE = re.compile(r"^hs-net-c[0-9]{1,9}$")
+VOLUME_RE = re.compile(r"^hs-data-c[0-9]{1,9}$")
 CONTAINER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 
 
@@ -137,6 +138,17 @@ def remove_network(name):
     _check_net(name)
     try:
         call("DELETE", f"/networks/{name}")
+    except DockerError as e:
+        if e.status != 404:
+            raise
+
+
+def remove_volume(name):
+    """Entfernt das Datenvolumen EINER Instanz (Daten + Datenbank unwiderruflich). Nur Namen hs-data-c<Nummer>, nie Platzhalter. Fehlt es (404): in Ordnung."""
+    if not isinstance(name, str) or not VOLUME_RE.fullmatch(name):
+        raise ValueError("invalid instance volume name")
+    try:
+        call("DELETE", f"/volumes/{name}")
     except DockerError as e:
         if e.status != 404:
             raise

@@ -671,7 +671,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
 <body>
 <div id="app">
   <aside id="side">
-    <div class="brand"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b></div>
+    <div class="brand"><a href="/" title="Home: back to the start page of your Hyperstead" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b></a></div>
     <div class="side-sec" id="sidemenu">
       <div class="side-kicker">Manage</div>
       <button class="side-btn" id="btnHelp" title="Guides, walkthroughs and help">⌂ Help &amp; guide</button>
@@ -710,6 +710,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnBilling" style="display:none" title="Invoice address, VAT number and company tax details">Billing</button>
         <button class="side-btn" id="btnTaxes" style="display:none" title="VAT registrations for this company">Tax registrations</button>
         <button class="side-btn" id="btnDesign" style="display:none" title="Choose the appearance of Hyperstead">Appearance &amp; design</button>
+        <button class="side-btn" id="btnShop" style="display:none" title="Open the design shop in a new tab">Design shop</button>
         <button class="side-btn" id="btnAccount" style="display:none" title="Profile, plan, password and account details">Profile <span class="badge" id="profbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnLogout" style="display:none" onclick="location.href='/logout'">Sign out</button>
       </details>
@@ -739,6 +740,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
       <button class="side-btn" role="menuitem" data-pm="setup" title="Step by step to a working company">🚀 Setup guide</button>
       <button class="side-btn" role="menuitem" data-pm="billing" title="Invoice address, VAT number and tax numbers">🧾 Billing information</button>
       <button class="side-btn" role="menuitem" data-pm="design" title="Change the look of your Hyperstead">🎨 Design</button>
+      <button class="side-btn" role="menuitem" data-pm="shop" title="Browse and buy designs (opens the shop in a new tab)">🛍 Design shop</button>
+      <button class="side-btn" role="menuitem" data-pm="plan" title="Plan and payment (opens your account page in a new tab)">💳 Plan and payment</button>
       <button class="side-btn" role="menuitem" data-pm="logout" title="Sign out on this device">🚪 Sign out</button>
     </div>
     <div id="growth" aria-live="polite">
@@ -804,6 +807,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
 <div id="helpbar">❓ Help mode: tap a button for its explanation, tap again to use it. <button class="btn sm" id="helpoff" title="Turn off help mode">Off</button></div>
 <div id="party" role="alert" aria-live="assertive"></div>
 
+<script src="/static/voice.js" defer></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1318,7 +1322,7 @@ async function drawChat(a){
     <div id="chatbox">
       <div id="chatpick"></div>
       <div id="chatatt"></div>
-      <textarea id="chatin" style="min-height:70px" placeholder="Write something … (Enter sends, Shift+Enter = new line)"></textarea>
+      <textarea id="chatin" data-voice style="min-height:70px" placeholder="Write something … (Enter sends, Shift+Enter = new line)"></textarea>
     </div>
     <input type="file" id="chatfile" multiple style="display:none">
     <div class="row"><button class="btn pri" id="chatsend">Send</button><button class="btn" id="chatattach" title="Attach files (e.g. sample.png, PDFs, layouts). They are saved to input/.">📎 File</button><button class="btn" id="chatinput" title="Attach a file that is already in input/">📂 from input/</button><button class="btn" id="chatorder">📋 Give as task</button><button class="btn danger sm" id="chatclear">Clear history</button></div>`;
@@ -1463,8 +1467,8 @@ async function loadTasks(){
 function drawTasks(a){
   $('#pbody').innerHTML=`
     <label>New task for ${esc(a.name)}</label>
-    <input type="text" id="t_title" placeholder="Title, e.g. write landing page copy">
-    <label>Description (optional)</label><textarea id="t_desc" style="min-height:80px"></textarea>
+    <input type="text" id="t_title" data-voice placeholder="Title, e.g. write landing page copy">
+    <label>Description (optional)</label><textarea id="t_desc" data-voice style="min-height:80px"></textarea>
     <div id="t_goalwrap" style="display:none"><label>Serves the goal (optional)</label><select id="t_goal"></select></div>
     <div class="chk"><input type="checkbox" id="t_run" checked><div>Start immediately</div></div>
     <div class="row"><button class="btn pri" id="t_add">Assign task</button></div>
@@ -1625,7 +1629,7 @@ $('#btnSched').onclick=()=>{
         <div style="margin:6px 0">${dchk([0,1,2,3,4,5,6],'sday')}</div>
         <div class="chk"><input type="checkbox" id="s_inspk"><div>Inspection<small>the status report (who did what, business hours, open tasks) is attached automatically</small></div></div>
         <label>Title</label><input type="text" id="s_title" placeholder="e.g. check the website">
-        <label>Task</label><textarea id="s_desc" placeholder="What exactly should they do and report?"></textarea>
+        <label>Task</label><textarea id="s_desc" data-voice placeholder="What exactly should they do and report?"></textarea>
         <div class="row"><button class="btn pri sm" id="s_add">Add</button></div></div>`;
     const days=cls=>[...document.querySelectorAll('.'+cls+':checked')].map(c=>+c.value);
     $('#s_kind').onchange=e=>{ $('#s_time').style.display=e.target.value==='time'?'':'none'; };
@@ -1654,8 +1658,8 @@ $('#btnInbox').onclick=()=>{
       <div class="task" style="padding:10px;margin-bottom:12px">
         <b>New task</b>
         <select id="no_ag" style="margin-top:6px">${S.graph.agents.filter(a=>!a.parent_id).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>
-        <input type="text" id="no_t" placeholder="Title">
-        <textarea id="no_d" style="min-height:60px" placeholder="Description (optional)"></textarea>
+        <input type="text" id="no_t" data-voice placeholder="Title">
+        <textarea id="no_d" data-voice style="min-height:60px" placeholder="Description (optional)"></textarea>
         <div class="row"><button class="btn pri sm" id="no_go">Give task</button></div>
       </div>` : '';
     const bar = rows.length ? `
@@ -1941,8 +1945,8 @@ async function showAccount(){
     ${big('pf_setup','🚀 Setup guide'+(sb&&sb.style.display!=='none'?' ('+esc(sb.textContent)+')':''),'Step by step to a working company')}
     ${a.cloud?big('pf_bill','🧾 Billing information'+(a.billing_done?'':' – please complete'),'Invoice address, VAT number and the tax numbers of your company'):''}
     ${big('pf_design','🎨 Choose design','Change the look of your Hyperstead')}
-    ${a.shop_url?`<a class="btn" style="display:block;margin-bottom:6px" target="_blank" rel="noopener" href="${esc(a.shop_url)}" title="Browse and buy designs">🛍 Design shop</a>`:''}
-    ${a.portal_url?`<a class="btn" style="display:block;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(a.portal_url)}" title="Plan, payment and your own designs">💳 Plan and payment</a>`:''}
+    ${a.shop_url?`<a class="btn" style="display:block;margin-bottom:6px" target="_blank" rel="noopener" href="${esc(portalUrl(a.shop_url,'/designs'))}" title="Browse and buy designs">🛍 Design shop</a>`:''}
+    ${a.portal_url?`<a class="btn" style="display:block;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(portalUrl(a.portal_url,'/account'))}" title="Plan, payment and your own designs">💳 Plan and payment</a>`:''}
     ${a.mail_available?`<div class="chk"><input type="checkbox" id="ac_notify" ${a.notify_email?'checked':''}><div>Send me notifications by e-mail<small>New mail from your team, approvals and results arrive at ${esc(a.email)}. At most 20 a hour.</small></div></div>`:''}
     <label for="ac_cur">Current password</label><input type="password" id="ac_cur" autocomplete="current-password">
     <label for="ac_new">New password (at least 10 characters)</label><input type="password" id="ac_new" autocomplete="new-password">
@@ -1961,13 +1965,19 @@ async function showAccount(){
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
   m.querySelectorAll('[data-pm]').forEach(x=>x.onclick=()=>{ close(); const k=x.dataset.pm;
     if(k==='logout') location.href='/logout'; else if(k==='profile') showAccount(); else if(k==='setup') $('#btnSetup').click();
-    else if(k==='billing') showBilling(); else if(k==='design') showDesigns(); });
+    else if(k==='billing') showBilling(); else if(k==='design') showDesigns();
+    else if(k==='shop'||k==='plan') openPortal(k==='shop'?'shop_url':'portal_url'); });
 })();
 $('#btnAccount').onclick=showAccount;
+/* Portal-Seiten (Shop, Plan): Adresse kommt vom Server; die Anmeldung im Portal ist getrennt, darum ?next= (Rueckkehr auf genau diese Seite) */
+function portalUrl(u,path){ if(!u) return ''; const b=u.replace(/\/(designs|account)\/?$/,''); return path==='/designs'? b+'/designs' : b+'/login?next='+encodeURIComponent(path); }
+async function openPortal(key){ try{ const a=await api('/account'); const u=portalUrl(a[key],key==='shop_url'?'/designs':'/account'); if(u) window.open(u,'_blank','noopener'); else toast('The portal address is not set yet.'); }catch(e){} }
+$('#btnShop').onclick=()=>openPortal('shop_url');
 async function trialBar(){
   if(!S.info.accounts) return;
   $('#btnProfile').style.display='';
   let a; try{ a=await api('/account'); }catch(e){ return; }
+  if(a.shop_url) $('#btnShop').style.display='';
   $('#btnProfile').textContent=(a.username||'?').slice(0,1).toUpperCase();
   let b=$('#trialbar'); if(!b){ b=document.createElement('div'); b.id='trialbar'; document.body.appendChild(b); }
   if(a.paid||(!a.locked&&a.trial_days_left>7)){ b.style.display='none'; return; }
@@ -2161,7 +2171,7 @@ async function showKnowledge(){
   const kb=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB';
   body.innerHTML=`
     <div style="color:var(--mute);font-size:12px;margin-bottom:8px">What <b>all agents of this project</b> should know for every task and in chat: company, customers, style, prices, rules, contacts. Stored in <code>${esc(r.path)}</code>. Texts (.md/.txt) in the <code>wissen/</code> folder are included directly (together at most ${r.limit.toLocaleString('en-US')} characters), other files (PDF, Word …) the agents see as a list and read when needed.</div>
-    <textarea id="kn_text" style="min-height:260px" placeholder="e.g.\n- We are a web agency in Vienna, our customers are small craft businesses.\n- Language: English, informal tone.\n- Colors: dark blue #1d3557, accent orange.">${esc(r.text)}</textarea>
+    <textarea id="kn_text" data-voice style="min-height:260px" placeholder="e.g.\n- We are a web agency in Vienna, our customers are small craft businesses.\n- Language: English, informal tone.\n- Colors: dark blue #1d3557, accent orange.">${esc(r.text)}</textarea>
     <div class="row" style="margin:8px 0"><button class="btn pri" id="kn_save">Save</button><span id="kn_len" style="color:var(--mute);font-size:12px"></span></div>
     <div class="task" style="padding:10px;margin:10px 0">
       <b>Upload documents into the company knowledge</b>
@@ -2244,7 +2254,7 @@ async function nwRender(){
   if(NW.step===1){
     h+=`<div class="nw-lead">Let's set up your company. Three short questions, you can change everything later.</div>
       <label for="nw_name">Name of your company</label><input type="text" id="nw_name" maxlength="100" placeholder="e.g. Reklam Bursa" value="${esc(NW.name)}">
-      <label for="nw_about">What does your company do? (one or two sentences)</label><textarea id="nw_about" style="min-height:70px" maxlength="600" placeholder="e.g. Advertising agency for local shops: logos, flyers, social media and websites.">${esc(NW.about)}</textarea>
+      <label for="nw_about">What does your company do? (one or two sentences)</label><textarea id="nw_about" data-voice style="min-height:70px" maxlength="600" placeholder="e.g. Advertising agency for local shops: logos, flyers, social media and websites.">${esc(NW.about)}</textarea>
       <label for="nw_loc">Where? (city, country)</label><input type="text" id="nw_loc" maxlength="120" placeholder="e.g. Bursa, Türkiye" value="${esc(NW.location)}">`;
   } else if(NW.step===2){
     const rec=NW.tpls.filter(t=>NW.sugg.includes(t.key)).sort((a,b)=>NW.sugg.indexOf(a.key)-NW.sugg.indexOf(b.key));
@@ -2443,6 +2453,10 @@ const HELP=[
 <li><b>Own voice per character:</b> the agents fetch the voices of your ElevenLabs account themselves and enter the matching voice ID for the character.</li>
 <li><b>If ElevenLabs does not work</b> (wrong key, no credit, no internet): the local voice speaks automatically, and the result contains a NOTE with the reason. In a film the line is tried again with ElevenLabs the next time it is voiced. With <code>TTS_FALLBACK=0</code> the task stops with the error message instead.</li>
 <li><b>Costs:</b> ElevenLabs charges per character. Without a key there are no costs, everything runs as before.</li></ul>`},
+ {id:'sprache',t:'🎙 Voice input and read aloud',h:`<p>Next to text fields (chat, tasks, company knowledge) there is a 🎤 button: click it, speak, and your words appear in the field. Click ⏹ to stop. The microphone never starts by itself. Every reply and every result has a 🔊 button that reads it aloud.</p>
+<ul><li><b>⚙ Voice settings:</b> choose the language (automatic = language of the browser; German, English, Turkish, Serbian, Bosnian, Croatian) and switch on “Read new replies aloud automatically”. Both are saved on this device only.</li>
+<li><b>Privacy:</b> speech input uses the speech service of your browser. In Chrome and Edge the recording goes to the browser vendor (for example Google). Our server only receives the text you send. Reading aloud uses the voices of your browser: some of them are online voices, then the text being read is sent to the browser vendor; voices installed on your device stay on your device.</li>
+<li><b>If it does not work:</b> use a current Chrome, Edge or Safari on an https page and allow the microphone for this site (lock symbol in the address bar). Firefox has no speech input; reading aloud works there.</li></ul>`},
  {id:'telegram',t:'📱 Telegram',h:`<p>With <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in the <code>.env</code> you control Hyperstead from your phone. Only your chat ID may control it.</p>
 <ul><li>Just write text = new task for the boss of the selected project. Photos/files with a caption = task with attachment.</li>
 <li><code>/post</code> open results, <code>/ok &lt;no&gt;</code> done, replying to a result message = revision.</li>
@@ -2501,6 +2515,9 @@ $('#btnHelp').onclick=()=>showHelp('start');
 /* ---------- Hinweise an Knöpfen + Hilfe-Modus ---------- */
 const ovIs=w=>($('#ovtitle').textContent||'').includes(w);
 const TIPS={
+ '.vmic':'Dictate: click, then speak. The text appears in the field. Click again to stop. Uses the speech service of your browser',
+ '.vspeak':'Reads this text aloud with the voice of your browser. Click again to stop',
+ '.vset':'Voice settings: language, reading new replies aloud, privacy note',
  '#btnInbox':'Mail: collect the finished results of your tasks, accept them or send them back for revision',
  '#in_del':'Deletes only the ticked messages from the mail. The tasks and their files stay',
  '#in_clear':'Empties the whole mailbox (asks first). The tasks and their files stay',

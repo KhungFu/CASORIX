@@ -4597,7 +4597,7 @@ font:15px system-ui,sans-serif}form{background:#111113;border:1px solid #27272b;
 input{width:100%;box-sizing:border-box;margin:10px 0;padding:10px;border-radius:8px;border:1px solid #27272b;background:#0b0b0c;color:inherit;font:inherit}
 button{width:100%;padding:10px;border:0;border-radius:8px;background:#f97316;color:#fff;font:inherit;cursor:pointer}
 .err{color:#ff8a8a;font-size:13px;min-height:18px}</style></head><body>
-<form method="post" action="/login"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b>
+<form method="post" action="/login"><a href="/" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a><b>Hyperstead</b>
 <input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password">
 <div class="err">__MSG__</div><button>Sign in</button></form></body></html>"""
 
@@ -4618,7 +4618,7 @@ input{width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:8
 button{width:100%;padding:10px;border:0;border-radius:8px;background:#f97316;color:#fff;font:inherit;cursor:pointer;margin-top:6px}
 .err{color:#ff8a8a;font-size:13px;min-height:18px}.ok{color:#8ad9a0;font-size:13px}a{color:#f97316}.hp{position:absolute;left:-9999px}
 small{color:#9a9aa2;display:block;margin-top:10px}</style></head><body>__BODY__</body></html>"""
-_HEAD = '<img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b>'
+_HEAD = '<a href="/" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a><b>Hyperstead</b>'
 
 
 def auth_page(title, body, status=200):
@@ -5413,6 +5413,7 @@ def security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=(), usb=()")  # Mikrofon nur fuer die eigene Seite (Spracheingabe)
     resp.headers["Cache-Control"] = "no-cache" if request.environ.get("pcl.public") else "no-store"
     resp.headers.setdefault("Content-Security-Policy", (
         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
