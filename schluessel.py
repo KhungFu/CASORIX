@@ -32,7 +32,7 @@ GROUPS = [
         ("REPLICATE_API_TOKEN", "Replicate"), ("LUMAAI_API_KEY", "Luma"), ("MINIMAX_API_KEY", "MiniMax"),
         ("DASHSCOPE_API_KEY", "Alibaba DashScope (Wan)"), ("ARK_API_KEY", "BytePlus (Seedance)"), ("HIGGSFIELD_API_KEY", "Higgsfield"),
         ("KLING_ACCESS_KEY", "Kling access key"), ("KLING_SECRET_KEY", "Kling secret key")]),
-    ("Telegram", [("TELEGRAM_BOT_TOKEN", "Bot token"), ("TELEGRAM_CHAT_ID", "Your chat ID")]),
+    ("Telegram", [("TELEGRAM_BOT_TOKEN", "Bot token"), ("TELEGRAM_CHAT_ID", "Your chat ID"), ("TELEGRAM_CMD_CHAT_ID", "Second chat only for commands (optional)")]),
     ("Cloud upload", [("GITHUB_UPLOAD_TOKEN", "GitHub token"), ("GITHUB_UPLOAD_REPO", "GitHub repository (owner/repo)"),
                       ("GDRIVE_CLIENT_ID", "Google Drive client ID"), ("GDRIVE_CLIENT_SECRET", "Google Drive client secret"),
                       ("ONEDRIVE_CLIENT_ID", "OneDrive client ID")]),
@@ -53,7 +53,7 @@ CHOICES = {
     "AUDIO_PROVIDER": ("elevenlabs", "fal"),
 }
 VIDEO_CHOICES = ("gemini", "openai", "openrouter", "runway", "luma", "kling", "minimax", "wan", "seedance", "higgsfield", "fal", "replicate")
-RESTART = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"}  # liest app.py nur beim Start
+RESTART = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_CMD_CHAT_ID"}  # liest app.py nur beim Start
 MAX_LEN = 4000
 
 
