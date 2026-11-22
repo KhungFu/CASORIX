@@ -841,18 +841,13 @@ def logout():
 
 def instance_env(cu):
     env = {"PCL_OWNER_USER": cu["username"], "PCL_OWNER_EMAIL": cu["email"], "PCL_OWNER_PWHASH": cu["pw"], "PCL_TZ": os.environ.get("PCL_TZ", "Europe/Berlin")}
-    m = cfg_send()
-    if m:
-        env.update({"PCL_MAIL_HOST": m["host"], "PCL_MAIL_PORT": str(m["port"]), "PCL_MAIL_USER": m["user"], "PCL_MAIL_PASSWORD": m["password"], "PCL_MAIL_FROM": m["from"]})
-        if m.get("oauth"):
-            o = m["oauth"]
-            env.update({"PCL_MAIL_OAUTH_CLIENT_ID": o["client_id"], "PCL_MAIL_OAUTH_CLIENT_SECRET": o["client_secret"], "PCL_MAIL_OAUTH_REFRESH": o["refresh_token"]})
+    # I-2: kein Mailzugang und kein gemeinsamer Proxy-Schluessel in der Instanz. Mail geht ueber /api/instance-mail/<label>.
     url = IN.instance_url(get("instance_domain"), cu["id"])
     if url:
         env["PCL_BASE_URL"] = url
     env["PCL_FIRM_LIMIT"] = str(firms_of(cu["plan"]))
-    if os.environ.get("PCL_PROXY_KEY"):
-        env["PCL_PROXY_KEY"] = os.environ["PCL_PROXY_KEY"]  # damit die Instanz nur dem eigenen Caddy glaubt
+    if os.environ.get("PCL_TRUST_CF", "0") == "1":
+        env["PCL_TRUST_CF"] = "1"  # Betreiber sitzt hinter Cloudflare und hat es ausdruecklich gewollt (I-1)
     if get("base_url"):
         env["PCL_PORTAL_PUBLIC"] = get("base_url")  # damit die Instanz auf den Design-Shop (Kauf) verweisen kann
     return env
@@ -1781,6 +1776,38 @@ def _inst_auth(label):
     if not cu:
         abort(404)
     return cu
+
+
+_inst_mail_limit = KO.Limiter()
+
+
+@app.post("/api/instance-mail/<label>")
+def instance_mail(label):
+    """Schmaler Mailweg fuer Kunden-Instanzen (I-2): die Instanz hat keinen Mailzugang. Geht NUR an die E-Mail-Adresse des eigenen Besitzers,
+    mit Token aus dem Instanzschluessel (anderer Zweck als das Design-Token), Laengengrenzen und Tageslimit je Instanz."""
+    m = re.fullmatch(r"c([0-9]{1,9})", label)
+    if not m:
+        abort(404)
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+    if not got or not hmac.compare_digest(got, IN.mail_token(IN.instance_key(label))):
+        abort(401)
+    cu = q1("SELECT * FROM customers WHERE id=?", (int(m.group(1)),))
+    cfg = cfg_send()
+    if not cu or not cfg:
+        abort(404)
+    b = request.get_json(silent=True) or {}
+    to, subject, text = str(b.get("to", "")).strip().lower(), str(b.get("subject", "")), str(b.get("text", ""))
+    if to != (cu["email"] or "").strip().lower():
+        abort(403)  # nur an den eigenen Besitzer
+    if not subject or len(subject) > 150 or "\n" in subject or "\r" in subject or not text or len(text) > 4000:
+        abort(400)
+    if not _inst_mail_limit.hit(label, 30, 86400):
+        return jsonify({"error": "Too many messages today."}), 429
+    try:
+        PM.send(cfg, cu["email"], subject, text)
+    except PM.MailError:
+        return jsonify({"error": "The e-mail could not be sent."}), 502
+    return jsonify({"ok": True})
 
 
 @app.get("/api/instance-designs/<label>")

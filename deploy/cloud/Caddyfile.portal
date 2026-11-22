@@ -11,6 +11,7 @@
 {$PORTAL_HOST} {
 	reverse_proxy hyperstead-portal:8787 {
 		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+		header_up -CF-Connecting-IP
 	}
 }
 
@@ -23,9 +24,11 @@
 	}
 	@inst host_regexp inst ^(c[0-9]+)\.
 	handle @inst {
+		# Kein X-PCL-Proxy hier: ein Schluessel, den Caddy bei jeder Anfrage mitschickt, waere fuer die Instanz sichtbar (N-1).
+		# Die Instanz vertraut Caddy ueber dessen Adresse (PCL_PROXY_HOST).
 		reverse_proxy hs-{re.inst.1}:8787 {
-		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
-	}
+			header_up -CF-Connecting-IP
+		}
 	}
 	respond 404
 }

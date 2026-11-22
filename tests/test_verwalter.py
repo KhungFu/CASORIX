@@ -84,7 +84,7 @@ def test_spec_ist_abgeschottet(V):
     assert hc["NetworkMode"] == "hs-net-c7" and list(spec["NetworkingConfig"]["EndpointsConfig"]) == ["hs-net-c7"]  # eigenes Netz je Instanz
     env = dict(e.split("=", 1) for e in spec["Env"])
     assert env["PCL_CLOUD"] == "1" and env["PCL_PLAN_KEY"] == "starter" and "EVIL" not in env and "PCL_OWNER_USER" not in env
-    assert env["PCL_PLAN"] == "active" and env["PCL_MAIL_HOST"] == "smtp.x.com"
+    assert env["PCL_PLAN"] == "active" and "PCL_MAIL_HOST" not in env  # Betreiber-Mailzugang nie in der Instanz (I-2)
     assert len(env["PCL_SECRET_KEY"]) >= 32
 
 

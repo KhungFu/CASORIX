@@ -19,8 +19,9 @@ LABEL_RE = re.compile(r"^c[0-9]{1,9}$")
 IMAGE = os.environ.get("PCL_INSTANCE_IMAGE", "hyperstead:latest")
 MAX_INSTANCES = int(os.environ.get("VERWALTER_MAX", "50"))
 # Nur diese Werte darf das Portal an die Instanz durchreichen (alles andere wird verworfen)
-PASS_ENV = ("PCL_MAIL_HOST", "PCL_MAIL_PORT", "PCL_MAIL_USER", "PCL_MAIL_PASSWORD", "PCL_MAIL_FROM", "PCL_MAIL_OAUTH_CLIENT_ID", "PCL_MAIL_OAUTH_CLIENT_SECRET", "PCL_MAIL_OAUTH_REFRESH", "PCL_BASE_URL", "PCL_TZ",
-            "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH", "PCL_FIRM_LIMIT", "PCL_PORTAL_PUBLIC", "PCL_PROXY_KEY")
+PASS_ENV = ("PCL_BASE_URL", "PCL_TZ", "PCL_OWNER_USER", "PCL_OWNER_EMAIL", "PCL_OWNER_PWHASH", "PCL_FIRM_LIMIT", "PCL_PORTAL_PUBLIC", "PCL_TRUST_CF")
+# Bewusst NICHT durchgereicht (I-2): Betreiber-Mailzugang (PCL_MAIL_*) und der gemeinsame PCL_PROXY_KEY. Mail geht ueber das Portal,
+# dem Proxy traut die Instanz ueber seine Adresse im eigenen Instanznetz (PCL_PROXY_HOST, siehe build_spec).
 GB = 1024 ** 3
 RES = {"shared": {"mem": 1 * GB, "cpu": 0.5, "pids": 256}, "dedicated": {"mem": 4 * GB, "cpu": 2.0, "pids": 512}}
 
@@ -52,7 +53,7 @@ def build_spec(label, plan_key, env_in):
     if plan["paid"]:
         env["PCL_PLAN"] = "active"  # bezahlte Stufe: kein Testende (die Zahlung prueft der Betreiber)
     env.update({"PCL_CLOUD": "1", "PCL_PLAN_KEY": plan["key"], "PCL_SECRET_KEY": instance_key(label), "TRUST_PROXY": "1",
-                "HOST": "0.0.0.0", "PORT": "8787", "PCL_LABEL": label,
+                "HOST": "0.0.0.0", "PORT": "8787", "PCL_LABEL": label, "PCL_PROXY_HOST": netz.proxy_name(),
                 "PCL_PORTAL_URL": os.environ.get("PORTAL_INTERNAL_URL", "http://hyperstead-portal:8787")})
     port = instances.instance_port(int(label[1:]))
     bind = os.environ.get("PORTAL_BIND", "").strip() or "127.0.0.1"
