@@ -79,7 +79,8 @@ import schluessel as KS  # eigene API-Schluessel aus der Oberflaeche (verschlues
 import konten as KO  # noqa: E402  Konten der Cloud-Version (Wunsch ABI 2026-11-12)
 import designs as DS  # noqa: E402  Designs (nur Daten), vom Portal geholt
 import plans as PL  # noqa: E402  Abo-Stufen (Firmenlimit je Stufe)
-import rangliste as RL  # noqa: E402  Firmenverzeichnis mit Rangliste im Portal (Paket F1)
+import rangliste as RL
+import wertung as WT  # Monatswertung des Firmenverzeichnisses (reine Rechnung)  # noqa: E402  Firmenverzeichnis mit Rangliste im Portal (Paket F1)
 KS.apply()
 
 DB_PATH = os.environ.get("PCL_DB", str(BASE / "data.db"))
@@ -4457,6 +4458,7 @@ def worker(n=0):
     next_check = time.time() + 30
     next_tick = 0  # erste Modellpruefung kurz nach dem Start
     next_tax = time.time() + 120
+    next_listing = time.time() + 300
     while True:
         try:
             if n == 0:  # Zeitplaene und Modellpruefung nur im ersten Worker
@@ -4469,6 +4471,10 @@ def worker(n=0):
                 if TAX_RECHECK_HOURS > 0 and time.time() >= next_tax:
                     next_tax = time.time() + TAX_RECHECK_HOURS * 3600
                     threading.Thread(target=tax_recheck_pending, daemon=True).start()  # VIES kann haengen, Worker nicht blockieren
+                if time.time() >= next_listing:  # Zahlen fuer die Monatswertung regelmaessig melden (nur Cloud mit Eintraegen)
+                    next_listing = time.time() + 6 * 3600
+                    if listing_available() and any(_json_setting(f"listing:{p['id']}", {}).get("on") for p in q("SELECT id FROM projects")):
+                        listing_sync_bg()
             tid = claim_next()
             if tid:
                 run_claimed(tid)
@@ -5630,6 +5636,18 @@ def listing_available():
     return bool(CLOUD and os.environ.get("PCL_PORTAL_URL", "").strip() and os.environ.get("PCL_LABEL", "").strip())
 
 
+def listing_stats(pid, now=None):
+    """Rohzahlen fuer die Monatswertung (aktueller + voriger Monat). Nur oberste Auftraege mit echter KI (nicht mock),
+    nur aus dem Audit-Log (append-only). Nie Titel oder Inhalte nach aussen: der Titel dient nur dem Doppelt-Filter hier."""
+    top = ("FROM audit a JOIN tasks t ON t.id=a.task_id LEFT JOIN agents g ON g.id=t.agent_id "
+           "WHERE a.project_id=? AND t.parent_task_id IS NULL AND COALESCE(g.provider,'') NOT IN ('', 'mock') AND a.event=?")
+    closed = [(r["ts"], r["task_id"], r["title"]) for r in q(f"SELECT a.ts, a.task_id, t.title {top}", (pid, "inbox_closed"))]
+    failed = [(r["ts"], r["task_id"]) for r in q(f"SELECT a.ts, a.task_id {top}", (pid, "task_failed"))]
+    reworked = {r["task_id"] for r in q("SELECT task_id FROM audit WHERE project_id=? AND event='inbox_rework'", (pid,))}
+    cur = WT.month_key(now)
+    return {m: WT.count_month(closed, reworked, failed, m) for m in (cur, WT.prev_month(cur))}
+
+
 def listing_payload():
     firms = []
     for p in q("SELECT id FROM projects ORDER BY id"):
@@ -5647,7 +5665,8 @@ def listing_payload():
             urls = public_status(pid)["urls"]
             site = RL.clean_website(urls[0].rstrip("/")) if urls else ""
         g = project_growth(pid)
-        firms.append({"pid": pid, "profile": prof, "logo": logo, "website": site, "stage": g["stage"], "stage_count": g["stage_count"]})
+        firms.append({"pid": pid, "profile": prof, "logo": logo, "website": site, "stage": g["stage"], "stage_count": g["stage_count"],
+                      "stats": listing_stats(pid)})
     return {"firms": firms[:RL.FIRMS_MAX]}
 
 

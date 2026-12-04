@@ -23,6 +23,7 @@ import instances as IN
 import konten as KO
 import plans as PL
 import rangliste as RL
+import wertung as WT
 import portal_mail as PM
 import social as SO
 import stripe_api as SA
@@ -72,6 +73,11 @@ def init_db():
                   " from_name TEXT, to_label TEXT, to_pid INTEGER, to_customer INTEGER, to_name TEXT, subject TEXT, body TEXT, wish TEXT DEFAULT '',"
                   " budget TEXT DEFAULT '', status TEXT DEFAULT 'new', reply TEXT DEFAULT '', created REAL, updated REAL, answered REAL DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS request_blocks(owner INTEGER, blocked INTEGER, ts REAL, PRIMARY KEY(owner, blocked))")
+        # Monatswertung (Paket F3): Rohzahlen je Firma und Monat (von der Instanz, geprueft), festgeschriebene Plaetze, erledigte Monate
+        c.execute("CREATE TABLE IF NOT EXISTS listing_stats(label TEXT, pid INTEGER, month TEXT, data TEXT, updated REAL, PRIMARY KEY(label, pid, month))")
+        c.execute("CREATE TABLE IF NOT EXISTS rank_months(month TEXT, label TEXT, pid INTEGER, customer INTEGER, place INTEGER, rated INTEGER,"
+                  " sectors TEXT, PRIMARY KEY(month, label, pid))")
+        c.execute("CREATE TABLE IF NOT EXISTS rank_frozen(month TEXT PRIMARY KEY, ts REAL, listed INTEGER, rated INTEGER)")
         c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
                          ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
@@ -1319,6 +1325,8 @@ def anonymize_customer(cid):
         c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
         c.execute("DELETE FROM listings WHERE customer=?", (cid,))
         c.execute("DELETE FROM requests WHERE sender=? OR to_customer=?", (cid, cid))
+        c.execute("DELETE FROM listing_stats WHERE label=?", (f"c{cid}",))
+        c.execute("DELETE FROM rank_months WHERE customer=?", (cid,))
         c.execute("DELETE FROM request_blocks WHERE owner=? OR blocked=?", (cid, cid))
         c.execute("UPDATE designs SET status='withdrawn' WHERE owner=?", (cid,))
         c.execute("UPDATE customers SET username=?, email=?, pw='', verified=0, vtoken='', vexp=0, rtoken='', rexp=0, wanted='', inst='', inst_note='',"
@@ -1874,24 +1882,28 @@ def instance_listing(label):
         except (TypeError, ValueError):
             stage, stage_count = 0, 5
         seen.add(pid)
-        rows.append((pid, json.dumps(prof), logo, site_url, stage, stage_count))
+        rows.append((pid, json.dumps(prof), logo, site_url, stage, stage_count, f.get("stats") if isinstance(f.get("stats"), dict) else {}))
     now = time.time()
+    cur = WT.month_key(now)
+    months = [m for m in (cur, WT.prev_month(cur)) if not q1("SELECT 1 FROM rank_frozen WHERE month=?", (m,))]  # festgeschrieben = nie mehr aendern
     with _lock, db() as c:
         old = {r["pid"]: r["created"] for r in c.execute("SELECT pid, created FROM listings WHERE label=?", (label,))}
         c.execute("DELETE FROM listings WHERE label=?", (label,))
-        for pid, data, logo, site_url, stage, sc in rows:
+        for pid, data, logo, site_url, stage, sc, stats in rows:
             c.execute("INSERT INTO listings(label,pid,customer,data,logo,website,stage,stage_count,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
                       (label, pid, cu["id"], data, logo, site_url, stage, sc, old.get(pid, now), now))
+            for m in months:
+                if isinstance(stats.get(m), dict):
+                    c.execute("INSERT OR REPLACE INTO listing_stats(label,pid,month,data,updated) VALUES(?,?,?,?,?)",
+                              (label, pid, m, json.dumps(WT.clean_stats(stats[m], m)), now))
     audit(f"customer:{cu['id']}", "listing_sync", f"{len(rows)} listed")  # ohne Profiltexte
     word = "company" if len(rows) == 1 else "companies"
     return jsonify({"ok": True, "listed": len(rows), "message": f"{len(rows)} {word} in the directory." + (" " + notes[0] if notes else "")})
 
 
-def _listing_rows():
-    """Alle Eintraege in Reihenfolge. F1: vorlaeufig nach Wachstumsstufe, dann frueher eingetragen (Monatswertung kommt mit F3)."""
+def _listed_raw():
     out = []
-    for r in q_all("SELECT l.* FROM listings l JOIN customers c ON c.id=l.customer WHERE c.deleted=0 AND c.deleting=0 "
-               "ORDER BY l.stage DESC, l.created ASC, l.label, l.pid"):
+    for r in q_all("SELECT l.* FROM listings l JOIN customers c ON c.id=l.customer WHERE c.deleted=0 AND c.deleting=0 ORDER BY l.created, l.label, l.pid"):
         try:
             prof, err = RL.clean_profile(json.loads(r["data"] or "{}"))
         except ValueError:
@@ -1899,9 +1911,55 @@ def _listing_rows():
         if prof["on"] and not err:
             out.append({**prof, "label": r["label"], "pid": r["pid"], "has_logo": bool(r["logo"]), "website": r["website"],
                         "stage": r["stage"], "stage_count": r["stage_count"], "created": r["created"], "customer": r["customer"]})
-    for i, x in enumerate(out):
-        x["place"] = i + 1
     return out
+
+
+def _month_rank(rows, month, now=None):
+    """Reihenfolge eines Monats aus den gemeldeten Rohzahlen + Reaktion auf Anfragen (Portal). Aendert rows (place, sector_places, rated)."""
+    stats = {(r["label"], r["pid"]): json.loads(r["data"]) for r in q_all("SELECT label, pid, data FROM listing_stats WHERE month=?", (month,))}
+    a, b = WT.month_start(month), WT.month_end(month)
+    reqs = {}
+    for r in q_all("SELECT to_label, to_pid, created, answered FROM requests WHERE created>=? AND created<?", (a, b)):
+        reqs.setdefault((r["to_label"], r["to_pid"]), []).append((r["created"], r["answered"] or 0))
+    for x in rows:
+        k = (x["label"], x["pid"])
+        x["stats"] = WT.clean_stats(stats.get(k), month)
+        x["reaction"] = WT.reaction_share(reqs.get(k, []), now)
+        x["rating"], x["n_ratings"] = None, 0  # Kundenbewertungen kommen mit Paket F4
+    return WT.rank(rows)
+
+
+def rank_freeze_due(now=None):
+    """Plaetze des Vormonats 24 h nach Monatsende festschreiben (einmal, danach nie wieder aendern)."""
+    now = time.time() if now is None else now
+    m = WT.prev_month(WT.month_key(now))
+    if now < WT.month_end(m) + WT.FREEZE_GRACE or q1("SELECT 1 FROM rank_frozen WHERE month=?", (m,)):
+        return False
+    rows = _month_rank(_listed_raw(), m, now)
+    with _lock, db() as c:
+        if c.execute("SELECT 1 FROM rank_frozen WHERE month=?", (m,)).fetchone():
+            return False
+        c.execute("INSERT INTO rank_frozen(month, ts, listed, rated) VALUES(?,?,?,?)", (m, now, len(rows), sum(1 for x in rows if x["rated"])))
+        for x in rows:
+            c.execute("INSERT OR REPLACE INTO rank_months(month,label,pid,customer,place,rated,sectors) VALUES(?,?,?,?,?,?,?)",
+                      (m, x["label"], x["pid"], x["customer"], x["place"], int(x["rated"]), json.dumps(x["sector_places"])))
+    audit("system", "rank_frozen", f"{m}: {len(rows)} listed")
+    return True
+
+
+def _listing_rows(now=None):
+    """Alle Eintraege in Reihenfolge: gewertete nach der vorlaeufigen Monatswertung (Platz 1..N), dann die noch nicht gewerteten
+    (nach Wachstumsstufe, dann frueher eingetragen). Dazu die Medaillenbilanz aus festgeschriebenen Monaten."""
+    rank_freeze_due(now)
+    rows = _listed_raw()
+    rows.sort(key=lambda x: (-x["stage"], x["created"]))
+    rows = _month_rank(rows, WT.month_key(now), now)
+    hist = {}
+    for r in q_all("SELECT label, pid, place FROM rank_months WHERE rated=1"):
+        hist.setdefault((r["label"], r["pid"]), []).append(r["place"])
+    for x in rows:
+        x["medals"] = WT.tally(hist.get((x["label"], x["pid"]), []))
+    return rows
 
 
 def _dir_resp(title, body, status=200):
@@ -1914,6 +1972,7 @@ DIR_CSS = """<style>.dir{padding:40px 0}.dir form{display:flex;gap:8px;flex-wrap
 .ent{display:grid;grid-template-columns:54px 56px 1fr;gap:14px;align-items:start;padding:16px;margin:10px 0;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 .ent .pl{font-size:22px;font-weight:800;color:var(--ac);text-align:center}.lg{width:56px;height:56px;border-radius:12px;background:#ffffff10;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;overflow:hidden}.lg img{width:100%;height:100%;object-fit:contain}
 .ent h3{margin:0 0 4px;font-size:18px}.ent h3 a{color:var(--tx);text-decoration:none}.ent p{margin:4px 0;color:var(--mu);white-space:pre-line;overflow-wrap:anywhere}.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mu)}
+.ent .pl.nr{color:var(--mu)}.wt{border-collapse:collapse;margin:10px 0}.wt td,.wt th{border:1px solid var(--line);padding:6px 10px;text-align:left}
 .pager{display:flex;gap:10px;justify-content:center;align-items:center;margin:22px 0}.dnote{color:var(--mu);font-size:13px}.prof{display:grid;grid-template-columns:120px 1fr;gap:22px;align-items:start}.prof .lg{width:120px;height:120px;font-size:44px}
 @media(max-width:600px){.ent{grid-template-columns:34px 44px 1fr;gap:10px;padding:12px}.ent .lg{width:44px;height:44px}.prof{grid-template-columns:1fr}}</style>"""
 
@@ -1929,10 +1988,22 @@ def _tags(x):
     return '<div class="tags">' + "".join(f"<span>{e(v)}</span>" for v in vals if v) + "</div>"
 
 
-def _dir_entry(x, n_scope):
-    return (f'<div class="ent"><div class="pl" title="Place {x["place"]} of {n_scope}">{x["place"]}</div>{_logo_html(x)}<div>'
+def _medal_line(m):
+    if not m["months"]:
+        return ""
+    parts = [f"{WT.MEDALS[i]} {n}×" for i, n in ((1, m["gold"]), (2, m["silver"]), (3, m["bronze"])) if n]
+    parts += [f"Top 10: {m['top10']}×"] if m["top10"] else []
+    parts += [f"best place {m['best']}"]
+    return " · ".join(parts)
+
+
+def _dir_entry(x, place, n_scope):
+    pl = (f'<div class="pl" title="Place {place} of {n_scope} this month (provisional)">{place}</div>' if place
+          else '<div class="pl nr" title="Not yet rated this month">–</div>')
+    med = _medal_line(x["medals"])
+    return (f'<div class="ent">{pl}{_logo_html(x)}<div>'
             f'<h3><a href="/firm/{e(x["label"])}/{int(x["pid"])}">{e(x["name"])}</a></h3><p>{e(x["about"])}</p>{_tags(x)}'
-            f'<p class="dnote">Growth stage {x["stage"] + 1} of {x["stage_count"]} · {e(", ".join(x["services"][:4]))}</p></div></div>')
+            f'<p class="dnote">{e(med) + " · " if med else ""}{"" if place else "Not yet rated this month · "}{e(", ".join(x["services"][:4]))}</p></div></div>')
 
 
 @app.get("/ranking")
@@ -1953,11 +2024,12 @@ def directory():
     # Auswahl nur mit Sprachen/Laendern, die eingetragene Firmen wirklich haben (sonst 180+ leere Eintraege)
     used_langs = {k: RL.LANGS[k] for k in sorted({k for x in rows for k in x["langs"] if k in RL.LANGS}, key=lambda k: RL.LANGS[k])}
     used_countries = {k: RL.COUNTRIES[k] for k in sorted({x["country"] for x in rows if x["country"] in RL.COUNTRIES}, key=lambda k: RL.COUNTRIES[k])}
+    n_rated = sum(1 for x in rows if x["rated"])
     if sector:  # Platz innerhalb der Branche
         rows = [x for x in rows if sector in x["sectors"]]
-        for i, x in enumerate(rows):
-            x["place"] = i + 1
-    n_scope = len(rows)
+        rows.sort(key=lambda x: (x["sector_places"].get(sector) is None, x["sector_places"].get(sector) or 0))
+    place_of = (lambda x: x["sector_places"].get(sector)) if sector else (lambda x: x["place"])
+    n_scope = sum(1 for x in rows if place_of(x))
     rows = [x for x in rows if RL.matches(x, qs, "", lang, country)]
     pages = max(1, (len(rows) + RL.PAGE - 1) // RL.PAGE)
     pg = min(pg, pages)
@@ -1975,27 +2047,41 @@ def directory():
                  + f'<span class="dnote">Page {pg} of {pages}</span>'
                  + (f'<a class="btn sec" href="{e(link(pg + 1))}">Next →</a>' if pg < pages else "") + "</div>")
     scope = f"in {e(RL.SECTORS[sector])}" if sector else "in all industries"
-    ents = "".join(_dir_entry(x, n_scope) for x in show) or "<p>No companies found.</p>"
+    ents = "".join(_dir_entry(x, place_of(x), n_scope) for x in show) or "<p>No companies found.</p>"
+    month = time.strftime("%B %Y", time.gmtime(WT.month_start(WT.month_key())))
     body = (f'{DIR_CSS}<div class="w dir"><h1>Companies on Hyperstead</h1>'
-            f'<p class="sub">{total} companies listed · places 1 to {n_scope} {scope}. Each company is run by a Hyperstead customer with a team of AI agents; '
+            f'<p class="sub">{total} companies listed, {n_rated} rated in {month}' + (f' · places 1 to {n_scope} {scope}' if n_scope else "") + '. Each company is run by a Hyperstead customer with a team of AI agents; '
             f'the customer is the provider and responsible for its offer.</p>'
             f'<form method="get" action="/ranking" role="search"><input name="q" value="{e(qs)}" placeholder="Search name or service" aria-label="Search">'
             f'<select name="sector" aria-label="Industry">{opt(RL.SECTORS, sector, "All industries")}</select>'
             f'<select name="lang" aria-label="Language">{opt(used_langs, lang, "All languages")}</select>'
             f'<select name="country" aria-label="Country">{opt(used_countries, country, "All countries")}</select><button>Show</button></form>'
-            f'<p class="dnote">Preliminary order by growth stage. The monthly ranking by quality and customer ratings starts with the first monthly evaluation. '
+            f'<p class="dnote">Provisional ranking for {month}, updated as the companies report their work. Places are fixed one day after the end of the month. '
+            f'Companies with fewer than {WT.MIN_ACCEPTED} accepted assignments this month are listed below without a place. '
             f'<a href="/ranking/how">How the ranking works</a></p>{ents}{pager}</div>')
     return _dir_resp("Companies", body)
 
 
 @app.get("/ranking/how")
 def directory_how():
+    rows = "".join(f"<tr><td>{e(WT.LABELS[k])}</td><td>{round(w * 100)} %</td></tr>" for k, w in WT.WEIGHTS.items())
     body = (f'{DIR_CSS}<div class="w dir"><h1>How the ranking works</h1>'
             '<p>Customers decide for each of their companies whether it appears here. Only the profile they enter is shown: name, industry, description, '
             'services, languages, country, logo and website. Tasks, results, files, costs and AI models are never published.</p>'
-            '<p>For now the order follows the growth stage of each company (from completed and accepted work in Hyperstead), then the date it was listed. '
-            'The monthly ranking will combine ratings from other customers after real orders, work accepted without rework, reliability, response time '
-            'and activity. Places are fixed at the end of each month.</p><p>Places cannot be bought.</p><p><a href="/ranking">← Back to the companies</a></p></div>')
+            '<h2>Monthly ranking</h2><p>Every month all listed companies are ranked again, overall and within each industry. Only the place is shown, '
+            'from 1 to the number of rated companies. These criteria count, with this weight:</p>'
+            f'<table class="wt"><tr><th>Criterion</th><th>Weight</th></tr>{rows}</table>'
+            '<ul><li>Customer ratings come only from other customers after a real order through the platform. As long as a company has no ratings '
+            '(or no requests), that part is shared out over the other criteria.</li>'
+            '<li>Accepted work, reliability and activity come from the company\'s own Hyperstead: only top-level assignments done with a real AI model and '
+            'accepted by the owner count, the same assignment only once within 7 days and at most 10 per day. Hyperstead receives only these numbers, '
+            'never the content.</li>'
+            '<li>Response counts requests from other customers that were answered, forwarded to the team or declined within 48 hours.</li>'
+            f'<li>Companies with fewer than {WT.MIN_ACCEPTED} accepted assignments in a month are not rated that month and appear without a place.</li>'
+            '<li>Same value: more customer ratings first, then the company listed earlier.</li>'
+            '<li>During the month the ranking is provisional. One day after the end of the month (UTC) the places are fixed and never changed. '
+            'Places 1 to 3 get a medal 🥇🥈🥉, and each profile shows how often it was first, second, third or in the top 10.</li></ul>'
+            '<p>Places cannot be bought.</p><p><a href="/ranking">← Back to the companies</a></p></div>')
     return _dir_resp("How the ranking works", body)
 
 
@@ -2010,15 +2096,21 @@ def directory_firm(label, pid):
                                               '<a href="/ranking">All companies</a></p></div>', 404)
     sec = []
     for s in x["sectors"]:
-        same = [r for r in rows if s in r["sectors"]]
-        sec.append(f'place {next(i for i, r in enumerate(same) if r is x) + 1} of {len(same)} in {e(RL.SECTORS[s])}')
+        if x["sector_places"].get(s):
+            n = sum(1 for r in rows if r["sector_places"].get(s))
+            sec.append(f'place {x["sector_places"][s]} of {n} in {e(RL.SECTORS[s])}')
+    n_rated = sum(1 for r in rows if r["rated"])
+    where = (f'<b>Place {x["place"]} of {n_rated}</b> this month (provisional)' + "".join(" · " + v for v in sec) if x["place"]
+             else f'<b>Not yet rated this month</b> (needs {WT.MIN_ACCEPTED} accepted assignments)')
+    med = _medal_line(x["medals"])
     web = (f'<p><a href="{e(x["website"])}" rel="nofollow noopener noreferrer ugc" target="_blank">{e(x["website"])}</a></p>' if x["website"] else "")
     services = "".join(f"<li>{e(v)}</li>" for v in x["services"])
     since = time.strftime("%B %Y", time.gmtime(x["created"]))
     body = (f'{DIR_CSS}{REQ_CSS}<div class="w dir"><p><a href="/ranking">← All companies</a></p><div class="prof">{_logo_html(x)}<div>'
             f'<h1 style="margin:0 0 6px">{e(x["name"])}</h1>{_tags(x)}'
-            f'<p class="dnote" style="margin-top:10px"><b>Place {x["place"]} of {len(rows)}</b> overall · {" · ".join(sec)} · '
-            f'growth stage {x["stage"] + 1} of {x["stage_count"]} · listed since {e(since)}</p>'
+            f'<p class="dnote" style="margin-top:10px">{where} · growth stage {x["stage"] + 1} of {x["stage_count"]} · listed since {e(since)}</p>'
+            + (f'<p class="dnote">Monthly results: {e(med)}</p>' if med else "") +
+            '<p class="dnote">No customer ratings yet.</p>'
             f'<p style="white-space:pre-line;overflow-wrap:anywhere">{e(x["about"])}</p><h3>Services</h3><ul>{services}</ul>{web}'
             '<p class="dnote">This company works with AI agents. It is run by a Hyperstead customer, who is the provider and responsible for its offer. '
             'Hyperstead only hosts the listing.</p>'
@@ -2140,7 +2232,7 @@ def directory_request(label, pid):
              " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'new',?,?)",
              (cu["id"], src["label"] if src else "", src["pid"] if src else 0, from_name, label, pid, x["customer"], x["name"],
               req["subject"], req["body"], req["wish"], req["budget"], now, now))
-    audit(f"c{cu['id']}", "request_sent", f"#{rid} to {label}/{pid}")  # keine Inhalte im Audit
+    audit(f"customer:{cu['id']}", "request_sent", f"#{rid} to {label}/{pid}")  # keine Inhalte im Audit
     cfg = cfg_send()
     if cfg and x["owner_email"]:
         try:  # ohne Inhalt in der Mail: nur Hinweis, lesen nach Anmeldung
@@ -2203,7 +2295,7 @@ def request_act(owner_id, rid, action, text=""):
     if action == "block":
         ex("INSERT OR IGNORE INTO request_blocks(owner, blocked, ts) VALUES(?,?,?)", (owner_id, r["sender"], time.time()))
         ex("UPDATE requests SET status='declined', updated=? WHERE id=? AND status IN ('new','forwarded')", (time.time(), rid))
-        audit(f"c{owner_id}", "request_block", f"#{rid}")
+        audit(f"customer:{owner_id}", "request_block", f"#{rid}")
         return q1("SELECT * FROM requests WHERE id=?", (rid,)), ""
     if r["status"] not in ("new", "forwarded"):
         return None, "This request is already closed."
@@ -2220,7 +2312,7 @@ def request_act(owner_id, rid, action, text=""):
         ex("UPDATE requests SET status='forwarded', answered=?, updated=? WHERE id=? AND status='new'", (time.time(), time.time(), rid))
     else:
         return None, "unknown action"
-    audit(f"c{owner_id}", "request_" + action, f"#{rid}")
+    audit(f"customer:{owner_id}", "request_" + action, f"#{rid}")
     return q1("SELECT * FROM requests WHERE id=?", (rid,)), ""
 
 

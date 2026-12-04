@@ -428,7 +428,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `listing_sync` meldet die VOLLE Liste eingeschalteter Profile an `POST {PCL_PORTAL_URL}/api/instance-listing/<label>` (nur Cloud), nach Speichern, Logo,
   Stufenaufstieg, Projekt loeschen und Start. Portal: Tabelle `listings`, prueft alles erneut, Tarifgrenze `PL.firm_limit`, oeffentliche Seiten `/ranking`
   (Platz 1..N gesamt/je Branche, Suche, 50 je Seite), `/ranking/how`, `/firm/<label>/<pid>`, `/firm-logo/...`, CSP ohne Skripte, Titel maskiert.
-  F1 reiht vorlaeufig nach Wachstumsstufe. Nie veroeffentlichen: Aufgaben, Ergebnisse, Dateien, Kosten, Modelle. Tests `tests/test_rangliste.py`.
+  Nie veroeffentlichen: Aufgaben, Ergebnisse, Dateien, Kosten, Modelle. Tests `tests/test_rangliste.py`.
 - Paket F2 Anfragen: Portal-Tabellen `requests` (sender, from_label/pid/name = gewaehlte eigene Firma oder „Hyperstead customer <user>“, to_label/pid/customer,
   subject/body/wish/budget, status new|forwarded|replied|declined, reply) und `request_blocks`. Formular auf `/firm/<label>/<pid>` nur fuer angemeldete
   fremde Kunden (`request_block_reason`: bestaetigt, Konto aelter `PCL_REQUEST_MIN_DAYS` (14), nicht blockiert), `RL.clean_request`, Grenzen `RL.REQ`
@@ -436,5 +436,11 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   per `RL.lead_token` (Zweck `lead-v1`) `GET/POST /api/instance-requests/<label>[/<id>]`; `/api/requests` + `/api/requests/<id>/forward|reply|decline`,
   UI `showRequests` (📨 Requests). Erst „Forward to CEO“ -> `request_forward` = Aufgabe beim `top_agent` mit `RL.request_task_text` (Datenblock, nicht
   `inbox_new_order`). Agenten sehen Anfragen nie vorher. Tests `tests/test_anfragen.py`.
+- Paket F3 Monatswertung: `wertung.py` (WT, reine Rechnung: `WEIGHTS` Kunde 40/Abnahme ohne Nacharbeit 25/Zuverlaessigkeit 15/Reaktion 10/Aktivitaet 10,
+  fehlende Teile anteilig verteilt; `count_month` (nur oberste Auftraege mit echter KI, gleicher Titel 7 Tage einmal, max. 10/Tag), `clean_stats`
+  (Portal begrenzt), `reaction_share` (48 h), `rank` (gewertet ab `MIN_ACCEPTED` 3, sonst ohne Platz am Ende), `tally` (Medaillen)). Instanz:
+  `listing_stats(pid)` -> `stats` {Monat: Rohzahlen} im Listing (aktueller + voriger Monat), Worker 0 meldet alle 6 h. Portal: `listing_stats`
+  (festgeschriebene Monate nie mehr), `_listing_rows` = vorlaeufige Wertung des laufenden Monats, `rank_freeze_due` schreibt den Vormonat 24 h
+  nach Monatsende (UTC) einmal in `rank_months`/`rank_frozen`. Kundenurteil kommt mit F4. Tests `tests/test_monatswertung.py`.
 - Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Naechste Pakete F2-F5 siehe Entwurf.
 

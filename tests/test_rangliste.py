@@ -216,19 +216,26 @@ def test_logo_nur_neu_gerechnet_ausgeliefert(P):
 
 
 def test_platz_gesamt_und_branche_suche_seiten(P):
+    import wertung as WT
     a = kunde(P, 1, "pro")
+    m = WT.month_key()
     firms = [firm(i, name=f"Firma {i:03d}", sectors=["software"] if i % 2 else ["web"]) for i in range(1, 121)]
-    firms[59]["stage"] = 5  # Firma 060 hat die hoechste Stufe -> Platz 1
+    for i, f in enumerate(firms):  # Firmen 1..60 gewertet, je hoeher die Nummer, desto mehr abgenommen
+        if i < 60:
+            f["stats"] = {m: {"accepted": 3 + i % 15, "clean": 3 + i % 15, "failed": 0}}
+    firms[59]["stats"] = {m: {"accepted": 30, "clean": 30, "failed": 0}}  # Firma 060 -> Platz 1
     melden(P, a, firms)
     c = P.app.test_client()
     h = c.get("/ranking").get_data(as_text=True)
-    assert "120 companies listed" in h and "Page 1 of 3" in h and h.index("Firma 060") < h.index("Firma 001")
+    assert "120 companies listed, 60 rated" in h and "Page 1 of 3" in h and h.split("<h3>")[1].count("Firma 060")
+    assert "Not yet rated this month" in c.get("/ranking?page=2").get_data(as_text=True)
     h = c.get("/ranking?sector=software").get_data(as_text=True)
-    assert "places 1 to 60 in Software" in h and "Firma 060" not in h
+    assert "places 1 to 30 in Software" in h and "Firma 060" not in h
     h = c.get("/ranking?q=Firma+007").get_data(as_text=True)
     assert "Firma 007" in h and "Firma 008" not in h
     h = c.get("/firm/c1/60").get_data(as_text=True)
-    assert "Place 1 of 120" in h and "place 1 of 60 in Web design" in h and "works with AI agents" in h
+    assert "Place 1 of 60" in h and "place 1 of 30 in Web design" in h and "works with AI agents" in h
+    assert "Not yet rated this month" in c.get("/firm/c1/100").get_data(as_text=True)
 
 
 def test_geloeschter_kunde_verschwindet(P):
