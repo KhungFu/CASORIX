@@ -700,6 +700,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnConn" title="Connect external services with webhooks">Integrations</button>
         <button class="side-btn" id="btnPublic" title="Publish and manage your company's public website">Website</button>
         <button class="side-btn" id="btnListing" title="Show this company in the public Hyperstead company directory">Company directory</button>
+        <button class="side-btn" id="btnRequests" title="Requests from other Hyperstead customers to your companies">Requests</button>
       </details>
       <details class="side-grp" data-grp="auswertung">
         <summary title="Understand usage, costs and changes">Insights<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -1917,6 +1918,33 @@ async function showListing(){
 }
 $('#btnListing').onclick=showListing;
 
+/* ---------- Anfragen anderer Kunden (Paket F2): nur Text, erst der Besitzer leitet an den CEO weiter ---------- */
+async function showRequests(){
+  openOv('📨 Requests'); const body=$('#ovbody');
+  let r; try{ r=await api('/requests'); }catch(_){ return; }
+  if(!r.available){ body.innerHTML='<div class="task" style="padding:10px">ℹ Requests from other customers are only available in Hyperstead Cloud.</div>'; return; }
+  const ST={new:'new',forwarded:'forwarded to the team',replied:'answered',declined:'declined'};
+  const one=x=>{ const open=x.status==='new'||x.status==='forwarded';
+    return `<div class="task" style="padding:12px;margin-bottom:10px"><b>${esc(x.subject)}</b> <span class="chip">${esc(ST[x.status]||x.status)}</span>
+      <div style="color:var(--mute);font-size:12px;margin:4px 0">From ${esc(x.from_name)} · to ${esc(x.project||x.to_name)} · ${new Date(x.created*1000).toLocaleString()}${x.wish?' · Wished date: '+esc(x.wish):''}${x.budget?' · Budget: '+esc(x.budget):''}</div>
+      <div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.body)}</div>
+      ${x.reply?`<div style="margin-top:6px;color:var(--mute);font-size:12px">Your answer:</div><div style="white-space:pre-wrap">${esc(x.reply)}</div>`:''}
+      ${open?`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+        ${x.status==='new'?`<button class="btn pri" data-rq="forward" data-id="${x.id}" title="Create an assignment for the team lead of this company. The text is marked as outside data.">Forward to CEO</button>`:''}
+        <button class="btn" data-rq="reply" data-id="${x.id}" title="Send a short text answer through the portal">Reply</button>
+        <button class="btn" data-rq="decline" data-id="${x.id}" title="Decline this request">Decline</button></div>`:''}</div>`; };
+  body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Other Hyperstead customers can send your listed companies a request (text only). Your AI team does not see it until you click “Forward to CEO”. Your e-mail address is never shown to the sender.</div>
+    ${r.error?`<div class="task" style="padding:10px;margin-bottom:10px">⚠ ${esc(r.error)}</div>`:''}
+    ${r.requests.length?r.requests.map(one).join(''):'<div style="color:var(--mute)">No requests yet.</div>'}`;
+  body.querySelectorAll('[data-rq]').forEach(b=>b.onclick=async()=>{
+    const a=b.dataset.rq, d={};
+    if(a==='reply'){ const t=prompt('Your answer (text only):'); if(!t) return; d.text=t; }
+    if(a==='decline'&&!confirm('Decline this request?')) return;
+    try{ const x=await api('/requests/'+b.dataset.id+'/'+a,'POST',d); toast(x.message||'Done'); showRequests(); if(a==='forward') refresh(); }catch(_){}
+  });
+}
+$('#btnRequests').onclick=showRequests;
+
 /* ---------- USt-Nummern wie bei Shopify (steuer.py): Registrierungen je Firma + Rechnungsprofil ---------- */
 const TAX_ST={verified:['done','✅ verified'],format_ok:['todo','format checked'],pending:['waiting_approval','⏳ pending'],invalid:['failed','❌ invalid']};
 const taxChip=(st,note)=>{ const c=TAX_ST[st]; return c?`<span class="chip ${c[0]}" title="${esc(note||'')}">${c[1]}</span>`:''; };
@@ -2487,6 +2515,7 @@ const HELP=[
 <li><b>▶️ YouTube:</b> agents with the permission “May manage YouTube” write upload packages (title, description, keywords, hashtags, date) to <code>youtube/</code> and a review list <code>youtube/REVIEW.md</code>, and evaluate CSV exports from YouTube Studio that you upload. Each video upload waits for your approval, is uploaded as private and goes public at the planned time. You sign in the channels yourself once: <code>docs/youtube.md</code>.</li>
 <li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), Hyperstead reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li>
 <li><b>🌐 Website:</b> the company's real website on the internet. Enter your domain and the legal details (name, address, e-mail), then “🌐 Publish” copies the <code>www/</code> folder online. At your domain provider point the domain to the server (the window shows the target). Imprint (<code>/impressum</code>), privacy page (<code>/datenschutz</code>) and an order form (<code>/auftrag</code>) are added automatically with a footer. Visitor orders arrive as assignments for the boss, the team prepares a draft and nothing is sent without you. Agents with “publish” ask for your approval before a new version goes online. You are the operator of the website and responsible for its content.</li>
+<li><b>📨 Requests:</b> other Hyperstead customers can send your listed companies a request through the directory (text only, Cloud only). Requests land here and in the portal under Account → Requests, never directly with your agents. “Forward to CEO” turns a request into an assignment for the team lead, clearly marked as outside data; the team prepares a draft and you answer yourself. “Reply” sends a short text answer, “Decline” closes the request. In the portal you can also block a sender.</li>
 <li><b>🏆 Company directory:</b> show the company in the public directory of the Hyperstead portal (Cloud only), so other customers can find it. You enter name, industry (up to 2), a short description, services, languages, country and city; logo and website link are optional. The directory shows the place of each company (for now ordered by growth stage, the monthly ranking follows). Only this profile is published, never tasks, results, files, costs or AI models. Agents cannot change the profile. Switch it off at any time and the company disappears from the directory.</li>
 <li><b>🧾 Taxes:</b> where this company is registered for VAT (country, type, number). EU numbers are checked with the EU service VIES (✅ verified, ⏳ pending = checked again later, ❌ invalid), Turkish tax numbers (VKN) by their check digit. Agents add VAT to offers and invoice drafts only for customers in these countries; an EU One-Stop-Shop (OSS) registration covers private customers in all EU countries, business customers in other EU countries get a reverse-charge note. No registration: tick “no VAT registration”. The website imprint shows your first checked number if the VAT field there is empty. Filing and paying the tax stays your job.</li>
 <li><b>🧾 Billing profile</b> (Team &amp; AI): company, address and VAT number of whoever pays for Hyperstead. In Europe either a VAT number or “I don't have one” is required in the cloud version.</li></ul>`},
@@ -2532,7 +2561,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Company directory','dateien'],['Taxes','dateien'],['Billing','dateien'],['Account','konto'],['Design','konto'],['Setup guide','start'],['New company','start']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Company directory','dateien'],['Requests','dateien'],['Taxes','dateien'],['Billing','dateien'],['Account','konto'],['Design','konto'],['Setup guide','start'],['New company','start']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');

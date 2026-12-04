@@ -5703,6 +5703,72 @@ def api_listing_put(pid):
     return jsonify({"ok": True, "synced": ok, "message": "Saved." + ("" if ok else " " + msg)})
 
 
+# ---- Paket F2: Anfragen anderer Kunden. Liegen im Portal, der Besitzer liest sie hier und leitet sie SELBST an den CEO weiter (nie automatisch).
+def _lead_call(method, path, payload=None):
+    """Aufruf beim Portal mit dem Anfrage-Token dieser Instanz. Gibt (status, json) zurueck."""
+    url, label = os.environ["PCL_PORTAL_URL"].rstrip("/"), os.environ["PCL_LABEL"].strip()
+    try:
+        r = requests.request(method, f"{url}/api/instance-requests/{label}{path}", json=payload, timeout=15,
+                             headers={"Authorization": "Bearer " + RL.lead_token(os.environ.get("PCL_SECRET_KEY", ""))})
+        data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        return r.status_code, data
+    except Exception as e:
+        return 502, {"error": "The directory is not reachable right now (" + type(e).__name__ + ")."}
+
+
+def request_forward(req):
+    """Weitergeleitete Anfrage -> Aufgabe beim obersten Chef der angefragten Firma. Text als DATEN markiert, nicht inbox_new_order (owner_text)."""
+    pid = int(req.get("to_pid") or 0)
+    a = top_agent(pid)
+    p = q1("SELECT * FROM projects WHERE id=?", (pid,))
+    if not a or not p:
+        return None
+    clean = {k: RL.clean_text(req.get(k), lim, oneline=(k != "body")) for k, lim in
+             (("from_name", 120), ("subject", RL.REQ["subject"]), ("body", RL.REQ["body"]), ("wish", RL.REQ["wish"]), ("budget", RL.REQ["budget"]))}
+    tid = ex("INSERT INTO tasks(project_id,agent_id,title,description,status,created,updated) VALUES(?,?,?,?,?,?,?)",
+             (pid, a["id"], f"📨 Request from {clean['from_name'][:40]}: {clean['subject'][:60]}"[:120],
+              RL.request_task_text(p["name"], clean)[:12000], "queued", time.time(), time.time()))
+    log("request_forwarded", f"#{tid} request {int(req.get('id') or 0)}", pid, a["id"], tid)  # keine Inhalte im Audit-Log
+    return tid
+
+
+@app.get("/api/requests")
+def api_requests():
+    if not listing_available():
+        return jsonify({"available": False, "requests": []})
+    st, data = _lead_call("GET", "")
+    if st != 200:
+        return jsonify({"available": True, "requests": [], "error": data.get("error") or f"HTTP {st}"})
+    names = {r["id"]: r["name"] for r in q("SELECT id, name FROM projects")}
+    reqs = [r for r in data.get("requests", []) if isinstance(r, dict)]
+    for r in reqs:
+        r["project"] = names.get(r.get("to_pid"), "")
+    return jsonify({"available": True, "requests": reqs})
+
+
+@app.post("/api/requests/<int:rid>/<action>")
+def api_request_act(rid, action):
+    if action not in ("forward", "reply", "decline"):
+        abort(404)
+    if not listing_available():
+        return jsonify({"error": "Requests are only available in Hyperstead Cloud."}), 400
+    b = request.get_json(silent=True) or {}
+    if action == "forward":
+        st, data = _lead_call("GET", "")
+        req = next((r for r in data.get("requests", []) if isinstance(r, dict) and r.get("id") == rid), None) if st == 200 else None
+        if not req:
+            return jsonify({"error": "Request not found."}), 404
+        if not top_agent(int(req.get("to_pid") or 0)):
+            return jsonify({"error": "This company has no team lead yet."}), 400
+    st, data = _lead_call("POST", f"/{rid}", {"action": action, "text": str(b.get("text", ""))[:RL.REQ["reply"] + 100]})
+    if st != 200:
+        return jsonify({"error": data.get("error") or f"HTTP {st}"}), 400 if st < 500 else 502
+    if action == "forward":
+        tid = request_forward(data.get("request") or req)
+        return jsonify({"ok": True, "task_id": tid, "message": "Forwarded to the team lead. You review the draft before anything is sent."})
+    return jsonify({"ok": True, "message": "Answer sent." if action == "reply" else "Request declined."})
+
+
 # ------------------------------------------------ Alle Firmen (Uebersicht Stadt/Weltall/Molekuel) + Partnerschaften
 def firm_links():
     return q("SELECT * FROM firm_links ORDER BY id")

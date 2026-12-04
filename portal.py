@@ -66,6 +66,11 @@ def init_db():
         # Firmenverzeichnis (Paket F1): je Instanz-Firma ein Eintrag, nur Profiltexte/Stufe/Logo, volle Liste je Meldung ersetzt die alte
         c.execute("CREATE TABLE IF NOT EXISTS listings(label TEXT, pid INTEGER, customer INTEGER, data TEXT, logo BLOB, website TEXT DEFAULT '',"
                   " stage INTEGER DEFAULT 0, stage_count INTEGER DEFAULT 5, created REAL, updated REAL, PRIMARY KEY(label, pid))")
+        # Anfragen an Firmen (Paket F2): nur Text, Absender = Kunde (mit gewaehlter eigener Firma), Empfaenger = Firma eines anderen Kunden
+        c.execute("CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY, sender INTEGER, from_label TEXT DEFAULT '', from_pid INTEGER DEFAULT 0,"
+                  " from_name TEXT, to_label TEXT, to_pid INTEGER, to_customer INTEGER, to_name TEXT, subject TEXT, body TEXT, wish TEXT DEFAULT '',"
+                  " budget TEXT DEFAULT '', status TEXT DEFAULT 'new', reply TEXT DEFAULT '', created REAL, updated REAL, answered REAL DEFAULT 0)")
+        c.execute("CREATE TABLE IF NOT EXISTS request_blocks(owner INTEGER, blocked INTEGER, ts REAL, PRIMARY KEY(owner, blocked))")
         c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
                          ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
@@ -894,9 +899,11 @@ def account():
                if cfg and cu["stripe_cus"] else "")
     paid_msg = '<p class="ok">Thank you. Your plan is activated as soon as Stripe confirms the payment (usually a few seconds). Reload this page.</p>' if request.args.get("paid") else ""
     pay_note = f'<p class="note">{e(cu["pay_note"])}</p>' if cu["pay_note"] and cu["pay_note"] != "paid" else ""
+    n_new = q1("SELECT COUNT(*) n FROM requests WHERE to_customer=? AND status='new'", (cu["id"],))["n"]
+    reqn = f" ({n_new} new)" if n_new else ""
     return site("Account", f'''<div class="w"><section><h2>Your profile</h2><p class="sub">{e(cu["username"])} · {e(cu["email"])}</p><p class="sub">{e(status)}</p>
 <div class="card"><h3>Your instance</h3>{inst_html(cu)}</div>
-<p style="margin-top:14px"><a class="btn sec" href="/designs">Design shop</a> <a class="btn sec" href="/account/designs">My designs</a></p>
+<p style="margin-top:14px"><a class="btn sec" href="/designs">Design shop</a> <a class="btn sec" href="/account/designs">My designs</a> <a class="btn sec" href="/account/requests">Requests{reqn}</a></p>
 <h2 style="margin-top:28px">Choose a plan</h2><p class="sub">{e(hint)}</p>{paid_msg}{req if not cfg else ""}{pay_note}
 <form method="post" action="{action}"><input type="hidden" name="_csrf" value="{csrf()}">{opts}</form>{billing}
 <form method="post" action="/logout" style="margin-top:24px"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Sign out</button></form></section></div>''')
@@ -1265,6 +1272,8 @@ def anonymize_customer(cid):
         c.execute("DELETE FROM identities WHERE customer=?", (cid,))
         c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
         c.execute("DELETE FROM listings WHERE customer=?", (cid,))
+        c.execute("DELETE FROM requests WHERE sender=? OR to_customer=?", (cid, cid))
+        c.execute("DELETE FROM request_blocks WHERE owner=? OR blocked=?", (cid, cid))
         c.execute("UPDATE designs SET status='withdrawn' WHERE owner=?", (cid,))
         c.execute("UPDATE customers SET username=?, email=?, pw='', verified=0, vtoken='', vexp=0, rtoken='', rexp=0, wanted='', inst='', inst_note='',"
                   " stripe_cus='', stripe_sub='', pay_note='', design=0, deleted=1, deleting=0 WHERE id=?", (f"~deleted-{cid}", f"deleted-{cid}", cid))  # designs/design_sales bleiben (Buchhaltung)
@@ -1843,7 +1852,7 @@ def _listing_rows():
             continue
         if prof["on"] and not err:
             out.append({**prof, "label": r["label"], "pid": r["pid"], "has_logo": bool(r["logo"]), "website": r["website"],
-                        "stage": r["stage"], "stage_count": r["stage_count"], "created": r["created"]})
+                        "stage": r["stage"], "stage_count": r["stage_count"], "created": r["created"], "customer": r["customer"]})
     for i, x in enumerate(out):
         x["place"] = i + 1
     return out
@@ -1960,15 +1969,266 @@ def directory_firm(label, pid):
     web = (f'<p><a href="{e(x["website"])}" rel="nofollow noopener noreferrer ugc" target="_blank">{e(x["website"])}</a></p>' if x["website"] else "")
     services = "".join(f"<li>{e(v)}</li>" for v in x["services"])
     since = time.strftime("%B %Y", time.gmtime(x["created"]))
-    body = (f'{DIR_CSS}<div class="w dir"><p><a href="/ranking">← All companies</a></p><div class="prof">{_logo_html(x)}<div>'
+    body = (f'{DIR_CSS}{REQ_CSS}<div class="w dir"><p><a href="/ranking">← All companies</a></p><div class="prof">{_logo_html(x)}<div>'
             f'<h1 style="margin:0 0 6px">{e(x["name"])}</h1>{_tags(x)}'
             f'<p class="dnote" style="margin-top:10px"><b>Place {x["place"]} of {len(rows)}</b> overall · {" · ".join(sec)} · '
             f'growth stage {x["stage"] + 1} of {x["stage_count"]} · listed since {e(since)}</p>'
             f'<p style="white-space:pre-line;overflow-wrap:anywhere">{e(x["about"])}</p><h3>Services</h3><ul>{services}</ul>{web}'
             '<p class="dnote">This company works with AI agents. It is run by a Hyperstead customer, who is the provider and responsible for its offer. '
             'Hyperstead only hosts the listing.</p>'
-            '<p class="dnote">Requests to companies will be possible for signed-in Hyperstead customers soon.</p></div></div></div>')
+            f'</div></div>{_request_form(x, customer_from_cookie())}</div>')
     return _dir_resp(x["name"], body)
+
+
+# ---------- Paket F2: Anfragen an Firmen im Verzeichnis (nur angemeldete Kunden, reiner Text, nie automatisch an eine KI) ----------
+def req_min_days():
+    try:
+        return max(0, int(os.environ.get("PCL_REQUEST_MIN_DAYS", "14")))
+    except ValueError:
+        return 14
+
+
+def _listing_of(label, pid):
+    r = q1("SELECT l.*, c.email AS owner_email FROM listings l JOIN customers c ON c.id=l.customer WHERE l.label=? AND l.pid=? AND c.deleted=0 AND c.deleting=0",
+           (label, pid))
+    if not r:
+        return None
+    try:
+        prof, err = RL.clean_profile(json.loads(r["data"] or "{}"))
+    except ValueError:
+        return None
+    return {**prof, "label": r["label"], "pid": r["pid"], "customer": r["customer"], "owner_email": r["owner_email"]} if prof["on"] and not err else None
+
+
+def _own_listings(cu):
+    out = []
+    for r in q_all("SELECT label, pid, data FROM listings WHERE customer=? ORDER BY created", (cu["id"],)):
+        try:
+            p = json.loads(r["data"] or "{}")
+        except ValueError:
+            continue
+        out.append({"key": f'{r["label"]}:{r["pid"]}', "label": r["label"], "pid": r["pid"], "name": RL.clean_text(p.get("name"), RL.MAX["name"])})
+    return out
+
+
+def request_block_reason(cu, to):
+    """Warum dieser Kunde (noch) nicht anfragen darf, sonst ''."""
+    if not cu:
+        return "signin"
+    if cu["id"] == to["customer"]:
+        return "own"
+    if not cu["verified"]:
+        return "Please confirm your e-mail address first."
+    days = req_min_days()
+    if (time.time() - (cu["created"] or 0)) < days * 86400:
+        return f"Requests are possible once your account is {days} days old."
+    if q1("SELECT 1 FROM request_blocks WHERE owner=? AND blocked=?", (to["customer"], cu["id"])):
+        return "This company does not accept requests from you."
+    return ""
+
+
+def _request_form(x, cu, msg="", vals=None):
+    why = request_block_reason(cu, x)
+    if why == "signin":
+        return '<div class="card"><h3>Send a request</h3><p class="dnote">Signed-in Hyperstead customers can send this company a request. <a href="/login">Sign in</a></p></div>'
+    if why == "own":
+        return '<div class="card"><p class="dnote">This is your company. Requests to it appear under <a href="/account/requests">Account → Requests</a>.</p></div>'
+    if why:
+        return f'<div class="card"><h3>Send a request</h3><p class="dnote">{e(why)}</p></div>'
+    v = vals or {}
+    own = _own_listings(cu)
+    froms = "".join(f'<option value="{e(o["key"])}"{" selected" if v.get("from") == o["key"] else ""}>{e(o["name"])}</option>' for o in own)
+    froms += f'<option value="me"{" selected" if v.get("from") == "me" else ""}>Myself ({e(cu["username"])})</option>'
+    err = f'<p class="err">{e(msg)}</p>' if msg else ""
+    L = RL.REQ
+    return (f'<div class="card"><h3>Send a request</h3>{err}<p class="dnote">Text only. The owner reads it first and decides whether their team works on it. '
+            f'Your e-mail address is not shared; the company sees the sender you choose below.</p>'
+            f'<form method="post" action="/firm/{e(x["label"])}/{int(x["pid"])}/request" class="reqf"><input type="hidden" name="_csrf" value="{csrf()}">'
+            f'<label>From<select name="from">{froms}</select></label>'
+            f'<label>Subject<input name="subject" maxlength="{L["subject"]}" required value="{e(v.get("subject", ""))}"></label>'
+            f'<label>Your request<textarea name="body" maxlength="{L["body"]}" rows="7" required>{e(v.get("body", ""))}</textarea></label>'
+            f'<label>Wished date (optional)<input name="wish" maxlength="{L["wish"]}" value="{e(v.get("wish", ""))}"></label>'
+            f'<label>Budget (optional)<input name="budget" maxlength="{L["budget"]}" value="{e(v.get("budget", ""))}"></label>'
+            '<button>Send request</button></form></div>')
+
+
+REQ_CSS = """<style>.dir form.reqf{display:block;margin:0}.reqf label{display:flex;flex-direction:column;margin:10px 0 4px;font-size:14px}.dir .reqf input,.dir .reqf select,.dir .reqf textarea{flex:none;height:auto;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
+.reqf button{margin-top:12px}.rq{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:var(--card)}.rq pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
+.rq .st{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;margin-left:6px}.rq form{display:inline-block;margin:6px 6px 0 0}.rq textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}</style>"""
+
+
+@app.post("/firm/<label>/<int:pid>/request")
+def directory_request(label, pid):
+    if not re.fullmatch(r"c[0-9]{1,9}", label):
+        abort(404)
+    x = _listing_of(label, pid)
+    if not x:
+        abort(404)
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(400)
+    f = request.form
+    vals = {k: str(f.get(k) or "") for k in ("from", "subject", "body", "wish", "budget")}
+
+    def again(msg, status=400):
+        return _dir_resp(x["name"], f'{DIR_CSS}{REQ_CSS}<div class="w dir"><p><a href="/firm/{e(label)}/{pid}">← {e(x["name"])}</a></p>'
+                                    f'{_request_form(x, cu, msg, vals)}</div>', status)
+    why = request_block_reason(cu, x)
+    if why:
+        return again("This company is your own." if why == "own" else why, 403)
+    req, err = RL.clean_request(vals)
+    if err:
+        return again(err)
+    own = {o["key"]: o for o in _own_listings(cu)}
+    src = own.get(vals["from"])
+    from_name = src["name"] if src else f'Hyperstead customer {cu["username"]}'
+    now = time.time()
+    if (q1("SELECT COUNT(*) n FROM requests WHERE sender=? AND created>?", (cu["id"], now - 86400))["n"] >= RL.REQ["per_day"]
+            or not _req_limit.hit(("ip", client_ip()), 30, 86400)):
+        return again("You sent many requests today. Please try again tomorrow.", 429)
+    if q1("SELECT COUNT(*) n FROM requests WHERE sender=? AND to_label=? AND to_pid=? AND created>?", (cu["id"], label, pid, now - 30 * 86400))["n"] >= RL.REQ["per_firm_month"]:
+        return again("You already sent this company several requests this month. Please wait for an answer.", 429)
+    rid = ex("INSERT INTO requests(sender,from_label,from_pid,from_name,to_label,to_pid,to_customer,to_name,subject,body,wish,budget,status,created,updated)"
+             " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'new',?,?)",
+             (cu["id"], src["label"] if src else "", src["pid"] if src else 0, from_name, label, pid, x["customer"], x["name"],
+              req["subject"], req["body"], req["wish"], req["budget"], now, now))
+    audit(f"c{cu['id']}", "request_sent", f"#{rid} to {label}/{pid}")  # keine Inhalte im Audit
+    cfg = cfg_send()
+    if cfg and x["owner_email"]:
+        try:  # ohne Inhalt in der Mail: nur Hinweis, lesen nach Anmeldung
+            PM.send(cfg, x["owner_email"], "New request for your company on Hyperstead",
+                    f"Your company '{x['name']}' received a new request through the Hyperstead company directory.\n\n"
+                    f"Sign in to read it: {(get('base_url') or '').rstrip('/')}/account/requests\n\n"
+                    "Nothing is sent to your AI team until you forward it yourself.")
+        except Exception:
+            pass
+    return _dir_resp("Request sent", f'{DIR_CSS}<div class="w dir"><h1>Request sent</h1><p>Your request reached the owner of {e(x["name"])}. '
+                                     'You will find the answer under <a href="/account/requests">Account → Requests</a>.</p>'
+                                     f'<p><a href="/firm/{e(label)}/{pid}">← {e(x["name"])}</a></p></div>')
+
+
+_req_limit = KO.Limiter()
+
+
+def _req_html(r, incoming):
+    st = {"new": "new", "forwarded": "forwarded to the team", "replied": "answered", "declined": "declined"}.get(r["status"], r["status"])
+    who = (f'<a href="/firm/{e(r["from_label"])}/{int(r["from_pid"])}">{e(r["from_name"])}</a>' if incoming and r["from_label"]
+           else e(r["from_name"]) if incoming else f'<a href="/firm/{e(r["to_label"])}/{int(r["to_pid"])}">{e(r["to_name"])}</a>')
+    extra = " · ".join(f"{k}: {e(r[c])}" for k, c in (("Wished date", "wish"), ("Budget", "budget")) if r[c])
+    when = time.strftime("%Y-%m-%d %H:%M", time.gmtime(r["created"]))
+    head = (f'<b>{e(r["subject"])}</b><span class="st">{e(st)}</span><div class="dnote">{"From" if incoming else "To"} {who}'
+            f'{" · to " + e(r["to_name"]) if incoming else ""} · {when} UTC{" · " + extra if extra else ""}</div><pre>{e(r["body"])}</pre>')
+    reply = f'<div class="dnote"><b>Answer:</b></div><pre>{e(r["reply"])}</pre>' if r["reply"] else ""
+    acts = ""
+    if incoming and r["status"] in ("new", "forwarded"):
+        c = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+        acts = (f'<form method="post" action="/account/requests/{r["id"]}/reply" style="display:block">{c}'
+                f'<textarea name="text" rows="3" maxlength="{RL.REQ["reply"]}" placeholder="Short answer (text only)" required></textarea><button>Reply</button></form>'
+                f'<form method="post" action="/account/requests/{r["id"]}/decline">{c}<button class="sec">Decline</button></form>'
+                f'<form method="post" action="/account/requests/{r["id"]}/block">{c}<button class="sec">Block this sender</button></form>'
+                '<p class="dnote">To let your AI team prepare a draft, open your Hyperstead and use 📨 Requests → Forward to CEO.</p>')
+    return f'<div class="rq">{head}{reply}{acts}</div>'
+
+
+@app.get("/account/requests")
+def account_requests():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    inc = q_all("SELECT * FROM requests WHERE to_customer=? ORDER BY created DESC LIMIT 200", (cu["id"],))
+    out = q_all("SELECT * FROM requests WHERE sender=? ORDER BY created DESC LIMIT 200", (cu["id"],))
+    body = (f'{REQ_CSS}<div class="w"><section><p><a href="/account">← Account</a></p><h2>Requests to your companies</h2>'
+            + ("".join(_req_html(r, True) for r in inc) or '<p class="sub">No requests yet.</p>')
+            + '<h2 style="margin-top:28px">Requests you sent</h2>'
+            + ("".join(_req_html(r, False) for r in out) or '<p class="sub">You have not sent any requests yet. Find companies in the <a href="/ranking">directory</a>.</p>')
+            + "</section></div>")
+    resp = site("Requests", body)
+    resp.headers["Content-Security-Policy"] = LISTING_CSP
+    return resp
+
+
+def request_act(owner_id, rid, action, text=""):
+    """Besitzer bearbeitet eine Anfrage (Portal oder Instanz). Gibt (anfrage, fehler) zurueck."""
+    r = q1("SELECT * FROM requests WHERE id=? AND to_customer=?", (rid, owner_id))
+    if not r:
+        return None, "not found"
+    if action == "block":
+        ex("INSERT OR IGNORE INTO request_blocks(owner, blocked, ts) VALUES(?,?,?)", (owner_id, r["sender"], time.time()))
+        ex("UPDATE requests SET status='declined', updated=? WHERE id=? AND status IN ('new','forwarded')", (time.time(), rid))
+        audit(f"c{owner_id}", "request_block", f"#{rid}")
+        return q1("SELECT * FROM requests WHERE id=?", (rid,)), ""
+    if r["status"] not in ("new", "forwarded"):
+        return None, "This request is already closed."
+    if action == "reply":
+        t = RL.clean_text(text, RL.REQ["reply"], oneline=False)
+        if not t:
+            return None, "Please write an answer."
+        ex("UPDATE requests SET status='replied', reply=?, answered=?, updated=? WHERE id=? AND status IN ('new','forwarded')", (t, time.time(), time.time(), rid))
+    elif action == "decline":
+        ex("UPDATE requests SET status='declined', answered=?, updated=? WHERE id=? AND status IN ('new','forwarded')", (time.time(), time.time(), rid))
+    elif action == "forward":
+        if r["status"] != "new":
+            return None, "This request was already forwarded."
+        ex("UPDATE requests SET status='forwarded', answered=?, updated=? WHERE id=? AND status='new'", (time.time(), time.time(), rid))
+    else:
+        return None, "unknown action"
+    audit(f"c{owner_id}", "request_" + action, f"#{rid}")
+    return q1("SELECT * FROM requests WHERE id=?", (rid,)), ""
+
+
+@app.post("/account/requests/<int:rid>/<action>")
+def account_request_act(rid, action):
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok() or action not in ("reply", "decline", "block"):
+        abort(400)
+    _, err = request_act(cu["id"], rid, action, request.form.get("text", ""))
+    if err == "not found":
+        abort(404)
+    return redirect("/account/requests")
+
+
+def _lead_auth(label):
+    m = re.fullmatch(r"c([0-9]{1,9})", label)
+    if not m:
+        abort(404)
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+    if not got or not hmac.compare_digest(got, RL.lead_token(IN.instance_key(label))):
+        abort(401)
+    cu = q1("SELECT * FROM customers WHERE id=?", (int(m.group(1)),))
+    if not cu or cu["deleted"] or cu["deleting"]:
+        abort(404)
+    return cu
+
+
+def _req_json(r):
+    return {k: r[k] for k in ("id", "from_name", "to_pid", "to_name", "subject", "body", "wish", "budget", "status", "reply", "created")}
+
+
+@app.get("/api/instance-requests/<label>")
+def instance_requests(label):
+    """Fuer die Instanz: Anfragen an die Firmen dieser Instanz (nur an die eigenen, nur mit dem Anfrage-Token)."""
+    cu = _lead_auth(label)
+    rows = q_all("SELECT * FROM requests WHERE to_customer=? AND to_label=? ORDER BY created DESC LIMIT 200", (cu["id"], label))
+    return jsonify({"requests": [_req_json(r) for r in rows]})
+
+
+@app.post("/api/instance-requests/<label>/<int:rid>")
+def instance_request_act(label, rid):
+    cu = _lead_auth(label)
+    b = request.get_json(silent=True) or {}
+    action = str(b.get("action", ""))
+    if action not in ("forward", "reply", "decline"):
+        abort(400)
+    if not q1("SELECT 1 FROM requests WHERE id=? AND to_customer=? AND to_label=?", (rid, cu["id"], label)):
+        abort(404)
+    r, err = request_act(cu["id"], rid, action, str(b.get("text", "")))
+    if err:
+        return jsonify({"error": err}), 400
+    return jsonify({"ok": True, "request": _req_json(r)})
 
 
 @app.get("/firm-logo/<label>/<int:pid>")
