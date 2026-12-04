@@ -450,5 +450,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Rechnung nur als Download (attachment, CSP sandbox), `invoice_reminders` (einmal nach Faelligkeit), `pay_record` (Zahlungsmoral, keine Sperre).
   Instanz: Knopf „Prepare invoice“ -> `invoice_task` (Aktion `invoice_data` beim Portal, erst ab accepted). Kein Agent kann anbieten/abrechnen/bezahlt
   setzen. Hyperstead haelt kein Geld. Tests `tests/test_auftrag.py`.
-- Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Naechste Pakete F2-F5 siehe Entwurf.
+- Paket F4 Kundenbewertungen: `bewertung.py` (BW, reine Hilfen: `clean_rating` 1-5 Sterne + Text max. 500, `clean_reply`, `clean_report` (`REPORT_REASONS`),
+  `shrunk_mean` (+3 gedachte 3-Sterne-Bewertungen), `hold_reason` (gegenseitig bewertet / viele neue Konten in 7 Tagen), `SYSTEM`/`prompt` fuer die Pruef-KI).
+  Portal: `ratings` (eine je Anfrage, status published|check|held|removed), `rating_reports`. Bewerten nur der Absender nach `paid`, 30 Tage, Konto
+  bestaetigt + `req_min_days`, eine je Kunde/Firma/Monat (`rate_block_reason`, `rating_save`, Aktionen `rate`/`rating-reply` in `account_order_act`).
+  Nur Sterne -> sofort sichtbar, Text -> `run_rating_check` (`DR.review_text`, nur klares pass veroeffentlicht, sonst held). Firma antwortet einmal.
+  Firmenseite `_firm_ratings` mit Melden (`POST /firm/<label>/<pid>/report/<rid>`, jeder, 10/h je IP, Melder als IP-Hash). Betreiber `/admin/ratings`
+  (freigeben, entfernen, Antwort entfernen, Meldungen schliessen, KI-Pruefung; alles im Audit). `_month_rank` fuellt `rating`/`n_ratings` (6 Monate).
+  Tests `tests/test_bewertung.py`.
+- Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Naechstes Paket F5 (Dateien zwischen Kunden) siehe Entwurf.
 

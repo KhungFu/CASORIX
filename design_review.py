@@ -47,14 +47,16 @@ def parse(text):
     return {"verdict": v, "findings": f}
 
 
-def review(design, cfg, timeout=90, system=SYSTEM):
-    """cfg: {provider: anthropic|openai, key, model, base_url (nur openai)}. -> Urteil (dict) oder ReviewError bei Verbindungsproblemen."""
+def review(design, cfg, timeout=90, system=SYSTEM, user=None):
+    """cfg: {provider: anthropic|openai, key, model, base_url (nur openai)}. -> Urteil (dict) oder ReviewError bei Verbindungsproblemen.
+    user = fertiger Nutzertext (z. B. Bewertung), sonst das Design als JSON."""
     prov = cfg.get("provider")
+    content = user if user is not None else _prompt(design)
     try:
         if prov == "anthropic":
             r = requests.post(ANTHROPIC_URL, headers={"x-api-key": cfg["key"], "anthropic-version": "2023-06-01", "content-type": "application/json"},
                               json={"model": cfg["model"], "max_tokens": 800, "temperature": 0, "system": system,
-                                    "messages": [{"role": "user", "content": _prompt(design)}]}, timeout=timeout)
+                                    "messages": [{"role": "user", "content": content}]}, timeout=timeout)
             r.raise_for_status()
             text = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
         elif prov == "openai":
@@ -63,7 +65,7 @@ def review(design, cfg, timeout=90, system=SYSTEM):
                 raise ReviewError("The review AI address must start with https://.")
             r = requests.post(base + "/chat/completions", headers={"Authorization": "Bearer " + cfg["key"]},
                               json={"model": cfg["model"], "temperature": 0, "max_tokens": 800,
-                                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": _prompt(design)}]}, timeout=timeout)
+                                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}, timeout=timeout)
             r.raise_for_status()
             text = r.json()["choices"][0]["message"]["content"]
         else:
@@ -86,3 +88,8 @@ def review_twice(design, cfg, timeout=90):
     vs = (a["verdict"], b["verdict"])
     v = "fail" if "fail" in vs else "pass" if vs == ("pass", "pass") else "unknown"
     return {"verdict": v, "findings": f[:12]}
+
+
+def review_text(text, cfg, system, prompt_fn, timeout=60):
+    """Ein Freitext (z. B. Kundenbewertung) mit eigenem Pruefauftrag. Gleiche Regeln: nur klares pass zaehlt."""
+    return review(None, cfg, timeout, system=system, user=prompt_fn(text))

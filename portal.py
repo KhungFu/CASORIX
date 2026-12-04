@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 from flask import Flask, Response, abort, jsonify, redirect, request
 
 import design_review as DR
+import bewertung as BW
 import google_oauth as GO
 import designs as DS
 import instances as IN
@@ -98,6 +99,11 @@ def init_db():
                   " reminded REAL DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS billing(customer INTEGER, scope TEXT, data TEXT, updated REAL, iban_changed REAL DEFAULT 0,"
                   " pending TEXT DEFAULT '', ptoken TEXT DEFAULT '', PRIMARY KEY(customer, scope))")
+        # Kundenbewertungen (Paket F4): eine je Anfrage, nur nach "bezahlt"; status published|check|held|removed
+        c.execute("CREATE TABLE IF NOT EXISTS ratings(request_id INTEGER PRIMARY KEY, rater INTEGER, to_label TEXT, to_pid INTEGER, to_customer INTEGER,"
+                  " stars INTEGER, text TEXT DEFAULT '', status TEXT, note TEXT DEFAULT '', reply TEXT DEFAULT '', reply_at REAL DEFAULT 0, created REAL, decided REAL DEFAULT 0)")
+        c.execute("CREATE TABLE IF NOT EXISTS rating_reports(id INTEGER PRIMARY KEY, request_id INTEGER, reporter TEXT, reason TEXT, text TEXT DEFAULT '',"
+                  " created REAL, handled REAL DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
                          ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
@@ -1356,6 +1362,8 @@ def anonymize_customer(cid):
         c.execute("DELETE FROM listing_stats WHERE label=?", (f"c{cid}",))
         c.execute("DELETE FROM rank_months WHERE customer=?", (cid,))
         c.execute("DELETE FROM request_blocks WHERE owner=? OR blocked=?", (cid, cid))
+        c.execute("DELETE FROM rating_reports WHERE request_id IN (SELECT request_id FROM ratings WHERE rater=? OR to_customer=?)", (cid, cid))
+        c.execute("DELETE FROM ratings WHERE rater=? OR to_customer=?", (cid, cid))
         c.execute("UPDATE designs SET status='withdrawn' WHERE owner=?", (cid,))
         c.execute("UPDATE customers SET username=?, email=?, pw='', verified=0, vtoken='', vexp=0, rtoken='', rexp=0, wanted='', inst='', inst_note='',"
                   " stripe_cus='', stripe_sub='', pay_note='', design=0, deleted=1, deleting=0 WHERE id=?", (f"~deleted-{cid}", f"deleted-{cid}", cid))  # designs/design_sales bleiben (Buchhaltung)
@@ -1445,7 +1453,7 @@ def admin():
         '<button class="sec">Delete customer</button></form></details></td></tr>' for u in cus)
     table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
              else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
-    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a> · <a href="/admin/social">Social sign-in</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
+    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/ratings">Customer ratings</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a> · <a href="/admin/social">Social sign-in</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
                             '<button class="sec">Sign out</button></form>')
 
 
@@ -1949,11 +1957,15 @@ def _month_rank(rows, month, now=None):
     reqs = {}
     for r in q_all("SELECT to_label, to_pid, created, answered FROM requests WHERE created>=? AND created<?", (a, b)):
         reqs.setdefault((r["to_label"], r["to_pid"]), []).append((r["created"], r["answered"] or 0))
+    stars = {}
+    for r in q_all("SELECT to_label, to_pid, stars FROM ratings WHERE status='published' AND created>=? AND created<?", (b - BW.MONTHS_BACK, b)):
+        stars.setdefault((r["to_label"], r["to_pid"]), []).append(r["stars"])
     for x in rows:
         k = (x["label"], x["pid"])
         x["stats"] = WT.clean_stats(stats.get(k), month)
         x["reaction"] = WT.reaction_share(reqs.get(k, []), now)
-        x["rating"], x["n_ratings"] = None, 0  # Kundenbewertungen kommen mit Paket F4
+        x["rating"], x["n_ratings"] = BW.shrunk_mean(stars.get(k, [])), len(stars.get(k, []))  # Kundenurteil (F4), zur Mitte gezogen
+        x["stars_avg"] = BW.plain_mean(stars.get(k, []))
     return WT.rank(rows)
 
 
@@ -2002,6 +2014,7 @@ DIR_CSS = """<style>.dir{padding:40px 0}.dir form{display:flex;gap:8px;flex-wrap
 .ent h3{margin:0 0 4px;font-size:18px}.ent h3 a{color:var(--tx);text-decoration:none}.ent p{margin:4px 0;color:var(--mu);white-space:pre-line;overflow-wrap:anywhere}.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mu)}
 .ent .pl.nr{color:var(--mu)}.wt{border-collapse:collapse;margin:10px 0}.wt td,.wt th{border:1px solid var(--line);padding:6px 10px;text-align:left}
 .pager{display:flex;gap:10px;justify-content:center;align-items:center;margin:22px 0}.dnote{color:var(--mu);font-size:13px}.prof{display:grid;grid-template-columns:120px 1fr;gap:22px;align-items:start}.prof .lg{width:120px;height:120px;font-size:44px}
+.rt{border-left:3px solid var(--ac);padding:4px 12px;margin:12px 0}.rt p{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}.stars{color:#f5c542;letter-spacing:2px}.rep{margin:6px 0 0 12px;color:var(--mu)}.rpt summary{cursor:pointer;color:var(--mu);font-size:13px}
 @media(max-width:600px){.ent{grid-template-columns:34px 44px 1fr;gap:10px;padding:12px}.ent .lg{width:44px;height:44px}.prof{grid-template-columns:1fr}}</style>"""
 
 
@@ -2029,6 +2042,8 @@ def _dir_entry(x, place, n_scope):
     pl = (f'<div class="pl" title="Place {place} of {n_scope} this month (provisional)">{place}</div>' if place
           else '<div class="pl nr" title="Not yet rated this month">–</div>')
     med = _medal_line(x["medals"])
+    if x.get("n_ratings"):
+        med = (f'★ {x["stars_avg"]:.1f} ({x["n_ratings"]})' + (" · " + med if med else ""))
     return (f'<div class="ent">{pl}{_logo_html(x)}<div>'
             f'<h3><a href="/firm/{e(x["label"])}/{int(x["pid"])}">{e(x["name"])}</a></h3><p>{e(x["about"])}</p>{_tags(x)}'
             f'<p class="dnote">{e(med) + " · " if med else ""}{"" if place else "Not yet rated this month · "}{e(", ".join(x["services"][:4]))}</p></div></div>')
@@ -2099,8 +2114,9 @@ def directory_how():
             '<h2>Monthly ranking</h2><p>Every month all listed companies are ranked again, overall and within each industry. Only the place is shown, '
             'from 1 to the number of rated companies. These criteria count, with this weight:</p>'
             f'<table class="wt"><tr><th>Criterion</th><th>Weight</th></tr>{rows}</table>'
-            '<ul><li>Customer ratings come only from other customers after a real order through the platform. As long as a company has no ratings '
-            '(or no requests), that part is shared out over the other criteria.</li>'
+            '<ul><li>Customer ratings come only from other customers after a real order through the platform that was paid. Ratings of the last 6 months count. '
+            f'A few ratings are pulled to the middle ({BW.PRIOR_N} imagined ratings of {BW.PRIOR_MEAN:g} stars), so one 5-star rating does not beat everyone. '
+            'As long as a company has no ratings (or no requests), that part is shared out over the other criteria.</li>'
             '<li>Accepted work, reliability and activity come from the company\'s own Hyperstead: only top-level assignments done with a real AI model and '
             'accepted by the owner count, the same assignment only once within 7 days and at most 10 per day. Hyperstead receives only these numbers, '
             'never the content.</li>'
@@ -2138,12 +2154,117 @@ def directory_firm(label, pid):
             f'<h1 style="margin:0 0 6px">{e(x["name"])}</h1>{_tags(x)}'
             f'<p class="dnote" style="margin-top:10px">{where} · growth stage {x["stage"] + 1} of {x["stage_count"]} · listed since {e(since)}</p>'
             + (f'<p class="dnote">Monthly results: {e(med)}</p>' if med else "") +
-            '<p class="dnote">No customer ratings yet.</p>'
             f'<p style="white-space:pre-line;overflow-wrap:anywhere">{e(x["about"])}</p><h3>Services</h3><ul>{services}</ul>{web}'
+            f'{_firm_ratings(x, customer_from_cookie())}'
             '<p class="dnote">This company works with AI agents. It is run by a Hyperstead customer, who is the provider and responsible for its offer. '
             'Hyperstead only hosts the listing.</p>'
             f'</div></div>{_request_form(x, customer_from_cookie())}</div>')
     return _dir_resp(x["name"], body)
+
+
+def _firm_ratings(x, cu):
+    """Oeffentliche Bewertungen einer Firma (nur geprueft/veroeffentlicht), mit Melden-Knopf an jeder."""
+    rows = q_all("SELECT * FROM ratings WHERE to_label=? AND to_pid=? AND status='published' ORDER BY created DESC LIMIT 30", (x["label"], x["pid"]))
+    if not rows:
+        return '<h3>Customer ratings</h3><p class="dnote">No customer ratings yet.</p>'
+    allst = [r["stars"] for r in q_all("SELECT stars FROM ratings WHERE to_label=? AND to_pid=? AND status='published'", (x["label"], x["pid"]))]
+    c = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    reasons = "".join(f'<option value="{k}">{e(v)}</option>' for k, v in BW.REPORT_REASONS.items())
+    items = "".join(_rating_html(g, f'<details class="rpt"><summary>Report</summary><form method="post" action="/firm/{e(x["label"])}/{int(x["pid"])}/report/{g["request_id"]}" class="reqf">{c}'
+                                    f'<label>Reason<select name="reason" required>{reasons}</select></label>'
+                                    f'<label>Details (optional)<textarea name="text" rows="2" maxlength="{BW.REPORT_MAX}"></textarea></label><button class="sec">Send report</button></form></details>')
+                    for g in rows)
+    return (f'<h3>Customer ratings</h3><p><span class="stars">{BW.STARS[max(1, min(5, round(BW.plain_mean(allst))))]}</span> '
+            f'<b>{BW.plain_mean(allst):.1f}</b> of 5 · {len(allst)} rating{"s" if len(allst) != 1 else ""}</p>'
+            '<p class="dnote">Only customers who ordered through Hyperstead and paid the invoice can rate. Texts are checked before they appear '
+            '(no insults, no personal data, no advertising). Every rating can be reported.</p>' + items)
+
+
+_report_limit = KO.Limiter()
+
+
+@app.post("/firm/<label>/<int:pid>/report/<int:rid>")
+def directory_report(label, pid, rid):
+    """Melden einer Bewertung (Plattformpflicht). Jeder darf melden, begrenzt je IP; der Betreiber prueft."""
+    if not re.fullmatch(r"c[0-9]{1,9}", label):
+        abort(404)
+    if not csrf_ok():
+        abort(400)
+    g = q1("SELECT * FROM ratings WHERE request_id=? AND to_label=? AND to_pid=? AND status='published'", (rid, label, pid))
+    if not g:
+        abort(404)
+    if not _report_limit.hit(("rep", client_ip()), 10, 3600):
+        return _dir_resp("Report", '<div class="w dir"><p>Too many reports, please try again later.</p></div>', 429)
+    v, err = BW.clean_report(request.form)
+    if err:
+        return _dir_resp("Report", f'<div class="w dir"><p>{e(err)}</p><p><a href="/firm/{e(label)}/{pid}">Back</a></p></div>', 400)
+    cu = customer_from_cookie()
+    who = f"customer:{cu['id']}" if cu else "ip:" + hashlib.sha256((client_ip() + "|" + secret().hex()).encode()).hexdigest()[:16]
+    ex("INSERT INTO rating_reports(request_id, reporter, reason, text, created) VALUES(?,?,?,?,?)", (rid, who, v["reason"], v["text"], time.time()))
+    audit(who, "rating_reported", f"#{rid} {v['reason']}")
+    return _dir_resp("Report", '<div class="w dir"><h1>Thank you</h1><p>The operator checks the rating. Ratings that break the rules are removed.</p>'
+                               f'<p><a href="/firm/{e(label)}/{pid}">Back to the company</a></p></div>')
+
+
+@app.route("/admin/ratings", methods=["GET", "POST"])
+def admin_ratings():
+    """Betreiber: zurueckgehaltene Bewertungen freigeben/entfernen, Meldungen erledigen. Jeder Eingriff kommt ins Audit."""
+    if not op_from_cookie():
+        return redirect("/admin/login")
+    msg = ok = ""
+    if request.method == "POST":
+        if not csrf_ok():
+            abort(403)
+        act = request.form.get("act", "")
+        try:
+            rid = int(request.form.get("id", ""))
+        except ValueError:
+            rid = 0
+        g = rating_of(rid)
+        if not g:
+            msg = "No such rating."
+        elif act == "publish" and g["status"] in ("check", "held"):
+            ex_n("UPDATE ratings SET status='published', decided=? WHERE request_id=? AND status IN ('check','held')", (time.time(), rid))
+            audit("operator", "rating_published", f"#{rid}")
+            ok = "Published."
+        elif act == "remove" and g["status"] != "removed":
+            ex("UPDATE ratings SET status='removed', decided=? WHERE request_id=?", (time.time(), rid))
+            ex("UPDATE rating_reports SET handled=? WHERE request_id=? AND handled=0", (time.time(), rid))
+            audit("operator", "rating_removed", f"#{rid}")
+            ok = "Removed."
+        elif act == "reply-remove" and g["reply"]:
+            ex("UPDATE ratings SET reply='', reply_at=0 WHERE request_id=?", (rid,))
+            audit("operator", "rating_reply_removed", f"#{rid}")
+            ok = "Reply removed."
+        elif act == "dismiss":
+            ex("UPDATE rating_reports SET handled=? WHERE request_id=? AND handled=0", (time.time(), rid))
+            audit("operator", "rating_reports_dismissed", f"#{rid}")
+            ok = "Reports closed, the rating stays."
+        elif act == "check" and g["status"] in ("check", "held"):
+            run_rating_check(rid)
+            ok = "AI check done."
+        else:
+            msg = "Not possible in this state."
+    rows = q_all("SELECT g.*, (SELECT COUNT(*) FROM rating_reports p WHERE p.request_id=g.request_id AND p.handled=0) AS reports FROM ratings g "
+                 "WHERE g.status IN ('check','held') OR EXISTS(SELECT 1 FROM rating_reports p WHERE p.request_id=g.request_id AND p.handled=0) "
+                 "ORDER BY g.created DESC LIMIT 200")
+    tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    trs = ""
+    for g in rows:
+        reps = "".join(f'<li>{e(BW.REPORT_REASONS.get(p["reason"], p["reason"]))}: {e(p["text"])}</li>'
+                       for p in q_all("SELECT * FROM rating_reports WHERE request_id=? AND handled=0 ORDER BY id DESC LIMIT 10", (g["request_id"],)))
+        btn = lambda a, t, cls="sec": f'<button class="{cls}" name="act" value="{a}">{t}</button> '
+        trs += (f'<tr><td>#{g["request_id"]} · {e(g["to_label"])}/{int(g["to_pid"])}<br>{BW.STARS[g["stars"]]}<br><small>{e(time.strftime("%Y-%m-%d", time.gmtime(g["created"])))}</small></td>'
+                f'<td style="white-space:pre-line">{e(g["text"]) or "<i>no text</i>"}' + (f'<br><b>Reply:</b> {e(g["reply"])}' if g["reply"] else "")
+                + f'<br><small>{e(BW.STATUS_TXT.get(g["status"], g["status"]))} · {e(g["note"])}</small>' + (f'<ul>{reps}</ul>' if reps else "") + '</td>'
+                f'<td><form method="post" style="margin:0">{tok}<input type="hidden" name="id" value="{g["request_id"]}">'
+                + (btn("check", "Run AI check") + btn("publish", "Publish", "") if g["status"] in ("check", "held") else "")
+                + (btn("dismiss", "Keep, close reports") if g["reports"] else "")
+                + (btn("reply-remove", "Remove reply") if g["reply"] else "")
+                + btn("remove", "Remove rating") + "</form></td></tr>")
+    return page("Ratings", f'''<h1>Customer ratings</h1><p>Ratings held back (pattern or AI check not clear) and ratings with open reports. Every decision is logged.
+Review AI: <b>{"ON" if review_cfg() else "OFF"}</b> (set it up under <a href="/admin/designs">Design shop</a>).</p>
+<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><table>{trs or "<tr><td>Nothing to check.</td></tr>"}</table><p><a href="/admin">Back</a></p>''')
 
 
 # ---------- Paket F2: Anfragen an Firmen im Verzeichnis (nur angemeldete Kunden, reiner Text, nie automatisch an eine KI) ----------
@@ -2220,7 +2341,7 @@ def _request_form(x, cu, msg="", vals=None):
 
 REQ_CSS = """<style>.dir form.reqf{display:block;margin:0}.reqf label{display:flex;flex-direction:column;margin:10px 0 4px;font-size:14px}.dir .reqf input,.dir .reqf select,.dir .reqf textarea{flex:none;height:auto;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
 .reqf button{margin-top:12px}.rq{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:var(--card)}.rq pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
-.rq .st{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;margin-left:6px}.rq form{display:inline-block;margin:6px 6px 0 0}.rq form.reqf{display:block}.reqf select{width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}.rq textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}</style>"""
+.rq .st{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;margin-left:6px}.rq form{display:inline-block;margin:6px 6px 0 0}.rq form.reqf{display:block}.rt{border-left:3px solid var(--ac);padding:4px 12px;margin:8px 0}.rt p{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}.stars{color:#f5c542;letter-spacing:2px}.rep{margin:6px 0 0 12px;color:var(--mu)}.stars-in{display:flex;flex-direction:column;gap:4px;margin:8px 0}.stars-in label.sr{flex-direction:row;align-items:center;gap:8px;margin:0;color:#f5c542}.stars-in input{width:auto!important;margin:0!important}.reqf select{width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}.rq textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}</style>"""
 
 
 @app.post("/firm/<label>/<int:pid>/request")
@@ -2580,9 +2701,125 @@ def _order_html(r, o, incoming, cu):
                        f'<a href="{act("invoice.pdf")}">Download PDF</a>. Pay by bank transfer to the account on the invoice.'
                        + (' <b class="err">The bank details of this company changed recently: please double-check them.</b>' if o["seller_flag_until"] > time.time() else "")
                        + '</p>')
+    if stage == "paid":
+        out.append(_rating_order_html(r, o, cu, incoming))
     if o and o["rework_note"]:
         out.append(f'<div class="dnote">Rework requested ({int(o["rework_count"])} of {AU.REWORK_MAX}):</div><pre>{e(o["rework_note"])}</pre>')
     return "".join(out)
+
+
+# ---------- Paket F4: Kundenbewertungen (nur nach "bezahlt", eine je Auftrag, Text erst nach Pruefung sichtbar) ----------
+def rating_of(rid):
+    return q1("SELECT * FROM ratings WHERE request_id=?", (rid,))
+
+
+def rate_block_reason(cu, r, o, now=None):
+    """Warum dieser Kunde diesen Auftrag (noch) nicht bewerten darf, sonst ''."""
+    now = time.time() if now is None else now
+    if not cu or r["sender"] != cu["id"]:
+        return "Only the customer who ordered can rate."
+    if r["to_customer"] == cu["id"]:
+        return "You cannot rate your own company."
+    if not o or o["stage"] != "paid":
+        return "You can rate once the invoice is paid."
+    if now - (o["paid"] or 0) > BW.WINDOW_DAYS * 86400:
+        return "The time to rate this order has passed."
+    if rating_of(r["id"]):
+        return "You already rated this order."
+    if not cu["verified"]:
+        return "Please confirm your e-mail address first."
+    if now - (cu["created"] or 0) < req_min_days() * 86400:
+        return f"Ratings are possible once your account is {req_min_days()} days old."
+    if q1("SELECT 1 FROM ratings WHERE rater=? AND to_label=? AND to_pid=? AND created>=?",
+          (cu["id"], r["to_label"], r["to_pid"], WT.month_start(WT.month_key(now)))):
+        return "You already rated this company this month."
+    return ""
+
+
+def rating_save(cu, r, o, d, now=None):
+    """Neue Bewertung. Auffaellige Muster -> 'held' (Betreiber), mit Text -> 'check' (Pruef-KI), sonst sofort sichtbar. -> Fehlertext oder ''."""
+    now = time.time() if now is None else now
+    why = rate_block_reason(cu, r, o, now)
+    if why:
+        return why
+    v, err = BW.clean_rating(d)
+    if err:
+        return err
+    recent = q1("SELECT COUNT(*) AS n FROM ratings g JOIN customers c ON c.id=g.rater WHERE g.to_label=? AND g.to_pid=? AND g.created>=? AND c.created>=?",
+                (r["to_label"], r["to_pid"], now - BW.BURST_DAYS * 86400, now - BW.NEW_ACCOUNT_DAYS * 86400))["n"]
+    mutual = bool(q1("SELECT 1 FROM ratings WHERE rater=? AND to_customer=? AND created>=? AND status!='removed'",
+                     (r["to_customer"], cu["id"], now - BW.MUTUAL_DAYS * 86400)))
+    hold = BW.hold_reason((now - (cu["created"] or 0)) / 86400, recent, mutual)
+    status = "held" if hold else ("check" if v["text"] else "published")
+    try:
+        ex("INSERT INTO ratings(request_id,rater,to_label,to_pid,to_customer,stars,text,status,note,created) VALUES(?,?,?,?,?,?,?,?,?,?)",
+           (r["id"], cu["id"], r["to_label"], r["to_pid"], r["to_customer"], v["stars"], v["text"], status, hold, now))
+    except sqlite3.IntegrityError:
+        return "You already rated this order."
+    audit(f"customer:{cu['id']}", "rating_new", f"#{r['id']} {v['stars']} {status}")
+    if status == "check":
+        threading.Thread(target=run_rating_check, args=(r["id"],), daemon=True).start()
+    _notify_party(r["to_customer"], f"New customer rating for {r['to_name'][:60]}")
+    return ""
+
+
+def run_rating_check(rid):
+    """Pruef-KI fuer den Bewertungstext. Nur ein klares 'pass' veroeffentlicht; sonst entscheidet der Betreiber.
+    Zurueckgehaltene Bewertungen (Muster) bleiben beim Betreiber, die KI ergaenzt nur den Hinweis."""
+    g = rating_of(rid)
+    if not g or g["status"] not in ("check", "held"):
+        return
+    cfg = review_cfg()
+    if not cfg:
+        ex("UPDATE ratings SET status='held', note=? WHERE request_id=? AND status='check'", ("No review AI is set up: the operator decides.", rid))
+        return
+    try:
+        res = DR.review_text(g["text"], cfg, BW.SYSTEM, BW.prompt)
+        note = res["verdict"].upper() + ": " + ("; ".join(res["findings"]) or "no findings")
+    except DR.ReviewError as err:
+        res, note = {"verdict": "unknown"}, "Check not possible: " + str(err)[:200]
+    if g["status"] == "check" and res["verdict"] == "pass":
+        ex("UPDATE ratings SET status='published', note=?, decided=? WHERE request_id=? AND status='check'", (note[:1000], time.time(), rid))
+    elif g["status"] == "check":
+        ex("UPDATE ratings SET status='held', note=? WHERE request_id=? AND status='check'", (note[:1000], rid))
+    else:
+        ex("UPDATE ratings SET note=? WHERE request_id=? AND status='held'", ((((g["note"] + " · ") if g["note"] else "") + note)[:1000], rid))
+
+
+def _rating_html(g, reply_form=""):
+    when = time.strftime("%B %Y", time.gmtime(g["created"]))
+    out = (f'<div class="rt"><div><span class="stars" aria-label="{g["stars"]} of 5 stars">{BW.STARS[g["stars"]]}</span> <span class="dnote">{e(when)}</span></div>'
+           + (f'<p>{e(g["text"])}</p>' if g["text"] else ""))
+    if g["reply"]:
+        out += f'<div class="rep"><b>Reply from the company:</b><p>{e(g["reply"])}</p></div>'
+    return out + reply_form + "</div>"
+
+
+def _rating_order_html(r, o, cu, incoming):
+    """Bewertungsteil eines bezahlten Auftrags (Kunde: bewerten; Firma: lesen und einmal antworten)."""
+    c = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    g = rating_of(r["id"])
+    if incoming:
+        if not g or g["status"] == "removed":
+            return ""
+        if g["status"] != "published":
+            return '<p class="dnote">The customer rated this order. The rating is shown once it has been checked.</p>'
+        rf = ("" if g["reply"] else
+              f'<details><summary>Reply publicly (once)</summary><form method="post" action="/account/requests/{r["id"]}/rating-reply" class="reqf">{c}'
+              f'<textarea name="text" rows="3" maxlength="{BW.REPLY_MAX}" required></textarea><button>Publish reply</button></form></details>')
+        return '<div class="dnote"><b>Customer rating:</b></div>' + _rating_html(g, rf)
+    if g:
+        return f'<div class="dnote"><b>Your rating</b> ({e(BW.STATUS_TXT.get(g["status"], g["status"]))}):</div>' + _rating_html(g)
+    why = rate_block_reason(cu, r, o)
+    if why:
+        return "" if why.startswith(("You can rate once", "The time to rate")) else f'<p class="dnote">{e(why)}</p>'
+    opts = "".join(f'<label class="sr"><input type="radio" name="stars" value="{n}" required> {BW.STARS[n]}</label>' for n in (5, 4, 3, 2, 1))
+    days = int(BW.WINDOW_DAYS - (time.time() - o["paid"]) / 86400)
+    return (f'<details open><summary><b>Rate this company</b> (open for {max(days, 0)} more days)</summary>'
+            f'<form method="post" action="/account/requests/{r["id"]}/rate" class="reqf">{c}<div class="stars-in">{opts}</div>'
+            f'<label>What went well, what not? (optional, plain text, up to {BW.TEXT_MAX} characters)<textarea name="text" rows="3" maxlength="{BW.TEXT_MAX}"></textarea></label>'
+            '<p class="dnote">Stars are shown right away. A text is shown after a check (no insults, no personal data, no advertising).</p>'
+            '<button>Send rating</button></form></details>')
 
 
 def _billing_text(d):
@@ -2676,8 +2913,18 @@ def account_order_act(rid, action):
             audit(f"customer:{cu['id']}", "order_invoiced", f"#{rid} {total} {o['currency']}")
             _notify_party(r["sender"], f"Invoice from {r['to_name'][:60]}")
     elif action == "paid" and seller_side and o and o["stage"] == "invoiced":
-        ex("UPDATE orders SET stage='paid', paid=? WHERE request_id=? AND stage='invoiced'", (now, rid))
-        audit(f"customer:{cu['id']}", "order_paid", f"#{rid}")
+        if ex_n("UPDATE orders SET stage='paid', paid=? WHERE request_id=? AND stage='invoiced'", (now, rid)):
+            audit(f"customer:{cu['id']}", "order_paid", f"#{rid}")
+            _notify_party(r["sender"], f"Paid: you can now rate {r['to_name'][:60]}")
+    elif action == "rate" and buyer_side:
+        err = rating_save(cu, r, o, f)
+    elif action == "rating-reply" and seller_side:
+        g = rating_of(rid)
+        txt, err = BW.clean_reply(f.get("text", ""))
+        if not g or g["status"] != "published" or g["reply"]:
+            err = "This rating cannot be answered (any more)."
+        elif not err and ex_n("UPDATE ratings SET reply=?, reply_at=? WHERE request_id=? AND status='published' AND reply=''", (txt, now, rid)):
+            audit(f"customer:{cu['id']}", "rating_reply", f"#{rid}")
     else:
         abort(404 if not (seller_side or buyer_side) else 400)
     if err:
