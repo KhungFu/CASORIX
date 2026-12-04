@@ -5,6 +5,7 @@ import base64
 import json
 import hashlib
 import hmac
+import io
 import html
 import os
 import re
@@ -37,7 +38,8 @@ SESSION_DAYS = 7
 app = Flask(__name__)
 SMALL_BODY = 1024 * 1024                    # Formulare und Webhooks sind klein
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # Obergrenze fuer alles (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
-BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/(invoice|files)"), re.compile(r"/api/instance-requests/c[0-9]{1,9}/[0-9]+/files"))
+BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/(invoice|files)"), re.compile(r"/api/instance-requests/c[0-9]{1,9}/[0-9]+/files"),
+                  re.compile(r"/account/designs(/studio)?"))  # Welt-Paket: Code (max. DS.MAX_JSON) + bis zu 7 SVG-Dateien
 
 
 @app.before_request
@@ -1812,6 +1814,22 @@ def grant_design(session):
     ex("INSERT OR IGNORE INTO licenses(customer,design,source,ts) VALUES(?,?,?,?)", (cid, did, "paid", time.time()))
 
 
+def submit_design(cu, raw):
+    """Ein Design einreichen (Hochladen und Design-Studio). -> (Fehlertext, Erfolgstext). Prueft immer mit DS.validate, startet die Pruef-KI."""
+    if not _upload_limit.hit(str(cu["id"]), 10, 3600):
+        return "Too many uploads. Please wait a little.", ""
+    if (q1("SELECT COUNT(*) AS n FROM designs WHERE owner=? AND status NOT IN ('withdrawn','rejected')", (cu["id"],)) or {"n": 0})["n"] >= 10:
+        return "You can have at most 10 designs.", ""
+    try:
+        v = DS.validate(raw)
+    except DS.DesignError as err:
+        return "Not accepted: " + " | ".join(err.problems[:6]), ""
+    did = ex("INSERT INTO designs(owner,name,descr,price,data,status,created,updated) VALUES(?,?,?,?,?,?,?,?)",
+             (cu["id"], v["name"], v["description"], v["price_cents"], json.dumps(v), "review", time.time(), time.time()))
+    threading.Thread(target=run_review, args=(did,), daemon=True).start()
+    return "", "Received. The AI check starts now, then we look at it."
+
+
 @app.route("/account/designs", methods=["GET", "POST"])
 def account_designs():
     cu = customer_from_cookie()
@@ -1822,24 +1840,12 @@ def account_designs():
         if not csrf_ok():
             abort(403)
         raw = (request.files["file"].read(DS.MAX_JSON + 1) if request.files.get("file") else (request.form.get("json") or "").encode()).strip()
-        if not _upload_limit.hit(str(cu["id"]), 10, 3600):
-            msg = "Too many uploads. Please wait a little."
-        elif (q1("SELECT COUNT(*) AS n FROM designs WHERE owner=? AND status NOT IN ('withdrawn','rejected')", (cu["id"],)) or {"n": 0})["n"] >= 10:
-            msg = "You can have at most 10 designs."
-        else:
-            try:
-                v = DS.validate(raw)
-                did = ex("INSERT INTO designs(owner,name,descr,price,data,status,created,updated) VALUES(?,?,?,?,?,?,?,?)",
-                         (cu["id"], v["name"], v["description"], v["price_cents"], json.dumps(v), "review", time.time(), time.time()))
-                threading.Thread(target=run_review, args=(did,), daemon=True).start()
-                ok = "Received. The AI check starts now, then we look at it."
-            except DS.DesignError as err:
-                msg = "Not accepted: " + " | ".join(err.problems[:6])
+        msg, ok = submit_design(cu, raw)
     mine = q_all("SELECT * FROM designs WHERE owner=? ORDER BY id DESC", (cu["id"],))
     rows = "".join(f'<tr><td>{e(d["name"])}<br><small>{e(eur(d["price"]))}</small></td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
                    f'<td>{"" if d["status"] in ("withdrawn", "rejected") else f"<form method=post action=/account/designs/{d["id"]}/withdraw style=margin:0><input type=hidden name=_csrf value={csrf()}><button class=sec>Withdraw</button></form>"}</td></tr>' for d in mine)
     sample = e(json.dumps({"name": "My design", "description": "Calm green", "price_cents": 0, "colors": {"accent": "#2e8b57", "bg": "#0b120c"}, "font": "system"}, indent=1))
-    return site("My designs", f'''<div class="w"><section><h2>My designs</h2><p class="sub">A design is data only: colours, a font from a fixed list and optional SVG graphics (logo, background).
+    return site("My designs", f'''<div class="w"><section><h2>My designs</h2><p><a class="btn" href="/account/designs/studio">Open the design studio (no code needed)</a></p><p class="sub">A design is data only: colours, a font from a fixed list and optional SVG graphics (logo, background).
 No scripts, no links, no external files. Every design is checked by an AI and approved by us. Free or paid; we keep a fee of {fee_pct()} % of paid sales.</p>
 <form method="post" action="/account/designs" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{csrf()}">
 <label>Paste the design (JSON) or choose a file</label><textarea name="json" rows="9" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:monospace">{sample}</textarea>
@@ -1856,6 +1862,521 @@ def account_design_withdraw(did):
         abort(403)
     ex("UPDATE designs SET status='withdrawn', updated=? WHERE id=? AND owner=? AND status!='rejected'", (time.time(), did, cu["id"]))
     return redirect("/account/designs")
+
+# ------------------------------------------------ Design-Studio (Wunsch ABI 2026-12-04: Kunden bauen ihre Welt ohne Code, schreiben die Texte und verkaufen im Shop)
+# Nur Formular + Server, kein Skript (CSP der Designseiten). Ergebnis ist immer dasselbe Design-JSON wie beim Hochladen und laeuft durch DS.validate.
+STUDIO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "design-shop", "catalog")
+STUDIO_COLORS = (("bg", "Background"), ("panel", "Panels"), ("text", "Text"), ("mute", "Quiet text"), ("accent", "Main colour (buttons)"),
+                 ("accent2", "Second colour"), ("line", "Lines and borders"), ("edge", "Connections between cards"))
+STUDIO_BASE = {"dark": {"bg": "#0b0b0c", "panel": "#111113", "panel2": "#17171a", "line": "#27272b", "text": "#e8e8ea", "mute": "#8b8b93", "accent": "#f97316",
+                        "accent2": "#7c3aed", "chip": "#1f1f24", "edge": "#6b6b78"},
+               # wie static/index.html: im hellen Modus gewinnen diese Standardwerte ueber "colors", alles andere (accent ...) kommt aus "colors"
+               "light": {"bg": "#f5f6f8", "panel": "#ffffff", "panel2": "#f0f2f5", "line": "#dde1e7", "text": "#1b1f27", "mute": "#667085",
+                         "chip": "#e8ebf0", "edge": "#9aa3b2"}}
+_studio_limit = KO.Limiter()
+
+
+def studio_templates():
+    """Vorlagen aus design-shop/catalog (nur was die echte Pruefung besteht). -> {schluessel: design}"""
+    out = {}
+    try:
+        names = sorted(os.listdir(STUDIO_DIR))
+    except OSError:
+        return out
+    for fn in names:
+        if fn.endswith(".json") and re.fullmatch(r"[a-z0-9-]{1,40}\.json", fn):
+            try:
+                with open(os.path.join(STUDIO_DIR, fn), encoding="utf-8") as fh:
+                    out[fn[:-5]] = DS.validate(fh.read(DS.MAX_JSON + 1))
+            except (OSError, DS.DesignError):
+                continue
+    return out
+
+
+def _hex6(v):
+    """Farbe fuer <input type=color> (#rrggbb). Andere Schreibweisen -> '' (dann zeigt das Feld Schwarz, aendert aber nichts)."""
+    v = str(v or "")
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", v):
+        return v.lower()
+    if re.fullmatch(r"#[0-9a-fA-F]{3}", v):
+        return "#" + "".join(c * 2 for c in v[1:]).lower()
+    if re.fullmatch(r"#[0-9a-fA-F]{8}", v):
+        return v[:7].lower()
+    return ""
+
+
+def _euro_cents(txt):
+    t = str(txt or "").strip().replace("€", "").replace(" ", "").replace(",", ".")
+    if not t:
+        return 0
+    if not re.fullmatch(r"[0-9]{1,4}(\.[0-9]{1,2})?", t):
+        raise ValueError
+    return int(round(float(t) * 100))
+
+
+def _svg_upload(name):
+    f = request.files.get(name)
+    if not f or not f.filename:
+        return None
+    data = f.read(DS.MAX_SVG + 1)
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return "\x00"  # faellt in DS.validate sicher durch
+
+
+QUICK_ZIP_MAX = 5 * 1024 * 1024
+
+
+def _quick_files():
+    """Hochgeladene SVGs und ZIPs -> ({name: svg}, probleme). ZIP wird nur im Speicher gelesen (nie entpackt auf die Platte),
+    nur .svg-Eintraege, Groessen vor dem Lesen geprueft (keine Zip-Bombe), Ordner im ZIP werden ignoriert."""
+    import zipfile
+    out, probs, total = {}, [], 0
+
+    def add(name, data):
+        nonlocal total
+        name = name.replace("\\", "/").rsplit("/", 1)[-1]
+        if not name.lower().endswith(".svg") or name.startswith("."):
+            return
+        if len(out) >= DS.AUTO_MAX_FILES:
+            probs.append(f"At most {DS.AUTO_MAX_FILES} pictures at once; the rest was left out.")
+            return
+        total += len(data)
+        if len(data) > DS.MAX_SVG or total > DS.MAX_JSON:
+            probs.append(f"{name}: too large (each picture at most {DS.MAX_SVG // 1000} KB, all together {DS.MAX_JSON // 1000} KB).")
+            return
+        try:
+            out[name] = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            probs.append(f"{name}: this is not a text SVG file.")
+    for f in request.files.getlist("q_files"):
+        if not f or not f.filename:
+            continue
+        if f.filename.lower().endswith(".zip"):
+            data = f.read(QUICK_ZIP_MAX + 1)
+            if len(data) > QUICK_ZIP_MAX:
+                probs.append(f"{f.filename}: the ZIP is larger than {QUICK_ZIP_MAX // 1024 // 1024} MB.")
+                continue
+            try:
+                z = zipfile.ZipFile(io.BytesIO(data))
+                for info in z.infolist()[:500]:
+                    if info.is_dir() or "__MACOSX" in info.filename or not info.filename.lower().endswith(".svg"):
+                        continue
+                    if info.file_size > DS.MAX_SVG:
+                        probs.append(f"{info.filename.rsplit('/', 1)[-1]}: too large (at most {DS.MAX_SVG // 1000} KB).")
+                        continue
+                    with z.open(info) as fh:
+                        add(info.filename, fh.read(DS.MAX_SVG + 1))
+            except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, ValueError):
+                probs.append(f"{f.filename}: this ZIP cannot be opened (maybe broken or with a password).")
+        else:
+            add(f.filename, f.read(DS.MAX_SVG + 1))
+    return out, probs
+
+
+def studio_quick(form):
+    """"Nur hochladen": Bilder/ZIP -> fertiges Design mit Welt. Name aus dem Feld oder dem ZIP, Farben vom Studio, Kulisse auch als App-Hintergrund."""
+    files, probs = _quick_files()
+    zipname = next((re.sub(r"\.zip$", "", f.filename, flags=re.I) for f in request.files.getlist("q_files") if f and f.filename and f.filename.lower().endswith(".zip")), "")
+    name = (form.get("q_name") or "").strip() or re.sub(r"[^A-Za-z0-9 ._&'-]+", " ", zipname.replace("_", " ")).strip()[:50] or "My world"
+    if not DS.NAME_RE.match(name):
+        name = "My world"
+    raw = {"name": name, "description": (form.get("q_description") or "").strip() or f"{name}: a world that grows with the reward points of each company.",
+           "price_cents": 0, "version": 1, "colors": dict(STUDIO_BASE["dark"])}
+    try:
+        raw["world"] = DS.auto_world(files, motion=bool(form.get("q_motion")), layout=form.get("q_layout", ""), name=name)
+    except DS.DesignError as e:
+        return raw, probs + e.problems
+    if raw["world"]["figures"].get("scenery"):
+        raw["background_svg"] = raw["world"]["figures"]["scenery"]
+    return raw, probs
+
+
+def studio_state(form):
+    """Formular -> (rohes Design als dict, Probleme). 'code' = Code-Ansicht allein, sonst Code als Grundlage + Formularfelder darueber."""
+    act = form.get("act", "")
+    probs = []
+    if act == "quick":
+        return studio_quick(form)
+    if act == "start":
+        tpl = studio_templates().get(form.get("tpl", ""))
+        return (json.loads(json.dumps(tpl)) if tpl else {"name": "My world", "description": "", "price_cents": 0, "colors": dict(STUDIO_BASE["dark"])}), []
+    if len(form.get("code") or "") > DS.MAX_JSON:
+        return {}, [f"The code is larger than {DS.MAX_JSON // 1000} KB."]
+    try:
+        raw = json.loads(form.get("code") or "{}")
+        if not isinstance(raw, dict):
+            raise ValueError
+    except ValueError:
+        return {}, ["The code is not valid JSON. Check commas and quotation marks, or start again from an example."]
+    if act == "code":
+        return raw, []
+    raw["name"] = (form.get("name") or "").strip()
+    raw["description"] = (form.get("description") or "").strip()
+    try:
+        raw["price_cents"] = _euro_cents(form.get("price"))
+    except ValueError:
+        probs.append("Price: write a number like 0 or 4,99.")
+    if form.get("font") in DS.FONTS:
+        raw["font"] = form["font"]
+    for mode, key in (("d", "colors"), ("l", "colors_light")):
+        cm = raw.get(key) if isinstance(raw.get(key), dict) else {}
+        for var, _ in STUDIO_COLORS:
+            new, old = form.get(f"{mode}_{var}", ""), form.get(f"o{mode}_{var}", "")
+            if new and new != old:  # nur wirklich geaenderte Farben uebernehmen (rgba usw. bleibt sonst erhalten)
+                cm[var] = new
+        if cm:
+            raw[key] = cm
+    for fld, field in (("logo", "logo_svg"), ("bg", "background_svg")):
+        up = _svg_upload(fld + "_file")
+        if form.get("drop_" + fld):
+            raw.pop(field, None)
+        elif up is not None:
+            raw[field] = up
+    if form.get("world_on"):  # Welt-Paket: Anordnung, Bilder je Rolle, Bewegung, Woerter
+        w = raw.get("world") if isinstance(raw.get("world"), dict) else {}
+        w["layout"] = form.get("w_layout", "")
+        figs = w.get("figures") if isinstance(w.get("figures"), dict) else {}
+        for k in DS.FIGURES:
+            up = _svg_upload("wf_" + k)
+            if form.get("wdrop_" + k):
+                figs.pop(k, None)
+            elif up is not None:
+                figs[k] = up
+        w["figures"] = figs
+        w["motion"] = {k: form.get("wm_" + k) for k in DS.MOTIONS if form.get("wm_" + k)}
+        w["words"] = {k: (form.get("ww_" + k) or "").strip() for k in DS.WORDS if (form.get("ww_" + k) or "").strip()}
+        if "growth_shown" in form:
+            _studio_growth(form, w)
+        raw["world"] = w
+    elif "world_shown" in form:
+        raw.pop("world", None)
+    return raw, probs
+
+
+def _num(v):
+    v = (v or "").strip()
+    return int(v) if re.fullmatch(r"\d{1,9}", v) else v
+
+
+def _studio_growth(form, w):
+    """Abschnitt 11: Stufen und Gebaeude aus den Formularzeilen (Bilder per Upload, alles andere aus festen Listen). Pruefen macht DS.validate."""
+    old_lv = w.get("levels") if isinstance(w.get("levels"), list) else []
+    lv = []
+    for i in range(DS.LEVELS_MAX):
+        name, pts = (form.get(f"lv_name_{i}") or "").strip(), (form.get(f"lv_pts_{i}") or "").strip()
+        if not name and not pts:
+            continue
+        x = {"name": name, "points": _num(pts)}
+        old = old_lv[i] if i < len(old_lv) and isinstance(old_lv[i], dict) else {}
+        up = _svg_upload(f"lv_fig_{i}")
+        if up is not None:
+            x["figure"] = up
+        elif old.get("figure") and not form.get(f"lvdrop_{i}"):
+            x["figure"] = old["figure"]
+        lv.append(x)
+    old_b = w.get("buildings") if isinstance(w.get("buildings"), list) else []
+    bl = []
+    try:
+        rows = max(0, min(DS.BUILDINGS_MAX + 3, int(form.get("b_rows") or 0)))
+    except ValueError:
+        rows = 0
+    for i in range(rows):
+        if form.get(f"b_del_{i}"):
+            continue
+        old = old_b[i] if i < len(old_b) and isinstance(old_b[i], dict) else {}
+        up = _svg_upload(f"b_fig_{i}")
+        fig = up if up is not None else old.get("figure")
+        name = (form.get(f"b_name_{i}") or "").strip()
+        if not fig and not name:
+            continue
+        bl.append({"name": name, "points": _num(form.get(f"b_pts_{i}") or "0"), "place": form.get(f"b_place_{i}", "front"),
+                   "size": form.get(f"b_size_{i}", "m"), "count": _num(form.get(f"b_count_{i}") or "1"),
+                   "sectors": [x for x in form.getlist(f"b_sec_{i}") if x], "figure": fig or ""})
+    for k, v in (("levels", lv), ("buildings", bl)):
+        if v:
+            w[k] = v
+        else:
+            w.pop(k, None)
+
+
+def _img(svg, style):
+    return f'<img alt="" style="{style}" src="data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}">' if svg else ""
+
+
+def studio_mock(v, light=False):
+    """Kleine Nachbildung der App mit den Farben des Designs. Nur gepruefte Werte (DS.validate), alle Texte maskiert."""
+    c = dict(STUDIO_BASE["dark"])
+    c.update(v.get("colors") or {})
+    if light:
+        c.update(STUDIO_BASE["light"])
+        c.update(v.get("colors_light") or {})
+    font = DS.FONTS.get(v.get("font", ""), DS.FONTS["system"])
+    bg = v.get("background_svg", "")
+    bgcss = f"background:{c['bg']} url(data:image/svg+xml;base64,{base64.b64encode(bg.encode()).decode()}) center/cover" if bg else f"background:{c['bg']}"
+    card = lambda t, s: (f'<div style="background:{c["panel"]};border:1px solid {c["line"]};border-radius:9px;padding:6px 9px;font-size:12px;min-width:84px;text-align:center">'
+                         f'<b style="color:{c["text"]}">{e(t)}</b><br><span style="color:{c["mute"]};font-size:11px">{e(s)}</span></div>')
+    logo = _img(v.get("logo_svg", ""), "width:26px;height:26px;border-radius:6px;vertical-align:middle;margin-right:6px")
+    side = "".join(f'<div style="padding:4px 6px;border-radius:6px;{"background:" + c["chip"] if i == 0 else ""};color:{c["text"] if i == 0 else c["mute"]}">{e(t)}</div>'
+                   for i, t in enumerate(("Projects", "Work", "AI team", "Files")))
+    return (f'<div style="font-family:{e(font)};color:{c["text"]};border:1px solid {c["line"]};border-radius:12px;overflow:hidden;display:flex;height:250px;margin-bottom:12px">'
+            f'<div style="width:118px;flex:none;background:{c["panel"]};border-right:1px solid {c["line"]};padding:10px;font-size:12px">'
+            f'<div style="font-weight:700;margin-bottom:10px">{logo}{e(v.get("name", "")[:14])}</div>{side}</div>'
+            f'<div style="flex:1;{bgcss};position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0">'
+            f'{card("CEO", "Leads the company")}<div style="width:2px;height:20px;background:{c["edge"]}"></div>'
+            f'<div style="width:50%;height:2px;background:{c["edge"]}"></div><div style="display:flex;gap:28%;width:72%;justify-content:center">'
+            f'<div style="width:2px;height:16px;background:{c["edge"]}"></div><div style="width:2px;height:16px;background:{c["edge"]}"></div></div>'
+            f'<div style="display:flex;gap:16px">{card("Research", "Finds facts")}{card("Marketing", "Tells the world")}</div>'
+            f'<span style="position:absolute;right:10px;bottom:10px;background:{c["accent"]};color:#fff;border-radius:8px;padding:5px 10px;font-size:12px">+ New task</span>'
+            f'<span style="position:absolute;left:10px;bottom:10px;background:{c["accent2"]};color:#fff;border-radius:8px;padding:5px 10px;font-size:12px">Team</span>'
+            f'</div></div>')
+
+
+def studio_world(v):
+    """Vorschau der Welt: eine Beispielfirma (Leitung, 3 Teams mit je 2 Mitgliedern) in der gewaehlten Anordnung. Nur gepruefte Bilder als <img>."""
+    w = v.get("world")
+    if not w:
+        return ""
+    figs, words, lay = w.get("figures", {}), w.get("words", {}), w.get("layout")
+    c = dict(STUDIO_BASE["dark"])
+    c.update(v.get("colors") or {})
+    W, H, items, lines = 520, 320, [], []
+
+    def put(kind, x, y, size, label=""):
+        items.append(_img(figs.get(kind, ""), f"position:absolute;left:{x - size / 2:.0f}px;top:{y - size / 2:.0f}px;width:{size}px;height:{size}px")
+                     + (f'<span style="position:absolute;left:{x - 60:.0f}px;top:{y + size / 2 + 2:.0f}px;width:120px;text-align:center;font-size:11px;color:{c["text"]};text-shadow:0 1px 2px #000">{e(label)}</span>' if label else ""))
+
+    def line(x1, y1, x2, y2):
+        lines.append(f'<line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" stroke="{c["edge"]}" stroke-width="2" opacity=".7"/>')
+    import math
+    lead, team, mem = words.get("lead", "Lead"), words.get("team", "Team"), words.get("member", "Member")
+    if lay == "orbits":
+        put("lead", 260, 160, 70, lead)
+        for i in range(3):
+            r, a0 = 80 + i * 38, 0.6 + i * 2.2
+            lines.append(f'<ellipse cx="260" cy="160" rx="{r}" ry="{r * .45:.0f}" fill="none" stroke="{c["edge"]}" opacity=".5"/>')
+            x, y = 260 + r * math.cos(a0), 160 + r * .45 * math.sin(a0)
+            put("team", x, y, 34, f"{team} {i + 1}")
+            for k in range(2):
+                put("member", x + 26 * math.cos(k * 3.1 + 1), y + 12 * math.sin(k * 3.1 + 1), 14)
+    elif lay == "grid":
+        put("lead", 260, 70, 70, lead)
+        for i in range(3):
+            x = 130 + i * 130
+            put("team", x, 180, 44, f"{team} {i + 1}")
+            for k in range(2):
+                put("member", x - 18 + k * 36, 260, 22)
+    elif lay == "tree":
+        put("lead", 260, 60, 64, lead)
+        for i in range(3):
+            x = 110 + i * 150
+            line(260, 92, x, 160)
+            put("team", x, 170, 40, f"{team} {i + 1}")
+            for k in range(2):
+                line(x, 205, x - 25 + k * 50, 252)
+                put("member", x - 25 + k * 50, 262, 22)
+    elif lay == "harbour":
+        if figs.get("ground"):
+            items.append(_img(figs["ground"], "position:absolute;left:60px;top:40px;width:400px;height:230px;object-fit:fill"))
+        put("lead", 260, 215, 70, lead)
+        for i in range(3):
+            a = math.pi + (i + 1) * math.pi / 4
+            x, y = 260 + 150 * math.cos(a), 160 + 100 * math.sin(a)
+            for k in range(2):
+                put("member", x + 40 * math.cos(k * 2.6 + .8), y + 26 * math.sin(k * 2.6 + .8), 24)
+            put("team", x, y, 50, f"{team} {i + 1}")
+    else:
+        put("lead", 260, 160, 64, lead)
+        for i in range(3):
+            a0 = i * 2.094 - 1.57
+            x, y = 260 + 120 * math.cos(a0), 160 + 105 * math.sin(a0)
+            line(260, 160, x, y)
+            put("team", x, y, 38, f"{team} {i + 1}")
+            for k in range(2):
+                b = a0 + (k - .5) * 1.1
+                mx, my = x + 50 * math.cos(b), y + 42 * math.sin(b)
+                line(x, y, mx, my)
+                put("member", mx, my, 18)
+    if figs.get("messenger") and w.get("motion", {}).get("messenger", "travel") != "none":
+        put("messenger", 470, 40, 30, words.get("messenger", ""))
+    sc = figs.get("scenery", "")
+    bg = (f"background:{c['bg']} url(data:image/svg+xml;base64,{base64.b64encode(sc.encode()).decode()}) center/cover" if sc else f"background:{c['bg']}")
+    mot = ", ".join(f"{k}: {m}" for k, m in (w.get("motion") or {}).items()) or "no motion chosen"
+    return (f'<h3>{e(words.get("world", "Your world"))}</h3><div style="position:relative;width:{W}px;max-width:100%;height:{H}px;{bg};border:1px solid {c["line"]};border-radius:12px;overflow:hidden">'
+            f'<svg width="{W}" height="{H}" style="position:absolute;left:0;top:0">{"".join(lines)}</svg>{"".join(items)}'
+            f'<span style="position:absolute;left:10px;top:8px;font-size:12px;color:{c["text"]};text-shadow:0 1px 2px #000">{e(words.get("company", "Company"))}: Sample company</span></div>'
+            f'<p class="note">Layout: {e(DS.LAYOUTS.get(lay, ""))}. Motion in the app: {e(mot)}.</p>' + studio_growth_preview(w))
+
+
+def studio_growth_preview(w):
+    """Was eine Firma bei welcher Punktzahl sieht: je Stufe das Stufenbild und alle bis dahin freigeschalteten Gebaeude (nur gepruefte Bilder als <img>)."""
+    lv, bl = w.get("levels") or [], w.get("buildings") or []
+    if not lv and not bl:
+        return ""
+    marks = sorted({0, *(x["points"] for x in lv), *(b["points"] for b in bl)})[:8]
+    rows = []
+    for p in marks:
+        cur = [x for x in lv if x["points"] <= p]
+        stage = cur[-1]["name"] if cur else ""
+        lead = (cur[-1].get("figure") if cur else None) or (w.get("figures") or {}).get("lead", "")  # wie die App: Stufenbild nur auf seiner Stufe
+        got = [b for b in bl if b["points"] <= p]
+        pics = "".join(_img(b["figure"], "width:30px;height:30px;vertical-align:middle;margin:1px") for b in got[:20])
+        rows.append(f'<tr><td style="padding:4px 8px;white-space:nowrap"><b>{p}</b> points</td><td style="padding:4px 8px">{e(stage)}</td>'
+                    f'<td style="padding:4px 8px">{_img(lead, "width:40px;height:40px;vertical-align:middle")}</td><td style="padding:4px 8px">{pics}'
+                    f'<br><small>{e(", ".join(dict.fromkeys(b["name"] + (" (" + "/".join(b["sectors"]) + ")" if b["sectors"] else "") for b in got)))}</small></td></tr>')
+    return ('<h3>Growth with points</h3><p class="note">The same points always give the same picture. Buildings with a sector only appear for companies of that sector.</p>'
+            f'<table style="border-collapse:collapse;font-size:13px">{"".join(rows)}</table>')
+
+
+@app.route("/account/designs/studio", methods=["GET", "POST"])
+def design_studio():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login?next=/account/designs/studio")
+    tpls = studio_templates()
+    probs, ok, v = [], "", None
+    if request.method == "POST":
+        if not csrf_ok():
+            abort(403)
+        if not _studio_limit.hit(str(cu["id"]), 200, 3600):
+            return site("Design studio", '<div class="w"><section><p class="err">Too many steps in a short time. Please wait a little.</p></section></div>', 429)
+        raw, probs = studio_state(request.form)
+        act = request.form.get("act", "")
+        if not probs or (act == "quick" and raw.get("world")):  # Hinweise beim Hochladen (z. B. ein Bild zu gross) blockieren den Rest nicht
+            try:
+                v = DS.validate(raw)
+            except DS.DesignError as err:
+                probs = err.problems
+        if v and act == "download":
+            fn = re.sub(r"[^a-z0-9]+", "-", v["name"].lower()).strip("-") or "design"
+            return Response(json.dumps(v, ensure_ascii=False, indent=2), mimetype="application/json",
+                            headers={"Content-Disposition": f'attachment; filename="{fn}.json"', "X-Content-Type-Options": "nosniff"})
+        if v and act == "submit":
+            msg, ok = submit_design(cu, json.dumps(v))
+            if msg:
+                probs = [msg]
+    else:
+        raw = json.loads(json.dumps(tpls.get("tree") or {"name": "My world", "description": "", "price_cents": 0, "colors": dict(STUDIO_BASE["dark"])}))
+        try:
+            v = DS.validate(raw)
+        except DS.DesignError as err:
+            probs = err.problems
+    tok_ = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    tpl_opts = "".join(f'<option value="{e(k)}"{" selected" if k == "tree" else ""}>{e(d["name"])}</option>' for k, d in tpls.items()) + '<option value="">Empty (start from scratch)</option>'
+    font_opts = "".join(f'<option value="{k}"{" selected" if raw.get("font", "system") == k else ""}>{k}</option>' for k in DS.FONTS)
+
+    def color_rows(mode, key):
+        cm = raw.get(key) if isinstance(raw.get(key), dict) else {}
+        dark = raw.get("colors") if isinstance(raw.get("colors"), dict) else {}
+        out = []
+        for var, label in STUDIO_COLORS:
+            if mode == "d" or var not in STUDIO_BASE["light"]:
+                fall = _hex6(dark.get(var)) or STUDIO_BASE["dark"][var]
+            else:
+                fall = STUDIO_BASE["light"][var]
+            cur = _hex6(cm.get(var)) or fall
+            out.append(f'<label style="display:flex;align-items:center;gap:8px;margin:2px 0"><input type="color" name="{mode}_{var}" value="{e(cur)}" style="width:44px;height:30px;padding:0;margin:0">'
+                       f'<input type="hidden" name="o{mode}_{var}" value="{e(cur)}"><span>{e(label)}</span></label>')
+        return "".join(out)
+
+    price = raw.get("price_cents", 0) if isinstance(raw.get("price_cents", 0), int) else 0
+    has_logo, has_bg = bool(raw.get("logo_svg")), bool(raw.get("background_svg"))
+    err_html = ('<div class="err"><b>Please fix this:</b><ul>' + "".join(f"<li>{e(p)}</li>" for p in probs[:12]) + "</ul></div>") if probs else ""
+    ok_html = f'<div class="ok">{e(ok)} <a href="/account/designs">See your submissions</a></div>' if ok else ""
+    prev = (f'{studio_world(v)}<h3>Dark</h3>{studio_mock(v)}<h3>Light</h3>{studio_mock(v, True)}<p class="note">This is a small copy of the app. The real app looks the same with your colours, logo and background.</p>'
+            if v else '<p class="note">The preview appears as soon as the check finds no problems.</p>')
+    code = e(json.dumps(raw, ensure_ascii=False, indent=1))
+    fee = fee_pct()
+    W = raw.get("world") if isinstance(raw.get("world"), dict) else {}
+    wf = W.get("figures") if isinstance(W.get("figures"), dict) else {}
+    wm = W.get("motion") if isinstance(W.get("motion"), dict) else {}
+    ww = W.get("words") if isinstance(W.get("words"), dict) else {}
+    SEL = 'style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"'
+    lay_opts = "".join(f'<option value="{k}"{" selected" if W.get("layout", "orbits") == k else ""}>{e(t)}</option>' for k, t in DS.LAYOUTS.items())
+    FIG_TXT = {"lead": "Lead (the boss, e.g. a sun or a trunk), required", "team": "Team (a department, e.g. a planet or a branch), required",
+               "member": "Member (one AI agent, e.g. a moon or a leaf), required", "messenger": "Messenger between partner companies (e.g. a spaceship or a bird), optional",
+               "scenery": "Scenery behind everything (wide, like 16:10), optional",
+               "ground": "Ground under each company (e.g. an island or a meadow, stretched to the size of the company), optional"}
+    fig_rows = "".join(f'<label>{e(FIG_TXT[k])}{" · you have one" if wf.get(k) else ""}</label><input type="file" name="wf_{k}" accept=".svg,image/svg+xml">'
+                       + (f'<label><input type="checkbox" name="wdrop_{k}" value="1" style="width:auto"> Remove this picture</label>' if wf.get(k) else "") for k in DS.FIGURES)
+    MOT_TXT = {"none": "stands still", "spin": "turns", "pulse": "pulses", "orbit": "circles", "sway": "sways", "travel": "travels between partners", "dock": "travels and docks at both ends (ships)"}
+    mot_rows = "".join(f'<label>Motion: {k}</label><select name="wm_{k}" {SEL}>' + "".join(f'<option value="{m}"{" selected" if wm.get(k, DS.MOTIONS[k][0]) == m else ""}>{e(MOT_TXT[m])}</option>' for m in DS.MOTIONS[k]) + "</select>" for k in DS.MOTIONS)
+    WORD_TXT = {"world": "Name of the world (e.g. Forest)", "company": "Word for a company (e.g. Tree)", "lead": "Word for the lead (e.g. Trunk)",
+                "team": "Word for a team (e.g. Branch)", "member": "Word for a member (e.g. Leaf)", "messenger": "Word for the messenger (e.g. Bird)"}
+    word_rows = "".join(f'<label>{e(WORD_TXT[k])}</label><input name="ww_{k}" maxlength="24" value="{e(ww.get(k, ""))}">' for k in DS.WORDS)
+    lvs = W.get("levels") if isinstance(W.get("levels"), list) else []
+    lv_rows = "".join(
+        (lambda x: f'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0"><input name="lv_name_{i}" maxlength="24" placeholder="Stage {i + 1} name (e.g. Seedling)" value="{e(x.get("name", ""))}" style="flex:2;min-width:140px">'
+                   f'<input name="lv_pts_{i}" inputmode="numeric" placeholder="from points" value="{e(str(x.get("points", "")))}" style="flex:1;min-width:90px">'
+                   f'<label style="flex:2;min-width:160px">Picture for the lead from this stage (optional){" · you have one" if x.get("figure") else ""}<input type="file" name="lv_fig_{i}" accept=".svg,image/svg+xml"></label>'
+                   + (f'<label><input type="checkbox" name="lvdrop_{i}" value="1" style="width:auto"> remove picture</label>' if x.get("figure") else "") + '</div>')(
+            lvs[i] if i < len(lvs) and isinstance(lvs[i], dict) else {}) for i in range(DS.LEVELS_MAX))
+    bls = [b for b in (W.get("buildings") if isinstance(W.get("buildings"), list) else []) if isinstance(b, dict)]
+    n_rows = min(DS.BUILDINGS_MAX, len(bls) + 3)
+
+    def b_row(i, b):
+        place = "".join(f'<option value="{k}"{" selected" if b.get("place", "front") == k else ""}>{e(t)}</option>' for k, t in DS.PLACES.items())
+        size = "".join(f'<option value="{k}"{" selected" if b.get("size", "m") == k else ""}>{t}</option>' for k, t in (("s", "small"), ("m", "medium"), ("l", "large")))
+        secs = b.get("sectors") or []
+        sec = "".join(f'<option value="{k}"{" selected" if k in secs else ""}>{e(k)}</option>' for k in DS.SECTORS)
+        return (f'<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+                f'<input name="b_name_{i}" maxlength="24" placeholder="Name (e.g. Warehouse)" value="{e(b.get("name", ""))}" style="flex:2;min-width:140px">'
+                f'<input name="b_pts_{i}" inputmode="numeric" placeholder="from points" value="{e(str(b.get("points", "")))}" style="flex:1;min-width:80px">'
+                f'<input name="b_count_{i}" inputmode="numeric" placeholder="how many" value="{e(str(b.get("count", 1)))}" style="width:70px" title="How many of this building">'
+                f'<select name="b_place_{i}" style="flex:2;min-width:150px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px">{place}</select><select name="b_size_{i}" style="width:110px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px">{size}</select></div>'
+                f'<label>Picture{" · you have one" if b.get("figure") else ""}</label><input type="file" name="b_fig_{i}" accept=".svg,image/svg+xml">'
+                f'<label>Only for these sectors (none selected = every company; hold Ctrl to pick several)</label><select name="b_sec_{i}" multiple size="3" {SEL}>{sec}</select>'
+                + (f'<label><input type="checkbox" name="b_del_{i}" value="1" style="width:auto"> Remove this building</label>' if b.get("figure") else "") + '</div>')
+    growth_box = f'''<details style="margin-top:14px"{" open" if (lvs or bls) else ""}><summary><b>11. Growth with points</b> (stages and buildings, optional)</summary>
+<input type="hidden" name="growth_shown" value="1"><input type="hidden" name="b_rows" value="{n_rows}">
+<p class="note">Companies earn reward points for good work. Here you decide what their place looks like at which points: a stage name (and if you like a new picture for the lead, e.g. seedling, young tree, tree) and buildings that appear from a number of points (e.g. warehouse from 300). The same points always give the same picture, and buildings never disappear again. Points only change the picture, never the team.</p>
+<h4 style="margin:10px 0 4px">Stages (up to {DS.LEVELS_MAX}, each needs more points than the one before)</h4>{lv_rows}
+<h4 style="margin:10px 0 4px">Buildings (up to {DS.BUILDINGS_MAX}; three empty rows for new ones, save to get more)</h4>{"".join(b_row(i, bls[i] if i < len(bls) else {}) for i in range(n_rows))}</details>'''
+    world_box = f'''<details style="margin-top:14px"{" open" if W else ""}><summary><b>10. Your own world</b> (pictures, layout, motion and words, no code)</summary>
+<input type="hidden" name="world_shown" value="1"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="world_on" value="1" style="width:auto"{" checked" if W else ""}> This design brings its own world for “All companies”</label>
+<label>Layout (where the pictures stand)</label><select name="w_layout" {SEL}>{lay_opts}</select>
+{fig_rows}{mot_rows}{word_rows}</details>{growth_box}'''
+    return site("Design studio", f'''<div class="w"><section><h2>Design studio</h2>
+<p class="sub">Build your own Hyperstead world without writing code: choose an example, write the name and the text for the shop, pick colours, add a logo, a background and pictures for your world, choose layout and motion, set a price and submit.
+Every design is checked by two AIs and approved by us before it appears in the <a href="/designs">shop</a>. Paid designs: we keep {fee} %.</p>
+<form method="post" action="/account/designs/studio" enctype="multipart/form-data" style="margin-bottom:18px;border:2px solid var(--accent);border-radius:12px;padding:14px">{tok_}
+<h3 style="margin-top:0">⚡ The easy way: just upload your pictures</h3>
+<p class="note" style="margin-top:0">Choose your SVG pictures or one ZIP with them. Hyperstead does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it.</p>
+<label>Your pictures (SVG) or a ZIP</label><input type="file" name="q_files" multiple accept=".svg,.zip,image/svg+xml,application/zip">
+<label>Name of your world (optional)</label><input name="q_name" maxlength="50" placeholder="e.g. Ecosystem">
+<label>Layout</label><select name="q_layout" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"><option value="">Let Hyperstead choose</option>{"".join(f'<option value="{k}">{e(t)}</option>' for k, t in DS.LAYOUTS.items())}</select>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_motion" value="1" checked style="width:auto"> With motion (things sway, circle and travel; untick for a calm world)</label>
+<button name="act" value="quick" style="margin-top:8px">⚡ Build my world</button></form>
+<form method="post" action="/account/designs/studio" style="margin-bottom:18px">{tok_}<label>1. Or start from an example</label>
+<div style="display:flex;gap:8px"><select name="tpl" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0">{tpl_opts}</select><button name="act" value="start" class="sec">Start</button></div>
+<small class="note">Starting again replaces what you have now. Download your work first if you want to keep it.</small></form>
+{err_html}{ok_html}
+<form method="post" action="/account/designs/studio" enctype="multipart/form-data">{tok_}
+<div style="display:flex;flex-wrap:wrap;gap:22px" class="studio">
+<div style="flex:1 1 340px;min-width:0">
+<label>2. Name in the shop (3 to 50 characters)</label><input name="name" maxlength="50" value="{e(raw.get("name", ""))}">
+<label>3. Text for the shop (what makes your world special, up to 400 characters)</label><textarea name="description" rows="4" maxlength="400" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0">{e(raw.get("description", ""))}</textarea>
+<label>4. Price in euro (0 = free, otherwise 1 to 999)</label><input name="price" value="{e(f"{price / 100:.2f}".replace(".", ",") if price else "0")}">
+<label>5. Font</label><select name="font" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0">{font_opts}</select>
+<label>6. Colours, dark mode</label>{color_rows("d", "colors")}
+<label style="margin-top:10px">7. Colours, light mode</label>{color_rows("l", "colors_light")}
+<label style="margin-top:10px">8. Logo (SVG file){" · you have one" if has_logo else ""}</label><input type="file" name="logo_file" accept=".svg,image/svg+xml">
+{'<label><input type="checkbox" name="drop_logo" value="1" style="width:auto"> Remove the logo</label>' if has_logo else ""}
+<label>9. Background picture (SVG file, wide like 16:10){" · you have one" if has_bg else ""}</label><input type="file" name="bg_file" accept=".svg,image/svg+xml">
+{'<label><input type="checkbox" name="drop_bg" value="1" style="width:auto"> Remove the background</label>' if has_bg else ""}
+{world_box}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button name="act" value="preview">Check and preview</button>
+<button name="act" value="download" class="sec">Download my design</button><button name="act" value="submit">Submit to the shop</button></div>
+<details style="margin-top:18px"><summary>For experts: the code of your design</summary>
+<p class="note">Everything above is saved in this code. You can also change it here and press “Use this code”. Allowed fields: name, description, price_cents, font, colors, colors_light, logo_svg, background_svg, version, world (layout, figures, motion, words, levels, buildings).</p>
+<textarea name="code" rows="14" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:monospace">{code}</textarea>
+<button name="act" value="code" class="sec">Use this code</button></details>
+</div>
+<div style="flex:1 1 340px;min-width:0"><label>Preview</label>{prev}</div>
+</div></form>
+<p><a href="/account/designs">My designs</a> · <a href="/designs">Design shop</a></p></section></div>''')
+
 
 
 # ------------------------------------------------ Firmenverzeichnis mit Rangliste (Paket F1, Wunsch ABI 2026-12-04)

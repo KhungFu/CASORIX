@@ -397,6 +397,22 @@ button,input,select,textarea{font:inherit;color:inherit}
 #hubsvg .hsun.on{animation:hubPulse 2.4s ease-in-out infinite}
 #hubsvg .hrun{fill:none;stroke:#38bdf8;stroke-width:2;filter:url(#hubGlow)}
 @keyframes hubPulse{50%{filter:brightness(1.25)}}
+#hubsvg .own-ln{stroke:var(--edge);stroke-width:2;opacity:.65}
+#hubsvg .own-orb{fill:none;stroke:var(--edge);stroke-width:1.2;opacity:.45}
+#hubsvg .own-route{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 8;opacity:.35}#hubsvg .own-route.live{opacity:.8}
+#hubsvg .own-spin,#hubsvg .own-pulse,#hubsvg .own-sway{transform-box:fill-box;transform-origin:center}
+#hubsvg .own-spin{animation:ownSpin 18s linear infinite}#hubsvg .own-pulse{animation:ownPulse 3s ease-in-out infinite}#hubsvg .own-sway{animation:ownSway 4s ease-in-out infinite}
+@keyframes ownSpin{to{transform:rotate(360deg)}}@keyframes ownPulse{50%{transform:scale(1.08)}}@keyframes ownSway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+:root[data-motion="off"] #hubsvg .own-spin,:root[data-motion="off"] #hubsvg .own-pulse,:root[data-motion="off"] #hubsvg .own-sway{animation:none}
+@media (prefers-reduced-motion: reduce){#hubsvg .own-spin,#hubsvg .own-pulse,#hubsvg .own-sway{animation:none}}
+#hubsvg .own-build{transform-box:fill-box;transform-origin:50% 100%;animation:ownBuild 1.8s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes ownBuild{0%{transform:translateY(14px) scale(.2,.05);opacity:0}45%{opacity:1}100%{transform:none;opacity:1}}
+#hubsvg .own-bob{animation:ownBob 3.2s ease-in-out infinite}@keyframes ownBob{50%{transform:translateY(-1.6px)}}
+#hubsvg .own-cargo{fill:#ffd36b;opacity:0}#hubsvg .own-veh.live .own-cargo{opacity:.95;filter:drop-shadow(0 0 3px #ffb347) drop-shadow(0 0 7px #ffd36b);animation:ownGlow 2.4s ease-in-out infinite}
+@keyframes ownGlow{50%{opacity:.55}}
+:root[data-motion="off"] #hubsvg .own-build,:root[data-motion="off"] #hubsvg .own-bob,:root[data-motion="off"] #hubsvg .own-cargo{animation:none}
+@media (prefers-reduced-motion: reduce){#hubsvg .own-build,#hubsvg .own-bob,#hubsvg .own-cargo{animation:none}}
+#hubcard .hc-bar{height:6px;border-radius:4px;background:#16223f;margin:6px 0 2px;overflow:hidden}#hubcard .hc-bar i{display:block;height:100%;background:var(--accent)}
 #hubsvg .hlbl{font:700 calc(15px * var(--lz,1)) system-ui,sans-serif;fill:#e2e8f0;text-anchor:middle;paint-order:stroke;stroke:#050914;stroke-width:4px;stroke-linejoin:round}
 #hubsvg .hlbl2{font:calc(12px * var(--lz,1)) system-ui,sans-serif;fill:#94a3b8;text-anchor:middle;paint-order:stroke;stroke:#050914;stroke-width:3px;stroke-linejoin:round}
 @media (prefers-reduced-motion: reduce){#hubsvg .hsun.on{animation:none}}
@@ -2579,6 +2595,8 @@ const HELP=[
 <li><b>Choosing a company on the left:</b> if you tap a project in the sidebar on the left, it lights up in city, cosmos and molecule, the other companies fade back, and the view moves to it. Tapping opens it as usual.</li>
 <li><b>Adding an agent:</b> the bar below the growth bar is there in every graphic. A new agent goes into the project shown at the top.</li>
 <li><b>🤝 Collaboration:</b> at the top (or 🤝 in a company's info panel) you link two companies as partners, “Separate” splits them again. Only partners get a road with delivery vans in the city, and spaceships fly between their suns in the cosmos. If both companies are resting, only one slow vehicle is on the way and the road stays dark. When they work, the road lights up and there is more traffic. Companies without a partnership stay unconnected. The agents notice nothing of this.</li>
+<li><b>✨ Your own world:</b> a design from the design shop can bring its own world, made of pictures only (for example a forest: the lead is a trunk, teams are branches, agents are leaves, birds fly between partners). Once you use such a design, it appears in the graphic menu under “Modern” with its own name. Tapping a company zooms in like in the city, cosmos or molecule. Designers build worlds in the design studio of the portal, without code; every world is checked before it reaches the shop.</li>
+<li><b>Growing with points:</b> a world can grow with the reward points of each company, for example from a seedling to a forest or from a small harbour to a sea metropolis. The same points always give the same picture, buildings stay once they are built, and new ones appear with a short build animation. Tap a company to see its stage, its points and what comes next. Points only change the picture, never your team.</li>
 <li><b>🔍 Search:</b> type a company or agent at the top (name or role). A hit zooms into the company and shows the agent in their department.</li></ul>`},
  {id:'hilfe',t:'❓ Help mode and hints',h:`<p>Almost every button has a short explanation. On a PC it appears when you point at it with the mouse.</p>
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
@@ -3274,7 +3292,7 @@ $('#orgsvg').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' ')
 /* ---------- Moderne Ebene: alle Firmen als Stadt oder Kosmos (Plan docs/ebenen-plan.md). Firma = Projekt ----------
    Beide Welten zeichnen dieselben echten Daten aus /api/firms. Neue Welten = neuer Eintrag in HUB_DRAW. */
 const HUB = {world:'stadt', d:null, box:null, sig:'', sel:null, inside:null, dep:null, agent:null, mv:[], els:[], raf:0, last:0, back:'world', at:0};
-const HUB_DRAW = {stadt:()=>hubCity(), kosmos:()=>hubCosmos(), molekuel:()=>hubMolecules()};
+const HUB_DRAW = {stadt:()=>hubCity(), kosmos:()=>hubCosmos(), molekuel:()=>hubMolecules(), eigen:()=>hubOwn()};
 try{ HUB.world=localStorage.getItem('hs-hubworld')||'stadt'; HUB.back=localStorage.getItem('hs-hubback')||'org'; }catch(e){}
 if(!HUB_DRAW[HUB.world]) HUB.world='stadt';
 const HUB_FH=14, HUB_TW=170, HUB_TH=85, HUB_GAP=.85;
@@ -3479,6 +3497,164 @@ function hubCosmos(){
   const xs=sys.map(s=>s.x), ys=sys.map(s=>s.y), b={x0:Math.min(...xs)-cell/2, x1:Math.max(...xs)+cell/2, y0:Math.min(...ys)-cell*.5, y1:Math.max(...ys)+cell*.45};
   HUB.box=b;
   return HUB_DEFS+`<g>${hubStars({x0:b.x0-600,x1:b.x1+600,y0:b.y0-400,y1:b.y1+400}, 99)}</g>`+out.join('');
+}
+/* Eigene Welt aus dem Design-Shop (Welt-Paket nur aus Daten, Wunsch ABI 2026-12-04): Bilder je Rolle (Leitung/Team/Mitglied/Bote/Kulisse), Anordnung und
+   Bewegung aus festen Listen, Woerter statt Firma/Team/Mitglied. Bilder hat das Portal streng geprueft (designs.clean_svg) und die Instanz vor der
+   Auslieferung erneut (revalidate_for_use); sie kommen nur als <image> mit data-URL ins Bild, Skripte laufen darin nie. Texte immer per esc(). */
+let OWN=null;  // {layout, figures:{lead,...}, motion, words, url:{lead:'data:...'}}
+const OWN_LAYOUTS=['orbits','grid','tree','network','harbour'];
+const OWN_SIZE={s:40,m:62,l:90}, OWN_PLACES=['back','left','right','front','water','ring'];
+const svgUrl=s=>'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(s)));
+function ownSet(w){
+  const ok = w && typeof w==='object' && OWN_LAYOUTS.includes(w.layout) && w.figures && w.figures.lead && w.figures.team && w.figures.member;
+  OWN = ok ? {layout:w.layout, motion:w.motion||{}, words:w.words||{}, url:{}} : null;
+  if(OWN){
+    ['lead','team','member','messenger','scenery','ground'].forEach(k=>{ const s=w.figures[k]; if(typeof s==='string' && s) OWN.url[k]=svgUrl(s); });
+    // Wachstum nach Punkten: Stufen + Gebaeude (vom Portal geprueft, hier nur noch Typen/Grenzen absichern)
+    OWN.levels=(Array.isArray(w.levels)?w.levels:[]).filter(l=>l&&typeof l.name==='string'&&Number.isFinite(+l.points)).map(l=>({name:l.name, points:+l.points, url:typeof l.figure==='string'&&l.figure?svgUrl(l.figure):''})).sort((a,b)=>a.points-b.points).slice(0,6);
+    OWN.build=(Array.isArray(w.buildings)?w.buildings:[]).filter(b=>b&&typeof b.figure==='string'&&b.figure&&Number.isFinite(+b.points)).slice(0,32).map(b=>({
+      name:String(b.name||''), points:+b.points, place:OWN_PLACES.includes(b.place)?b.place:'front', size:OWN_SIZE[b.size]||44,
+      count:Math.max(1,Math.min(8,+b.count||1)), sectors:Array.isArray(b.sectors)?b.sectors.slice(0,10).map(String):[], url:svgUrl(b.figure)}));
+    OWN.seenKey='hs-ownbuilt:'+(w.words&&w.words.world||'')+':'+w.layout;
+    try{ OWN.seen=JSON.parse(localStorage.getItem(OWN.seenKey)||'{}')||{}; }catch(e){ OWN.seen={}; }
+  }
+  let b=$('#gViewMenu').querySelector('[data-hubworld="eigen"]');
+  if(OWN){
+    if(!b){ b=document.createElement('button'); b.setAttribute('role','menuitemradio'); b.className='vsub'; b.dataset.view='hub'; b.dataset.hubworld='eigen';
+      $('#gViewMenu').appendChild(b); }
+    b.textContent='✨ '+short(OWN.words.world||'My world',24)+' (all companies)';
+    b.title='All companies in the world from your design: '+(OWN.words.world||'your own world');
+  } else if(b){ b.remove(); if(HUB.world==='eigen'){ HUB.world='stadt'; if(VIEW==='hub'){ HUB.sig=''; drawHub(); } } }
+  markView();
+  if(VIEW==='hub' && HUB.world==='eigen'){ HUB.sig=''; drawHub(); }
+}
+function ownWord(k, d){ return (OWN && OWN.words[k]) || d; }
+function hubBase(){  // Innenansicht und Sonderfaelle: welcher eingebauten Welt die eigene Welt am naechsten ist
+  if(HUB.world!=='eigen') return HUB.world;
+  return !OWN ? 'stadt' : OWN.layout==='orbits' ? 'kosmos' : OWN.layout==='network' ? 'molekuel' : 'stadt';
+}
+function ownLevel(pts){  // Stufe aus den Punkten: gleiche Punkte = gleiche Stufe
+  pts=+pts||0; const L=(OWN&&OWN.levels)||[]; let i=-1; L.forEach((l,k)=>{ if(pts>=l.points) i=k; });
+  return {i, cur:L[i]||null, next:L[i+1]||null, all:L};
+}
+function ownBuilt(f){  // freigeschaltete Gebaeude in fester Reihenfolge (Liste des Designs), nur Punkte + Branche entscheiden
+  const pts=+f.points||0, sec=f.sectors||[];
+  return ((OWN&&OWN.build)||[]).map((b,i)=>({b,i})).filter(({b})=>pts>=b.points && (!b.sectors.length || b.sectors.some(x=>sec.includes(x))));
+}
+function ownBuildings(f, E, extra){  // Gebaeude an feste Plaetze um die Stadt; E = {R,U,H} wird erweitert. Neue Gebaeude bekommen einmal die Bauanimation.
+  const list=ownBuilt(f), out=[], prev=OWN.seen[f.id], now=extra?[extra]:[];
+  const by={}; OWN_PLACES.forEach(p=>by[p]=[]);
+  list.forEach(({b,i})=>{ for(let k=0;k<b.count;k++){ by[b.place].push({b, key:i+':'+k}); now.push(i+':'+k); } });
+  const put=(it,x,y)=>{ const isNew=prev && !prev.includes(it.key);
+    out.push(`<g class="own-bld" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><title>${esc(it.b.name)} · from ${it.b.points} points</title><g class="${isNew?'own-build':''}"><image href="${it.b.url}" x="${-it.b.size/2}" y="${-it.b.size/2}" width="${it.b.size}" height="${it.b.size}" preserveAspectRatio="xMidYMid meet"/></g></g>`); };
+  const row=(items,y)=>{ const w=items.reduce((s,it)=>s+it.b.size+8,0)-8; let x=-w/2; items.forEach(it=>{ put(it,x+it.b.size/2,y); x+=it.b.size+8; }); return Math.max(0,...items.map(it=>it.b.size)); };
+  if(by.back.length){ const m=Math.max(...by.back.map(it=>it.b.size)); row(by.back, -E.U-m/2-6); E.U+=m+10; }
+  ['left','right'].forEach((side,sgn)=>{ const items=by[side]; if(!items.length) return; const m=Math.max(...items.map(it=>it.b.size));
+    let y=-E.U*.55; items.forEach(it=>{ put(it, (sgn?1:-1)*(E.R+m/2+6), y+it.b.size/2); y+=it.b.size+6; }); E.side=Math.max(E.side||0, m+12); });
+  E.R+=E.side||0;
+  if(by.front.length){ const m=row(by.front, E.H+(Math.max(...by.front.map(it=>it.b.size)))/2+4); E.H+=m+8; }
+  E.land={R:E.R, U:E.U, H:E.H};  // Land (Boden-Bild) reicht bis hier, Mauer steht auf dem Rand, Wasser davor
+  if(by.ring.length){ const m=Math.max(...by.ring.map(it=>it.b.size)), rx=E.R+8, ry=(E.U+E.H)/2+8, cy=(E.H-E.U)/2, n=by.ring.length;
+    by.ring.forEach((it,k)=>{ const a=-Math.PI/2+(k+.5)*2*Math.PI/n; put(it, rx*Math.cos(a), cy+ry*Math.sin(a)+it.b.size*.3); }); E.R+=m/2+8; E.U+=m/2+8; E.H+=m/2+8; }
+  if(by.water.length){ const m=row(by.water, E.H+(Math.max(...by.water.map(it=>it.b.size)))/2+10); E.wy=E.H+m/2+10; E.H+=m+14; }
+  if(!prev || now.some(k=>!prev.includes(k))) { OWN.seen[f.id]=now; OWN.seenDirty=true; }
+  return out.join('');
+}
+function ownImg(k, x, y, s, cls){  // k = Rolle oder fertige data:-URL (Stufenbild)
+  const u=k.startsWith('data:')?k:OWN.url[k]; if(!u) return '';
+  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${cls||''}"><image href="${u}" x="${(-s/2).toFixed(1)}" y="${(-s/2).toFixed(1)}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet"/></g></g>`;
+}
+const ownAnim=k=>{ const m=OWN.motion[k]||'none'; return ['spin','pulse','sway'].includes(m)?'own-'+m:''; };
+function ownFirm(f){  // eine Firma in der gewaehlten Anordnung, Mittelpunkt 0,0 -> {svg, R (Halbbreite), H (Hoehe unten)}
+  const T=hubTeams(f), L=OWN.layout, n=T.deps.length, busy=f.busy>0, ln=[], im=[];
+  const line=(x1,y1,x2,y2)=>ln.push(`<line class="own-ln" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`);
+  const mtitle=a=>`<title>${esc(ownWord('member','Member'))}: ${esc(a.name)}${a.role?' – '+esc(a.role):''}${a.busy?' · working':' · ready'}</title>`;
+  const dtitle=d=>`<title>${esc(ownWord('team','Team'))}: ${esc(d.lead.name)} · ${d.members.length} ${esc(ownWord('member','members'))}${d.busy?' · '+d.busy+' tasks running':''}</title>`;
+  let R=120, H=90;
+  // Stufenbild: hat die erreichte Stufe ein eigenes Bild, ersetzt es die Leitung (Setzling -> Baum -> ...); neue Stufe = Bauanimation
+  const lv=ownLevel(f.points), lk=lv.cur&&lv.cur.url?'L'+lv.i:'', prevSeen=OWN.seen[f.id], leadNew=lk&&prevSeen&&!prevSeen.includes(lk);
+  const leadK=lk?lv.cur.url:'lead';
+  const ly=L==='tree'||L==='grid'?-70:L==='harbour'?44:0, ls=L==='orbits'?84:L==='harbour'?124:72;
+  const lead = `<g class="own-lead">${T.roots.length?`<title>${esc(ownWord('lead','Lead'))}: ${esc(T.roots.map(r=>r.name).join(', '))}</title>`:''}${leadNew?`<g class="own-build">${ownImg(leadK,0,ly,ls,ownAnim('lead'))}</g>`:ownImg(leadK,0,ly,ls,ownAnim('lead'))}${busy?`<circle r="46" cy="${ly}" class="hrun"/>`:''}</g>`;
+  if(L==='harbour'){  // Hafenstadt: Leitung (Leuchtturm/Rathaus) am Wasser, Viertel im Bogen dahinter, Haeuser um ihr Viertel
+    const nn=Math.min(n,10), rx=120+nn*26, ry=110+nn*8;
+    T.deps.forEach((d,i)=>{
+      const a=Math.PI+(i+1)*Math.PI/(n+1), x=rx*Math.cos(a), y=6+ry*Math.sin(a);
+      d.members.slice(0,12).forEach((a,k)=>{ const ring=k<6?0:1, per=ring?6:Math.min(6,d.members.length), b=(k%6)*2*Math.PI/per+i*.7+ring*.5+.5, rr=ring?84:58;
+        im.push(`<g transform="translate(${(x+rr*Math.cos(b)).toFixed(1)},${(y+rr*.7*Math.sin(b)).toFixed(1)})">${mtitle(a)}${ownImg('member',0,0,38,ownAnim('member'))}${a.busy?'<circle r="20" class="hrun"/>':''}</g>`); });
+      im.push(`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">${dtitle(d)}${ownImg('team',0,0,84,ownAnim('team'))}${d.busy?'<circle r="46" class="hrun"/>':''}</g>`);
+    });
+    R=rx+70; H=110;
+  } else if(L==='orbits'){
+    const orbitT=(OWN.motion.team||'none')==='orbit', orbitM=(OWN.motion.member||'none')==='orbit', RND=rnd(f.id*131+7);
+    T.deps.forEach((d,i)=>{
+      const r=78+i*40, a0=RND()*.6+i*2.4, w=(.25+RND()*.2)/(1+i*.35);
+      ln.push(`<ellipse class="own-orb" rx="${r}" ry="${(r*.42).toFixed(1)}"/>`);
+      const ms=d.members.slice(0,8).map((a,k,arr)=>{ const rx=30+(k%2)*14, ry=rx*.45, b0=k*2*Math.PI/arr.length+.4, bw=(.35+(a.id%5)*.05)/(1+(k%2)*.5);
+        if(orbitM) HUB.moons.push({rx, ry, a0:b0, w:bw});
+        return `<g class="${orbitM?'hmoon':''}" transform="translate(${(rx*Math.cos(b0)).toFixed(1)},${(ry*Math.sin(b0)).toFixed(1)})">${mtitle(a)}${ownImg('member',0,0,16,ownAnim('member'))}${a.busy?'<circle r="11" class="hrun"/>':''}</g>`; }).join('');
+      if(orbitT) HUB.mv.push({f:f.id, rx:r, ry:r*.42, a0, w});
+      const x=r*Math.cos(a0), y=r*.42*Math.sin(a0);
+      im.push(`<g class="${orbitT?'hpl':''}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">${dtitle(d)}${ownImg('team',0,0,38,ownAnim('team'))}${d.busy?'<circle r="24" class="hrun"/>':''}${ms}</g>`);
+    });
+    R=78+Math.max(0,n-1)*40+50; H=R*.42+30;
+  } else {
+    const cols=Math.max(1,n), gap=L==='network'?0:Math.max(120, 40+Math.max(1,...T.deps.map(d=>Math.min(6,d.members.length)))*26);
+    T.deps.forEach((d,i)=>{
+      let x,y;
+      if(L==='network'){ const a=-Math.PI/2+i*2*Math.PI/cols, rr=130+Math.min(60,n*6); x=rr*Math.cos(a); y=rr*Math.sin(a); line(0,0,x,y); }
+      else { x=(i-(cols-1)/2)*gap; y=40; if(L==='tree') line(0,-40,x,y-22); }
+      im.push(`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">${dtitle(d)}${ownImg('team',0,0,44,ownAnim('team'))}${d.busy?'<circle r="28" class="hrun"/>':''}</g>`);
+      const M=d.members.slice(0,12);
+      M.forEach((a,k)=>{ let mx,my;
+        if(L==='network'){ const base=Math.atan2(y,x)||0, b=base+(k-(M.length-1)/2)*.45, rr=58+(k%2)*16; mx=x+rr*Math.cos(b); my=y+rr*Math.sin(b); line(x,y,mx,my); }
+        else { const per=Math.min(6,M.length), c=k%per, row=Math.floor(k/per); mx=x+(c-(per-1)/2)*26; my=y+62+row*30; if(L==='tree') line(x,y+20,mx,my-10); }
+        im.push(`<g transform="translate(${mx.toFixed(1)},${my.toFixed(1)})">${mtitle(a)}${ownImg('member',0,0,22,ownAnim('member'))}${a.busy?'<circle r="14" class="hrun"/>':''}</g>`); });
+    });
+    if(L==='network'){ R=130+Math.min(60,n*6)+90; H=R; }
+    else { R=Math.max(120, cols*gap/2+30); H=40+62+Math.ceil(Math.max(1,...T.deps.map(d=>Math.min(12,d.members.length)))/6)*30+20; }
+  }
+  const E={R, H, U: L==='tree'||L==='grid'?120 : L==='harbour'?(110+Math.min(n,10)*8)+80 : H};
+  const blds=ownBuildings(f, E, lk), ground0=E.land||E;
+  const ground=OWN.url.ground?`<image href="${OWN.url.ground}" x="${(-ground0.R-20).toFixed(0)}" y="${(-ground0.U-20).toFixed(0)}" width="${(ground0.R*2+40).toFixed(0)}" height="${(ground0.U+ground0.H+40).toFixed(0)}" preserveAspectRatio="none" opacity=".95"/>`:'';
+  // Anlegestelle der Schiffe: bei der Hafenstadt vorne links am Wasser, sonst die Mitte (wie bisher)
+  const dock = L==='harbour' ? [-E.R*.5, (E.wy||E.H-8)] : [0,0];
+  return {R:E.R, H:E.H, U:E.U, dock, svg: ground+ln.join('')+blds+lead+im.join('')};
+}
+function hubOwn(){
+  if(!OWN) return hubCity();
+  const F=HUB.d.firms; HUB.mv=[]; HUB.moons=[];
+  const parts=F.map(f=>({f, ...ownFirm(f)}));
+  const cell=Math.max(300, ...parts.map(p=>p.R*2+60)), vr=$('#vp').getBoundingClientRect(), C=Math.max(1,Math.min(F.length,Math.ceil(Math.sqrt(F.length*Math.max(.4,vr.width/Math.max(1,vr.height)))))), out=[], pos={};
+  const rowH=Math.max(260, ...parts.map(p=>p.H+p.U+70));
+  parts.forEach((p,k)=>{ const f=p.f, x=(k%C)*cell, y=Math.floor(k/C)*rowH, busy=f.busy>0; pos[f.id]=[x+p.dock[0],y+p.dock[1]];
+    const lv=ownLevel(f.points);
+    const deps=hubTeams(f).deps.length;
+    out.push(`<g class="firm own${HUB.sel===f.id?' sel':''}" data-firm="${f.id}" tabindex="0" role="button" transform="translate(${x},${y})" style="--hc:${hubColor(f)}" aria-label="${esc(f.name)}: ${deps} ${esc(ownWord('team','teams'))}, ${f.agents.length} ${esc(ownWord('member','members'))}${busy?', working right now':''}">
+      <title>${esc(ownWord('company','Company'))}: ${esc(f.name)} · ${deps} ${esc(ownWord('team','teams'))} · ${f.agents.length} ${esc(ownWord('member','members'))} · ${busy?f.busy+' tasks running':'quiet right now'}\nTap: zoom in</title>
+      <rect class="hhit" x="${-p.R}" y="${-p.U}" width="${p.R*2}" height="${p.U+p.H}"/>
+      ${p.svg}${f.logo?hubLogo(f, 0, -p.U+(OWN.layout==='tree'||OWN.layout==='grid'?-8:10), 26, true):''}
+      <text class="hlbl" y="${(p.H+18).toFixed(0)}">${esc(short(f.name,26))}</text>
+      <text class="hlbl2" y="${(p.H+18).toFixed(0)}" dy="1.45em">${esc(lv.cur?short(lv.cur.name,24):(f.stage_name||''))} · ${deps} ${esc(short(ownWord('team','teams'),14))} · ${f.agents.length} ${esc(short(ownWord('member','members'),14))}${busy?' · ⚙ '+f.busy:''}</text></g>`); });
+  out.push(ownRoutes(pos));
+  if(OWN.seenDirty){ OWN.seenDirty=false; try{ localStorage.setItem(OWN.seenKey, JSON.stringify(OWN.seen)); }catch(e){} }
+  const xs=F.map((f,k)=>(k%C)*cell), ys=F.map((f,k)=>Math.floor(k/C)*rowH), b={x0:Math.min(...xs)-cell/2, x1:Math.max(...xs)+cell/2, y0:Math.min(...ys)-rowH*.5, y1:Math.max(...ys)+rowH*.6};
+  HUB.box=b;
+  const sc=OWN.url.scenery ? `<image href="${OWN.url.scenery}" x="${b.x0-1600}" y="${b.y0-1000}" width="${b.x1-b.x0+3200}" height="${b.y1-b.y0+2000}" preserveAspectRatio="xMidYMid slice" opacity=".9"/>` : '';
+  return HUB_DEFS+sc+out.join('');
+}
+function ownRoutes(pos){  // Bote zwischen Partnerfirmen; ohne Boten-Bild oder mit "none" nur eine zarte Linie
+  const mm=OWN.motion.messenger||'travel', veh=[], travel=OWN.url.messenger && (mm==='travel'||mm==='dock'); HUB.tr=[];
+  HUB.d.links.forEach((l,n)=>{
+    const T=hubTraffic(l), A=pos[l.a], B=pos[l.b]; if(!T||!A||!B) return;
+    const mx=(A[0]+B[0])/2, my=(A[1]+B[1])/2, dx=B[0]-A[0], dy=B[1]-A[1], Ln=Math.hypot(dx,dy)||1, bend=Ln*.15*(n%2?1:-1), cx=mx-dy/Ln*bend, cy=my+dx/Ln*bend, P=[];
+    for(let k=0;k<=32;k++){ const t=k/32, u=1-t; P.push([u*u*A[0]+2*u*t*cx+t*t*B[0], u*u*A[1]+2*u*t*cy+t*t*B[1]]); }
+    veh.unshift(`<path class="own-route${T.live?' live':''}" d="M${P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')}"><title>${esc(ownWord('messenger','Collaboration'))}: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · active':' · quiet right now'}</title></path>`);
+    // "dock": Schiff legt an beiden Haefen an (Pause, langsam an- und ablegen); bei aktiver Zusammenarbeit leuchtet die Ladung
+    if(travel) for(let k=0;k<T.n;k++){ HUB.tr.push({p:P, len:hubPolyLen(P), sp:T.sp*1.4*(1+.15*(k%3)), o:k/T.n+n*.21, dock:mm==='dock'?.4:0});
+      veh.push(`<g class="veh own-veh${T.live?' live':''}"><title>${esc(ownWord('messenger','Messenger'))}: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · carrying work':''}</title><g class="${mm==='dock'?'own-bob':''}"><image href="${OWN.url.messenger}" x="-40" y="-40" width="80" height="80"/><circle class="own-cargo" cy="10" r="8"/></g></g>`); }
+  });
+  return veh.join('');
 }
 /* Molekül-Welt: jede Firma ein eigenes Molekül (Form und Farben aus der Projekt-ID, große Kugel in Firmenfarbe). Partner-Firmen sind über
    einen leuchtenden Stab zwischen ihren Leitungen verbunden, auf dem Energie-Funken wandern (mehr, wenn beide arbeiten). Moleküle stehen still. */
@@ -3696,9 +3872,10 @@ function drawHub(){
   if(sig===HUB.sig && svg.firstChild) return; HUB.sig=sig;
   $('#app').classList.toggle('hub-in', !!f);
   if(!HUB.d.firms.length){ svg.innerHTML=`<text class="hlbl" x="0" y="0">No company yet. Create one on the left with “＋ New project”.</text>`; HUB.box={x0:-320,x1:320,y0:-60,y1:60}; return; }
-  svg.innerHTML = f ? (HUB.world==='kosmos' ? hubInsideCosmos(f) : HUB.world==='molekuel' ? hubInsideMol(f) : hubInsideCity(f)) : HUB_DRAW[HUB.world]();
+  const base=hubBase();  // eigene Welt: Innenansicht der naechsten eingebauten Welt
+  svg.innerHTML = f ? (base==='kosmos' ? hubInsideCosmos(f) : base==='molekuel' ? hubInsideMol(f) : hubInsideCity(f)) : HUB_DRAW[HUB.world]();
   if(f) HUB.tr=[];
-  if(HUB.world!=='kosmos') HUB.moons=[];
+  if(base!=='kosmos' && !(HUB.world==='eigen' && !f)) HUB.moons=[];
   HUB.els=[...svg.querySelectorAll('.hpl')]; HUB.trEls=[...svg.querySelectorAll('.veh')]; HUB.moonEls=[...svg.querySelectorAll('.hmoon')]; HUB.spinEls=[...svg.querySelectorAll('.hspin')];
   hubPlace(hubMoving() ? performance.now()/1000 : 0);
   startHub();
@@ -3762,8 +3939,11 @@ function hubCosmosRoutes(pos){
   });
   return veh.join('');
 }
-function hubAlong(m,t){  // Fahrzeug hin und zurück entlang der Strecke; liefert Punkt und Richtung
-  let s=((t*m.sp*40/m.len)+m.o)%2, back=s>1; if(back) s=2-s;
+function hubAlong(m,t){  // Fahrzeug hin und zurück entlang der Strecke; liefert Punkt und Richtung (m.dock = Liegezeit an beiden Enden)
+  const D=m.dock||0; let s=((t*m.sp*40/m.len)+m.o)%(2+2*D), back=false;
+  if(!D){ back=s>1; if(back) s=2-s; }
+  else { if(s<D) s=0; else if(s<1+D) s=s-D; else if(s<1+2*D){ s=1; back=true; } else { s=2+2*D-s; back=true; }
+    s=s*s*(3-2*s); }
   let d=s*m.len;
   for(let k=1;k<m.p.length;k++){ const a=m.p[k-1], b=m.p[k], L=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(d<=L||k===m.p.length-1){ const r=L?Math.min(1,d/L):0; let dx=b[0]-a[0], dy=b[1]-a[1]; if(back){ dx=-dx; dy=-dy; }
@@ -3809,6 +3989,18 @@ function hideHubCard(){ HUB.sel=null; $('#hubcard').classList.remove('on'); $('#
 function hubAgRow(f,a,sub){
   return `<button class="hc-ag${HUB.agent===a.id?' me':''}" data-firm="${f.id}" data-agent="${a.id}" title="Open ${esc(a.name)} right here: tasks, permissions, chat (the graphic stays)"><span class="dot ${a.busy?'run':''}"></span><span class="hc-n">${esc(a.name)}<small>${esc(a.role||'')}</small></span><small>${sub!==undefined?sub:(a.busy?'⚙ '+a.busy+' running':'ready')}</small></button>`;
 }
+function ownCard(f){  // Infofenster in der eigenen Welt: Stufe aus den Punkten, naechste Stufe, freigeschaltete Gebaeude
+  if(HUB.world!=='eigen' || !OWN || (!OWN.levels.length && !OWN.build.length)) return '';
+  const pts=+f.points||0, lv=ownLevel(pts), got=ownBuilt(f), sec=f.sectors||[];
+  const nextB=OWN.build.filter(b=>pts<b.points && (!b.sectors.length||b.sectors.some(x=>sec.includes(x)))).sort((a,b)=>a.points-b.points)[0];
+  const lo=lv.cur?lv.cur.points:0, hi=lv.next?lv.next.points:null, pct=hi?Math.max(0,Math.min(100,(pts-lo)/Math.max(1,hi-lo)*100)):100;
+  return `<div class="hc-h">${esc(ownWord('company','Company'))} growth</div><div class="hc-goal">
+    ${lv.cur?`Stage ${lv.i+1} of ${lv.all.length}: <b>${esc(lv.cur.name)}</b> · `:''}${pts} points
+    ${lv.all.length?`<div class="hc-bar" title="Progress to the next stage"><i style="width:${pct.toFixed(0)}%"></i></div>`:''}
+    ${lv.next?`Next: <b>${esc(lv.next.name)}</b> at ${lv.next.points} points (${lv.next.points-pts} to go)`:lv.all.length?'Highest stage reached':''}
+    ${nextB?`<br>Next building: ${esc(nextB.name)} at ${nextB.points} points`:''}
+    <br><small>${got.length} of ${OWN.build.length} buildings: ${got.slice(0,12).map(({b})=>esc(b.name)).join(', ')||'none yet'}. Points only change the picture, never your team.</small></div>`;
+}
 function hubCardFill(){
   const pid=HUB.inside||HUB.sel, f=HUB.d && HUB.d.firms.find(x=>x.id===pid); if(!f) return hideHubCard();
   const T=hubTeams(f), name=id=>(HUB.d.firms.find(x=>x.id===id)||{}).name||'';
@@ -3825,7 +4017,7 @@ function hubCardFill(){
   } else {
     h=`${close}<h4>${esc(f.icon||'')} ${esc(f.name)}</h4>
       <div class="hc-sub">${esc(f.stage_name||'')} · ${f.points||0} points · ${f.agents.length} agents · ${f.busy?'⚙ '+f.busy+' tasks running':'quiet right now'}</div>
-      ${f.goal?`<div class="hc-goal">${esc(short(f.goal,160))}</div>`:''}
+      ${f.goal?`<div class="hc-goal">${esc(short(f.goal,160))}</div>`:''}${ownCard(f)}
       <div class="hc-h">Management</div><div class="hc-list">${T.roots.map(a=>hubAgRow(f,a)).join('')||'<i>nobody yet</i>'}</div>
       <div class="hc-h">Departments</div><div class="hc-list">${T.deps.map((d,i)=>`<button class="hc-ag" data-dep="${i}" data-firm="${f.id}" title="Open department ${esc(d.lead.name)}"><span class="dot ${d.busy?'run':''}"></span><span class="hc-n">${esc(d.lead.name)}<small>${esc(d.lead.role||'')}</small></span><small>${d.members.length} 👤${d.busy?' · ⚙ '+d.busy:''}</small></button>`).join('')||'<i>none</i>'}</div>
       <div class="hc-h">Logo</div><div class="hc-goal hc-logo">${f.logo?`<img src="/api/projects/${f.id}/logo?v=${f.logo}" alt="Logo ${esc(f.name)}">`:'none yet'}
@@ -4033,6 +4225,7 @@ $('#atomsvg').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' '
 async function applyDesign(){
   try{
     const d=await api('/design'); let st=document.getElementById('designStyle');
+    ownSet(d&&d.world);
     if(!d||(!Object.keys(d.dark||{}).length&&!d.font&&!d.background&&!d.logo)){ if(st) st.remove(); return; }
     if(!st){ st=document.createElement('style'); st.id='designStyle'; document.head.appendChild(st); }
     const rule=(o)=>Object.entries(o||{}).map(([k,v])=>`--${k}:${v}`).join(';');

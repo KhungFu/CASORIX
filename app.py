@@ -5969,8 +5969,10 @@ def firms_overview():
         agents = [{"id": a["id"], "name": a["name"], "role": a["role"], "parent_id": a["parent_id"], "busy": b.get(a["id"], 0)}
                   for a in q("SELECT id, name, role, parent_id FROM agents WHERE project_id=? ORDER BY id", (pid,))]
         partners = sorted({(l["b"] if l["a"] == pid else l["a"]) for l in links if pid in (l["a"], l["b"])})
+        sec = _json_setting(f"listing:{pid}", {}).get("sectors")  # Branche nur fuer die Grafik (eigene Welten: Stadtcharakter)
+        sec = [x for x in sec if isinstance(x, str) and x in RL.SECTORS][:3] if isinstance(sec, list) else []
         out.append({**p, **stage, "agents": agents, "busy": sum(b.values()), "partners": partners, "logo": logo_version(pid),
-                    "coop": coop_of(pid)})
+                    "coop": coop_of(pid), "sectors": sec})
     return {"firms": out, "links": links}
 
 

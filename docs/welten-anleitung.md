@@ -3,8 +3,8 @@
 Anleitung für Kunden und Designer. In einfacher Sprache.
 
 > **Hinweis:** Designs (Farben, Schrift, Logo, Hintergrund) kannst du **heute schon** einreichen.
-> Eigene **Welten** kommen mit dem Welt-Baukasten. Die Schritte für Welten gelten, sobald er fertig ist.
-> Bis dahin ist dieser Teil eine Vorschau.
+> Eigene **Welten** baust du seit Dezember 2026 im **Design-Studio** des Portals (Bilder je Rolle, Anordnung, Bewegung, Wörter, ohne Code).
+> Schritt für Schritt: [kunden-anleitung-design-studio.md](kunden-anleitung-design-studio.md). Abschnitt 5 unten beschreibt den späteren Ausbau.
 
 ---
 
@@ -56,6 +56,9 @@ Tipp: In Inkscape speicherst du so: **Datei → Speichern unter → „Optimiert
 ---
 
 ## 4. Ein Design bauen (geht heute schon)
+
+**Am einfachsten:** im Portal unter **My designs → Open the design studio** (ohne Code, mit Vorschau). Schritt für Schritt: [kunden-anleitung-design-studio.md](kunden-anleitung-design-studio.md).
+Oder von Hand:
 
 1. Nimm eine Vorlage aus `design-shop/catalog/`, zum Beispiel `aurora-canopy.json`.
 2. Ändere den **Namen** und die **Beschreibung**.

@@ -1,0 +1,245 @@
+{
+  "name": "Tree",
+  "description": "Your company as a tree: it starts as a seedling and grows with its reward points into a whole forest. Teams are branches, every AI agent is a leaf, and birds fly between partner companies. Example world for testing the shop.",
+  "price_cents": 0,
+  "version": 1,
+  "font": "rounded",
+  "colors": {
+    "bg": "#0f1a14",
+    "panel": "#162820",
+    "panel2": "#1d3328",
+    "line": "#2e4a3a",
+    "text": "#eef4e8",
+    "mute": "#a3b8a6",
+    "accent": "#7cc45a",
+    "accent2": "#c89a62",
+    "blue": "#7fb6e6",
+    "green": "#7cc45a",
+    "red": "#f07c6c",
+    "yellow": "#e8cf6a",
+    "orange": "#e0a060",
+    "chip": "#203a2c",
+    "dotgrid": "#22382c",
+    "edge": "#8a6a45",
+    "hover": "#2a4636",
+    "toastbg": "#3a1c18",
+    "ground": "#13241a"
+  },
+  "colors_light": {
+    "bg": "#f5f3ea",
+    "panel": "#ffffff",
+    "panel2": "#eef0e2",
+    "line": "#d8dcc8",
+    "text": "#22301f",
+    "mute": "#5f6e58",
+    "accent": "#3f8a2e",
+    "accent2": "#8a5a2c",
+    "blue": "#2f6aa8",
+    "green": "#3f8a2e",
+    "red": "#b8432f",
+    "yellow": "#8f6d10",
+    "orange": "#a35a1c",
+    "chip": "#e6ebd6",
+    "dotgrid": "#dde2cc",
+    "edge": "#a88a62",
+    "hover": "#d6dec4",
+    "toastbg": "#fbe9e5",
+    "ground": "#e4ead2"
+  },
+  "logo_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\" width=\"128\" height=\"128\"><defs><linearGradient id=\"lbg\" x1=\"0%\" y1=\"0%\" x2=\"0%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#1f4a32\"/><stop offset=\"100%\" stop-color=\"#10291c\"/></linearGradient><radialGradient id=\"lleaf\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#b9e58a\"/><stop offset=\"100%\" stop-color=\"#5fae4e\"/></radialGradient></defs><rect width=\"128\" height=\"128\" rx=\"28\" fill=\"url(#lbg)\"/><path d=\"M64 112 L64 70 M64 82 L38 58 M64 82 L90 58 M64 70 L64 44\" stroke=\"#c89a62\" stroke-width=\"7\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M50 112 Q64 104 78 112\" stroke=\"#8a6238\" stroke-width=\"5\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"64\" cy=\"34\" r=\"17\" fill=\"url(#lleaf)\"/><circle cx=\"35\" cy=\"54\" r=\"13\" fill=\"url(#lleaf)\"/><circle cx=\"93\" cy=\"54\" r=\"13\" fill=\"url(#lleaf)\"/><circle cx=\"59\" cy=\"29\" r=\"5\" fill=\"#e3f6c8\" opacity=\"0.7\"/></svg>",
+  "background_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1600 1000\" width=\"1600\" height=\"1000\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"sky\" x1=\"0%\" y1=\"0%\" x2=\"0%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#0f1d17\"/><stop offset=\"60%\" stop-color=\"#18302a\"/><stop offset=\"100%\" stop-color=\"#2a3f2a\"/></linearGradient><radialGradient id=\"glow\" cx=\"80%\" cy=\"30%\" r=\"45%\"><stop offset=\"0%\" stop-color=\"#f0d98a\" stop-opacity=\"0.22\"/><stop offset=\"100%\" stop-color=\"#f0d98a\" stop-opacity=\"0\"/></radialGradient><linearGradient id=\"bark\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"0%\"><stop offset=\"0%\" stop-color=\"#5a3d22\"/><stop offset=\"100%\" stop-color=\"#7a5532\"/></linearGradient></defs><rect width=\"1600\" height=\"1000\" fill=\"url(#sky)\"/><rect width=\"1600\" height=\"1000\" fill=\"url(#glow)\"/><circle cx=\"120\" cy=\"90\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"260\" cy=\"60\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"380\" cy=\"130\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"540\" cy=\"70\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"700\" cy=\"110\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"860\" cy=\"60\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"980\" cy=\"120\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"1450\" cy=\"90\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"1540\" cy=\"160\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><path d=\"M0 760 Q300 690 620 740 T1240 720 T1600 700 L1600 1000 L0 1000 Z\" fill=\"#1d3a26\"/><path d=\"M0 840 Q400 780 820 830 T1600 800 L1600 1000 L0 1000 Z\" fill=\"#183020\"/><path d=\"M1160 840 L1172 560 Q1176 520 1190 470 L1210 470 Q1222 520 1226 560 L1240 840 Z\" fill=\"url(#bark)\"/><path d=\"M1190 560 Q1120 500 1060 430 M1206 520 Q1270 470 1320 420 M1198 490 L1196 330\" stroke=\"#6b4a2b\" stroke-width=\"18\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"1180\" cy=\"330\" r=\"190\" fill=\"#2d6a3e\" opacity=\"0.95\"/><circle cx=\"1040\" cy=\"400\" r=\"140\" fill=\"#2a603a\" opacity=\"0.95\"/><circle cx=\"1320\" cy=\"410\" r=\"150\" fill=\"#2a603a\" opacity=\"0.95\"/><circle cx=\"1110\" cy=\"250\" r=\"130\" fill=\"#357a46\" opacity=\"0.95\"/><circle cx=\"1270\" cy=\"260\" r=\"125\" fill=\"#357a46\" opacity=\"0.95\"/><circle cx=\"1190\" cy=\"190\" r=\"110\" fill=\"#3f8a50\" opacity=\"0.95\"/><circle cx=\"1150\" cy=\"300\" r=\"70\" fill=\"#4c9a5a\" opacity=\"0.5\"/><circle cx=\"1250\" cy=\"330\" r=\"60\" fill=\"#4c9a5a\" opacity=\"0.45\"/><circle cx=\"1060\" cy=\"360\" r=\"55\" fill=\"#4c9a5a\" opacity=\"0.4\"/><path d=\"M1180 840 Q1100 880 980 870 M1220 840 Q1300 885 1420 875 M1200 845 L1200 930\" stroke=\"#4a331d\" stroke-width=\"10\" stroke-linecap=\"round\" fill=\"none\" opacity=\"0.8\"/><circle cx=\"980\" cy=\"870\" r=\"9\" fill=\"#9ccf6e\" opacity=\"0.6\"/><circle cx=\"1420\" cy=\"875\" r=\"9\" fill=\"#9ccf6e\" opacity=\"0.6\"/><circle cx=\"1200\" cy=\"930\" r=\"9\" fill=\"#9ccf6e\" opacity=\"0.6\"/><ellipse cx=\"420\" cy=\"180\" rx=\"9\" ry=\"5\" fill=\"#9ccf6e\" opacity=\"0.55\" transform=\"rotate(20 420 180)\"/><ellipse cx=\"610\" cy=\"120\" rx=\"9\" ry=\"5\" fill=\"#9ccf6e\" opacity=\"0.55\" transform=\"rotate(-30 610 120)\"/><ellipse cx=\"760\" cy=\"260\" rx=\"9\" ry=\"5\" fill=\"#9ccf6e\" opacity=\"0.55\" transform=\"rotate(45 760 260)\"/><ellipse cx=\"300\" cy=\"330\" rx=\"9\" ry=\"5\" fill=\"#9ccf6e\" opacity=\"0.55\" transform=\"rotate(-15 300 330)\"/><ellipse cx=\"900\" cy=\"150\" rx=\"9\" ry=\"5\" fill=\"#9ccf6e\" opacity=\"0.55\" transform=\"rotate(10 900 150)\"/><ellipse cx=\"520\" cy=\"400\" rx=\"9\" ry=\"5\" fill=\"#9ccf6e\" opacity=\"0.55\" transform=\"rotate(35 520 400)\"/></svg>",
+  "world": {
+    "layout": "tree",
+    "figures": {
+      "lead": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"c\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#8fd16a\"/><stop offset=\"100%\" stop-color=\"#2f6f3c\"/></radialGradient></defs><path d=\"M44 96 L46 62 L54 62 L56 96 Z\" fill=\"#7a5532\"/><path d=\"M50 70 L36 58 M50 66 L64 56\" stroke=\"#7a5532\" stroke-width=\"4\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"36\" r=\"28\" fill=\"url(#c)\"/><circle cx=\"30\" cy=\"48\" r=\"16\" fill=\"url(#c)\"/><circle cx=\"70\" cy=\"48\" r=\"16\" fill=\"url(#c)\"/><circle cx=\"42\" cy=\"26\" r=\"6\" fill=\"#c8eda3\" opacity=\"0.6\"/></svg>",
+      "team": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M10 70 Q45 58 90 30\" stroke=\"#8a6238\" stroke-width=\"7\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"62\" cy=\"38\" r=\"20\" fill=\"#4c9a5a\"/><circle cx=\"80\" cy=\"26\" r=\"14\" fill=\"#5fae4e\"/><circle cx=\"46\" cy=\"50\" r=\"13\" fill=\"#3f8a50\"/></svg>",
+      "member": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M50 90 Q20 60 50 10 Q80 60 50 90 Z\" fill=\"#7cc45a\"/><path d=\"M50 88 L50 20\" stroke=\"#3f8a2e\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
+      "messenger": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M10 50 Q30 30 50 50 Q70 30 90 50 Q70 42 50 58 Q30 42 10 50 Z\" fill=\"#e8cf6a\"/><circle cx=\"50\" cy=\"54\" r=\"6\" fill=\"#c89a62\"/></svg>",
+      "scenery": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1600 1000\" width=\"1600\" height=\"1000\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"s\" x1=\"0%\" y1=\"0%\" x2=\"0%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#0f1d17\"/><stop offset=\"70%\" stop-color=\"#1b3326\"/><stop offset=\"100%\" stop-color=\"#24412c\"/></linearGradient></defs><rect width=\"1600\" height=\"1000\" fill=\"url(#s)\"/><circle cx=\"120\" cy=\"90\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"260\" cy=\"60\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"380\" cy=\"130\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"540\" cy=\"70\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"700\" cy=\"110\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"860\" cy=\"60\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"980\" cy=\"120\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"1450\" cy=\"90\" r=\"2\" fill=\"#f3efd6\" opacity=\"0.55\"/><circle cx=\"1540\" cy=\"160\" r=\"1.5\" fill=\"#f3efd6\" opacity=\"0.55\"/><path d=\"M0 820 Q400 760 800 800 T1600 780 L1600 1000 L0 1000 Z\" fill=\"#1a3322\"/></svg>"
+    },
+    "motion": {
+      "lead": "none",
+      "team": "sway",
+      "member": "sway",
+      "messenger": "travel"
+    },
+    "words": {
+      "world": "Forest",
+      "company": "Tree",
+      "lead": "Trunk",
+      "team": "Branch",
+      "member": "Leaf",
+      "messenger": "Bird"
+    },
+    "levels": [
+      {
+        "name": "Seedling",
+        "points": 0,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"26\" ry=\"5\" fill=\"#5a3d22\" opacity=\".8\"/><path d=\"M50 92 Q49 76 50 62\" stroke=\"#5f9a3a\" stroke-width=\"4\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M50 66 Q34 60 30 46 Q46 46 50 64 Z\" fill=\"#8fd16a\"/><path d=\"M50 62 Q64 52 72 40 Q56 40 50 60 Z\" fill=\"#7cc45a\"/></svg>"
+      },
+      {
+        "name": "Young tree",
+        "points": 100,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#5fae4e\"/><stop offset=\"100%\" stop-color=\"#2f6f3c\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M47.0 94 L48.0 48 L52.0 48 L53.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"44\" r=\"18\" fill=\"url(#t)\"/><circle cx=\"42\" cy=\"40\" r=\"5\" fill=\"#c8eda3\" opacity=\".5\"/></svg>"
+      },
+      {
+        "name": "Tree",
+        "points": 300
+      },
+      {
+        "name": "Grove",
+        "points": 700
+      },
+      {
+        "name": "Forest",
+        "points": 1500
+      }
+    ],
+    "buildings": [
+      {
+        "name": "Grass",
+        "points": 0,
+        "place": "front",
+        "size": "s",
+        "count": 2,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M22 92 Q24 74 28 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M30 92 Q32 74 36 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M38 92 Q40 74 44 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M46 92 Q48 74 52 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M54 92 Q56 74 60 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M62 92 Q64 74 68 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M70 92 Q72 74 76 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></svg>"
+      },
+      {
+        "name": "Bush",
+        "points": 100,
+        "place": "left",
+        "size": "s",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><circle cx=\"36\" cy=\"76\" r=\"16\" fill=\"#3f8a50\"/><circle cx=\"58\" cy=\"72\" r=\"20\" fill=\"#4c9a5a\"/><circle cx=\"70\" cy=\"82\" r=\"12\" fill=\"#357a46\"/></svg>"
+      },
+      {
+        "name": "Bush",
+        "points": 100,
+        "place": "right",
+        "size": "s",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><circle cx=\"36\" cy=\"76\" r=\"16\" fill=\"#3f8a50\"/><circle cx=\"58\" cy=\"72\" r=\"20\" fill=\"#4c9a5a\"/><circle cx=\"70\" cy=\"82\" r=\"12\" fill=\"#357a46\"/></svg>"
+      },
+      {
+        "name": "Young trees",
+        "points": 300,
+        "place": "left",
+        "size": "m",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#5fae4e\"/><stop offset=\"100%\" stop-color=\"#2f6f3c\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M46.0 94 L47.333333333333336 50 L52.666666666666664 50 L54.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"40\" r=\"22\" fill=\"url(#t)\"/><circle cx=\"36\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/><circle cx=\"64\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/></svg>"
+      },
+      {
+        "name": "Young trees",
+        "points": 300,
+        "place": "right",
+        "size": "m",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#5fae4e\"/><stop offset=\"100%\" stop-color=\"#2f6f3c\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M46.0 94 L47.333333333333336 50 L52.666666666666664 50 L54.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"40\" r=\"22\" fill=\"url(#t)\"/><circle cx=\"36\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/><circle cx=\"64\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/></svg>"
+      },
+      {
+        "name": "Mushrooms",
+        "points": 300,
+        "place": "front",
+        "size": "s",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"26\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><rect x=\"34\" y=\"70\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#f3efd6\"/><path d=\"M22 72 Q38 46 54 72 Z\" fill=\"#e0503a\"/><circle cx=\"32\" cy=\"64\" r=\"3\" fill=\"#fff\"/><circle cx=\"42\" cy=\"60\" r=\"3\" fill=\"#fff\"/><rect x=\"60\" y=\"78\" width=\"6\" height=\"14\" rx=\"3\" fill=\"#f3efd6\"/><path d=\"M52 80 Q63 62 74 80 Z\" fill=\"#c89a62\"/></svg>"
+      },
+      {
+        "name": "Fruit trees",
+        "points": 500,
+        "place": "back",
+        "size": "m",
+        "count": 2,
+        "sectors": [
+          "marketing",
+          "consulting",
+          "service",
+          "web",
+          "other"
+        ],
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#5fae4e\"/><stop offset=\"100%\" stop-color=\"#2f6f3c\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M45.0 94 L46.666666666666664 48 L53.333333333333336 48 L55.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"38\" r=\"26\" fill=\"url(#t)\"/><circle cx=\"40\" cy=\"30\" r=\"4\" fill=\"#e0503a\"/><circle cx=\"58\" cy=\"26\" r=\"4\" fill=\"#e0503a\"/><circle cx=\"64\" cy=\"44\" r=\"4\" fill=\"#e0503a\"/><circle cx=\"44\" cy=\"48\" r=\"4\" fill=\"#e0503a\"/><circle cx=\"52\" cy=\"40\" r=\"4\" fill=\"#e0503a\"/></svg>"
+      },
+      {
+        "name": "Pines",
+        "points": 500,
+        "place": "back",
+        "size": "m",
+        "count": 2,
+        "sectors": [
+          "software",
+          "engineering"
+        ],
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"94\" rx=\"18\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><rect x=\"46\" y=\"78\" width=\"8\" height=\"16\" fill=\"#6a4224\"/><path d=\"M50 8 L72 40 L60 40 L78 62 L62 62 L82 82 L18 82 L38 62 L22 62 L40 40 L28 40 Z\" fill=\"#2f6f4c\"/><path d=\"M50 8 L60 22 L44 34 Z\" fill=\"#4c9a6a\" opacity=\".6\"/></svg>"
+      },
+      {
+        "name": "Birches",
+        "points": 500,
+        "place": "back",
+        "size": "m",
+        "count": 2,
+        "sectors": [
+          "writing",
+          "media",
+          "education"
+        ],
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"94\" rx=\"18\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M46 94 L47 30 L53 30 L54 94 Z\" fill=\"#efe9dc\"/><path d=\"M46.5 40 L50 40\" stroke=\"#3b2a1a\" stroke-width=\"2\"/><path d=\"M46.5 56 L50 56\" stroke=\"#3b2a1a\" stroke-width=\"2\"/><path d=\"M46.5 70 L50 70\" stroke=\"#3b2a1a\" stroke-width=\"2\"/><path d=\"M46.5 84 L50 84\" stroke=\"#3b2a1a\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"30\" rx=\"20\" ry=\"24\" fill=\"#a8d86a\"/><ellipse cx=\"44\" cy=\"22\" rx=\"6\" ry=\"8\" fill=\"#d4f0a8\" opacity=\".5\"/></svg>"
+      },
+      {
+        "name": "Big trees",
+        "points": 700,
+        "place": "back",
+        "size": "l",
+        "count": 3,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#6fbf5a\"/><stop offset=\"100%\" stop-color=\"#26603a\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M44.0 94 L46.0 44 L54.0 44 L56.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"34\" r=\"28\" fill=\"url(#t)\"/><circle cx=\"28\" cy=\"50\" r=\"17\" fill=\"url(#t)\"/><circle cx=\"72\" cy=\"50\" r=\"17\" fill=\"url(#t)\"/><circle cx=\"42\" cy=\"24\" r=\"7\" fill=\"#c8eda3\" opacity=\".5\"/></svg>"
+      },
+      {
+        "name": "Flowers",
+        "points": 700,
+        "place": "front",
+        "size": "s",
+        "count": 2,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M26 92 L26 70\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"26\" cy=\"70\" r=\"5\" fill=\"#f07c6c\"/><circle cx=\"26\" cy=\"70\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M40 92 L40 62\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"40\" cy=\"62\" r=\"5\" fill=\"#e8cf6a\"/><circle cx=\"40\" cy=\"62\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M54 92 L54 72\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"54\" cy=\"72\" r=\"5\" fill=\"#b88ae0\"/><circle cx=\"54\" cy=\"72\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M68 92 L68 64\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"68\" cy=\"64\" r=\"5\" fill=\"#f07c6c\"/><circle cx=\"68\" cy=\"64\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M78 92 L78 74\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"78\" cy=\"74\" r=\"5\" fill=\"#7fb6e6\"/><circle cx=\"78\" cy=\"74\" r=\"2\" fill=\"#f6d77a\"/></svg>"
+      },
+      {
+        "name": "Pines",
+        "points": 700,
+        "place": "left",
+        "size": "m",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"94\" rx=\"18\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><rect x=\"46\" y=\"78\" width=\"8\" height=\"16\" fill=\"#6a4224\"/><path d=\"M50 8 L72 40 L60 40 L78 62 L62 62 L82 82 L18 82 L38 62 L22 62 L40 40 L28 40 Z\" fill=\"#2f6f4c\"/><path d=\"M50 8 L60 22 L44 34 Z\" fill=\"#4c9a6a\" opacity=\".6\"/></svg>"
+      },
+      {
+        "name": "Old oak",
+        "points": 1500,
+        "place": "left",
+        "size": "l",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#8fbf4a\"/><stop offset=\"100%\" stop-color=\"#3f6a2a\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M42.0 94 L44.666666666666664 46 L55.333333333333336 46 L58.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"32\" r=\"30\" fill=\"url(#t)\"/><circle cx=\"24\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"76\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"50\" cy=\"56\" r=\"18\" fill=\"url(#t)\"/></svg>"
+      },
+      {
+        "name": "Old oak",
+        "points": 1500,
+        "place": "right",
+        "size": "l",
+        "count": 1,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#8fbf4a\"/><stop offset=\"100%\" stop-color=\"#3f6a2a\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M42.0 94 L44.666666666666664 46 L55.333333333333336 46 L58.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"32\" r=\"30\" fill=\"url(#t)\"/><circle cx=\"24\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"76\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"50\" cy=\"56\" r=\"18\" fill=\"url(#t)\"/></svg>"
+      },
+      {
+        "name": "Forest edge",
+        "points": 1500,
+        "place": "ring",
+        "size": "m",
+        "count": 8,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"94\" rx=\"18\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><rect x=\"46\" y=\"78\" width=\"8\" height=\"16\" fill=\"#6a4224\"/><path d=\"M50 8 L72 40 L60 40 L78 62 L62 62 L82 82 L18 82 L38 62 L22 62 L40 40 L28 40 Z\" fill=\"#2f6f4c\"/><path d=\"M50 8 L60 22 L44 34 Z\" fill=\"#4c9a6a\" opacity=\".6\"/></svg>"
+      },
+      {
+        "name": "Bushes",
+        "points": 1500,
+        "place": "front",
+        "size": "s",
+        "count": 2,
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><circle cx=\"36\" cy=\"76\" r=\"16\" fill=\"#3f8a50\"/><circle cx=\"58\" cy=\"72\" r=\"20\" fill=\"#4c9a5a\"/><circle cx=\"70\" cy=\"82\" r=\"12\" fill=\"#357a46\"/></svg>"
+      }
+    ]
+  }
+}

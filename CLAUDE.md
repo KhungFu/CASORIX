@@ -413,6 +413,23 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 - Eine Instanz je Kunde: `verwalter.py` (Docker-Socket, nur internes Netz, Token aus `PCL_SECRET_KEY`, baut Container-Einstellungen selbst, nur Label `c<Zahl>`), `docker_api.py`, `instances.py` (Client + Schluessel-Ableitung).
   Instanz legt das Konto beim Start aus `PCL_OWNER_*` an (`seed_owner`). Firmenlimit `firm_limit()` aus `PCL_PLAN_KEY` (`plans.py`), nur Cloud.
 - `firmenpost.py` + Recht `mail`: lesen per IMAP, Antworten nur als Entwurf (`approvals.kind='mail'`), Mailtext = nicht vertrauenswuerdige Daten. Benachrichtigung per E-Mail statt Telegram (`notify_mail`).
+- Design-Studio (Wunsch ABI 2026-12-04: Kunden bauen Welten ohne Code, schreiben Texte, verkaufen im Shop): `/account/designs/studio` im Portal, nur Formular ohne Skript
+  (CSP der Designseiten), Vorlagen = `design-shop/catalog/*.json` (Beispiel `tree.json`), `studio_state` (Code-Ansicht als Grundlage, Formularfelder darueber, Farbe nur bei
+  Aenderung gegenueber `o<modus>_<var>`), `studio_mock` = Vorschau dunkel/hell wie `applyDesign`, Einreichen ueber `submit_design` (gleich wie Hochladen). Anleitung `docs/kunden-anleitung-design-studio.md`, Tests `tests/test_design_studio.py`.
+- Welt-Paket (ABI-Wahl 2026-12-04 „nur aus Daten“, kein Code): Feld `world` im Design (`DS.clean_world`: `LAYOUTS` orbits/grid/tree/network, `FIGURES` lead/team/member
+  Pflicht + messenger/scenery per `clean_svg`, `MOTIONS`, `WORDS` max. 24 Zeichen ohne Links), `MAX_JSON` 500 KB, Pruef-KIs lesen es mit. Studio Abschnitt 10 + `studio_world`.
+  Instanz: `applyDesign` -> `ownSet` (Menue „✨ <world> (all companies)“ per textContent), `HUB_DRAW.eigen` = `hubOwn`/`ownFirm`/`ownRoutes` (Bilder nur als `<image>` data-URL,
+  Bewegung orbit ueber HUB.mv/HUB.moons, spin/pulse/sway per CSS, aus bei motionOff), Innenansicht ueber `hubBase()` (orbits->kosmos, network->molekuel, sonst stadt).
+- Wachstum nach Punkten (Wunsch ABI 2026-12-04, Hafenwelt + „Setzling -> Wald“): `world.levels` (max. `LEVELS_MAX` 6, aufsteigend, optional `figure` = ersetzt
+  die Leitung auf dieser Stufe) und `world.buildings` (max. 32: name/points/place aus `PLACES`/size `SIZES`/count/sectors aus `DS.SECTORS` = `RL.SECTORS`/figure),
+  Anordnung `harbour`, Bild `ground` (unter jeder Firma, gestreckt), Bewegung messenger `dock` (Pause an beiden Enden, `m.dock` in `hubAlong`). Instanz: `ownLevel`/
+  `ownBuilt` nur aus `f.points` + `f.sectors` (`firms_overview` liefert `sectors` aus dem Verzeichnisprofil), `ownBuildings` feste Plaetze, KEIN Zufall;
+  Bauanimation `.own-build` nur fuer Schluessel, die nicht in localStorage `hs-ownbuilt:<welt>` stehen (erster Besuch ohne Animation). `ownCard` im Infofenster.
+  Studio Abschnitt 11 (`_studio_growth`, Zeilen `lv_*`/`b_*`, `b_rows`), Vorschau-Tabelle `studio_growth_preview`. Beispiele `harbour.json`, `tree.json`.
+  SVG-Attribut `role` nur img/presentation/none (Grafikprogramme setzen es).
+- „Nur hochladen“ (Wunsch ABI 2026-12-04, Laien): Kasten oben im Studio, `act=quick` -> `studio_quick`/`_quick_files` (SVGs oder ZIP nur im Speicher, nur .svg,
+  Groessen vor dem Lesen, Basename, max. `AUTO_MAX_FILES`) -> `DS.auto_world` (Rolle aus Dateinamen `AUTO_ROLES` en/de/tr, Stufen nach Nummer mit `AUTO_POINTS`,
+  eigenes Leitungsbild = letzte Stufe, Rest = Gebaeude, Layout aus `AUTO_LAYOUT_HINTS`, Haken Bewegung an/aus). Gleiche Dateien = gleiche Welt.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

@@ -1,6 +1,6 @@
 # Hyperstead Design-Shop — Theme-Pakete
 
-Dieses Verzeichnis enthält drei **uploadfertige Design-Datensätze** für den bestehenden Hyperstead Design-Shop. Sie sind keine HTML-Themes und enthalten keinen ausführbaren Code: Hyperstead erlaubt absichtlich nur geprüfte Daten.
+Dieses Verzeichnis enthält vier **uploadfertige Design-Datensätze** für den bestehenden Hyperstead Design-Shop. Sie sind keine HTML-Themes und enthalten keinen ausführbaren Code: Hyperstead erlaubt absichtlich nur geprüfte Daten.
 
 ## Enthaltene Themes
 
@@ -9,10 +9,15 @@ Dieses Verzeichnis enthält drei **uploadfertige Design-Datensätze** für den b
 | `catalog/aurora-canopy.json` | Nordlicht / Wald, Mint und Tannengrün | Free |
 | `catalog/obsidian-orbit.json` | Orbit / Kosmos, Navy, Cyan und Violett | Free |
 | `catalog/desert-atelier.json` | Wüste / Editorial, Sand, Terrakotta und Serif | Free |
+| `catalog/harbour.json` | Jede Firma eine Hafenstadt auf einer alten Seekarte, **wächst mit den Punkten** (4 Stufen, 16 Gebäude, Branchen-Charakter), Segelschiffe legen an | Free |
+| `catalog/tree.json` | Firma als Baum, **mit eigener Welt** (`world`: Anordnung Baum, Stamm/Ast/Blatt/Vogel/Wiese, Wörter Tree/Branch/Leaf, wächst vom Setzling zum Wald) zum Testen des Shops | Free |
 
 Jedes JSON enthält Dark- und Light-Farben, eine feste Schriftwahl, ein Logo-SVG und ein Background-SVG. Die SVGs sind inline im JSON, damit keine externen Dateien oder Netzwerkzugriffe nötig sind.
 
 ## Einreichen und testen
+
+**Ohne Code:** Kunden bauen ein Design im **Design-Studio** (`/account/designs/studio`, Vorlagen = diese Dateien). Anleitung in einfacher Sprache: [`docs/kunden-anleitung-design-studio.md`](../docs/kunden-anleitung-design-studio.md).
+
 
 1. Mit einem Designer-/Kundenkonto im Portal anmelden.
 2. `/account/designs` öffnen.
@@ -21,15 +26,17 @@ Jedes JSON enthält Dark- und Light-Farben, eine feste Schriftwahl, ein Logo-SVG
 5. Der Betreiber prüft sie unter `/admin/designs`. Nur Status `ai_pass` kann manuell freigeben. Erst danach erscheint das Design unter `/designs`.
 6. In einer Test-Instanz im Bereich **Appearance & design** auswählen. Dark und Light Mode, Logo, Hintergrund und Lesbarkeit prüfen.
 
-**Wichtig:** Die drei Pakete sind auf `price_cents: 0` gesetzt, damit sie als kostenlose Testdesigns eingereicht werden können. Preis und Verkaufsstatus bitte erst nach der visuellen und rechtlichen Prüfung ändern. Die Shop-Freigabe bleibt eine bewusste Betreiberentscheidung.
+**Wichtig:** Die vier Pakete sind auf `price_cents: 0` gesetzt, damit sie als kostenlose Testdesigns eingereicht werden können. Preis und Verkaufsstatus bitte erst nach der visuellen und rechtlichen Prüfung ändern. Die Shop-Freigabe bleibt eine bewusste Betreiberentscheidung.
 
 ## Was der aktuelle Code unterstützt
+
+- Optional `world` = Welt-Paket nur aus Daten: `layout` (orbits/grid/tree/network), `figures` (lead, team, member Pflicht; messenger, scenery freiwillig, je SVG), `motion` (feste Liste), `words` (je max. 24 Zeichen, ohne Links). Die App zeigt sie unter „Modern“ als „✨ <Name> (all companies)“.
 
 - Farben über die feste Variablenliste in `designs.py` (Dark: `colors`, Light: `colors_light`).
 - Schrift ausschließlich aus `system`, `serif`, `mono`, `rounded`.
 - Optional `logo_svg` und `background_svg` als reines SVG.
 - Keine JavaScript-/HTML-Themes, CSS-Styles, externen Bilder, URLs, Fonts, Tracking, Animationen oder eigenen Visualisierungs-Engines.
-- SVG-Limit 100 KB, max. 2.500 Elemente; JSON-Limit 200 KB. Die Upload-Validierung ist maßgeblich.
+- SVG-Limit 100 KB, max. 2.500 Elemente; JSON-Limit 500 KB. Die Upload-Validierung ist maßgeblich.
 
 Die Shop-Karten zeigen aktuell den Background-SVG-Ausschnitt und Farbfelder; das Logo wird nach Aktivierung in der Markenposition der Kundeninstanz angezeigt. Das Background-SVG wird als Hintergrund von `#vp` verwendet.
 
