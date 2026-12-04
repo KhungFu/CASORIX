@@ -3368,6 +3368,12 @@ def agent_ranks(pid):
 def growth_check(pid):
     """Meldet einen Stufenaufstieg einmal (Audit + Telegram). Beim ersten Mal wird nur der Stand gemerkt (Nachruesten ohne Meldung)."""
     info = project_growth(pid)
+    lkey = f"level:{pid}"  # Level 1..100: still merken, das Firmenverzeichnis bekommt den neuen Stand
+    llast = get_setting(lkey)
+    if llast is None or int(llast) != info["level"]:
+        set_setting(lkey, info["level"])
+        if llast is not None and listing_cfg(pid)["on"]:
+            listing_sync_bg()
     key = f"stage:{pid}"
     last = get_setting(key)
     if last is None or info["stage"] < int(last):
@@ -3377,12 +3383,10 @@ def growth_check(pid):
         set_setting(key, info["stage"])
         p = q1("SELECT name FROM projects WHERE id=?", (pid,))
         msg = (f"🎉 {p['name'] if p else 'Project'} has grown: {info['icon']} {info['name']} "
-               f"(stage {info['stage'] + 1} of {info['stage_count']}, {info['points']} points).")
+               f"(level {info['level']} of {info['level_count']}, {info['points']} points).")
         ex("INSERT INTO audit(ts,project_id,agent_id,task_id,event,detail) VALUES(?,?,?,?,?,?)",
            (time.time(), pid, None, None, "stage_up", msg))
         tg_notify(msg)
-        if listing_cfg(pid)["on"]:
-            listing_sync_bg()  # neue Stufe auch im Firmenverzeichnis
         return info
     return None
 
@@ -5666,8 +5670,8 @@ def listing_payload():
             urls = public_status(pid)["urls"]
             site = RL.clean_website(urls[0].rstrip("/")) if urls else ""
         g = project_growth(pid)
-        firms.append({"pid": pid, "profile": prof, "logo": logo, "website": site, "stage": g["stage"], "stage_count": g["stage_count"],
-                      "stats": listing_stats(pid)})
+        firms.append({"pid": pid, "profile": prof, "logo": logo, "website": site, "stage": g["level"] - 1, "stage_count": g["level_count"],
+                      "stats": listing_stats(pid)})  # Portal zeigt Level x von 100
     return {"firms": firms[:RL.FIRMS_MAX]}
 
 
@@ -6119,7 +6123,7 @@ def _sched_out(r):
 
 @app.get("/api/worlds")
 def api_worlds():
-    return jsonify({"worlds": G.WORLDS, "default": G.DEFAULT_WORLD, "stage_points": G.STAGE_POINTS,
+    return jsonify({"worlds": G.WORLDS, "default": G.DEFAULT_WORLD, "stage_points": G.STAGE_POINTS, "level_points": G.LEVEL_POINTS,
                     "stage_team": G.STAGE_TEAM, "stage_depth": G.STAGE_DEPTH, "rank_at": G.RANK_AT, "points": G.POINTS})
 
 

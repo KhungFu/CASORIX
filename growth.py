@@ -16,6 +16,22 @@ STAGE_POINTS = [0, 100, 300, 700, 1500]
 STAGE_TEAM = [8, 12, 18, 25, None]
 STAGE_DEPTH = [2, 3, 4, 5, None]
 
+# Level 1..100 (Wunsch ABI 2026-12-04): jede der 5 Stufen hat LEVELS_PER_STAGE Level in gleichen Schritten
+# zwischen ihren Grenzen, die letzte Stufe laeuft in LAST_STAGE_STEP-Schritten weiter. Die Stufe bleibt fuer Bild/Grenzen.
+LEVELS_PER_STAGE = 20
+LAST_STAGE_STEP = 100
+
+
+def _level_points():
+    out = []
+    for i, low in enumerate(STAGE_POINTS):
+        high = STAGE_POINTS[i + 1] if i + 1 < len(STAGE_POINTS) else low + LAST_STAGE_STEP * LEVELS_PER_STAGE
+        out += [low + (high - low) * k // LEVELS_PER_STAGE for k in range(LEVELS_PER_STAGE)]
+    return out
+
+
+LEVEL_POINTS = _level_points()  # Level n (1..100) ab LEVEL_POINTS[n-1] Punkten
+
 # Raenge der Agenten nach eigenen abgenommenen Lieferungen
 RANK_AT = [0, 5, 20, 60]
 
@@ -61,6 +77,14 @@ def stage_of(points):
     return s
 
 
+def level_of(points):
+    n = 1
+    for i, at in enumerate(LEVEL_POINTS):
+        if points >= at:
+            n = i + 1
+    return n
+
+
 def rank_of(done):
     r = 0
     for i, at in enumerate(RANK_AT):
@@ -81,12 +105,16 @@ def stage_info(points, world=DEFAULT_WORLD, max_depth=8):
     s = stage_of(points)
     nxt = STAGE_POINTS[s + 1] if s + 1 < len(STAGE_POINTS) else None
     low = STAGE_POINTS[s]
+    lv = level_of(points)
+    lnx = LEVEL_POINTS[lv] if lv < len(LEVEL_POINTS) else None
     return {
         "stage": s, "stage_count": len(STAGE_POINTS), "icon": w["stages"][s][0], "name": w["stages"][s][1],
         "points": points, "from": low, "next": nxt,
         "next_name": w["stages"][s + 1][1] if nxt is not None else None,
         "next_icon": w["stages"][s + 1][0] if nxt is not None else None,
         "progress": 1.0 if nxt is None else round((points - low) / float(nxt - low), 3),
+        "level": lv, "level_count": len(LEVEL_POINTS), "level_from": LEVEL_POINTS[lv - 1], "level_next": lnx,
+        "level_progress": 1.0 if lnx is None else round((points - LEVEL_POINTS[lv - 1]) / float(lnx - LEVEL_POINTS[lv - 1]), 3),
         "team_limit": STAGE_TEAM[s], "depth_limit": STAGE_DEPTH[s] if STAGE_DEPTH[s] is not None else max_depth,
     }
 

@@ -1913,7 +1913,7 @@ def instance_listing(label):
                 logo = None
         site_url = _site_host_ok(f.get("website")) if prof["show_website"] else ""
         try:
-            stage_count = min(20, max(1, int(f.get("stage_count") or 5)))
+            stage_count = min(100, max(1, int(f.get("stage_count") or 5)))
             stage = min(stage_count - 1, max(0, int(f.get("stage") or 0)))
         except (TypeError, ValueError):
             stage, stage_count = 0, 5
@@ -2152,7 +2152,7 @@ def directory_firm(label, pid):
     since = time.strftime("%B %Y", time.gmtime(x["created"]))
     body = (f'{DIR_CSS}{REQ_CSS}<div class="w dir"><p><a href="/ranking">← All companies</a></p><div class="prof">{_logo_html(x)}<div>'
             f'<h1 style="margin:0 0 6px">{e(x["name"])}</h1>{_tags(x)}'
-            f'<p class="dnote" style="margin-top:10px">{where} · growth stage {x["stage"] + 1} of {x["stage_count"]} · listed since {e(since)}</p>'
+            f'<p class="dnote" style="margin-top:10px">{where} · growth level {x["stage"] + 1} of {x["stage_count"]} · listed since {e(since)}</p>'
             + (f'<p class="dnote">Monthly results: {e(med)}</p>' if med else "") +
             f'<p style="white-space:pre-line;overflow-wrap:anywhere">{e(x["about"])}</p><h3>Services</h3><ul>{services}</ul>{web}'
             f'{_firm_ratings(x, customer_from_cookie())}'

@@ -748,7 +748,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
     </div>
     <div id="growth" aria-live="polite">
       <div class="g-stage"><span class="g-ico" id="gIco"></span><div><div class="g-name" id="gName"></div><div class="g-sub" id="gSub"></div></div></div>
-      <div class="g-bar" title="Progress to the next stage"><i id="gBar"></i></div>
+      <div class="g-bar" title="Progress to the next level"><i id="gBar"></i></div>
       <div class="g-stats" id="gStats"></div>
       <div class="g-tools">
         <button class="icon-btn" id="gBack" disabled title="Back to the previous graphic (same design, no switch to another view)" aria-label="Back to the previous graphic">←</button>
@@ -2475,8 +2475,9 @@ const HELP=[
 <li><b>Give a task:</b> Tap an agent → “Tasks” tab → describe the task → “Assign task”. The boss distributes the work to their team, reviews the reports and delivers the result to the 📬 mail.</li>
 <li><b>Collect the result:</b> Open 📬 Mail. “✅ Done” closes the task, “🔁 Revise…” sends it back with your note.</li></ul>
 <p>On a phone, ☰ at the top left opens the sidebar. The sidebar is sorted into categories (📬 Daily business, 🤖 Team &amp; AI, 📁 Files &amp; connections, 📊 Reports, 🏢 Projects with your companies): tapping expands or collapses a category, the device remembers it. A colored dot on a collapsed category means something is waiting in it (e.g. new mail).</p>`},
- {id:'welt',t:'🌱 Growth and graphics',h:`<p>Every project grows from stage to stage with its successes. In the bar at the top you see the stage, points and the progress to the next stage. This only changes the look, never the agents' work.</p>
+ {id:'welt',t:'🌱 Growth and graphics',h:`<p>Every project grows from level to level with its successes. In the bar at the top you see the stage, the level (1 to 100), points and the progress to the next level. This only changes the look, never the agents' work.</p>
 <ul><li><b>Points:</b> delivery accepted the first time +10, after revision +5, task done in the mail +20, failed −3, rework requested −5.</li>
+<li><b>Levels:</b> 100 levels in 5 stages of 20 levels each. The bar shows the progress to the next level.</li>
 <li><b>Stages:</b> from 0, 100, 300, 700 and 1500 points. The stage only limits how many agents the management recruits <i>by itself</i>. You can always create everything by hand. Turn it off under ⓘ in the bar.</li>
 <li><b>Ranks:</b> agents rise with their own accepted deliveries (from 5, 20, 60).</li>
 <li><b>Choosing a graphic:</b> The drop-down button at the top right of the bar (e.g. “Org chart: Tree ▾”) has two groups: <b>Classic</b> with three org charts (tree, outline, circle) and Blueprint for precise editing, <b>Modern</b> with all companies as 🏙 City, 🌌 Cosmos or 🧬 Molecule. The device remembers the choice. The <b>←</b> button next to it takes you back to the graphic you saw before (same view, same company, inside or outside), without switching to another design.</li>
@@ -2734,9 +2735,10 @@ function renderGrowth(){
   applyWorldColors();
   if(!g || !w) return;
   $('#gIco').textContent = g.icon;
-  $('#gName').textContent = g.name+' · Stage '+(g.stage+1)+'/'+g.stage_count;
-  $('#gSub').textContent = g.next!==null ? `${g.points} ${w.words.points} · ${g.next-g.points} more to ${g.next_icon} ${g.next_name}` : `${g.points} ${w.words.points} · highest stage reached`;
-  $('#gBar').style.width = Math.round(g.progress*100)+'%';
+  const lv=g.level||(g.stage+1), lc=g.level_count||g.stage_count, ln=(g.level_next!==undefined)?g.level_next:g.next;
+  $('#gName').textContent = g.name+' · Level '+lv+'/'+lc;
+  $('#gSub').textContent = ln!==null ? `${g.points} ${w.words.points} · ${ln-g.points} more to level ${lv+1}`+(g.next!==null&&g.next===ln?` (${g.next_icon} ${g.next_name})`:'') : `${g.points} ${w.words.points} · highest level reached`;
+  $('#gBar').style.width = Math.round(((g.level_progress!==undefined)?g.level_progress:g.progress)*100)+'%';
   const ags=(S.graph&&S.graph.agents)||[]; let run=0, done=0;
   ags.forEach(a=>{ const c=a.counts||{}; run+=(c.running||0)+(c.queued||0)+(c.waiting_subtasks||0); done+=(c.done||0); });
   $('#gStats').innerHTML = `<span>👥 <b>${ags.length}</b>${g.limits&&g.team_limit?' / '+g.team_limit:''}</span><span>▶ <b>${run}</b> running</span><span>✓ <b>${done}</b> ${esc(w.words.done)}</span><span>✋ <b>${(S.graph&&S.graph.pending_approvals)||0}</b> approvals</span><span title="Estimated AI costs today (${g.calls_today||0} calls)">💶 <b>${usdShort(g.cost_today)}</b> today</span>`;
@@ -2756,8 +2758,8 @@ $('#gInfo').onclick = ()=>{
   openOv(`${g.world==='atom'?'⚛️':'🌌'} ${w.name} and growth`);
   const P=L.points;
   $('#ovbody').innerHTML = `<div style="color:var(--mute);font-size:12px;margin-bottom:10px">${esc(w.tagline)} ${esc(w.explain||'')} The world only changes the look and the terms. The agents keep working with plain terms, their quality stays the same.</div>
-    <div class="tlabel">Stages</div>
-    ${w.stages.map((st,i)=>`<div class="logrow" style="${i===g.stage?'font-weight:700':''}">${st[0]} ${esc(st[1])} <span class="ts">from ${L.stage_points[i]} ${esc(w.words.points)} · management recruits up to ${L.stage_team[i]??'any number of'} agents itself, ${L.stage_depth[i]??'all'} levels</span>${i===g.stage?' ← now':''}</div>`).join('')}
+    <div class="tlabel">Stages (20 levels each, 100 in total)</div>
+    ${w.stages.map((st,i)=>`<div class="logrow" style="${i===g.stage?'font-weight:700':''}">${st[0]} ${esc(st[1])} <span class="ts">levels ${i*20+1}–${i*20+20} · from ${L.stage_points[i]} ${esc(w.words.points)} · management recruits up to ${L.stage_team[i]??'any number of'} agents itself, ${L.stage_depth[i]??'all'} levels</span>${i===g.stage?' ← now':''}</div>`).join('')}
     <div class="tlabel">Points</div>
     <div class="logrow">Delivery ${esc(w.words.done)} the first time: +${P.done_first} · after revision: +${P.done_revised} · task done in the mail: +${P.inbox_closed} · failed: ${P.task_failed} · rework requested: ${P.inbox_rework}</div>
     <div class="tlabel">Agent ranks</div>
