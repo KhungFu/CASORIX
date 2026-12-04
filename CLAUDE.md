@@ -421,3 +421,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Schluessel `GITHUB_DEV_TOKEN`/`GITHUB_DEV_REPO` (KS-Gruppe „GitHub development“), genau EIN Repo, der Agent waehlt nie ein anderes.
 - Lesen sofort (`files/read/get/branches/ci`), `push/pr/merge` immer `approvals.kind='github'` (`github_tool`, Ausfuehrung `github_run` im Thread): nur Zweige `hyperstead/…` (`AGENT_PREFIX`), nie Haupt-/Standardzweig/geschuetzte Namen,
   nie CI-/Git-Dateien (`CI_NAMES`, `.github/`, `.git*`), Geheimnis-Sperre (`find_secret`), Datei-Hash wird nach der Freigabe geprueft, Merge nur fuer eigene PRs (`merge_check`: kein Fork, `hyperstead/`, Standardzweig) mit gruenen Pruefungen (`ci_state`), vor der Anfrage UND vor dem Merge, nur fuer den freigegebenen Stand (`sha`). Tests `tests/test_github.py` (GitHub-Attrappe). Weg B (Sandbox) erst mit Webserver.
+
+## Firmenverzeichnis mit Rangliste (Cloud-Repo, Wunsch ABI 2026-12-04, Entwurf `docs/punkte-rangliste-entwurf.md` auf Branch `design/punkte-rangliste`)
+- Paket F1: `rangliste.py` (RL, reine Hilfen fuer Instanz UND Portal: `SECTORS`/`LANGS`, `clean_text` ohne Steuer-/Formatzeichen, `clean_profile`, `clean_website`
+  nur https, `logo_png` = Logo neu als PNG max. 256 px, `listing_token` Zweck `listing-v1`, `named_host_url` = keine IP/localhost/Port-Adressen anzeigen). Instanz: `settings listing:<pid>`, `/api/projects/<id>/listing`,
+  `listing_sync` meldet die VOLLE Liste eingeschalteter Profile an `POST {PCL_PORTAL_URL}/api/instance-listing/<label>` (nur Cloud), nach Speichern, Logo,
+  Stufenaufstieg, Projekt loeschen und Start. Portal: Tabelle `listings`, prueft alles erneut, Tarifgrenze `PL.firm_limit`, oeffentliche Seiten `/ranking`
+  (Platz 1..N gesamt/je Branche, Suche, 50 je Seite), `/ranking/how`, `/firm/<label>/<pid>`, `/firm-logo/...`, CSP ohne Skripte, Titel maskiert.
+  F1 reiht vorlaeufig nach Wachstumsstufe. Nie veroeffentlichen: Aufgaben, Ergebnisse, Dateien, Kosten, Modelle. Tests `tests/test_rangliste.py`.
+- Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Naechste Pakete F2-F5 siehe Entwurf.
+

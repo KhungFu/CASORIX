@@ -79,6 +79,7 @@ import schluessel as KS  # eigene API-Schluessel aus der Oberflaeche (verschlues
 import konten as KO  # noqa: E402  Konten der Cloud-Version (Wunsch ABI 2026-11-12)
 import designs as DS  # noqa: E402  Designs (nur Daten), vom Portal geholt
 import plans as PL  # noqa: E402  Abo-Stufen (Firmenlimit je Stufe)
+import rangliste as RL  # noqa: E402  Firmenverzeichnis mit Rangliste im Portal (Paket F1)
 KS.apply()
 
 DB_PATH = os.environ.get("PCL_DB", str(BASE / "data.db"))
@@ -3378,6 +3379,8 @@ def growth_check(pid):
         ex("INSERT INTO audit(ts,project_id,agent_id,task_id,event,detail) VALUES(?,?,?,?,?,?)",
            (time.time(), pid, None, None, "stage_up", msg))
         tg_notify(msg)
+        if listing_cfg(pid)["on"]:
+            listing_sync_bg()  # neue Stufe auch im Firmenverzeichnis
         return info
     return None
 
@@ -5601,9 +5604,102 @@ def api_project_del(pid):
     ex("DELETE FROM firm_links WHERE a=? OR b=?", (pid, pid))
     site_stop(pid, persist=False)
     ex("DELETE FROM settings WHERE k=?", (f"site:{pid}",))
+    was_listed = listing_cfg(pid)["on"]
+    ex("DELETE FROM settings WHERE k=?", (f"listing:{pid}",))
     ex("DELETE FROM projects WHERE id=?", (pid,))
     log("project_deleted", pid, pid)  # Audit bleibt erhalten
+    if was_listed:
+        listing_sync_bg()  # Firma verschwindet aus dem Verzeichnis
     return jsonify({"ok": True})
+
+
+# ------------------------------------------------ Firmenverzeichnis im Portal (Paket F1, Wunsch ABI 2026-12-04)
+# Der Besitzer traegt je Firma ein Profil ein und schaltet es ein. Die Instanz meldet dann ALLE eingeschalteten Profile an das Portal
+# (volle Liste, dadurch verschwinden ausgeschaltete/geloeschte Firmen von selbst). Nur Cloud-Instanzen mit PCL_PORTAL_URL/PCL_LABEL.
+# Es gehen nur Profiltexte, Stufe, Logo und die Adresse der eigenen Firmenwebseite raus: keine Aufgaben, Ergebnisse, Agenten, Kosten.
+_listing_state = {"t": 0, "ok": None, "error": ""}
+_listing_lock = threading.Lock()
+
+
+def listing_cfg(pid):
+    prof, _ = RL.clean_profile(_json_setting(f"listing:{pid}", {}))
+    return prof
+
+
+def listing_available():
+    return bool(CLOUD and os.environ.get("PCL_PORTAL_URL", "").strip() and os.environ.get("PCL_LABEL", "").strip())
+
+
+def listing_payload():
+    firms = []
+    for p in q("SELECT id FROM projects ORDER BY id"):
+        pid = p["id"]
+        prof, err = RL.clean_profile(_json_setting(f"listing:{pid}", {}))
+        if not prof["on"] or err:
+            continue
+        logo = ""
+        if prof["show_logo"]:
+            f = logo_file(pid)
+            if f and f.stat().st_size <= RL.LOGO_MAX:
+                logo = base64.b64encode(f.read_bytes()).decode()
+        site = ""
+        if prof["show_website"]:
+            urls = public_status(pid)["urls"]
+            site = RL.clean_website(urls[0].rstrip("/")) if urls else ""
+        g = project_growth(pid)
+        firms.append({"pid": pid, "profile": prof, "logo": logo, "website": site, "stage": g["stage"], "stage_count": g["stage_count"]})
+    return {"firms": firms[:RL.FIRMS_MAX]}
+
+
+def listing_sync():
+    """Volle Liste an das Portal melden. Gibt (ok, text) zurueck, Fehler stoeren nie die eigentliche Arbeit."""
+    if not listing_available():
+        return False, "The directory is only available in Hyperstead Cloud."
+    url, label = os.environ["PCL_PORTAL_URL"].rstrip("/"), os.environ["PCL_LABEL"].strip()
+    with _listing_lock:
+        try:
+            r = requests.post(f"{url}/api/instance-listing/{label}", json=listing_payload(), timeout=15,
+                              headers={"Authorization": "Bearer " + RL.listing_token(os.environ.get("PCL_SECRET_KEY", ""))})
+            data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            ok = r.status_code == 200
+            msg = data.get("message") or data.get("error") or f"HTTP {r.status_code}"
+        except Exception as e:
+            ok, msg = False, "The directory is not reachable right now (" + type(e).__name__ + ")."
+        _listing_state.update(t=time.time(), ok=ok, error="" if ok else str(msg)[:300])
+    return ok, str(msg)[:300]
+
+
+def listing_sync_bg():
+    if listing_available():
+        threading.Thread(target=listing_sync, daemon=True).start()
+
+
+@app.get("/api/projects/<int:pid>/listing")
+def api_listing_get(pid):
+    if not q1("SELECT 1 FROM projects WHERE id=?", (pid,)):
+        abort(404)
+    prof = listing_cfg(pid)
+    _, missing = RL.clean_profile({**prof, "on": True})
+    pub = RL.named_host_url(os.environ.get("PCL_PORTAL_PUBLIC", ""))  # nie eine IP-Adresse zeigen (Wunsch ABI)
+    web = [u for u in public_status(pid)["urls"] if RL.named_host_url(u)]
+    return jsonify({"profile": prof, "missing": missing, "sectors": RL.SECTORS, "langs": RL.LANGS, "max": RL.MAX,
+                    "available": listing_available(), "has_logo": bool(logo_file(pid)), "website": web,
+                    "directory_url": pub + "/ranking" if pub else "", "sync": _listing_state})
+
+
+@app.put("/api/projects/<int:pid>/listing")
+def api_listing_put(pid):
+    if not q1("SELECT 1 FROM projects WHERE id=?", (pid,)):
+        abort(404)
+    prof, err = RL.clean_profile(request.get_json(force=True) or {})
+    if prof["on"] and not listing_available():
+        return jsonify({"error": "The directory is only available in Hyperstead Cloud."}), 400
+    if err:
+        return jsonify({"error": "Missing: " + ", ".join(err) + "."}), 400
+    set_setting(f"listing:{pid}", json.dumps(prof))
+    log("listing_on" if prof["on"] else "listing_off", "", pid)  # Audit ohne Profiltexte
+    ok, msg = listing_sync() if listing_available() else (True, "")
+    return jsonify({"ok": True, "synced": ok, "message": "Saved." + ("" if ok else " " + msg)})
 
 
 # ------------------------------------------------ Alle Firmen (Uebersicht Stadt/Weltall/Molekuel) + Partnerschaften
@@ -5705,6 +5801,8 @@ def api_logo_post(pid):
     except ValueError as e:
         abort(400, str(e))
     log("logo_set", kind, pid)
+    if listing_cfg(pid)["on"]:
+        listing_sync_bg()
     return jsonify({"ok": True, "logo": logo_version(pid)})
 
 
@@ -5714,6 +5812,8 @@ def api_logo_delete(pid):
         abort(404)
     logo_remove(pid)
     log("logo_removed", "", pid)
+    if listing_cfg(pid)["on"]:
+        listing_sync_bg()
     return jsonify({"ok": True})
 
 
@@ -7532,6 +7632,7 @@ if __name__ == "__main__":
     start_worker()
     start_telegram()
     start_sites()
+    listing_sync_bg()  # Verzeichnis nach dem Start auf den aktuellen Stand bringen (Stufe, Logo, Webseite)
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8787"))
     exposed = host not in ("127.0.0.1", "localhost", "::1") or TRUST_PROXY or CLOUD

@@ -22,6 +22,7 @@ import designs as DS
 import instances as IN
 import konten as KO
 import plans as PL
+import rangliste as RL
 import portal_mail as PM
 import social as SO
 import stripe_api as SA
@@ -62,6 +63,9 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS designs(id INTEGER PRIMARY KEY, owner INTEGER, name TEXT, descr TEXT, price INTEGER DEFAULT 0, data TEXT, live TEXT DEFAULT '',"
                   " status TEXT, report TEXT DEFAULT '', created REAL, updated REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS licenses(customer INTEGER, design INTEGER, source TEXT, ts REAL, PRIMARY KEY(customer, design))")
+        # Firmenverzeichnis (Paket F1): je Instanz-Firma ein Eintrag, nur Profiltexte/Stufe/Logo, volle Liste je Meldung ersetzt die alte
+        c.execute("CREATE TABLE IF NOT EXISTS listings(label TEXT, pid INTEGER, customer INTEGER, data TEXT, logo BLOB, website TEXT DEFAULT '',"
+                  " stage INTEGER DEFAULT 0, stage_count INTEGER DEFAULT 5, created REAL, updated REAL, PRIMARY KEY(label, pid))")
         c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
                          ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
@@ -378,7 +382,7 @@ footer{margin-top:24px;padding:25px 0;color:var(--mu);font-size:13px;border-top:
 @media(max-width:820px){.hero{grid-template-columns:1fr;gap:34px;padding:60px 0 50px}.preview{max-width:620px;width:100%;margin:0 auto}.pricing-head{display:block}.pricing-head .sub{margin-top:8px}}
 @media(max-width:600px){.w{width:min(100% - 28px,1120px)}nav{gap:10px}nav a:not(.btn){display:none}nav a:not(.btn):last-child,nav a[href="/login"],nav a[href="/account"]{display:inline}header .w{gap:8px}.btn,button{padding:10px 14px}.hero{padding:48px 0 42px}.hero p{font-size:16px}.preview{padding:12px}.preview-body{grid-template-columns:84px 1fr;gap:8px}.preview-side span{font-size:9px;padding:6px}.preview-node{font-size:9px;min-height:53px}.preview-views span{font-size:8px;padding:4px 5px}section{padding:48px 0}.auth{padding:26px 20px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
-</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>HYPERSTEAD</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a>__NAV__</nav></div></header><main id="main">__BODY__</main><footer><div class="w"><span>© Hyperstead · Your company, your workspace.</span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
+</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>HYPERSTEAD</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a>__NAV__</nav></div></header><main id="main">__BODY__</main><footer><div class="w"><span>© Hyperstead · Your company, your workspace.</span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
 
 
 def site(title, body, status=200):
@@ -1260,6 +1264,7 @@ def anonymize_customer(cid):
     with _lock, db() as c:
         c.execute("DELETE FROM identities WHERE customer=?", (cid,))
         c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
+        c.execute("DELETE FROM listings WHERE customer=?", (cid,))
         c.execute("UPDATE designs SET status='withdrawn' WHERE owner=?", (cid,))
         c.execute("UPDATE customers SET username=?, email=?, pw='', verified=0, vtoken='', vexp=0, rtoken='', rexp=0, wanted='', inst='', inst_note='',"
                   " stripe_cus='', stripe_sub='', pay_note='', design=0, deleted=1, deleting=0 WHERE id=?", (f"~deleted-{cid}", f"deleted-{cid}", cid))  # designs/design_sales bleiben (Buchhaltung)
@@ -1747,6 +1752,229 @@ def account_design_withdraw(did):
         abort(403)
     ex("UPDATE designs SET status='withdrawn', updated=? WHERE id=? AND owner=? AND status!='rejected'", (time.time(), did, cu["id"]))
     return redirect("/account/designs")
+
+
+# ------------------------------------------------ Firmenverzeichnis mit Rangliste (Paket F1, Wunsch ABI 2026-12-04)
+# Oeffentlich lesbar, ohne Cookies/Skripte. Eintraege kommen NUR von Kunden-Instanzen (Token listing-v1 aus dem Instanzschluessel),
+# das Portal prueft jedes Feld selbst noch einmal (RL.clean_profile), rechnet Logos neu und zeigt alles maskiert.
+_listing_limit = KO.Limiter()
+_dir_limit = KO.Limiter()
+LISTING_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+
+
+def _site_host_ok(url):
+    """Firmenwebseite nur als https-Adresse mit oeffentlichem Namen (keine IP, kein localhost)."""
+    u = RL.clean_website(url)
+    if not u:
+        return ""
+    host = u[8:].split("/", 1)[0]
+    if re.fullmatch(r"[0-9.]+", host) or host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
+        return ""
+    return u
+
+
+@app.post("/api/instance-listing/<label>")
+def instance_listing(label):
+    """Volle Liste der Verzeichnis-Eintraege einer Instanz. Nur diese Instanz kann fuer sich melden; was fehlt, wird entfernt."""
+    m = re.fullmatch(r"c([0-9]{1,9})", label)
+    if not m:
+        abort(404)
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+    if not got or not hmac.compare_digest(got, RL.listing_token(IN.instance_key(label))):
+        abort(401)
+    cu = q1("SELECT * FROM customers WHERE id=?", (int(m.group(1)),))
+    if not cu or cu["deleted"] or cu["deleting"]:
+        abort(404)
+    if not _listing_limit.hit(label, 60, 3600):
+        return jsonify({"error": "Too many updates, please try again later."}), 429
+    b = request.get_json(silent=True) or {}
+    firms = b.get("firms") if isinstance(b.get("firms"), list) else []
+    limit = PL.firm_limit(cu["plan"]) or RL.FIRMS_MAX
+    rows, notes, seen = [], [], set()
+    for f in firms[:RL.FIRMS_MAX]:
+        if not isinstance(f, dict):
+            continue
+        try:
+            pid = int(f.get("pid"))
+        except (TypeError, ValueError):
+            continue
+        if pid <= 0 or pid in seen:
+            continue
+        prof, err = RL.clean_profile(f.get("profile"))
+        if not prof["on"] or err:
+            continue
+        if len(rows) >= limit:
+            notes.append(f"Your plan allows {limit} listed compan{'y' if limit == 1 else 'ies'}.")
+            break
+        logo = None
+        if prof["show_logo"] and isinstance(f.get("logo"), str) and f["logo"]:
+            try:
+                logo = RL.logo_png(base64.b64decode(f["logo"][:RL.LOGO_MAX * 2], validate=True))
+            except (ValueError, TypeError):
+                logo = None
+        site_url = _site_host_ok(f.get("website")) if prof["show_website"] else ""
+        try:
+            stage_count = min(20, max(1, int(f.get("stage_count") or 5)))
+            stage = min(stage_count - 1, max(0, int(f.get("stage") or 0)))
+        except (TypeError, ValueError):
+            stage, stage_count = 0, 5
+        seen.add(pid)
+        rows.append((pid, json.dumps(prof), logo, site_url, stage, stage_count))
+    now = time.time()
+    with _lock, db() as c:
+        old = {r["pid"]: r["created"] for r in c.execute("SELECT pid, created FROM listings WHERE label=?", (label,))}
+        c.execute("DELETE FROM listings WHERE label=?", (label,))
+        for pid, data, logo, site_url, stage, sc in rows:
+            c.execute("INSERT INTO listings(label,pid,customer,data,logo,website,stage,stage_count,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                      (label, pid, cu["id"], data, logo, site_url, stage, sc, old.get(pid, now), now))
+    audit(f"customer:{cu['id']}", "listing_sync", f"{len(rows)} listed")  # ohne Profiltexte
+    word = "company" if len(rows) == 1 else "companies"
+    return jsonify({"ok": True, "listed": len(rows), "message": f"{len(rows)} {word} in the directory." + (" " + notes[0] if notes else "")})
+
+
+def _listing_rows():
+    """Alle Eintraege in Reihenfolge. F1: vorlaeufig nach Wachstumsstufe, dann frueher eingetragen (Monatswertung kommt mit F3)."""
+    out = []
+    for r in q_all("SELECT l.* FROM listings l JOIN customers c ON c.id=l.customer WHERE c.deleted=0 AND c.deleting=0 "
+               "ORDER BY l.stage DESC, l.created ASC, l.label, l.pid"):
+        try:
+            prof, err = RL.clean_profile(json.loads(r["data"] or "{}"))
+        except ValueError:
+            continue
+        if prof["on"] and not err:
+            out.append({**prof, "label": r["label"], "pid": r["pid"], "has_logo": bool(r["logo"]), "website": r["website"],
+                        "stage": r["stage"], "stage_count": r["stage_count"], "created": r["created"]})
+    for i, x in enumerate(out):
+        x["place"] = i + 1
+    return out
+
+
+def _dir_resp(title, body, status=200):
+    resp = site(e(title), body, status)  # Titel kommt teils vom Kunden (Firmenname): immer maskieren
+    resp.headers["Content-Security-Policy"] = LISTING_CSP
+    return resp
+
+
+DIR_CSS = """<style>.dir{padding:40px 0}.dir form{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 20px}.dir form input,.dir form select{width:auto;flex:1 1 160px;margin:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
+.ent{display:grid;grid-template-columns:54px 56px 1fr;gap:14px;align-items:start;padding:16px;margin:10px 0;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.ent .pl{font-size:22px;font-weight:800;color:var(--ac);text-align:center}.lg{width:56px;height:56px;border-radius:12px;background:#ffffff10;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;overflow:hidden}.lg img{width:100%;height:100%;object-fit:contain}
+.ent h3{margin:0 0 4px;font-size:18px}.ent h3 a{color:var(--tx);text-decoration:none}.ent p{margin:4px 0;color:var(--mu);white-space:pre-line;overflow-wrap:anywhere}.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mu)}
+.pager{display:flex;gap:10px;justify-content:center;align-items:center;margin:22px 0}.dnote{color:var(--mu);font-size:13px}.prof{display:grid;grid-template-columns:120px 1fr;gap:22px;align-items:start}.prof .lg{width:120px;height:120px;font-size:44px}
+@media(max-width:600px){.ent{grid-template-columns:34px 44px 1fr;gap:10px;padding:12px}.ent .lg{width:44px;height:44px}.prof{grid-template-columns:1fr}}</style>"""
+
+
+def _logo_html(x):
+    if x["has_logo"]:
+        return f'<div class="lg"><img src="/firm-logo/{e(x["label"])}/{int(x["pid"])}" alt=""></div>'
+    return f'<div class="lg" aria-hidden="true">{e((x["name"][:1] or "?").upper())}</div>'
+
+
+def _tags(x):
+    vals = [RL.SECTORS[s] for s in x["sectors"]] + [x["country"] + (" · " + x["city"] if x["city"] else "")] + [RL.LANGS[k] for k in x["langs"]]
+    return '<div class="tags">' + "".join(f"<span>{e(v)}</span>" for v in vals if v) + "</div>"
+
+
+def _dir_entry(x, n_scope):
+    return (f'<div class="ent"><div class="pl" title="Place {x["place"]} of {n_scope}">{x["place"]}</div>{_logo_html(x)}<div>'
+            f'<h3><a href="/firm/{e(x["label"])}/{int(x["pid"])}">{e(x["name"])}</a></h3><p>{e(x["about"])}</p>{_tags(x)}'
+            f'<p class="dnote">Growth stage {x["stage"] + 1} of {x["stage_count"]} · {e(", ".join(x["services"][:4]))}</p></div></div>')
+
+
+@app.get("/ranking")
+def directory():
+    if not _dir_limit.hit(("dir", client_ip()), 300, 3600):
+        return _dir_resp("Companies", '<div class="w dir"><p>Too many requests, please try again later.</p></div>', 429)
+    from urllib.parse import urlencode
+    qs = RL.clean_text(request.args.get("q"), 80)
+    sector = request.args.get("sector", "") if request.args.get("sector", "") in RL.SECTORS else ""
+    lang = request.args.get("lang", "") if request.args.get("lang", "") in RL.LANGS else ""
+    try:
+        pg = max(1, min(100000, int(request.args.get("page", "1"))))
+    except ValueError:
+        pg = 1
+    rows = _listing_rows()
+    total = len(rows)
+    if sector:  # Platz innerhalb der Branche
+        rows = [x for x in rows if sector in x["sectors"]]
+        for i, x in enumerate(rows):
+            x["place"] = i + 1
+    n_scope = len(rows)
+    rows = [x for x in rows if RL.matches(x, qs, "", lang, "")]
+    pages = max(1, (len(rows) + RL.PAGE - 1) // RL.PAGE)
+    pg = min(pg, pages)
+    show = rows[(pg - 1) * RL.PAGE: pg * RL.PAGE]
+
+    def opt(d, sel, empty):
+        return f'<option value="">{empty}</option>' + "".join(f'<option value="{e(k)}"{" selected" if k == sel else ""}>{e(v)}</option>' for k, v in d.items())
+
+    def link(n):
+        return "/ranking?" + urlencode({k: v for k, v in (("q", qs), ("sector", sector), ("lang", lang), ("page", n)) if v})
+
+    pager = ""
+    if pages > 1:
+        pager = ('<div class="pager">' + (f'<a class="btn sec" href="{e(link(pg - 1))}">← Previous</a>' if pg > 1 else "")
+                 + f'<span class="dnote">Page {pg} of {pages}</span>'
+                 + (f'<a class="btn sec" href="{e(link(pg + 1))}">Next →</a>' if pg < pages else "") + "</div>")
+    scope = f"in {e(RL.SECTORS[sector])}" if sector else "in all industries"
+    ents = "".join(_dir_entry(x, n_scope) for x in show) or "<p>No companies found.</p>"
+    body = (f'{DIR_CSS}<div class="w dir"><h1>Companies on Hyperstead</h1>'
+            f'<p class="sub">{total} companies listed · places 1 to {n_scope} {scope}. Each company is run by a Hyperstead customer with a team of AI agents; '
+            f'the customer is the provider and responsible for its offer.</p>'
+            f'<form method="get" action="/ranking" role="search"><input name="q" value="{e(qs)}" placeholder="Search name or service" aria-label="Search">'
+            f'<select name="sector" aria-label="Industry">{opt(RL.SECTORS, sector, "All industries")}</select>'
+            f'<select name="lang" aria-label="Language">{opt(RL.LANGS, lang, "All languages")}</select><button>Show</button></form>'
+            f'<p class="dnote">Preliminary order by growth stage. The monthly ranking by quality and customer ratings starts with the first monthly evaluation. '
+            f'<a href="/ranking/how">How the ranking works</a></p>{ents}{pager}</div>')
+    return _dir_resp("Companies", body)
+
+
+@app.get("/ranking/how")
+def directory_how():
+    body = (f'{DIR_CSS}<div class="w dir"><h1>How the ranking works</h1>'
+            '<p>Customers decide for each of their companies whether it appears here. Only the profile they enter is shown: name, industry, description, '
+            'services, languages, country, logo and website. Tasks, results, files, costs and AI models are never published.</p>'
+            '<p>For now the order follows the growth stage of each company (from completed and accepted work in Hyperstead), then the date it was listed. '
+            'The monthly ranking will combine ratings from other customers after real orders, work accepted without rework, reliability, response time '
+            'and activity. Places are fixed at the end of each month.</p><p>Places cannot be bought.</p><p><a href="/ranking">← Back to the companies</a></p></div>')
+    return _dir_resp("How the ranking works", body)
+
+
+@app.get("/firm/<label>/<int:pid>")
+def directory_firm(label, pid):
+    if not re.fullmatch(r"c[0-9]{1,9}", label):
+        abort(404)
+    rows = _listing_rows()
+    x = next((r for r in rows if r["label"] == label and r["pid"] == pid), None)
+    if not x:
+        return _dir_resp("Company not found", '<div class="w dir"><h1>Company not found</h1><p>This company is not listed (any more). '
+                                              '<a href="/ranking">All companies</a></p></div>', 404)
+    sec = []
+    for s in x["sectors"]:
+        same = [r for r in rows if s in r["sectors"]]
+        sec.append(f'place {next(i for i, r in enumerate(same) if r is x) + 1} of {len(same)} in {e(RL.SECTORS[s])}')
+    web = (f'<p><a href="{e(x["website"])}" rel="nofollow noopener noreferrer ugc" target="_blank">{e(x["website"])}</a></p>' if x["website"] else "")
+    services = "".join(f"<li>{e(v)}</li>" for v in x["services"])
+    since = time.strftime("%B %Y", time.gmtime(x["created"]))
+    body = (f'{DIR_CSS}<div class="w dir"><p><a href="/ranking">← All companies</a></p><div class="prof">{_logo_html(x)}<div>'
+            f'<h1 style="margin:0 0 6px">{e(x["name"])}</h1>{_tags(x)}'
+            f'<p class="dnote" style="margin-top:10px"><b>Place {x["place"]} of {len(rows)}</b> overall · {" · ".join(sec)} · '
+            f'growth stage {x["stage"] + 1} of {x["stage_count"]} · listed since {e(since)}</p>'
+            f'<p style="white-space:pre-line;overflow-wrap:anywhere">{e(x["about"])}</p><h3>Services</h3><ul>{services}</ul>{web}'
+            '<p class="dnote">This company works with AI agents. It is run by a Hyperstead customer, who is the provider and responsible for its offer. '
+            'Hyperstead only hosts the listing.</p>'
+            '<p class="dnote">Requests to companies will be possible for signed-in Hyperstead customers soon.</p></div></div></div>')
+    return _dir_resp(x["name"], body)
+
+
+@app.get("/firm-logo/<label>/<int:pid>")
+def directory_logo(label, pid):
+    r = (q1("SELECT l.logo FROM listings l JOIN customers c ON c.id=l.customer WHERE l.label=? AND l.pid=? AND c.deleted=0", (label, pid))
+         if re.fullmatch(r"c[0-9]{1,9}", label) else None)
+    if not r or not r["logo"]:
+        abort(404)
+    resp = Response(bytes(r["logo"]), mimetype="image/png")
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return resp
 
 
 @app.get("/api/instance-design/<label>")
