@@ -24,6 +24,8 @@ import konten as KO
 import plans as PL
 import rangliste as RL
 import wertung as WT
+import auftrag as AU
+import steuer as TAX
 import portal_mail as PM
 import social as SO
 import stripe_api as SA
@@ -31,7 +33,17 @@ import stripe_api as SA
 DB = os.environ.get("PORTAL_DB", "/data/portal.db")
 SESSION_DAYS = 7
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # Formulare und Webhooks sind klein
+SMALL_BODY = 1024 * 1024                    # Formulare und Webhooks sind klein
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # Obergrenze fuer alles (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
+BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/invoice"),)
+
+
+@app.before_request
+def _body_limit():
+    """1 MB fuer alles ausser den Datei-Uploads (Rechnungs-PDF bis 10 MB)."""
+    n = request.content_length
+    if n and n > SMALL_BODY and not any(p.fullmatch(request.path) for p in BIG_BODY_PATHS):
+        abort(413)
 _lock = threading.Lock()
 _login_limit = KO.Limiter()
 _setup_limit = KO.Limiter()
@@ -78,6 +90,14 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS rank_months(month TEXT, label TEXT, pid INTEGER, customer INTEGER, place INTEGER, rated INTEGER,"
                   " sectors TEXT, PRIMARY KEY(month, label, pid))")
         c.execute("CREATE TABLE IF NOT EXISTS rank_frozen(month TEXT PRIMARY KEY, ts REAL, listed INTEGER, rated INTEGER)")
+        # Angebot/Auftrag/Rechnung (Paket F3b): ein Auftrag je Anfrage, Rechnungsdaten je Kunde (buyer) bzw. je eigener Firma (seller:<label>:<pid>)
+        c.execute("CREATE TABLE IF NOT EXISTS orders(request_id INTEGER PRIMARY KEY, stage TEXT, price INTEGER, currency TEXT, scope TEXT, delivery TEXT,"
+                  " terms TEXT, due_days INTEGER, offered REAL, seller TEXT, seller_flag_until REAL DEFAULT 0, buyer TEXT DEFAULT '{}', ordered REAL DEFAULT 0,"
+                  " delivery_text TEXT DEFAULT '', delivered REAL DEFAULT 0, rework_count INTEGER DEFAULT 0, rework_note TEXT DEFAULT '', accepted REAL DEFAULT 0,"
+                  " invoice_no TEXT DEFAULT '', total INTEGER DEFAULT 0, pdf BLOB, invoiced REAL DEFAULT 0, due REAL DEFAULT 0, paid REAL DEFAULT 0,"
+                  " reminded REAL DEFAULT 0)")
+        c.execute("CREATE TABLE IF NOT EXISTS billing(customer INTEGER, scope TEXT, data TEXT, updated REAL, iban_changed REAL DEFAULT 0,"
+                  " pending TEXT DEFAULT '', ptoken TEXT DEFAULT '', PRIMARY KEY(customer, scope))")
         c.execute("CREATE TABLE IF NOT EXISTS design_sales(id INTEGER PRIMARY KEY, design INTEGER, designer INTEGER, buyer INTEGER, amount INTEGER, fee INTEGER, ts REAL, session TEXT UNIQUE)")
         for col, ddl in (("inst", "TEXT DEFAULT ''"), ("inst_note", "TEXT DEFAULT ''"), ("inst_try", "REAL DEFAULT 0"),
                          ("stripe_cus", "TEXT DEFAULT ''"), ("stripe_sub", "TEXT DEFAULT ''"), ("pay_note", "TEXT DEFAULT ''"),
@@ -96,6 +116,12 @@ def q1(sql, a=()):
 def ex(sql, a=()):
     with _lock, db() as c:
         return c.execute(sql, a).lastrowid
+
+
+def ex_n(sql, a=()):
+    """Wie ex, gibt aber die Zahl der geaenderten Zeilen zurueck (fuer bedingte, atomare Statuswechsel)."""
+    with _lock, db() as c:
+        return c.execute(sql, a).rowcount
 
 
 def get(k, d=""):
@@ -1324,6 +1350,8 @@ def anonymize_customer(cid):
         c.execute("DELETE FROM identities WHERE customer=?", (cid,))
         c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
         c.execute("DELETE FROM listings WHERE customer=?", (cid,))
+        c.execute("DELETE FROM orders WHERE request_id IN (SELECT id FROM requests WHERE sender=? OR to_customer=?)", (cid, cid))
+        c.execute("DELETE FROM billing WHERE customer=?", (cid,))
         c.execute("DELETE FROM requests WHERE sender=? OR to_customer=?", (cid, cid))
         c.execute("DELETE FROM listing_stats WHERE label=?", (f"c{cid}",))
         c.execute("DELETE FROM rank_months WHERE customer=?", (cid,))
@@ -2192,7 +2220,7 @@ def _request_form(x, cu, msg="", vals=None):
 
 REQ_CSS = """<style>.dir form.reqf{display:block;margin:0}.reqf label{display:flex;flex-direction:column;margin:10px 0 4px;font-size:14px}.dir .reqf input,.dir .reqf select,.dir .reqf textarea{flex:none;height:auto;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
 .reqf button{margin-top:12px}.rq{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:var(--card)}.rq pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
-.rq .st{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;margin-left:6px}.rq form{display:inline-block;margin:6px 6px 0 0}.rq textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}</style>"""
+.rq .st{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;margin-left:6px}.rq form{display:inline-block;margin:6px 6px 0 0}.rq form.reqf{display:block}.reqf select{width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}.rq textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}</style>"""
 
 
 @app.post("/firm/<label>/<int:pid>/request")
@@ -2250,8 +2278,15 @@ def directory_request(label, pid):
 _req_limit = KO.Limiter()
 
 
-def _req_html(r, incoming):
-    st = {"new": "new", "forwarded": "forwarded to the team", "replied": "answered", "declined": "declined"}.get(r["status"], r["status"])
+ORDER_ST = {"offered": "offer sent", "offer_declined": "offer declined", "ordered": "ordered", "delivered": "delivered", "accepted": "accepted",
+            "invoiced": "invoice sent", "paid": "paid"}
+
+
+def _req_html(r, incoming, cu=None):
+    o = order_of(r["id"]) if cu else None
+    active = bool(o and o["stage"] != "offer_declined")
+    st = (ORDER_ST.get(o["stage"], o["stage"]) if active else
+          {"new": "new", "forwarded": "forwarded to the team", "replied": "answered", "declined": "declined"}.get(r["status"], r["status"]))
     who = (f'<a href="/firm/{e(r["from_label"])}/{int(r["from_pid"])}">{e(r["from_name"])}</a>' if incoming and r["from_label"]
            else e(r["from_name"]) if incoming else f'<a href="/firm/{e(r["to_label"])}/{int(r["to_pid"])}">{e(r["to_name"])}</a>')
     extra = " · ".join(f"{k}: {e(r[c])}" for k, c in (("Wished date", "wish"), ("Budget", "budget")) if r[c])
@@ -2260,29 +2295,31 @@ def _req_html(r, incoming):
             f'{" · to " + e(r["to_name"]) if incoming else ""} · {when} UTC{" · " + extra if extra else ""}</div><pre>{e(r["body"])}</pre>')
     reply = f'<div class="dnote"><b>Answer:</b></div><pre>{e(r["reply"])}</pre>' if r["reply"] else ""
     acts = ""
-    if incoming and r["status"] in ("new", "forwarded"):
+    if incoming and r["status"] in ("new", "forwarded") and not active:
         c = f'<input type="hidden" name="_csrf" value="{csrf()}">'
         acts = (f'<form method="post" action="/account/requests/{r["id"]}/reply" style="display:block">{c}'
                 f'<textarea name="text" rows="3" maxlength="{RL.REQ["reply"]}" placeholder="Short answer (text only)" required></textarea><button>Reply</button></form>'
                 f'<form method="post" action="/account/requests/{r["id"]}/decline">{c}<button class="sec">Decline</button></form>'
                 f'<form method="post" action="/account/requests/{r["id"]}/block">{c}<button class="sec">Block this sender</button></form>'
                 '<p class="dnote">To let your AI team prepare a draft, open your Hyperstead and use 📨 Requests → Forward to CEO.</p>')
-    return f'<div class="rq">{head}{reply}{acts}</div>'
+    return f'<div class="rq">{head}{reply}{acts}{_order_html(r, o, incoming, cu) if cu else ""}</div>'
 
 
 @app.get("/account/requests")
-def account_requests():
+def account_requests(msg="", status=200):
     cu = customer_from_cookie()
     if not cu:
         return redirect("/login")
+    invoice_reminders()
     inc = q_all("SELECT * FROM requests WHERE to_customer=? ORDER BY created DESC LIMIT 200", (cu["id"],))
     out = q_all("SELECT * FROM requests WHERE sender=? ORDER BY created DESC LIMIT 200", (cu["id"],))
-    body = (f'{REQ_CSS}<div class="w"><section><p><a href="/account">← Account</a></p><h2>Requests to your companies</h2>'
-            + ("".join(_req_html(r, True) for r in inc) or '<p class="sub">No requests yet.</p>')
+    body = (f'{REQ_CSS}<div class="w"><section><p><a href="/account">← Account</a> · <a href="/account/business">Business data (billing and bank details)</a></p>'
+            + (f'<p class="err">{e(msg)}</p>' if msg else "") + '<h2>Requests to your companies</h2>'
+            + ("".join(_req_html(r, True, cu) for r in inc) or '<p class="sub">No requests yet.</p>')
             + '<h2 style="margin-top:28px">Requests you sent</h2>'
-            + ("".join(_req_html(r, False) for r in out) or '<p class="sub">You have not sent any requests yet. Find companies in the <a href="/ranking">directory</a>.</p>')
+            + ("".join(_req_html(r, False, cu) for r in out) or '<p class="sub">You have not sent any requests yet. Find companies in the <a href="/ranking">directory</a>.</p>')
             + "</section></div>")
-    resp = site("Requests", body)
+    resp = site("Requests", body, status)
     resp.headers["Content-Security-Policy"] = LISTING_CSP
     return resp
 
@@ -2316,17 +2353,364 @@ def request_act(owner_id, rid, action, text=""):
     return q1("SELECT * FROM requests WHERE id=?", (rid,)), ""
 
 
-@app.post("/account/requests/<int:rid>/<action>")
-def account_request_act(rid, action):
+# ---------- Paket F3b: Angebot, Auftrag, Lieferung, Abnahme, Rechnung, bezahlt (jeder Schritt per Klick des Besitzers bzw. Auftraggebers) ----------
+def billing_get(cid, scope):
+    r = q1("SELECT * FROM billing WHERE customer=? AND scope=?", (cid, scope))
+    return (json.loads(r["data"]) if r else {}), r
+
+
+def seller_scope(label, pid):
+    return f"seller:{label}:{int(pid)}"
+
+
+def iban_recent(row, now=None):
+    return bool(row and row["iban_changed"] and (time.time() if now is None else now) - row["iban_changed"] < AU.IBAN_FLAG_HOURS * 3600)
+
+
+def billing_save(cu, scope, d, seller):
+    """Rechnungsdaten speichern. Neue IBAN gilt erst nach Bestaetigung per E-Mail (wenn das Portal Mails senden kann) und wird 48 h markiert."""
+    data, err = AU.clean_billing(d, seller)
+    if err:
+        return err
+    old, row = billing_get(cu["id"], scope)
+    now = time.time()
+    if seller and row and old.get("iban") and data["iban"] != old.get("iban"):
+        cfg = cfg_send()
+        if cfg:
+            tok = secrets.token_urlsafe(24)
+            pending = {**old, **{k: v for k, v in data.items() if k != "iban"}}
+            ex("UPDATE billing SET data=?, pending=?, ptoken=?, updated=? WHERE customer=? AND scope=?",
+               (json.dumps(pending), json.dumps({"iban": data["iban"], "exp": now + 86400}), KO.token_hash(tok), now, cu["id"], scope))
+            try:
+                PM.send(cfg, cu["email"], "Confirm the new bank details of your company",
+                        "Somebody (hopefully you) changed the bank details (IBAN) of one of your companies on Hyperstead.\n\n"
+                        f"Confirm the change within 24 hours: {(get('base_url') or '').rstrip('/')}/account/iban-confirm?t={tok}\n\n"
+                        "If this was not you, do not click the link and change your password.")
+            except Exception:
+                return "The confirmation e-mail could not be sent. The old bank details stay active."
+            audit(f"customer:{cu['id']}", "billing_iban_pending", scope)
+            return "pending"
+        ex("UPDATE billing SET iban_changed=? WHERE customer=? AND scope=?", (now, cu["id"], scope))
+    ex("INSERT INTO billing(customer, scope, data, updated, iban_changed) VALUES(?,?,?,?,?) ON CONFLICT(customer, scope) DO UPDATE SET data=excluded.data, "
+       "updated=excluded.updated", (cu["id"], scope, json.dumps(data), now, 0))
+    audit(f"customer:{cu['id']}", "billing_saved", scope)  # nie Anschriften, Nummern oder IBAN im Audit
+    return ""
+
+
+@app.get("/account/iban-confirm")
+def account_iban_confirm():
     cu = customer_from_cookie()
     if not cu:
         return redirect("/login")
-    if not csrf_ok() or action not in ("reply", "decline", "block"):
+    h = KO.token_hash(request.args.get("t", ""))
+    r = q1("SELECT * FROM billing WHERE customer=? AND ptoken=? AND ptoken!=''", (cu["id"], h))
+    p = json.loads(r["pending"] or "{}") if r else {}
+    if not r or p.get("exp", 0) < time.time():
+        return site("Bank details", '<div class="w form"><h1>Link not valid</h1><p class="sub">The link is wrong or older than 24 hours. '
+                                    '<a href="/account/business">Enter the bank details again</a>.</p></div>', 400)
+    d = json.loads(r["data"])
+    d["iban"] = p["iban"]
+    ex("UPDATE billing SET data=?, pending='', ptoken='', iban_changed=?, updated=? WHERE customer=? AND scope=?",
+       (json.dumps(d), time.time(), time.time(), cu["id"], r["scope"]))
+    audit(f"customer:{cu['id']}", "billing_iban_changed", r["scope"])
+    return site("Bank details", '<div class="w form"><h1>New bank details active</h1><p class="sub">For 48 hours your offers and invoices show '
+                                '“bank details changed recently”, so customers can double-check. <a href="/account/business">Back</a></p></div>')
+
+
+def _billing_form(action, d, seller, title, note=""):
+    c = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    cs = "".join(f'<option value="{k}"{" selected" if k == d.get("country") else ""}>{e(v)}</option>' for k, v in RL.COUNTRIES.items())
+    f = lambda n, label, v="", t="text": f'<label>{label}<input type="{t}" name="{n}" value="{e(v)}"></label>'
+    if seller:
+        extra = (f("legal", "Legal form (e.g. sole trader, GmbH)", d.get("legal", "")) + f("iban", "IBAN", AU.fmt_iban(d.get("iban", "")))
+                 + f("holder", "Account holder", d.get("holder", ""))
+                 + f'<label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="small_business" value="1" style="width:auto"'
+                 f'{" checked" if d.get("small_business") else ""}> Small business without VAT</label>')
+    else:
+        extra = f("email", "E-mail for invoices", d.get("email", ""), "email")
+    return (f'<div class="rq"><h3 style="margin-top:0">{e(title)}</h3>{note}<form method="post" action="{action}" class="reqf">{c}'
+            f'{f("company", "Company name", d.get("company", ""))}<label>Address<textarea name="address" rows="3">{e(d.get("address", ""))}</textarea></label>'
+            f'<label>Country<select name="country"><option value="">Choose…</option>{cs}</select></label>'
+            f'{f("vat", "VAT number (optional for customers)", d.get("vat", ""))}{extra}<button>Save</button></form></div>')
+
+
+@app.route("/account/business", methods=["GET", "POST"])
+def account_business():
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    msg = ""
+    if request.method == "POST":
+        if not csrf_ok():
+            abort(400)
+        scope = request.form.get("scope", "")
+        own = {seller_scope(o["label"], o["pid"]) for o in _own_listings(cu)}
+        if scope != "buyer" and scope not in own:
+            abort(400)
+        err = billing_save(cu, scope, request.form.to_dict(), scope != "buyer")
+        msg = ('<p class="ok">Saved.</p>' if not err else '<p class="ok">Check your e-mail to confirm the new bank details.</p>' if err == "pending"
+               else f'<p class="err">{e(err)}</p>')
+    parts = []
+    b, _ = billing_get(cu["id"], "buyer")
+    parts.append(_billing_form("/account/business", b, False, "Your billing data as a customer",
+                               '<p class="dnote">Shared only with a company you order from, when you place the order.</p>')
+                 .replace('<button>Save</button>', '<input type="hidden" name="scope" value="buyer"><button>Save</button>'))
+    for o in _own_listings(cu):
+        sc = seller_scope(o["label"], o["pid"])
+        d, row = billing_get(cu["id"], sc)
+        flag = '<p class="err">Bank details changed recently.</p>' if iban_recent(row) else ""
+        pend = '<p class="dnote">A new IBAN waits for your confirmation by e-mail.</p>' if row and row["ptoken"] else ""
+        parts.append(_billing_form("/account/business", d, True, f'Invoice data of {o["name"]}',
+                                   '<p class="dnote">Needed before this company can send offers. Shown to customers only on offers and invoices.</p>' + flag + pend)
+                     .replace('<button>Save</button>', f'<input type="hidden" name="scope" value="{e(sc)}"><button>Save</button>'))
+    resp = site("Business data", f'{REQ_CSS}<div class="w"><section><p><a href="/account/requests">← Requests</a></p><h2>Business data</h2>'
+                                 f'<p class="sub">Your companies issue their own invoices. Hyperstead never holds money: customers pay by bank transfer '
+                                 f'directly to the company.</p>{msg}{"".join(parts)}</section></div>')
+    resp.headers["Content-Security-Policy"] = LISTING_CSP
+    return resp
+
+
+def order_of(rid):
+    return q1("SELECT * FROM orders WHERE request_id=?", (rid,))
+
+
+def pay_record(cid, now=None):
+    """Zahlungsmoral eines Auftraggebers (nur Zahlen, keine Namen): ueberfaellige und bezahlte Rechnungen bei Hyperstead-Firmen."""
+    now = time.time() if now is None else now
+    over = q1("SELECT COUNT(*) n FROM orders o JOIN requests r ON r.id=o.request_id WHERE r.sender=? AND o.stage='invoiced' AND o.due>0 AND o.due<?",
+              (cid, now))["n"]
+    paid = q1("SELECT COUNT(*) n FROM orders o JOIN requests r ON r.id=o.request_id WHERE r.sender=? AND o.stage='paid'", (cid,))["n"]
+    return over, paid
+
+
+def invoice_reminders(now=None):
+    """Nach Ablauf des Zahlungsziels einmal freundlich an den Auftraggeber erinnern (ohne Betrag in der Mail)."""
+    now = time.time() if now is None else now
+    cfg = cfg_send()
+    for o in q_all("SELECT o.*, r.sender, r.to_name FROM orders o JOIN requests r ON r.id=o.request_id WHERE o.stage='invoiced' AND o.due>0 AND o.due<? "
+                   "AND o.reminded=0", (now,)):
+        if not ex_n("UPDATE orders SET reminded=? WHERE request_id=? AND reminded=0", (now, o["request_id"])):
+            continue
+        buyer = json.loads(o["buyer"] or "{}")
+        to = buyer.get("email") or (q1("SELECT email FROM customers WHERE id=?", (o["sender"],)) or {"email": ""})["email"]
+        if cfg and to:
+            try:
+                PM.send(cfg, to, f"Friendly reminder: invoice from {o['to_name'][:60]}",
+                        f"The payment term of the invoice {o['invoice_no']} from {o['to_name']} has passed.\n\n"
+                        f"Details: {(get('base_url') or '').rstrip('/')}/account/requests\n\nIf you already paid, please ignore this message.")
+            except Exception:
+                pass
+
+
+def _order_html(r, o, incoming, cu):
+    """Auftragsteil einer Anfrage: Angebot, Auftrag, Lieferung, Abnahme, Rechnung, Zahlung."""
+    c = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    act = lambda a: f'/account/requests/{r["id"]}/{a}'
+    out = []
+    if o and o["stage"] != "offer_declined":
+        terms = f'<br>Payment terms: {e(o["terms"])}' if o["terms"] else ""
+        flag = ' · <b class="err">bank details changed recently</b>' if o["seller_flag_until"] and o["seller_flag_until"] > time.time() else ""
+        out.append(f'<div class="dnote"><b>Offer:</b> {e(AU.money(o["price"], o["currency"]))} net (plus VAT where it applies) · delivery: {e(o["delivery"])} · '
+                   f'payment due {int(o["due_days"])} days after the invoice{flag}{terms}</div><pre>{e(o["scope"])}</pre>')
+    stage = o["stage"] if o else ""
+    if incoming:
+        if r["status"] in ("new", "forwarded", "replied") and stage in ("", "offer_declined"):
+            seller, _ = billing_get(cu["id"], seller_scope(r["to_label"], r["to_pid"]))
+            if not seller.get("iban"):
+                out.append('<p class="dnote">To send an offer, first enter the invoice data of this company under <a href="/account/business">Business data</a>.</p>')
+            else:
+                cur = "".join(f'<option{" selected" if k == "EUR" else ""}>{k}</option>' for k in AU.CURRENCIES)
+                out.append(f'<details><summary>Send an offer</summary><form method="post" action="{act("offer")}" class="reqf">{c}'
+                           f'<label>Net price<input name="price" required placeholder="1500.00"></label><label>Currency<select name="currency">{cur}</select></label>'
+                           f'<label>Scope of the work<textarea name="scope" rows="4" maxlength="{AU.MAX["scope"]}" required></textarea></label>'
+                           f'<label>Delivery date<input name="delivery" maxlength="{AU.MAX["delivery"]}" required></label>'
+                           f'<label>Payment due (days after the invoice)<input name="due_days" type="number" min="0" max="{AU.DUE_DAYS_MAX}" value="14"></label>'
+                           f'<label>Your payment terms (optional)<textarea name="terms" rows="2" maxlength="{AU.MAX["terms"]}"></textarea></label>'
+                           '<button>Send offer</button></form></details>')
+        if stage == "ordered":
+            out.append(f'<p class="dnote"><b>Ordered</b> on {time.strftime("%Y-%m-%d", time.gmtime(o["ordered"]))}. Billing data of the customer:</p>'
+                       f'<pre>{e(_billing_text(json.loads(o["buyer"] or "{}")))}</pre>'
+                       f'<form method="post" action="{act("deliver")}" class="reqf" style="display:block">{c}<label>Delivery note (text, link to your website if needed)'
+                       f'<textarea name="text" rows="3" maxlength="{AU.MAX["deliver_text"]}" required></textarea></label><button>Mark as delivered</button></form>')
+        if stage == "delivered":
+            out.append('<p class="dnote">Delivered. Waiting for the customer to accept it.</p>')
+        if stage == "accepted":
+            out.append(f'<p class="dnote"><b>Accepted.</b> Create your invoice (in your Hyperstead: 📨 Requests → Prepare invoice), check it and upload the PDF here.</p>'
+                       f'<pre>{e(_billing_text(json.loads(o["buyer"] or "{}")))}</pre>'
+                       f'<form method="post" action="{act("invoice")}" enctype="multipart/form-data" class="reqf">{c}'
+                       f'<label>Invoice number<input name="invoice_no" maxlength="{AU.MAX["invoice_no"]}" required></label>'
+                       f'<label>Invoice total (gross, {e(o["currency"])})<input name="total" required></label>'
+                       '<label>Invoice (PDF, up to 10 MB)<input type="file" name="pdf" accept="application/pdf" required></label><button>Send invoice</button></form>')
+        if stage == "invoiced":
+            od = " · <b class=\"err\">overdue</b>" if AU.overdue(o) else ""
+            out.append(f'<p class="dnote"><b>Invoice {e(o["invoice_no"])}</b> sent: {e(AU.money(o["total"], o["currency"]))}, due '
+                       f'{time.strftime("%Y-%m-%d", time.gmtime(o["due"]))}{od}. <a href="{act("invoice.pdf")}">PDF</a></p>'
+                       f'<form method="post" action="{act("paid")}">{c}<button>Mark as paid</button></form>')
+        if stage == "paid":
+            out.append(f'<p class="dnote"><b>Paid</b> · invoice {e(o["invoice_no"])} · {e(AU.money(o["total"], o["currency"]))}</p>')
+        if not stage or stage == "offer_declined":
+            over, paid = pay_record(r["sender"])
+            if over:
+                out.append(f'<p class="dnote">This customer has {over} overdue invoice{"s" if over > 1 else ""} with Hyperstead companies. You decide whether you work for them.</p>')
+            elif paid:
+                out.append('<p class="dnote">This customer usually pays on time.</p>')
+    else:
+        if stage == "offered":
+            b, _ = billing_get(cu["id"], "buyer")
+            if not AU.clean_billing(b)[1]:
+                out.append(f'<form method="post" action="{act("order")}" class="reqf" style="display:block">{c}<label style="flex-direction:row;gap:8px;align-items:center">'
+                           '<input type="checkbox" name="consent" value="1" required style="width:auto"> I place a binding order and share my billing data with this company.</label>'
+                           f'<pre>{e(_billing_text(b))}</pre><button>Order</button></form>')
+            else:
+                out.append('<p class="dnote">To order, first enter your billing data under <a href="/account/business">Business data</a>.</p>')
+            out.append(f'<form method="post" action="{act("offer-decline")}">{c}<button class="sec">Decline the offer</button></form>')
+        if stage == "ordered":
+            out.append('<p class="dnote">Ordered. The company is working on it.</p>')
+        if stage == "delivered":
+            out.append(f'<div class="dnote"><b>Delivered:</b></div><pre>{e(o["delivery_text"])}</pre>'
+                       f'<form method="post" action="{act("accept")}">{c}<button>Accept</button></form>')
+            if o["rework_count"] < AU.REWORK_MAX:
+                out.append(f'<form method="post" action="{act("rework")}" class="reqf" style="display:block">{c}<label>What should be improved?'
+                           f'<textarea name="text" rows="2" maxlength="{AU.MAX["rework"]}" required></textarea></label><button class="sec">Ask for rework</button></form>')
+        if stage == "accepted":
+            out.append('<p class="dnote">Accepted. The company sends its invoice.</p>')
+        if stage in ("invoiced", "paid"):
+            s = (" · <b class=\"err\">overdue</b>" if AU.overdue(o) else "") if stage == "invoiced" else " · paid"
+            out.append(f'<p class="dnote"><b>Invoice {e(o["invoice_no"])}</b>: {e(AU.money(o["total"], o["currency"]))}, due {time.strftime("%Y-%m-%d", time.gmtime(o["due"]))}{s}. '
+                       f'<a href="{act("invoice.pdf")}">Download PDF</a>. Pay by bank transfer to the account on the invoice.'
+                       + (' <b class="err">The bank details of this company changed recently: please double-check them.</b>' if o["seller_flag_until"] > time.time() else "")
+                       + '</p>')
+    if o and o["rework_note"]:
+        out.append(f'<div class="dnote">Rework requested ({int(o["rework_count"])} of {AU.REWORK_MAX}):</div><pre>{e(o["rework_note"])}</pre>')
+    return "".join(out)
+
+
+def _billing_text(d):
+    rows = [d.get("company"), d.get("address"), RL.COUNTRIES.get(d.get("country", ""), ""), ("VAT: " + TAX.display(d.get("country"), d.get("vat"))) if d.get("vat") else "",
+            ("E-mail: " + d["email"]) if d.get("email") else ""]
+    return "\n".join(x for x in rows if x)
+
+
+@app.post("/account/requests/<int:rid>/<action>")
+def account_order_act(rid, action):
+    """Ein Schritt im Auftrag. Jeder Schritt prueft, wer ihn darf und in welchem Stand (atomar per bedingtem UPDATE)."""
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
         abort(400)
-    _, err = request_act(cu["id"], rid, action, request.form.get("text", ""))
-    if err == "not found":
+    if action in ("reply", "decline", "block"):
+        _, err = request_act(cu["id"], rid, action, request.form.get("text", ""))
+        if err == "not found":
+            abort(404)
+        return redirect("/account/requests")
+    r = q1("SELECT * FROM requests WHERE id=?", (rid,))
+    if not r:
         abort(404)
+    seller_side, buyer_side = r["to_customer"] == cu["id"], r["sender"] == cu["id"]
+    o = order_of(rid)
+    now = time.time()
+    f = request.form
+    err = ""
+    if action == "offer" and seller_side:
+        if r["status"] not in ("new", "forwarded", "replied") or (o and o["stage"] != "offer_declined"):
+            err = "An offer was already sent."
+        else:
+            seller, row = billing_get(cu["id"], seller_scope(r["to_label"], r["to_pid"]))
+            off, err = AU.clean_offer(f.to_dict())
+            if not err and not seller.get("iban"):
+                err = "Enter the invoice data of this company first."
+            if not err:
+                ex("INSERT OR REPLACE INTO orders(request_id,stage,price,currency,scope,delivery,terms,due_days,offered,seller,seller_flag_until,buyer,"
+                   "rework_count,rework_note,delivery_text,total,invoice_no,due,reminded) VALUES(?,'offered',?,?,?,?,?,?,?,?,?,'{}',0,'','',0,'',0,0)",
+                   (rid, off["price"], off["currency"], off["scope"], off["delivery"], off["terms"], off["due_days"], now, json.dumps(seller),
+                    (row["iban_changed"] + AU.IBAN_FLAG_HOURS * 3600) if iban_recent(row) else 0))
+                audit(f"customer:{cu['id']}", "order_offered", f"#{rid} {off['price']} {off['currency']}")
+                _notify_party(r["sender"], f"New offer from {r['to_name'][:60]}")
+    elif action == "offer-decline" and buyer_side and o and o["stage"] == "offered":
+        ex("UPDATE orders SET stage='offer_declined' WHERE request_id=? AND stage='offered'", (rid,))
+        audit(f"customer:{cu['id']}", "order_offer_declined", f"#{rid}")
+    elif action == "order" and buyer_side and o and o["stage"] == "offered":
+        b, _ = billing_get(cu["id"], "buyer")
+        data, berr = AU.clean_billing(b)
+        if f.get("consent") != "1":
+            err = "Please confirm the binding order."
+        elif berr:
+            err = "Enter your billing data first."
+        elif ex_n("UPDATE orders SET stage='ordered', ordered=?, buyer=? WHERE request_id=? AND stage='offered'", (now, json.dumps(data), rid)):
+            audit(f"customer:{cu['id']}", "order_placed", f"#{rid} {o['price']} {o['currency']}")
+            _notify_party(r["to_customer"], f"New order for {r['to_name'][:60]}")
+    elif action == "deliver" and seller_side and o and o["stage"] == "ordered":
+        t = RL.clean_text(f.get("text"), AU.MAX["deliver_text"], oneline=False)
+        if not t:
+            err = "Please write a delivery note."
+        elif ex_n("UPDATE orders SET stage='delivered', delivery_text=?, delivered=? WHERE request_id=? AND stage='ordered'", (t, now, rid)):
+            audit(f"customer:{cu['id']}", "order_delivered", f"#{rid}")
+            _notify_party(r["sender"], f"Delivery from {r['to_name'][:60]}")
+    elif action == "accept" and buyer_side and o and o["stage"] == "delivered":
+        ex("UPDATE orders SET stage='accepted', accepted=? WHERE request_id=? AND stage='delivered'", (now, rid))
+        audit(f"customer:{cu['id']}", "order_accepted", f"#{rid}")
+        _notify_party(r["to_customer"], f"Your delivery was accepted: {r['subject'][:60]}")
+    elif action == "rework" and buyer_side and o and o["stage"] == "delivered":
+        t = RL.clean_text(f.get("text"), AU.MAX["rework"], oneline=False)
+        if o["rework_count"] >= AU.REWORK_MAX:
+            err = "No more rework rounds for this order."
+        elif not t:
+            err = "Please describe what should be improved."
+        elif ex_n("UPDATE orders SET stage='ordered', rework_count=rework_count+1, rework_note=? WHERE request_id=? AND stage='delivered' AND rework_count<?",
+                (t, rid, AU.REWORK_MAX)):
+            audit(f"customer:{cu['id']}", "order_rework", f"#{rid}")
+            _notify_party(r["to_customer"], f"Rework requested: {r['subject'][:60]}")
+    elif action == "invoice" and seller_side and o and o["stage"] == "accepted":
+        up = request.files.get("pdf")
+        raw = up.read(AU.PDF_MAX + 1) if up else b""
+        pdf = AU.sanitize_pdf(raw)
+        no = RL.clean_text(f.get("invoice_no"), AU.MAX["invoice_no"])
+        total = AU.parse_money(f.get("total"))
+        if not no or total is None:
+            err = "Please enter the invoice number and total."
+        elif not pdf:
+            err = "The file is not a valid PDF (up to 10 MB, not encrypted)."
+        elif ex_n("UPDATE orders SET stage='invoiced', invoice_no=?, total=?, pdf=?, invoiced=?, due=? WHERE request_id=? AND stage='accepted'",
+                (no, total, pdf, now, AU.due_ts(now, o["due_days"]), rid)):
+            audit(f"customer:{cu['id']}", "order_invoiced", f"#{rid} {total} {o['currency']}")
+            _notify_party(r["sender"], f"Invoice from {r['to_name'][:60]}")
+    elif action == "paid" and seller_side and o and o["stage"] == "invoiced":
+        ex("UPDATE orders SET stage='paid', paid=? WHERE request_id=? AND stage='invoiced'", (now, rid))
+        audit(f"customer:{cu['id']}", "order_paid", f"#{rid}")
+    else:
+        abort(404 if not (seller_side or buyer_side) else 400)
+    if err:
+        return account_requests(err, 400)
     return redirect("/account/requests")
+
+
+@app.get("/account/requests/<int:rid>/invoice.pdf")
+def account_invoice_pdf(rid):
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    r = q1("SELECT * FROM requests WHERE id=? AND (sender=? OR to_customer=?)", (rid, cu["id"], cu["id"]))
+    o = order_of(rid) if r else None
+    if not o or not o["pdf"]:
+        abort(404)
+    resp = Response(bytes(o["pdf"]), mimetype="application/pdf")
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", o["invoice_no"])[:40] or "invoice"
+    resp.headers["Content-Disposition"] = f'attachment; filename="invoice-{name}.pdf"'  # nie im Portal oeffnen
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+def _notify_party(cid, subject):
+    """Kurzer Hinweis per E-Mail ohne Inhalte (lesen nach Anmeldung)."""
+    cfg = cfg_send()
+    u = q1("SELECT email FROM customers WHERE id=? AND deleted=0", (cid,))
+    if cfg and u and u["email"]:
+        try:
+            PM.send(cfg, u["email"], subject[:140], f"Sign in to see the details: {(get('base_url') or '').rstrip('/')}/account/requests")
+        except Exception:
+            pass
 
 
 def _lead_auth(label):
@@ -2343,7 +2727,10 @@ def _lead_auth(label):
 
 
 def _req_json(r):
-    return {k: r[k] for k in ("id", "from_name", "to_pid", "to_name", "subject", "body", "wish", "budget", "status", "reply", "created")}
+    out = {k: r[k] for k in ("id", "from_name", "to_pid", "to_name", "subject", "body", "wish", "budget", "status", "reply", "created")}
+    o = order_of(r["id"])
+    out["order"] = ({"stage": o["stage"], "price": o["price"], "currency": o["currency"], "invoice_no": o["invoice_no"], "due": o["due"]} if o else None)
+    return out
 
 
 @app.get("/api/instance-requests/<label>")
@@ -2359,10 +2746,19 @@ def instance_request_act(label, rid):
     cu = _lead_auth(label)
     b = request.get_json(silent=True) or {}
     action = str(b.get("action", ""))
-    if action not in ("forward", "reply", "decline"):
+    if action not in ("forward", "reply", "decline", "invoice_data"):
         abort(400)
-    if not q1("SELECT 1 FROM requests WHERE id=? AND to_customer=? AND to_label=?", (rid, cu["id"], label)):
+    req = q1("SELECT * FROM requests WHERE id=? AND to_customer=? AND to_label=?", (rid, cu["id"], label))
+    if not req:
         abort(404)
+    if action == "invoice_data":  # nur lesen: Daten fuer den Rechnungsauftrag an den eigenen CEO (erst nach der Abnahme)
+        o = order_of(rid)
+        if not o or o["stage"] not in ("accepted", "invoiced", "paid"):
+            return jsonify({"error": "The order is not accepted yet."}), 400
+        seller, _ = billing_get(cu["id"], seller_scope(req["to_label"], req["to_pid"]))
+        order = {k: o[k] for k in ("price", "currency", "scope", "delivery", "terms", "due_days")}
+        return jsonify({"ok": True, "to_pid": req["to_pid"], "order": {**order, "subject": req["subject"]},
+                        "seller": seller or json.loads(o["seller"] or "{}"), "buyer": json.loads(o["buyer"] or "{}")})
     r, err = request_act(cu["id"], rid, action, str(b.get("text", "")))
     if err:
         return jsonify({"error": err}), 400

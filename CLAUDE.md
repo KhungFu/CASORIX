@@ -442,5 +442,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `listing_stats(pid)` -> `stats` {Monat: Rohzahlen} im Listing (aktueller + voriger Monat), Worker 0 meldet alle 6 h. Portal: `listing_stats`
   (festgeschriebene Monate nie mehr), `_listing_rows` = vorlaeufige Wertung des laufenden Monats, `rank_freeze_due` schreibt den Vormonat 24 h
   nach Monatsende (UTC) einmal in `rank_months`/`rank_frozen`. Kundenurteil kommt mit F4. Tests `tests/test_monatswertung.py`.
+- Paket F3b Angebot/Auftrag/Rechnung: `auftrag.py` (AU, reine Hilfen: `clean_offer`, `clean_billing` (seller: IBAN mod 97, Kontoinhaber, USt oder
+  Kleinunternehmer), `invoice_notes` (Reverse Charge EU/EU mit USt-Nr., Kleinunternehmer), `invoice_task_text` (Pruefliste), `sanitize_pdf` (pypdf:
+  Seiten neu ohne /Annots /AA, Katalog ohne OpenAction/Names/AcroForm, max. 10 MB/50 Seiten)). Portal: `orders` (ein Auftrag je Anfrage, Stufen
+  offered|offer_declined|ordered|delivered|accepted|invoiced|paid, Wechsel nur per `ex_n` bedingt/atomar, `account_order_act` prueft Seite + Stufe),
+  `billing` (buyer bzw. `seller:<label>:<pid>`, neue IBAN mit Mail-Bestaetigung `/account/iban-confirm`, 48 h `seller_flag_until`), `/account/business`,
+  Rechnung nur als Download (attachment, CSP sandbox), `invoice_reminders` (einmal nach Faelligkeit), `pay_record` (Zahlungsmoral, keine Sperre).
+  Instanz: Knopf „Prepare invoice“ -> `invoice_task` (Aktion `invoice_data` beim Portal, erst ab accepted). Kein Agent kann anbieten/abrechnen/bezahlt
+  setzen. Hyperstead haelt kein Geld. Tests `tests/test_auftrag.py`.
 - Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Naechste Pakete F2-F5 siehe Entwurf.
 

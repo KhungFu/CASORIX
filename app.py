@@ -80,7 +80,8 @@ import konten as KO  # noqa: E402  Konten der Cloud-Version (Wunsch ABI 2026-11-
 import designs as DS  # noqa: E402  Designs (nur Daten), vom Portal geholt
 import plans as PL  # noqa: E402  Abo-Stufen (Firmenlimit je Stufe)
 import rangliste as RL
-import wertung as WT  # Monatswertung des Firmenverzeichnisses (reine Rechnung)  # noqa: E402  Firmenverzeichnis mit Rangliste im Portal (Paket F1)
+import wertung as WT
+import auftrag as AU  # Angebot/Auftrag/Rechnung zwischen Kunden-Firmen (Rechnungsauftrag an den CEO)  # Monatswertung des Firmenverzeichnisses (reine Rechnung)  # noqa: E402  Firmenverzeichnis mit Rangliste im Portal (Paket F1)
 KS.apply()
 
 DB_PATH = os.environ.get("PCL_DB", str(BASE / "data.db"))
@@ -5765,13 +5766,37 @@ def api_requests():
     return jsonify({"available": True, "requests": reqs})
 
 
+def invoice_task(data):
+    """Rechnung vorbereiten lassen: Aufgabe beim obersten Chef mit Pruefliste und beiden Rechnungsdaten (als Daten markiert).
+    Die fertige PDF laedt der Besitzer selbst im Portal hoch; kein Agent kann eine Rechnung verschicken."""
+    pid = int(data.get("to_pid") or 0)
+    a = top_agent(pid)
+    p = q1("SELECT * FROM projects WHERE id=?", (pid,))
+    o = data.get("order") or {}
+    if not a or not p or not isinstance(o.get("price"), int) or o.get("currency") not in AU.CURRENCIES:
+        return None
+    tid = ex("INSERT INTO tasks(project_id,agent_id,title,description,status,created,updated) VALUES(?,?,?,?,?,?,?)",
+             (pid, a["id"], f"🧾 Invoice: {RL.clean_text(o.get('subject'), 80)}"[:120],
+              AU.invoice_task_text(p["name"], o, data.get("seller") or {}, data.get("buyer") or {})[:12000], "queued", time.time(), time.time()))
+    log("invoice_task", f"#{tid}", pid, a["id"], tid)  # keine Rechnungsdaten im Audit-Log
+    return tid
+
+
 @app.post("/api/requests/<int:rid>/<action>")
 def api_request_act(rid, action):
-    if action not in ("forward", "reply", "decline"):
+    if action not in ("forward", "reply", "decline", "invoice"):
         abort(404)
     if not listing_available():
         return jsonify({"error": "Requests are only available in Hyperstead Cloud."}), 400
     b = request.get_json(silent=True) or {}
+    if action == "invoice":
+        st, data = _lead_call("POST", f"/{rid}", {"action": "invoice_data"})
+        if st != 200:
+            return jsonify({"error": data.get("error") or f"HTTP {st}"}), 400 if st < 500 else 502
+        tid = invoice_task(data)
+        if not tid:
+            return jsonify({"error": "This company has no team lead yet."}), 400
+        return jsonify({"ok": True, "task_id": tid, "message": "The team lead prepares the invoice as a PDF. Check it and upload it in the portal."})
     if action == "forward":
         st, data = _lead_call("GET", "")
         req = next((r for r in data.get("requests", []) if isinstance(r, dict) and r.get("id") == rid), None) if st == 200 else None
