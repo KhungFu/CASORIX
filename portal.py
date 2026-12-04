@@ -60,6 +60,7 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS op_identities(provider TEXT, subject TEXT, PRIMARY KEY(provider, subject))")
         c.execute("CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, ts REAL, who TEXT, event TEXT, detail TEXT)")  # nur Insert
         c.execute("CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, ts REAL)")
+        c.execute("CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY, ts REAL, email TEXT, text TEXT, sent INTEGER DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS designs(id INTEGER PRIMARY KEY, owner INTEGER, name TEXT, descr TEXT, price INTEGER DEFAULT 0, data TEXT, live TEXT DEFAULT '',"
                   " status TEXT, report TEXT DEFAULT '', created REAL, updated REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS licenses(customer INTEGER, design INTEGER, source TEXT, ts REAL, PRIMARY KEY(customer, design))")
@@ -364,6 +365,8 @@ _reg_made = KO.Limiter()
 REG_PER_DAY = int(os.environ.get("PCL_REG_PER_DAY", "3") or 3)  # ohne Mailbestaetigung: neue Konten je IP und Tag
 _cu_login_limit = KO.Limiter()
 _forgot_limit = KO.Limiter()
+_feedback_limit = KO.Limiter()
+FEEDBACK_MAX = 2000  # Zeichen je Feedback-Nachricht
 
 SITE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hyperstead – __TITLE__</title><meta name="description" content="Build and run a company of AI agents in your own Hyperstead workspace. Your own instance, your own keys, 30 days free."><meta name="theme-color" content="#091321"><link rel="icon" href="/static/logo/hyperstead-32.png">
@@ -837,6 +840,49 @@ def reset():
         return form(str(ex_))
     ex("UPDATE customers SET pw=?, rtoken='', rexp=0 WHERE id=?", (KO.hash_password(pw), cu["id"]))  # alte Sitzungen enden (Cookie haengt am Passwort)
     return site("Password changed", '<div class="form"><h1>Password changed</h1><p>You can sign in with the new password now.</p><a class="btn" href="/login">Sign in</a></div>')
+
+
+def feedback_form(msg="", ok="", email="", text="", status=200):
+    return site("Feedback", f'''<div class="form"><h1>Feedback</h1><p>Tell us what works, what does not, or what you miss. We read every message.</p>
+<form method="post" action="/feedback"><input type="hidden" name="_csrf" value="{csrf()}">
+<label>Your e-mail (optional, only if we should answer)</label><input name="email" type="email" value="{e(email)}" autocomplete="email">
+<label>Your message (max. {FEEDBACK_MAX} characters)</label><textarea name="text" rows="6" maxlength="{FEEDBACK_MAX}">{e(text)}</textarea>
+<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><button>Send feedback</button></form></div>''', status)
+
+
+@app.route("/feedback", methods=["GET", "POST"])
+def feedback():
+    """Feedback-Formular: jede Nachricht wird im Portal gespeichert und an den Betreiber gemailt. Geht die Mail nicht,
+    bleibt die Nachricht trotzdem gespeichert (sent=0)."""
+    if request.method == "GET":
+        return feedback_form()
+    if not csrf_ok():
+        abort(403)
+    if not _feedback_limit.hit(client_ip(), 10, 3600):
+        return feedback_form("Too many messages. Please try again later.", status=429)
+    mail = (request.form.get("email") or "").strip()[:254].lower()
+    text = (request.form.get("text") or "").strip()
+    if mail and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", mail):
+        return feedback_form("Please check the e-mail address.", email=mail, text=text, status=400)
+    if len(text) < 5:
+        return feedback_form("Please write at least a few words.", email=mail, text=text, status=400)
+    if len(text) > FEEDBACK_MAX:
+        return feedback_form(f"Too long: at most {FEEDBACK_MAX} characters.", email=mail, text=text, status=400)
+    fid = ex("INSERT INTO feedback(ts, email, text, sent) VALUES(?,?,?,0)", (time.time(), mail, text))
+    op, cfg = operator(), cfg_send()
+    sent = False
+    if op and op["email"] and cfg:
+        try:
+            PM.send(cfg, op["email"], f"Hyperstead feedback #{fid}",
+                    f"New feedback from the form.\n\nFrom: {mail or '(no e-mail given)'}\nTime: {time.strftime('%Y-%m-%d %H:%M', time.gmtime())} UTC\n\n{text}")
+            sent = True
+        except Exception:  # jede Mailstoerung (auch Verbindungsfehler ausserhalb von MailError): Nachricht bleibt gespeichert
+            pass
+    ex("UPDATE feedback SET sent=? WHERE id=?", (1 if sent else 0, fid))
+    audit("feedback", "feedback", f"#{fid} sent={int(sent)}")  # nur Nummer, kein Text und keine Adresse im Audit
+    if sent:
+        return feedback_form(ok="Thank you. Your feedback was sent to the operator.")
+    return feedback_form(ok="Thank you. Your feedback is saved. The e-mail to the operator could not be sent right now.")
 
 
 @app.post("/logout")
