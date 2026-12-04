@@ -5682,7 +5682,8 @@ def api_listing_get(pid):
     _, missing = RL.clean_profile({**prof, "on": True})
     pub = RL.named_host_url(os.environ.get("PCL_PORTAL_PUBLIC", ""))  # nie eine IP-Adresse zeigen (Wunsch ABI)
     web = [u for u in public_status(pid)["urls"] if RL.named_host_url(u)]
-    return jsonify({"profile": prof, "missing": missing, "sectors": RL.SECTORS, "langs": RL.LANGS, "max": RL.MAX,
+    return jsonify({"profile": prof, "missing": missing, "sectors": RL.SECTORS, "langs": RL.LANGS,
+                    "common_langs": RL.COMMON_LANGS, "countries": RL.COUNTRIES, "max": RL.MAX,
                     "available": listing_available(), "has_logo": bool(logo_file(pid)), "website": web,
                     "directory_url": pub + "/ranking" if pub else "", "sync": _listing_state})
 

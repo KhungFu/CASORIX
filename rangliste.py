@@ -24,8 +24,11 @@ SECTORS = {
     "other": "Other",
 }
 
-LANGS = {"en": "English", "de": "German", "tr": "Turkish", "fr": "French", "es": "Spanish", "it": "Italian",
-         "nl": "Dutch", "pl": "Polish", "sr": "Serbian", "bs": "Bosnian", "hr": "Croatian", "ar": "Arabic"}
+import laender as _L
+
+LANGS = _L.LANGUAGES        # fast alle Sprachen (ISO 639-1), Wunsch ABI 2026-12-04
+COUNTRIES = _L.COUNTRIES    # alle Laender (ISO 3166-1 + Kosovo)
+COMMON_LANGS = _L.COMMON_LANGS
 
 MAX = {"name": 80, "about": 300, "service": 60, "services": 8, "city": 60, "sectors": 2, "langs": 6}
 PAGE = 50                  # Eintraege je Seite im Portal
@@ -72,7 +75,7 @@ def clean_profile(d):
         if s in LANGS and s not in out["langs"] and len(out["langs"]) < MAX["langs"]:
             out["langs"].append(s)
     c = str(d.get("country") or "").strip().upper()
-    out["country"] = c if re.fullmatch(r"[A-Z]{2}", c) else ""
+    out["country"] = c if c in COUNTRIES else ""
     err = []
     if out["on"]:
         if not out["name"]:

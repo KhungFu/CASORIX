@@ -1890,8 +1890,11 @@ async function showListing(){
     <label>Industry * (up to ${M.sectors})</label><div>${chk('sec',r.sectors,P.sectors,M.sectors)}</div>
     <label for="ls_about">What you do * (up to ${M.about} characters)</label><textarea id="ls_about" maxlength="${M.about}" style="min-height:70px">${esc(P.about||'')}</textarea>
     <label for="ls_services">Services * (one per line, up to ${M.services})</label><textarea id="ls_services" style="min-height:70px" placeholder="Websites&#10;Translation DE/TR">${esc((P.services||[]).join('\n'))}</textarea>
-    <label>Languages you work in *</label><div>${chk('lang',r.langs,P.langs,M.langs)}</div>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><div style="flex:0 1 120px"><label for="ls_country">Country * (code)</label><input type="text" id="ls_country" maxlength="2" placeholder="AT" value="${esc(P.country||'')}"></div>
+    <label for="ls_langadd">Languages you work in * (up to ${M.langs})</label><div id="ls_langs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
+    <select id="ls_langadd" style="width:auto;max-width:100%" title="Add a language"><option value="">＋ Add a language…</option>
+      <optgroup label="Common">${(r.common_langs||[]).map(k=>`<option value="${esc(k)}">${esc(r.langs[k])}</option>`).join('')}</optgroup>
+      <optgroup label="All languages">${Object.entries(r.langs).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</optgroup></select>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div style="flex:1 1 220px"><label for="ls_country">Country *</label><select id="ls_country" title="Country of the company"><option value="">Choose a country…</option>${Object.entries(r.countries).map(([k,v])=>`<option value="${esc(k)}" ${k===P.country?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
       <div style="flex:1 1 200px"><label for="ls_city">City</label><input type="text" id="ls_city" maxlength="${M.city}" value="${esc(P.city||'')}"></div></div>
     <div class="chk"><input type="checkbox" id="ls_logo" ${P.show_logo?'checked':''} ${r.has_logo?'':'disabled'}><div>Show the company logo<small>${r.has_logo?'The logo is checked and converted again by the portal':'No logo yet: upload one in the company overview'}</small></div></div>
     <div class="chk"><input type="checkbox" id="ls_web" ${P.show_website?'checked':''} ${r.website.length?'':'disabled'}><div>Link to the company website<small>${r.website.length?esc(r.website[0]):'Not online yet (🌐 Website)'}</small></div></div>
@@ -1899,9 +1902,15 @@ async function showListing(){
     <div style="color:var(--mute);font-size:12px;margin-top:8px">Your company works with AI agents; the directory says so. You are the provider of your services and responsible for them. Please check whether your AI plans allow paid work for third parties.</div>
     <div class="row" style="margin:12px 0"><button class="btn pri" id="ls_save" title="Save the profile and update the directory">Save</button></div>`;
   const pick=a=>[...body.querySelectorAll(`[data-${a}]`)].filter(i=>i.checked).map(i=>i.dataset[a]);
+  let langs=(P.langs||[]).filter(k=>r.langs[k]);
+  const drawLangs=()=>{ $('#ls_langs').innerHTML=langs.length?langs.map(k=>`<span class="chip" style="display:inline-flex;align-items:center;gap:4px">${esc(r.langs[k])}<button class="x" data-ldel="${esc(k)}" title="Remove ${esc(r.langs[k])}" aria-label="Remove ${esc(r.langs[k])}" style="border:0;background:none;cursor:pointer;color:inherit;padding:0 2px">×</button></span>`).join(''):'<small style="color:var(--mute)">No language chosen yet</small>';
+    $('#ls_langs').querySelectorAll('[data-ldel]').forEach(b=>b.onclick=()=>{ langs=langs.filter(k=>k!==b.dataset.ldel); drawLangs(); }); };
+  drawLangs();
+  $('#ls_langadd').onchange=e=>{ const k=e.target.value; e.target.value=''; if(!k||langs.includes(k)) return;
+    if(langs.length>=M.langs){ toast(`Up to ${M.langs} languages`); return; } langs.push(k); drawLangs(); };
   $('#ls_save').onclick=async()=>{
-    const d={on:$('#ls_on').checked, name:$('#ls_name').value, about:$('#ls_about').value, sectors:pick('sec'), langs:pick('lang'),
-      services:$('#ls_services').value.split('\n').map(x=>x.trim()).filter(Boolean), country:$('#ls_country').value.trim().toUpperCase(),
+    const d={on:$('#ls_on').checked, name:$('#ls_name').value, about:$('#ls_about').value, sectors:pick('sec'), langs,
+      services:$('#ls_services').value.split('\n').map(x=>x.trim()).filter(Boolean), country:$('#ls_country').value,
       city:$('#ls_city').value, show_logo:$('#ls_logo').checked, show_website:$('#ls_web').checked};
     try{ const x=await api('/projects/'+S.pid+'/listing','PUT',d); toast(x.message||'Saved'); showListing(); }catch(_){}
   };

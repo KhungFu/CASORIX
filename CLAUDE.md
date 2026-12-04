@@ -424,7 +424,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 
 ## Firmenverzeichnis mit Rangliste (Cloud-Repo, Wunsch ABI 2026-12-04, Entwurf `docs/punkte-rangliste-entwurf.md` auf Branch `design/punkte-rangliste`)
 - Paket F1: `rangliste.py` (RL, reine Hilfen fuer Instanz UND Portal: `SECTORS`/`LANGS`, `clean_text` ohne Steuer-/Formatzeichen, `clean_profile`, `clean_website`
-  nur https, `logo_png` = Logo neu als PNG max. 256 px, `listing_token` Zweck `listing-v1`, `named_host_url` = keine IP/localhost/Port-Adressen anzeigen). Instanz: `settings listing:<pid>`, `/api/projects/<id>/listing`,
+  nur https, `logo_png` = Logo neu als PNG max. 256 px, `listing_token` Zweck `listing-v1`, `named_host_url` = keine IP/localhost/Port-Adressen anzeigen; `LANGS`/`COUNTRIES`/`COMMON_LANGS` aus `laender.py` = reine Daten, 184 Sprachen ISO 639-1, 250 Laender ISO 3166-1 + XK, Wunsch ABI 2026-12-04; UI Sprachen als Chips + Auswahlliste, Land als Auswahlliste; Portal-Filter Sprache/Land zeigt nur vorhandene Werte). Instanz: `settings listing:<pid>`, `/api/projects/<id>/listing`,
   `listing_sync` meldet die VOLLE Liste eingeschalteter Profile an `POST {PCL_PORTAL_URL}/api/instance-listing/<label>` (nur Cloud), nach Speichern, Logo,
   Stufenaufstieg, Projekt loeschen und Start. Portal: Tabelle `listings`, prueft alles erneut, Tarifgrenze `PL.firm_limit`, oeffentliche Seiten `/ranking`
   (Platz 1..N gesamt/je Branche, Suche, 50 je Seite), `/ranking/how`, `/firm/<label>/<pid>`, `/firm-logo/...`, CSP ohne Skripte, Titel maskiert.

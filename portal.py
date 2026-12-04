@@ -1870,7 +1870,7 @@ def _logo_html(x):
 
 
 def _tags(x):
-    vals = [RL.SECTORS[s] for s in x["sectors"]] + [x["country"] + (" · " + x["city"] if x["city"] else "")] + [RL.LANGS[k] for k in x["langs"]]
+    vals = [RL.SECTORS[s] for s in x["sectors"]] + [RL.COUNTRIES.get(x["country"], x["country"]) + (" · " + x["city"] if x["city"] else "")] + [RL.LANGS.get(k, k) for k in x["langs"]]
     return '<div class="tags">' + "".join(f"<span>{e(v)}</span>" for v in vals if v) + "</div>"
 
 
@@ -1888,18 +1888,22 @@ def directory():
     qs = RL.clean_text(request.args.get("q"), 80)
     sector = request.args.get("sector", "") if request.args.get("sector", "") in RL.SECTORS else ""
     lang = request.args.get("lang", "") if request.args.get("lang", "") in RL.LANGS else ""
+    country = request.args.get("country", "") if request.args.get("country", "") in RL.COUNTRIES else ""
     try:
         pg = max(1, min(100000, int(request.args.get("page", "1"))))
     except ValueError:
         pg = 1
     rows = _listing_rows()
     total = len(rows)
+    # Auswahl nur mit Sprachen/Laendern, die eingetragene Firmen wirklich haben (sonst 180+ leere Eintraege)
+    used_langs = {k: RL.LANGS[k] for k in sorted({k for x in rows for k in x["langs"] if k in RL.LANGS}, key=lambda k: RL.LANGS[k])}
+    used_countries = {k: RL.COUNTRIES[k] for k in sorted({x["country"] for x in rows if x["country"] in RL.COUNTRIES}, key=lambda k: RL.COUNTRIES[k])}
     if sector:  # Platz innerhalb der Branche
         rows = [x for x in rows if sector in x["sectors"]]
         for i, x in enumerate(rows):
             x["place"] = i + 1
     n_scope = len(rows)
-    rows = [x for x in rows if RL.matches(x, qs, "", lang, "")]
+    rows = [x for x in rows if RL.matches(x, qs, "", lang, country)]
     pages = max(1, (len(rows) + RL.PAGE - 1) // RL.PAGE)
     pg = min(pg, pages)
     show = rows[(pg - 1) * RL.PAGE: pg * RL.PAGE]
@@ -1908,7 +1912,7 @@ def directory():
         return f'<option value="">{empty}</option>' + "".join(f'<option value="{e(k)}"{" selected" if k == sel else ""}>{e(v)}</option>' for k, v in d.items())
 
     def link(n):
-        return "/ranking?" + urlencode({k: v for k, v in (("q", qs), ("sector", sector), ("lang", lang), ("page", n)) if v})
+        return "/ranking?" + urlencode({k: v for k, v in (("q", qs), ("sector", sector), ("lang", lang), ("country", country), ("page", n)) if v})
 
     pager = ""
     if pages > 1:
@@ -1922,7 +1926,8 @@ def directory():
             f'the customer is the provider and responsible for its offer.</p>'
             f'<form method="get" action="/ranking" role="search"><input name="q" value="{e(qs)}" placeholder="Search name or service" aria-label="Search">'
             f'<select name="sector" aria-label="Industry">{opt(RL.SECTORS, sector, "All industries")}</select>'
-            f'<select name="lang" aria-label="Language">{opt(RL.LANGS, lang, "All languages")}</select><button>Show</button></form>'
+            f'<select name="lang" aria-label="Language">{opt(used_langs, lang, "All languages")}</select>'
+            f'<select name="country" aria-label="Country">{opt(used_countries, country, "All countries")}</select><button>Show</button></form>'
             f'<p class="dnote">Preliminary order by growth stage. The monthly ranking by quality and customer ratings starts with the first monthly evaluation. '
             f'<a href="/ranking/how">How the ranking works</a></p>{ents}{pager}</div>')
     return _dir_resp("Companies", body)

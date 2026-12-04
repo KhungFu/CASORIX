@@ -237,3 +237,20 @@ def test_geloeschter_kunde_verschwindet(P):
     P.anonymize_customer(1)
     assert P.q_all("SELECT * FROM listings") == []
     assert P.app.test_client().get("/firm/c1/1").status_code == 404
+
+
+def test_fast_alle_sprachen_und_alle_laender():
+    assert len(RL.LANGS) >= 180 and len(RL.COUNTRIES) >= 249 and all(k in RL.LANGS for k in RL.COMMON_LANGS)
+    p, err = RL.clean_profile({**GOOD, "langs": ["sq", "ja", "sw"], "country": "xk"})
+    assert err == [] and p["langs"] == ["sq", "ja", "sw"] and p["country"] == "XK"
+    assert RL.clean_profile({**GOOD, "country": "XX"})[0]["country"] == ""  # kein echtes Land
+
+
+def test_portal_filtert_nach_land_und_zeigt_namen(P):
+    a = kunde(P, 1, "business")
+    melden(P, a, [firm(1, name="Wien Eins"), firm(2, name="Tirana Zwei", country="AL", langs=["sq"])])
+    c = P.app.test_client()
+    h = c.get("/ranking").get_data(as_text=True)
+    assert "Albania" in h and "Albanian" in h and "Japanese" not in h  # Auswahl nur mit vorhandenen Sprachen
+    h = c.get("/ranking?country=AL").get_data(as_text=True)
+    assert "Tirana Zwei" in h and "Wien Eins" not in h

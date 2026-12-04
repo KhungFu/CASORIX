@@ -1,0 +1,40 @@
+ * Serving Flask app 'portal'
+ * Serving Flask app 'app'
+ * Debug mode: off
+ * Debug mode: off
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:8901
+[33mPress CTRL+C to quit[0m
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:8902
+[33mPress CTRL+C to quit[0m
+127.0.0.1 - - [04/Dec/2026 07:31:00] "POST /api/instance-listing/c9 HTTP/1.1" 200 -
+{'message': 'Saved.', 'ok': True, 'synced': True}
+
+127.0.0.1 - - [04/Dec/2026 07:31:05] "GET /ranking HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:05] "GET /static/logo/hyperstead-192.png HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:05] "GET /firm-logo/c1/1 HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:05] "GET /firm-logo/c2/2 HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:05] "GET /firm-logo/c4/4 HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:05] "GET /firm-logo/c2/6 HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:05] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /static/logo/hyperstead-192.png HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /static/voice.js HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/instance-design/c9 HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/design HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/info HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/projects/1/graph HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/worlds HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/projects/1/growth HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:06] "GET /api/projects/1/setup HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:08] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:08] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:08] "GET /api/projects/1/graph HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:08] "GET /api/projects/1/growth HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:08] "GET /api/projects/1/setup HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:08] "GET /api/projects/1/graph HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:09] "GET /api/projects/1/listing HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 07:31:11] "GET /api/projects/1/graph HTTP/1.1" 200 -
