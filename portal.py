@@ -455,7 +455,7 @@ def entry_form(msg="", email="", plan=""):
     inner = (f'{social_buttons()}<form method="post" action="/auth/email"><input type="hidden" name="_csrf" value="{csrf()}">'
              f'<input type="hidden" name="plan" value="{e(plan)}"><input name="email" type="email" value="{e(email)}" placeholder="E-mail address" '
              f'autocomplete="email" required><div class="err">{e(msg)}</div><button class="go">Continue</button></form>'
-             f'<p class="links">You get {KO.TRIAL_DAYS} days free. No card needed.<br>Already registered? Enter the same e-mail address or use the same button above to sign in.</p>')
+             f'<p class="links">You get {KO.TRIAL_DAYS} days free. No card needed.<br>Already registered? Enter the same e-mail address or use the same button above to sign in.<br><a href="/forgot">Forgot your password?</a></p>')
     return auth_card("Sign in or register", "Use your e-mail address or an account you already have.", inner, 400 if msg else 200)
 
 

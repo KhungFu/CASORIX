@@ -300,6 +300,18 @@ def test_passwort_vergessen(P):
     assert c2.post("/login", data={"_csrf": tokens(P, c2, "/login"), "user": "anna", "password": "a brand new long password"}).status_code == 302
 
 
+def test_anmeldeseite_hat_passwort_vergessen_link(P):
+    fertig(P, P.app.test_client())
+    c = P.app.test_client()
+    r = c.get("/login")
+    assert r.status_code == 200
+    seite = r.get_data(as_text=True)
+    assert '<a href="/forgot">Forgot your password?</a>' in seite
+    # der Link fuehrt zum bestehenden Formular
+    ziel = c.get("/forgot")
+    assert ziel.status_code == 200 and "Forgot your password?" in ziel.get_data(as_text=True)
+
+
 def test_passwort_vergessen_abgelaufen_und_ohne_mail(P):
     fertig(P, P.app.test_client())
     c, r = kunde(P)
