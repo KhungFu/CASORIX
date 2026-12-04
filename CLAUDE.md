@@ -458,5 +458,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Firmenseite `_firm_ratings` mit Melden (`POST /firm/<label>/<pid>/report/<rid>`, jeder, 10/h je IP, Melder als IP-Hash). Betreiber `/admin/ratings`
   (freigeben, entfernen, Antwort entfernen, Meldungen schliessen, KI-Pruefung; alles im Audit). `_month_rank` fuellt `rating`/`n_ratings` (6 Monate).
   Tests `tests/test_bewertung.py`.
-- Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Naechstes Paket F5 (Dateien zwischen Kunden) siehe Entwurf.
+- Paket F5 Dateien zum Auftrag: `auftragsdateien.py` (OF, reine Hilfen: `KINDS` nur pdf/png/jpg/webp/txt/csv/md/json, `check_file` prueft Inhalt
+  (Magic Bytes, PIL neu gerechnet ohne Metadaten, `PIXELS_MAX`, PDF per `AU.sanitize_pdf`, Text UTF-8 ohne Steuerzeichen, JSON gueltig), `room_left`
+  (10 Dateien/50 MB je Seite), `STAGES` ordered|delivered). Portal: `order_files` (side buyer|seller), Aktionen `files`/`file-delete` in `account_order_act`,
+  Download `/account/requests/<rid>/files/<fid>` (attachment, sandbox, nosniff), Instanz-API `GET/POST /api/instance-requests/<label>/<rid>/files[/<fid>]`.
+  `_body_limit`: 1 MB je Anfrage ausser `BIG_BODY_PATHS` (Rechnung, Dateien; global 16 MB). Instanz: `request_files_in` (nur Kundendateien nach
+  `input/from-requests/request-<id>/`, erneut geprueft) und `request_files_out` (vom Besitzer gewaehlte Projektdateien, nie `FILES_OUT_BLOCKED`
+  input/handover/wissen, aufgeloester Pfad), beide nur per Klick (`/api/requests/<rid>/files-in|files-out`, UI `pickRequestFiles`). Tests `tests/test_auftragsdateien.py`.
+  Stripe Connect/Gebuehr bewusst NICHT gebaut (ABI: keine Provision, Hyperstead haelt kein Geld).
+- Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Pakete F1-F5 gebaut.
 

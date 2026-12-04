@@ -26,6 +26,7 @@ import plans as PL
 import rangliste as RL
 import wertung as WT
 import auftrag as AU
+import auftragsdateien as OF
 import steuer as TAX
 import portal_mail as PM
 import social as SO
@@ -36,12 +37,12 @@ SESSION_DAYS = 7
 app = Flask(__name__)
 SMALL_BODY = 1024 * 1024                    # Formulare und Webhooks sind klein
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # Obergrenze fuer alles (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
-BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/invoice"),)
+BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/(invoice|files)"), re.compile(r"/api/instance-requests/c[0-9]{1,9}/[0-9]+/files"))
 
 
 @app.before_request
 def _body_limit():
-    """1 MB fuer alles ausser den Datei-Uploads (Rechnungs-PDF bis 10 MB)."""
+    """1 MB fuer alles ausser den Datei-Uploads (Rechnungs-PDF und Auftragsdateien bis 10 MB je Datei)."""
     n = request.content_length
     if n and n > SMALL_BODY and not any(p.fullmatch(request.path) for p in BIG_BODY_PATHS):
         abort(413)
@@ -99,6 +100,9 @@ def init_db():
                   " reminded REAL DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS billing(customer INTEGER, scope TEXT, data TEXT, updated REAL, iban_changed REAL DEFAULT 0,"
                   " pending TEXT DEFAULT '', ptoken TEXT DEFAULT '', PRIMARY KEY(customer, scope))")
+        # Dateien zum Auftrag (Paket F5): geprueft und neu geschrieben, side buyer|seller
+        c.execute("CREATE TABLE IF NOT EXISTS order_files(id INTEGER PRIMARY KEY, request_id INTEGER, side TEXT, name TEXT, kind TEXT, size INTEGER,"
+                  " sha TEXT, data BLOB, created REAL, by TEXT)")
         # Kundenbewertungen (Paket F4): eine je Anfrage, nur nach "bezahlt"; status published|check|held|removed
         c.execute("CREATE TABLE IF NOT EXISTS ratings(request_id INTEGER PRIMARY KEY, rater INTEGER, to_label TEXT, to_pid INTEGER, to_customer INTEGER,"
                   " stars INTEGER, text TEXT DEFAULT '', status TEXT, note TEXT DEFAULT '', reply TEXT DEFAULT '', reply_at REAL DEFAULT 0, created REAL, decided REAL DEFAULT 0)")
@@ -1357,6 +1361,7 @@ def anonymize_customer(cid):
         c.execute("DELETE FROM licenses WHERE customer=?", (cid,))
         c.execute("DELETE FROM listings WHERE customer=?", (cid,))
         c.execute("DELETE FROM orders WHERE request_id IN (SELECT id FROM requests WHERE sender=? OR to_customer=?)", (cid, cid))
+        c.execute("DELETE FROM order_files WHERE request_id IN (SELECT id FROM requests WHERE sender=? OR to_customer=?)", (cid, cid))
         c.execute("DELETE FROM billing WHERE customer=?", (cid,))
         c.execute("DELETE FROM requests WHERE sender=? OR to_customer=?", (cid, cid))
         c.execute("DELETE FROM listing_stats WHERE label=?", (f"c{cid}",))
@@ -2341,7 +2346,7 @@ def _request_form(x, cu, msg="", vals=None):
 
 REQ_CSS = """<style>.dir form.reqf{display:block;margin:0}.reqf label{display:flex;flex-direction:column;margin:10px 0 4px;font-size:14px}.dir .reqf input,.dir .reqf select,.dir .reqf textarea{flex:none;height:auto;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
 .reqf button{margin-top:12px}.rq{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:var(--card)}.rq pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
-.rq .st{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;margin-left:6px}.rq form{display:inline-block;margin:6px 6px 0 0}.rq form.reqf{display:block}.rt{border-left:3px solid var(--ac);padding:4px 12px;margin:8px 0}.rt p{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}.stars{color:#f5c542;letter-spacing:2px}.rep{margin:6px 0 0 12px;color:var(--mu)}.stars-in{display:flex;flex-direction:column;gap:4px;margin:8px 0}.stars-in label.sr{flex-direction:row;align-items:center;gap:8px;margin:0;color:#f5c542}.stars-in input{width:auto!important;margin:0!important}.reqf select{width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}.rq textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}</style>"""
+.rq .st{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;margin-left:6px}.rq form{display:inline-block;margin:6px 6px 0 0}.rq form.reqf{display:block}.rq li form{display:inline;margin:0 0 0 8px}.rq li form button{padding:3px 10px;font-size:13px}.rt{border-left:3px solid var(--ac);padding:4px 12px;margin:8px 0}.rt p{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}.stars{color:#f5c542;letter-spacing:2px}.rep{margin:6px 0 0 12px;color:var(--mu)}.stars-in{display:flex;flex-direction:column;gap:4px;margin:8px 0}.stars-in label.sr{flex-direction:row;align-items:center;gap:8px;margin:0;color:#f5c542}.stars-in input{width:auto!important;margin:0!important}.reqf select{width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}.rq textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}</style>"""
 
 
 @app.post("/firm/<label>/<int:pid>/request")
@@ -2701,11 +2706,68 @@ def _order_html(r, o, incoming, cu):
                        f'<a href="{act("invoice.pdf")}">Download PDF</a>. Pay by bank transfer to the account on the invoice.'
                        + (' <b class="err">The bank details of this company changed recently: please double-check them.</b>' if o["seller_flag_until"] > time.time() else "")
                        + '</p>')
+    out.append(_files_html(r, o, cu, incoming))
     if stage == "paid":
         out.append(_rating_order_html(r, o, cu, incoming))
     if o and o["rework_note"]:
         out.append(f'<div class="dnote">Rework requested ({int(o["rework_count"])} of {AU.REWORK_MAX}):</div><pre>{e(o["rework_note"])}</pre>')
     return "".join(out)
+
+
+# ---------- Paket F5: Dateien zum Auftrag (beide Seiten, nur waehrend der Arbeit, jede Datei geprueft und neu geschrieben) ----------
+def order_files(rid, side=None):
+    sql = "SELECT id, request_id, side, name, kind, size, sha, created, by FROM order_files WHERE request_id=?" + (" AND side=?" if side else "") + " ORDER BY id"
+    return q_all(sql, (rid, side) if side else (rid,))
+
+
+def order_file_add(r, o, side, name, data, by):
+    """Datei pruefen und speichern. -> (id, '') oder (None, Fehler). side = buyer|seller."""
+    if not o or o["stage"] not in OF.STAGES:
+        return None, "Files can be added while the order is in progress (after ordering, before acceptance)."
+    try:
+        fname, ext, mime, clean = OF.check_file(name, data)
+    except OF.FileError as err:
+        return None, str(err)
+    with _lock, db() as c:  # Grenzen und Einfuegen in einem Schritt
+        sizes = [x[0] for x in c.execute("SELECT size FROM order_files WHERE request_id=? AND side=?", (r["id"], side)).fetchall()]
+        why = OF.room_left(sizes, len(clean))
+        if why:
+            return None, why
+        fid = c.execute("INSERT INTO order_files(request_id, side, name, kind, size, sha, data, created, by) VALUES(?,?,?,?,?,?,?,?,?)",
+                        (r["id"], side, fname, ext, len(clean), hashlib.sha256(clean).hexdigest(), clean, time.time(), by)).lastrowid
+    audit(by, "order_file_added", f"#{r['id']} {side} {ext} {len(clean) // 1024} KB")  # nie Inhalte, nur Art und Groesse
+    _notify_party(r["sender"] if side == "seller" else r["to_customer"], f"New file for the order: {r['subject'][:60]}")
+    return fid, ""
+
+
+def _file_resp(f):
+    resp = Response(bytes(f["data"]), mimetype=OF.KINDS[f["kind"]])
+    resp.headers["Content-Disposition"] = f'attachment; filename="{f["name"]}"'
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+def _files_html(r, o, cu, incoming):
+    if not o or o["stage"] not in ("ordered", "delivered", "accepted", "invoiced", "paid"):
+        return ""
+    c = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    mine = "seller" if incoming else "buyer"
+    can = o["stage"] in OF.STAGES
+    rows = []
+    for f in order_files(r["id"]):
+        who = "you" if f["side"] == mine else ("the company" if not incoming else "the customer")
+        dl = f'<a href="/account/requests/{r["id"]}/files/{f["id"]}">{e(f["name"])}</a> <span class="dnote">({max(1, f["size"] // 1024)} KB, from {who})</span>'
+        rm = (f' <form method="post" action="/account/requests/{r["id"]}/file-delete">{c}<input type="hidden" name="fid" value="{f["id"]}">'
+              '<button class="sec">Remove</button></form>' if can and f["side"] == mine else "")
+        rows.append(f"<li>{dl}{rm}</li>")
+    up = (f'<form method="post" action="/account/requests/{r["id"]}/files" enctype="multipart/form-data" class="reqf">{c}'
+          f'<label>{"Add delivery files" if incoming else "Add files for the company (briefing, logo, texts)"}'
+          f'<input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.md,.json"></label>'
+          f'<p class="dnote">Allowed: {e(OF.ALLOWED_TEXT)}. Every file is checked and rewritten (no scripts, no metadata). '
+          f'Up to {OF.FILES_MAX} files per side.</p><button class="sec">Upload</button></form>' if can else "")
+    return ('<div class="dnote"><b>Files</b></div>' + (f'<ul>{"".join(rows)}</ul>' if rows else '<p class="dnote">No files yet.</p>') + up)
 
 
 # ---------- Paket F4: Kundenbewertungen (nur nach "bezahlt", eine je Auftrag, Text erst nach Pruefung sichtbar) ----------
@@ -2916,6 +2978,25 @@ def account_order_act(rid, action):
         if ex_n("UPDATE orders SET stage='paid', paid=? WHERE request_id=? AND stage='invoiced'", (now, rid)):
             audit(f"customer:{cu['id']}", "order_paid", f"#{rid}")
             _notify_party(r["sender"], f"Paid: you can now rate {r['to_name'][:60]}")
+    elif action == "files" and (seller_side or buyer_side):
+        ups = [u for u in request.files.getlist("file") if u and u.filename]
+        if not ups:
+            err = "Please choose a file."
+        for u in ups:
+            _, err = order_file_add(r, o, "seller" if seller_side else "buyer", u.filename, u.read(OF.FILE_MAX + 1), f"customer:{cu['id']}")
+            if err:
+                err = f"{u.filename[:60]}: {err}"
+                break
+    elif action == "file-delete" and (seller_side or buyer_side):
+        side = "seller" if seller_side else "buyer"
+        try:
+            fid = int(f.get("fid", ""))
+        except ValueError:
+            fid = 0
+        if not o or o["stage"] not in OF.STAGES:
+            err = "Files can no longer be changed."
+        elif ex_n("DELETE FROM order_files WHERE id=? AND request_id=? AND side=?", (fid, rid, side)):
+            audit(f"customer:{cu['id']}", "order_file_removed", f"#{rid} {side}")
     elif action == "rate" and buyer_side:
         err = rating_save(cu, r, o, f)
     elif action == "rating-reply" and seller_side:
@@ -2930,6 +3011,19 @@ def account_order_act(rid, action):
     if err:
         return account_requests(err, 400)
     return redirect("/account/requests")
+
+
+@app.get("/account/requests/<int:rid>/files/<int:fid>")
+def account_order_file(rid, fid):
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not q1("SELECT 1 FROM requests WHERE id=? AND (sender=? OR to_customer=?)", (rid, cu["id"], cu["id"])):
+        abort(404)
+    f = q1("SELECT * FROM order_files WHERE id=? AND request_id=?", (fid, rid))
+    if not f:
+        abort(404)
+    return _file_resp(f)
 
 
 @app.get("/account/requests/<int:rid>/invoice.pdf")
@@ -2976,7 +3070,8 @@ def _lead_auth(label):
 def _req_json(r):
     out = {k: r[k] for k in ("id", "from_name", "to_pid", "to_name", "subject", "body", "wish", "budget", "status", "reply", "created")}
     o = order_of(r["id"])
-    out["order"] = ({"stage": o["stage"], "price": o["price"], "currency": o["currency"], "invoice_no": o["invoice_no"], "due": o["due"]} if o else None)
+    out["order"] = ({"stage": o["stage"], "price": o["price"], "currency": o["currency"], "invoice_no": o["invoice_no"], "due": o["due"],
+                     "files": {s: len(order_files(r["id"], s)) for s in ("buyer", "seller")}} if o else None)
     return out
 
 
@@ -3010,6 +3105,44 @@ def instance_request_act(label, rid):
     if err:
         return jsonify({"error": err}), 400
     return jsonify({"ok": True, "request": _req_json(r)})
+
+
+@app.get("/api/instance-requests/<label>/<int:rid>/files")
+def instance_order_files(label, rid):
+    """Fuer die Instanz der beauftragten Firma: Liste der Dateien (beide Seiten), ohne Inhalt."""
+    cu = _lead_auth(label)
+    if not q1("SELECT 1 FROM requests WHERE id=? AND to_customer=? AND to_label=?", (rid, cu["id"], label)):
+        abort(404)
+    return jsonify({"files": [{k: f[k] for k in ("id", "side", "name", "kind", "size", "sha", "created")} for f in order_files(rid)]})
+
+
+@app.get("/api/instance-requests/<label>/<int:rid>/files/<int:fid>")
+def instance_order_file(label, rid, fid):
+    cu = _lead_auth(label)
+    if not q1("SELECT 1 FROM requests WHERE id=? AND to_customer=? AND to_label=?", (rid, cu["id"], label)):
+        abort(404)
+    f = q1("SELECT * FROM order_files WHERE id=? AND request_id=?", (fid, rid))
+    if not f:
+        abort(404)
+    return _file_resp(f)
+
+
+@app.post("/api/instance-requests/<label>/<int:rid>/files")
+def instance_order_file_add(label, rid):
+    """Die Instanz der beauftragten Firma liefert eine Datei (nur auf Klick des Besitzers dort). Gleiche Pruefung wie im Portal."""
+    cu = _lead_auth(label)
+    r = q1("SELECT * FROM requests WHERE id=? AND to_customer=? AND to_label=?", (rid, cu["id"], label))
+    if not r:
+        abort(404)
+    b = request.get_json(silent=True) or {}
+    try:
+        data = base64.b64decode(str(b.get("data", "")), validate=True)
+    except ValueError:
+        return jsonify({"error": "The file data is not valid."}), 400
+    fid, err = order_file_add(r, order_of(rid), "seller", str(b.get("name", ""))[:200], data, f"instance:{label}")
+    if err:
+        return jsonify({"error": err}), 400
+    return jsonify({"ok": True, "id": fid})
 
 
 @app.get("/firm-logo/<label>/<int:pid>")

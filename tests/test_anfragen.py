@@ -167,7 +167,7 @@ def portal_fake(monkeypatch):
         def json(self):
             return self._d
 
-    def fake(method, url, json=None, timeout=0, headers=None):
+    def fake(method, url, json=None, timeout=0, headers=None, **kw):
         state["calls"].append({"method": method, "url": url, "json": json, "headers": headers})
         if method == "GET":
             return R(200, {"requests": state["reqs"]})

@@ -82,6 +82,7 @@ import plans as PL  # noqa: E402  Abo-Stufen (Firmenlimit je Stufe)
 import rangliste as RL
 import wertung as WT
 import auftrag as AU  # Angebot/Auftrag/Rechnung zwischen Kunden-Firmen (Rechnungsauftrag an den CEO)  # Monatswertung des Firmenverzeichnisses (reine Rechnung)  # noqa: E402  Firmenverzeichnis mit Rangliste im Portal (Paket F1)
+import auftragsdateien as OF  # Dateien zum Auftrag zwischen Kunden (Paket F5), geprueft und neu geschrieben
 KS.apply()
 
 DB_PATH = os.environ.get("PCL_DB", str(BASE / "data.db"))
@@ -5728,12 +5729,14 @@ def api_listing_put(pid):
 
 
 # ---- Paket F2: Anfragen anderer Kunden. Liegen im Portal, der Besitzer liest sie hier und leitet sie SELBST an den CEO weiter (nie automatisch).
-def _lead_call(method, path, payload=None):
-    """Aufruf beim Portal mit dem Anfrage-Token dieser Instanz. Gibt (status, json) zurueck."""
+def _lead_call(method, path, payload=None, raw=False, timeout=15):
+    """Aufruf beim Portal mit dem Anfrage-Token dieser Instanz. Gibt (status, json) zurueck, mit raw=True (status, bytes)."""
     url, label = os.environ["PCL_PORTAL_URL"].rstrip("/"), os.environ["PCL_LABEL"].strip()
     try:
-        r = requests.request(method, f"{url}/api/instance-requests/{label}{path}", json=payload, timeout=15,
+        r = requests.request(method, f"{url}/api/instance-requests/{label}{path}", json=payload, timeout=timeout, allow_redirects=False,
                              headers={"Authorization": "Bearer " + RL.lead_token(os.environ.get("PCL_SECRET_KEY", ""))})
+        if raw:
+            return r.status_code, (r.content[:OF.FILE_MAX + 1] if r.status_code == 200 else b"")
         data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         return r.status_code, data
     except Exception as e:
@@ -5786,13 +5789,91 @@ def invoice_task(data):
     return tid
 
 
+# ---- Paket F5: Dateien zum Auftrag. Nur auf Klick des Besitzers; jede Datei wird hier noch einmal geprueft (wie im Portal).
+FILES_OUT_BLOCKED = ("input/", "handover/", "wissen/")  # Kundendateien, Uebergabe-Protokolle, Firmenwissen gehen nie nach aussen
+
+
+def _request_pid(rid):
+    st, data = _lead_call("GET", "")
+    req = next((r for r in data.get("requests", []) if isinstance(r, dict) and r.get("id") == rid), None) if st == 200 else None
+    pid = int((req or {}).get("to_pid") or 0)
+    return (pid, req) if pid and q1("SELECT 1 FROM projects WHERE id=?", (pid,)) else (0, req)
+
+
+def request_files_in(rid):
+    """Dateien des Auftraggebers nach input/from-requests/request-<id>/ holen (gleicher Name + gleicher Inhalt = uebersprungen)."""
+    pid, _ = _request_pid(rid)
+    if not pid:
+        return None, "Request or company not found."
+    st, data = _lead_call("GET", f"/{rid}/files")
+    if st != 200:
+        return None, data.get("error") or f"HTTP {st}"
+    d = proj_dir(pid) / "input" / "from-requests" / f"request-{rid}"
+    saved, errors = [], []
+    for f in [x for x in data.get("files", []) if isinstance(x, dict) and x.get("side") == "buyer"][:OF.FILES_MAX]:
+        st, raw = _lead_call("GET", f"/{rid}/files/{int(f.get('id') or 0)}", raw=True, timeout=60)
+        try:
+            if st != 200:
+                raise OF.FileError(f"HTTP {st}")
+            name, _, _, clean = OF.check_file(f.get("name"), raw)
+        except OF.FileError as err:
+            errors.append(f"{str(f.get('name'))[:60]}: {err}")
+            continue
+        d.mkdir(parents=True, exist_ok=True)
+        target = d / name
+        if not (target.is_file() and target.read_bytes() == clean):
+            target.write_bytes(clean)
+        saved.append(target.relative_to(proj_dir(pid)).as_posix())
+    log("request_files_in", f"request {rid}: {len(saved)} files", pid)  # nur Anzahl, keine Namen/Inhalte
+    return {"pid": pid, "saved": saved, "errors": errors}, ""
+
+
+def request_files_out(rid, paths):
+    """Vom Besitzer gewaehlte Projektdateien als Lieferung an das Portal schicken."""
+    pid, _ = _request_pid(rid)
+    if not pid:
+        return None, "Request or company not found."
+    paths = [str(p) for p in (paths or []) if isinstance(p, str)][:OF.FILES_MAX]
+    if not paths:
+        return None, "Please choose at least one file."
+    sent, errors = [], []
+    for rel in paths:
+        try:
+            try:
+                f = project_file(pid, rel)
+            except ValueError as err:
+                raise OF.FileError(str(err))
+            if f.relative_to(proj_dir(pid).resolve()).as_posix().startswith(FILES_OUT_BLOCKED):  # aufgeloester Pfad, auch bei ../
+                raise OF.FileError("Files from input/, handover/ and wissen/ are never sent out.")
+            if f.stat().st_size > OF.FILE_MAX:
+                raise OF.FileError("The file is larger than 10 MB.")
+            name, _, _, clean = OF.check_file(f.name, f.read_bytes())
+        except OF.FileError as err:
+            errors.append(f"{rel[:80]}: {err}")
+            continue
+        st, data = _lead_call("POST", f"/{rid}/files", {"name": name, "data": base64.b64encode(clean).decode()}, timeout=120)
+        if st == 200:
+            sent.append(rel)
+        else:
+            errors.append(f"{rel[:80]}: {data.get('error') or f'HTTP {st}'}")
+    log("request_files_out", f"request {rid}: {len(sent)} files", pid)
+    return {"sent": sent, "errors": errors}, ""
+
+
 @app.post("/api/requests/<int:rid>/<action>")
 def api_request_act(rid, action):
-    if action not in ("forward", "reply", "decline", "invoice"):
+    if action not in ("forward", "reply", "decline", "invoice", "files-in", "files-out"):
         abort(404)
     if not listing_available():
         return jsonify({"error": "Requests are only available in Hyperstead Cloud."}), 400
     b = request.get_json(silent=True) or {}
+    if action in ("files-in", "files-out"):
+        res, err = request_files_in(rid) if action == "files-in" else request_files_out(rid, b.get("paths"))
+        if err:
+            return jsonify({"error": err}), 400
+        n = len(res.get("saved", res.get("sent", [])))
+        msg = (f"{n} file(s) saved in input/from-requests/request-{rid}/." if action == "files-in" else f"{n} file(s) sent to the customer.")
+        return jsonify({"ok": True, **res, "message": msg + (" Not possible: " + "; ".join(res["errors"]) if res["errors"] else "")})
     if action == "invoice":
         st, data = _lead_call("POST", f"/{rid}", {"action": "invoice_data"})
         if st != 200:
