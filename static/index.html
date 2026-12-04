@@ -119,14 +119,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* Wachstumsleiste (Hyperstead) */
 #growth{display:none;gap:12px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);
   background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 14%,var(--panel)),var(--panel) 70%)}
-#growth.on{display:flex}
-.g-stage{display:flex;align-items:center;gap:8px;min-width:0}
+#growth.on{display:flex;flex-wrap:wrap;row-gap:6px}
+.g-stage{display:flex;align-items:center;gap:8px;flex:0 0 auto;max-width:100%}
+.g-dir{flex:0 0 auto;font-size:12px;white-space:nowrap;color:var(--text);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:var(--chip)}
+.g-dir:hover{border-color:var(--accent)}.g-dir .st{color:#e0a800}
 .g-ico{font-size:22px;line-height:1}
 .g-name{font-weight:700;white-space:nowrap}
 .g-sub{font-size:11px;color:var(--mute);white-space:nowrap}
-.g-bar{flex:1 1 140px;min-width:80px;max-width:320px;height:8px;background:var(--chip);border-radius:5px;overflow:hidden}
+.g-bar{flex:1 1 80px;min-width:60px;max-width:320px;height:8px;background:var(--chip);border-radius:5px;overflow:hidden}
 .g-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .6s}
-.g-stats{display:flex;gap:10px;font-size:12px;color:var(--mute);white-space:nowrap}
+.g-stats{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);white-space:nowrap;min-width:0}
 .g-stats b{color:var(--text)}
 .g-tools{margin-left:auto;display:flex;gap:6px;align-items:center}
 .g-tools select{width:auto;padding:4px 8px}
@@ -748,6 +750,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
     </div>
     <div id="growth" aria-live="polite">
       <div class="g-stage"><span class="g-ico" id="gIco"></span><div><div class="g-name" id="gName"></div><div class="g-sub" id="gSub"></div></div></div>
+      <a class="g-dir" id="gDir" hidden target="_blank" rel="noopener noreferrer" title="Place and customer ratings of this company in the company directory"></a>
       <div class="g-bar" title="Progress to the next level"><i id="gBar"></i></div>
       <div class="g-stats" id="gStats"></div>
       <div class="g-tools">
@@ -2536,7 +2539,7 @@ const HELP=[
 <li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), Hyperstead reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li>
 <li><b>🌐 Website:</b> the company's real website on the internet. Enter your domain and the legal details (name, address, e-mail), then “🌐 Publish” copies the <code>www/</code> folder online. At your domain provider point the domain to the server (the window shows the target). Imprint (<code>/impressum</code>), privacy page (<code>/datenschutz</code>) and an order form (<code>/auftrag</code>) are added automatically with a footer. Visitor orders arrive as assignments for the boss, the team prepares a draft and nothing is sent without you. Agents with “publish” ask for your approval before a new version goes online. You are the operator of the website and responsible for its content.</li>
 <li><b>📨 Requests:</b> other Hyperstead customers can send your listed companies a request through the directory (text only, Cloud only). Requests land here and in the portal under Account → Requests, never directly with your agents. “Forward to CEO” turns a request into an assignment for the team lead, clearly marked as outside data; the team prepares a draft and you answer yourself. “Reply” sends a short text answer, “Decline” closes the request. In the portal you can also block a sender. Orders work like in real life, each step with your click: you send an offer (net price, delivery date, your own payment terms and due date), the customer orders and shares their billing data, you deliver, the customer accepts or asks for rework (up to 2 rounds), then “Prepare invoice” lets your team lead create the invoice PDF with your logo; you check it and upload it in the portal, the customer pays by bank transfer directly to you, and you mark it as paid. Hyperstead never holds money and takes no fee. Your invoice and bank data are entered in the portal under Business data; a new IBAN must be confirmed by e-mail and is marked for 48 hours. While an order is in progress, both sides can share files (PDF, PNG, JPEG, WebP, TXT, CSV, Markdown, JSON, up to 10 MB each, 10 per side): “⬇ Get customer files” saves the customer's files in input/from-requests/ for your team, “⬆ Send files to the customer” sends files you choose. Every file is checked and rewritten (no scripts, no metadata); ZIP, Office files, HTML and programs are not allowed, and files from input/, handover/ and wissen/ are never sent. After the customer pays, they can rate your company once.</li>
-<li><b>🏆 Company directory:</b> show the company in the public directory of the Hyperstead portal (Cloud only), so other customers can find it. You enter name, industry (up to 2), a short description, services, languages, country and city; logo and website link are optional. Every month the directory ranks all listed companies (place 1 to N, overall and per industry) by work accepted without rework, reliability, response to requests, activity and ratings from customers after real, paid orders (1 to 5 stars, texts are checked before they appear, you can reply once in the portal under Account → Requests); your Hyperstead reports only the numbers, never the content. Companies with fewer than 3 accepted assignments in a month have no place yet. Places are fixed one day after the end of the month, and the profile shows the medals (1st, 2nd, 3rd). Only this profile is published, never tasks, results, files, costs or AI models. Agents cannot change the profile. Switch it off at any time and the company disappears from the directory.</li>
+<li><b>🏆 Company directory:</b> show the company in the public directory of the Hyperstead portal (Cloud only), so other customers can find it. You enter name, industry (up to 2), a short description, services, languages, country and city; logo and website link are optional. Every month the directory ranks all listed companies (place 1 to N, overall and per industry) by work accepted without rework, reliability, response to requests, activity and ratings from customers after real, paid orders (1 to 5 stars, texts are checked before they appear, you can reply once in the portal under Account → Requests); your Hyperstead reports only the numbers, never the content. Companies with fewer than 3 accepted assignments in a month have no place yet. Places are fixed one day after the end of the month, and the profile shows the medals (1st, 2nd, 3rd). Only this profile is published, never tasks, results, files, costs or AI models. Agents cannot change the profile. Switch it off at any time and the company disappears from the directory. While the company is listed, the bar at the top shows its current place and its customer ratings, for example “🏆 Place 3 of 12 · ★ 4.5 (6)” (updated about every 10 minutes, a click opens the public page). This is separate from the level (“Level 1/100”), which only shows the growth of the company.</li>
 <li><b>🧾 Taxes:</b> where this company is registered for VAT (country, type, number). EU numbers are checked with the EU service VIES (✅ verified, ⏳ pending = checked again later, ❌ invalid), Turkish tax numbers (VKN) by their check digit. Agents add VAT to offers and invoice drafts only for customers in these countries; an EU One-Stop-Shop (OSS) registration covers private customers in all EU countries, business customers in other EU countries get a reverse-charge note. No registration: tick “no VAT registration”. The website imprint shows your first checked number if the VAT field there is empty. Filing and paying the tax stays your job.</li>
 <li><b>🧾 Billing profile</b> (Team &amp; AI): company, address and VAT number of whoever pays for Hyperstead. In Europe either a VAT number or “I don't have one” is required in the cloud version.</li></ul>`},
  {id:'stimmen',t:'🎙 Voices and ElevenLabs',h:`<p>Agents with the “Media” permission can have texts spoken (tool <code>speak</code>) and voice film characters. Normally this runs for free on your device (Piper, espeak-ng or Edge voices).</p>
@@ -2755,9 +2758,24 @@ function renderGrowth(){
   $('#gName').textContent = g.name+' · Level '+lv+'/'+lc;
   $('#gSub').textContent = ln!==null ? `${g.points} ${w.words.points} · ${ln-g.points} more to level ${lv+1}`+(g.next!==null&&g.next===ln?` (${g.next_icon} ${g.next_name})`:'') : `${g.points} ${w.words.points} · highest level reached`;
   $('#gBar').style.width = Math.round(((g.level_progress!==undefined)?g.level_progress:g.progress)*100)+'%';
+  renderDir(g.directory);
   const ags=(S.graph&&S.graph.agents)||[]; let run=0, done=0;
   ags.forEach(a=>{ const c=a.counts||{}; run+=(c.running||0)+(c.queued||0)+(c.waiting_subtasks||0); done+=(c.done||0); });
   $('#gStats').innerHTML = `<span>👥 <b>${ags.length}</b>${g.limits&&g.team_limit?' / '+g.team_limit:''}</span><span>▶ <b>${run}</b> running</span><span>✓ <b>${done}</b> ${esc(w.words.done)}</span><span>✋ <b>${(S.graph&&S.graph.pending_approvals)||0}</b> approvals</span><span title="Estimated AI costs today (${g.calls_today||0} calls)">💶 <b>${usdShort(g.cost_today)}</b> today</span>`;
+}
+// Platz und Sterne aus dem Firmenverzeichnis (nur Cloud, nur eingetragene Firmen). Getrennt von Level/Stufe, damit niemand das Level fuer eine Bewertung haelt.
+function renderDir(d){
+  const el=$('#gDir'); if(!el) return;
+  if(!d){ el.hidden=true; el.removeAttribute('href'); return; }
+  const pl = d.place ? `🏆 Place ${d.place} of ${d.of}` : '🏆 Not yet rated';
+  const st = d.ratings ? ` · <span class="st">★</span> ${Number(d.stars).toFixed(1)} (${d.ratings})` : ' · no ratings yet';
+  el.innerHTML = esc(pl)+st;
+  const sec = (d.sectors||[]).filter(s=>s.place).map(s=>`place ${s.place} of ${s.of} in ${s.name}`).join(', ');
+  el.title = 'Company directory, '+(d.place?`place ${d.place} of ${d.of} rated companies this month (provisional)`:`not yet rated this month (needs ${d.min_accepted||3} accepted assignments)`)
+    +(sec?'; '+sec:'')+(d.ratings?`; customer ratings ★ ${Number(d.stars).toFixed(1)} from ${d.ratings}`:'; no customer ratings yet')+(d.medals?'; '+d.medals:'')+(d.url?'. Opens the public page.':'.');
+  el.setAttribute('aria-label', el.title);
+  if(d.url) el.href=d.url; else el.removeAttribute('href');
+  el.hidden=false;
 }
 function usdShort(c){ c=c||0; return c>0&&c<0.01?'< 0.01 $':c.toLocaleString('en-US',{maximumFractionDigits:2})+' $'; }
 $('#gStats').onclick = ()=>showOps();

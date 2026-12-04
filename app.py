@@ -5691,12 +5691,59 @@ def listing_sync():
         except Exception as e:
             ok, msg = False, "The directory is not reachable right now (" + type(e).__name__ + ")."
         _listing_state.update(t=time.time(), ok=ok, error="" if ok else str(msg)[:300])
+        if ok:
+            _listing_status["t"] = 0.0  # Platz/Sterne beim naechsten Blick neu holen
     return ok, str(msg)[:300]
 
 
 def listing_sync_bg():
     if listing_available():
         threading.Thread(target=listing_sync, daemon=True).start()
+
+
+# Platz und Sterne der eigenen Firmen im Verzeichnis (fuer die Wachstumsleiste). Einmal je LISTING_STATUS_TTL im Hintergrund holen,
+# die Leiste liest nur den Zwischenspeicher (nie warten, Portal-Ausfall stoert nichts).
+LISTING_STATUS_TTL = 600
+_listing_status = {"t": 0.0, "busy": False, "data": None}
+
+
+def _listing_status_fetch():
+    url, label = os.environ["PCL_PORTAL_URL"].rstrip("/"), os.environ["PCL_LABEL"].strip()
+    data = None
+    try:
+        r = requests.get(f"{url}/api/instance-listing/{label}", timeout=15, allow_redirects=False,
+                         headers={"Authorization": "Bearer " + RL.listing_token(os.environ.get("PCL_SECRET_KEY", ""))})
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("application/json"):
+            data = r.json()
+    except Exception:
+        data = None
+    if isinstance(data, dict) and isinstance(data.get("firms"), dict):
+        _listing_status["data"] = data
+    _listing_status.update(t=time.time(), busy=False)
+
+
+def directory_status(pid, refresh=False):
+    """Stand dieser Firma im Verzeichnis aus dem Zwischenspeicher, oder None (nicht eingetragen / noch nicht geladen)."""
+    if not listing_available() or not listing_cfg(pid)["on"]:
+        return None
+    st = _listing_status
+    if not st["busy"] and (refresh or time.time() - st["t"] > LISTING_STATUS_TTL):
+        st["busy"] = True
+        threading.Thread(target=_listing_status_fetch, daemon=True).start()
+    f = ((st["data"] or {}).get("firms") or {}).get(str(pid))
+    if not isinstance(f, dict):
+        return None
+    pub = RL.named_host_url(os.environ.get("PCL_PORTAL_PUBLIC", ""))  # nie eine IP-Adresse zeigen
+
+    def num(v):
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    secs = [{"name": RL.clean_text(s.get("name"), 60, oneline=True), "place": num(s.get("place")), "of": num(s.get("of"))}
+            for s in (f.get("sectors") or [])[:2] if isinstance(s, dict)]
+    path = f.get("path") if isinstance(f.get("path"), str) and re.fullmatch(r"/firm/c[0-9]{1,9}/[0-9]{1,9}", f.get("path", "")) else ""
+    return {"place": num(f.get("place")), "of": num(f.get("of")), "listed": num(f.get("listed")), "sectors": secs,
+            "stars": num(f.get("stars")), "ratings": num(f.get("ratings")) or 0,
+            "medals": RL.clean_text(f.get("medals"), 120, oneline=True), "min_accepted": num(st["data"].get("min_accepted")),
+            "url": (pub + path) if pub and path else ""}
 
 
 @app.get("/api/projects/<int:pid>/listing")
@@ -6216,7 +6263,8 @@ def api_growth(pid):
     c = q1("SELECT SUM(cost) cost, COUNT(*) calls FROM llm_calls WHERE project_id=? "
            "AND date(ts,'unixepoch','localtime')=date('now','localtime')", (pid,))
     return jsonify({**project_growth(pid), "ranks": {str(k): v for k, v in ranks.items()},
-                    "cost_today": c["cost"] or 0, "calls_today": c["calls"]})
+                    "cost_today": c["cost"] or 0, "calls_today": c["calls"],
+                    "directory": directory_status(pid)})
 
 
 @app.put("/api/projects/<int:pid>/world")

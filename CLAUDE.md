@@ -466,5 +466,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `input/from-requests/request-<id>/`, erneut geprueft) und `request_files_out` (vom Besitzer gewaehlte Projektdateien, nie `FILES_OUT_BLOCKED`
   input/handover/wissen, aufgeloester Pfad), beide nur per Klick (`/api/requests/<rid>/files-in|files-out`, UI `pickRequestFiles`). Tests `tests/test_auftragsdateien.py`.
   Stripe Connect/Gebuehr bewusst NICHT gebaut (ABI: keine Provision, Hyperstead haelt kein Geld).
+- Paket F6 Platz in der Leiste (Wunsch ABI 2026-12-04, ABI hielt „Level/Stage 1/5“ fuer die Bewertung): Portal `GET /api/instance-listing/<label>`
+  (Token `listing-v1`, nur eigene Firmen: place/of/listed/sectors/stars/ratings/medals/path aus `_listing_rows`). Instanz `directory_status(pid)` liest
+  nur den Zwischenspeicher `_listing_status` (Abruf im Hintergrund, `LISTING_STATUS_TTL` 600 s, nach `listing_sync` sofort neu), prueft jeden Wert
+  (Zahlen, `clean_text`, Pfad-Muster, `named_host_url`), `api_growth` liefert `directory`. UI `renderDir` -> `#gDir` („🏆 Place 3 of 12 · ★ 4.5 (6)“,
+  Link zur oeffentlichen Seite). Wachstumsleiste bricht um statt zu ueberlappen (`#growth.on` flex-wrap, `.g-stage` schrumpft nicht). Tests `tests/test_rangliste_status.py`.
 - Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Pakete F1-F5 gebaut.
 

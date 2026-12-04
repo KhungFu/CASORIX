@@ -1942,6 +1942,38 @@ def instance_listing(label):
     return jsonify({"ok": True, "listed": len(rows), "message": f"{len(rows)} {word} in the directory." + (" " + notes[0] if notes else "")})
 
 
+@app.get("/api/instance-listing/<label>")
+def instance_listing_status(label):
+    """Stand der eigenen Firmen im Verzeichnis (Platz, Branchenplatz, Sterne, Medaillen) fuer die Leiste der Instanz.
+    Nur diese Instanz (Token listing-v1), nur ihre eigenen Firmen, nur was ohnehin oeffentlich auf /ranking steht."""
+    m = re.fullmatch(r"c([0-9]{1,9})", label)
+    if not m:
+        abort(404)
+    got = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+    if not got or not hmac.compare_digest(got, RL.listing_token(IN.instance_key(label))):
+        abort(401)
+    if not _listing_limit.hit(("status", label), 240, 3600):
+        return jsonify({"error": "Too many requests, please try again later."}), 429
+    rows = _listing_rows()
+    n_rated = sum(1 for r in rows if r["rated"])
+    n_sec = {}
+    for r in rows:
+        for s, p in r["sector_places"].items():
+            if p:
+                n_sec[s] = n_sec.get(s, 0) + 1
+    firms = {}
+    for x in rows:
+        if x["label"] != label:
+            continue
+        firms[str(x["pid"])] = {
+            "place": x["place"] or None, "of": n_rated, "listed": len(rows),
+            "sectors": [{"name": RL.SECTORS[s], "place": x["sector_places"].get(s), "of": n_sec.get(s, 0)}
+                        for s in x["sectors"] if x["sector_places"].get(s)],
+            "stars": x.get("stars_avg"), "ratings": x.get("n_ratings") or 0, "medals": _medal_line(x["medals"]),
+            "path": f"/firm/{label}/{int(x['pid'])}"}
+    return jsonify({"month": WT.month_key(), "min_accepted": WT.MIN_ACCEPTED, "firms": firms})
+
+
 def _listed_raw():
     out = []
     for r in q_all("SELECT l.* FROM listings l JOIN customers c ON c.id=l.customer WHERE c.deleted=0 AND c.deleting=0 ORDER BY l.created, l.label, l.pid"):
