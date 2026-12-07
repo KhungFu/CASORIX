@@ -434,6 +434,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 - „Nur hochladen“ (Wunsch ABI 2026-12-04, Laien): Kasten oben im Studio, `act=quick` -> `studio_quick`/`_quick_files` (SVGs oder ZIP nur im Speicher, nur .svg,
   Groessen vor dem Lesen, Basename, max. `AUTO_MAX_FILES`) -> `DS.auto_world` (Rolle aus Dateinamen `AUTO_ROLES` en/de/tr, Stufen nach Nummer mit `AUTO_POINTS`,
   eigenes Leitungsbild = letzte Stufe, Rest = Gebaeude, Layout aus `AUTO_LAYOUT_HINTS`, Haken Bewegung an/aus). Gleiche Dateien = gleiche Welt.
+- PNG in Welten (Wunsch ABI 2026-12-07, Karte „SVGs plus PNG-Upload“): `DS.clean_picture` = SVG (Positivliste) ODER `clean_raster` (Magic Bytes `raster_kind`,
+  Pillow neu gerechnet nach RGBA ohne Metadaten, `RASTER_SIDE` 768 / `RASTER_SIDE_BIG` 1600 fuer scenery/ground, immer PNG, `RASTER_OUT_MAX` 1,6 MB, `_raster_png` per
+  lru_cache, weil die Instanz vor jeder Auslieferung neu prueft). Nur Welt-Bilder, Logo/Hintergrund bleiben SVG. `MAX_JSON` zaehlt ohne data-URLs, `MAX_TOTAL` 15 MB.
+  Pruef-KI bekommt `DS.strip_rasters` (Hinweis statt base64), Betreiber sieht die Bilder in `/admin/designs` (`design_rasters`). Studio `_pic_upload`, Code-Ansicht
+  per `_studio_rasters` mit der neu gerechneten Fassung, „Nur hochladen“ nimmt .png/.webp/.jpg (ZIP max. 15 MB). App: `svgUrl` reicht `data:image/png;base64` durch. Tests `tests/test_welt_png.py`.
+- Vorlage `design-shop/catalog/ottoman-city.json` (Wunsch ABI 2026-12-07: osmanische Stadt; ABI: Aufbau wie der Kosmos = Layout `orbits` ohne Kreisen, KEINE eigenen
+  Organigramme) wird von `design-shop/generators/ottoman_city.py` erzeugt (reines SVG, Licht von links oben, Kulisse nur grosse Formen, weil die App sie stark vergroessert).
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

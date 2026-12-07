@@ -3504,7 +3504,8 @@ function hubCosmos(){
 let OWN=null;  // {layout, figures:{lead,...}, motion, words, url:{lead:'data:...'}}
 const OWN_LAYOUTS=['orbits','grid','tree','network','harbour'];
 const OWN_SIZE={s:40,m:62,l:90}, OWN_PLACES=['back','left','right','front','water','ring'];
-const svgUrl=s=>'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(s)));
+// SVG-Text -> data-URL; PNG kommt schon als vom Server neu gerechnete data:image/png-URL (designs.clean_raster, Wunsch ABI 2026-12-07)
+const svgUrl=s=>/^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test(s)?s:'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(s)));
 function ownSet(w){
   const ok = w && typeof w==='object' && OWN_LAYOUTS.includes(w.layout) && w.figures && w.figures.lead && w.figures.team && w.figures.member;
   OWN = ok ? {layout:w.layout, motion:w.motion||{}, words:w.words||{}, url:{}} : null;

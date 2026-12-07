@@ -1726,6 +1726,22 @@ def design_preview(d):
     return bg + f'<div style="margin-top:8px">{sw}</div>'
 
 
+def design_rasters(d):
+    """Betreiber: alle PNG-Bilder eines Designs sichtbar machen (die Pruef-KIs lesen nur Text und sehen sie nicht)."""
+    try:
+        w = DS.validate(d["data"]).get("world") or {}
+    except DS.DesignError:
+        return ""
+    pics = [(k, v) for k, v in (w.get("figures") or {}).items() if DS.is_raster(v)]
+    pics += [(f'stage {x.get("name", "")}', x.get("figure")) for x in w.get("levels") or [] if DS.is_raster(x.get("figure"))]
+    pics += [(x.get("name", ""), x.get("figure")) for x in w.get("buildings") or [] if DS.is_raster(x.get("figure"))]
+    if not pics:
+        return ""
+    return ('<details style="margin-top:8px"><summary>' + str(len(pics)) + ' PNG pictures: please look at them yourself (the review AI cannot see pictures)</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'
+            + "".join(f'<figure style="margin:0;width:96px;text-align:center"><img alt="" src="{e(v)}" style="width:96px;height:96px;object-fit:contain;background:#888;border-radius:6px"><figcaption style="font-size:11px">{e(k)}</figcaption></figure>' for k, v in pics)
+            + "</div></details>")
+
+
 def design_card(d, cu=None):
     own = q1("SELECT username FROM customers WHERE id=?", (d["owner"],))
     return (f'<div class="card">{design_preview(d)}<h3 style="margin-top:10px">{e(d["name"])}</h3><p>{e(d["descr"])}</p>'
@@ -1928,7 +1944,7 @@ def account_designs():
     if request.method == "POST":
         if not csrf_ok():
             abort(403)
-        raw = (request.files["file"].read(DS.MAX_JSON + 1) if request.files.get("file") else (request.form.get("json") or "").encode()).strip()
+        raw = (request.files["file"].read(DS.MAX_TOTAL + 1) if request.files.get("file") else (request.form.get("json") or "").encode()).strip()
         msg, ok = submit_design(cu, raw)
     mine = q_all("SELECT * FROM designs WHERE owner=? ORDER BY id DESC", (cu["id"],))
     rows = "".join(f'<tr><td>{e(d["name"])}<br><small>{e(eur(d["price"]))}</small></td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
@@ -1976,7 +1992,7 @@ def studio_templates():
         if fn.endswith(".json") and re.fullmatch(r"[a-z0-9-]{1,40}\.json", fn):
             try:
                 with open(os.path.join(STUDIO_DIR, fn), encoding="utf-8") as fh:
-                    out[fn[:-5]] = DS.validate(fh.read(DS.MAX_JSON + 1))
+                    out[fn[:-5]] = DS.validate(fh.read(DS.MAX_TOTAL + 1))
             except (OSError, DS.DesignError):
                 continue
     return out
@@ -2014,22 +2030,51 @@ def _svg_upload(name):
         return "\x00"  # faellt in DS.validate sicher durch
 
 
-QUICK_ZIP_MAX = 5 * 1024 * 1024
+def _pic_upload(name):
+    """Bild einer Welt: SVG als Text, PNG/WebP/JPEG (nach Magic Bytes) als data-URL. Neu gerechnet wird in DS.validate."""
+    f = request.files.get(name)
+    if not f or not f.filename:
+        return None
+    data = f.read(DS.RASTER_IN_MAX + 1)
+    kind = DS.raster_kind(data)
+    if kind:
+        return f"data:image/{kind};base64," + base64.b64encode(data).decode()
+    if len(data) > DS.MAX_SVG:
+        return "\x00"
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return "\x00"  # faellt in DS.validate sicher durch
+
+
+QUICK_ZIP_MAX = 15 * 1024 * 1024  # mit PNG-Bildern (Wunsch ABI 2026-12-07); globale Grenze 16 MB je Anfrage
+QUICK_RASTER_TOTAL = 40 * 1024 * 1024  # alle PNG/WebP/JPEG zusammen, vor dem Neurechnen
+PIC_EXT = (".svg", ".png", ".webp", ".jpg", ".jpeg")
 
 
 def _quick_files():
-    """Hochgeladene SVGs und ZIPs -> ({name: svg}, probleme). ZIP wird nur im Speicher gelesen (nie entpackt auf die Platte),
-    nur .svg-Eintraege, Groessen vor dem Lesen geprueft (keine Zip-Bombe), Ordner im ZIP werden ignoriert."""
+    """Hochgeladene Bilder (SVG, PNG, WebP, JPEG) und ZIPs -> ({name: svg-text oder bild-bytes}, probleme). ZIP wird nur im Speicher gelesen
+    (nie entpackt auf die Platte), nur Bild-Eintraege, Groessen vor dem Lesen geprueft (keine Zip-Bombe), Ordner im ZIP werden ignoriert."""
     import zipfile
-    out, probs, total = {}, [], 0
+    out, probs, total, rtotal = {}, [], 0, 0
 
     def add(name, data):
-        nonlocal total
+        nonlocal total, rtotal
         name = name.replace("\\", "/").rsplit("/", 1)[-1]
-        if not name.lower().endswith(".svg") or name.startswith("."):
+        if not name.lower().endswith(PIC_EXT) or name.startswith("."):
             return
         if len(out) >= DS.AUTO_MAX_FILES:
             probs.append(f"At most {DS.AUTO_MAX_FILES} pictures at once; the rest was left out.")
+            return
+        if DS.raster_kind(data):
+            rtotal += len(data)
+            if len(data) > DS.RASTER_IN_MAX or rtotal > QUICK_RASTER_TOTAL:
+                probs.append(f"{name}: too large (each PNG/WebP/JPEG at most {DS.RASTER_IN_MAX // 1_000_000} MB, all together {QUICK_RASTER_TOTAL // 1024 // 1024} MB).")
+                return
+            out[name] = data  # DS.auto_world rechnet es neu
+            return
+        if not name.lower().endswith(".svg"):
+            probs.append(f"{name}: this is not a real PNG, WebP or JPEG picture.")
             return
         total += len(data)
         if len(data) > DS.MAX_SVG or total > DS.MAX_JSON:
@@ -2050,17 +2095,19 @@ def _quick_files():
             try:
                 z = zipfile.ZipFile(io.BytesIO(data))
                 for info in z.infolist()[:500]:
-                    if info.is_dir() or "__MACOSX" in info.filename or not info.filename.lower().endswith(".svg"):
+                    low = info.filename.lower()
+                    if info.is_dir() or "__MACOSX" in info.filename or not low.endswith(PIC_EXT):
                         continue
-                    if info.file_size > DS.MAX_SVG:
-                        probs.append(f"{info.filename.rsplit('/', 1)[-1]}: too large (at most {DS.MAX_SVG // 1000} KB).")
+                    lim = DS.MAX_SVG if low.endswith(".svg") else DS.RASTER_IN_MAX
+                    if info.file_size > lim:
+                        probs.append(f"{info.filename.rsplit('/', 1)[-1]}: too large (at most {lim // 1000} KB).")
                         continue
                     with z.open(info) as fh:
-                        add(info.filename, fh.read(DS.MAX_SVG + 1))
+                        add(info.filename, fh.read(lim + 1))
             except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, ValueError):
                 probs.append(f"{f.filename}: this ZIP cannot be opened (maybe broken or with a password).")
         else:
-            add(f.filename, f.read(DS.MAX_SVG + 1))
+            add(f.filename, f.read((DS.MAX_SVG if f.filename.lower().endswith(".svg") else DS.RASTER_IN_MAX) + 1))
     return out, probs
 
 
@@ -2077,9 +2124,25 @@ def studio_quick(form):
         raw["world"] = DS.auto_world(files, motion=bool(form.get("q_motion")), layout=form.get("q_layout", ""), name=name)
     except DS.DesignError as e:
         return raw, probs + e.problems
-    if raw["world"]["figures"].get("scenery"):
+    if raw["world"]["figures"].get("scenery") and not DS.is_raster(raw["world"]["figures"]["scenery"]):  # App-Hintergrund bleibt SVG
         raw["background_svg"] = raw["world"]["figures"]["scenery"]
     return raw, probs
+
+
+def _studio_rasters(raw, v):
+    """Code-Ansicht: hochgeladene PNG/WebP/JPEG durch die gepruefte, neu gerechnete PNG-Fassung ersetzen (kleiner, ohne Metadaten)."""
+    rw, vw = raw.get("world") if isinstance(raw, dict) else None, (v or {}).get("world")
+    if not isinstance(rw, dict) or not vw:
+        return
+    for k, val in (vw.get("figures") or {}).items():
+        if DS.is_raster(val) and isinstance(rw.get("figures"), dict):
+            rw["figures"][k] = val
+    for key in ("levels", "buildings"):
+        a, b = rw.get(key), vw.get(key) or []
+        if isinstance(a, list) and len(a) == len(b):
+            for x, y in zip(a, b):
+                if isinstance(x, dict) and DS.is_raster(y.get("figure")):
+                    x["figure"] = y["figure"]
 
 
 def studio_state(form):
@@ -2091,8 +2154,8 @@ def studio_state(form):
     if act == "start":
         tpl = studio_templates().get(form.get("tpl", ""))
         return (json.loads(json.dumps(tpl)) if tpl else {"name": "My world", "description": "", "price_cents": 0, "colors": dict(STUDIO_BASE["dark"])}), []
-    if len(form.get("code") or "") > DS.MAX_JSON:
-        return {}, [f"The code is larger than {DS.MAX_JSON // 1000} KB."]
+    if len(form.get("code") or "") > DS.MAX_TOTAL:
+        return {}, [f"The code is larger than {DS.MAX_TOTAL // 1_000_000} MB."]
     try:
         raw = json.loads(form.get("code") or "{}")
         if not isinstance(raw, dict):
@@ -2128,7 +2191,7 @@ def studio_state(form):
         w["layout"] = form.get("w_layout", "")
         figs = w.get("figures") if isinstance(w.get("figures"), dict) else {}
         for k in DS.FIGURES:
-            up = _svg_upload("wf_" + k)
+            up = _pic_upload("wf_" + k)
             if form.get("wdrop_" + k):
                 figs.pop(k, None)
             elif up is not None:
@@ -2159,7 +2222,7 @@ def _studio_growth(form, w):
             continue
         x = {"name": name, "points": _num(pts)}
         old = old_lv[i] if i < len(old_lv) and isinstance(old_lv[i], dict) else {}
-        up = _svg_upload(f"lv_fig_{i}")
+        up = _pic_upload(f"lv_fig_{i}")
         if up is not None:
             x["figure"] = up
         elif old.get("figure") and not form.get(f"lvdrop_{i}"):
@@ -2175,7 +2238,7 @@ def _studio_growth(form, w):
         if form.get(f"b_del_{i}"):
             continue
         old = old_b[i] if i < len(old_b) and isinstance(old_b[i], dict) else {}
-        up = _svg_upload(f"b_fig_{i}")
+        up = _pic_upload(f"b_fig_{i}")
         fig = up if up is not None else old.get("figure")
         name = (form.get(f"b_name_{i}") or "").strip()
         if not fig and not name:
@@ -2191,6 +2254,8 @@ def _studio_growth(form, w):
 
 
 def _img(svg, style):
+    if DS.is_raster(svg):  # schon geprueftes, neu gerechnetes PNG (DS.validate)
+        return f'<img alt="" style="{style}" src="{e(svg)}">'
     return f'<img alt="" style="{style}" src="data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}">' if svg else ""
 
 
@@ -2375,6 +2440,7 @@ def design_studio():
     ok_html = f'<div class="ok">{e(ok)} <a href="/account/designs">See your submissions</a></div>' if ok else ""
     prev = (f'{studio_world(v)}<h3>Dark</h3>{studio_mock(v)}<h3>Light</h3>{studio_mock(v, True)}<p class="note">This is a small copy of the app. The real app looks the same with your colours, logo and background.</p>'
             if v else '<p class="note">The preview appears as soon as the check finds no problems.</p>')
+    _studio_rasters(raw, v)
     code = e(json.dumps(raw, ensure_ascii=False, indent=1))
     fee = fee_pct()
     W = raw.get("world") if isinstance(raw.get("world"), dict) else {}
@@ -2387,7 +2453,7 @@ def design_studio():
                "member": "Member (one AI agent, e.g. a moon or a leaf), required", "messenger": "Messenger between partner companies (e.g. a spaceship or a bird), optional",
                "scenery": "Scenery behind everything (wide, like 16:10), optional",
                "ground": "Ground under each company (e.g. an island or a meadow, stretched to the size of the company), optional"}
-    fig_rows = "".join(f'<label>{e(FIG_TXT[k])}{" · you have one" if wf.get(k) else ""}</label><input type="file" name="wf_{k}" accept=".svg,image/svg+xml">'
+    fig_rows = "".join(f'<label>{e(FIG_TXT[k])}{" · you have one" if wf.get(k) else ""}</label><input type="file" name="wf_{k}" accept=".svg,.png,.webp,.jpg,.jpeg,image/svg+xml,image/png,image/webp,image/jpeg">'
                        + (f'<label><input type="checkbox" name="wdrop_{k}" value="1" style="width:auto"> Remove this picture</label>' if wf.get(k) else "") for k in DS.FIGURES)
     MOT_TXT = {"none": "stands still", "spin": "turns", "pulse": "pulses", "orbit": "circles", "sway": "sways", "travel": "travels between partners", "dock": "travels and docks at both ends (ships)"}
     mot_rows = "".join(f'<label>Motion: {k}</label><select name="wm_{k}" {SEL}>' + "".join(f'<option value="{m}"{" selected" if wm.get(k, DS.MOTIONS[k][0]) == m else ""}>{e(MOT_TXT[m])}</option>' for m in DS.MOTIONS[k]) + "</select>" for k in DS.MOTIONS)
@@ -2398,7 +2464,7 @@ def design_studio():
     lv_rows = "".join(
         (lambda x: f'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0"><input name="lv_name_{i}" maxlength="24" placeholder="Stage {i + 1} name (e.g. Seedling)" value="{e(x.get("name", ""))}" style="flex:2;min-width:140px">'
                    f'<input name="lv_pts_{i}" inputmode="numeric" placeholder="from points" value="{e(str(x.get("points", "")))}" style="flex:1;min-width:90px">'
-                   f'<label style="flex:2;min-width:160px">Picture for the lead from this stage (optional){" · you have one" if x.get("figure") else ""}<input type="file" name="lv_fig_{i}" accept=".svg,image/svg+xml"></label>'
+                   f'<label style="flex:2;min-width:160px">Picture for the lead from this stage (optional){" · you have one" if x.get("figure") else ""}<input type="file" name="lv_fig_{i}" accept=".svg,.png,.webp,.jpg,.jpeg,image/svg+xml,image/png,image/webp,image/jpeg"></label>'
                    + (f'<label><input type="checkbox" name="lvdrop_{i}" value="1" style="width:auto"> remove picture</label>' if x.get("figure") else "") + '</div>')(
             lvs[i] if i < len(lvs) and isinstance(lvs[i], dict) else {}) for i in range(DS.LEVELS_MAX))
     bls = [b for b in (W.get("buildings") if isinstance(W.get("buildings"), list) else []) if isinstance(b, dict)]
@@ -2414,7 +2480,7 @@ def design_studio():
                 f'<input name="b_pts_{i}" inputmode="numeric" placeholder="from points" value="{e(str(b.get("points", "")))}" style="flex:1;min-width:80px">'
                 f'<input name="b_count_{i}" inputmode="numeric" placeholder="how many" value="{e(str(b.get("count", 1)))}" style="width:70px" title="How many of this building">'
                 f'<select name="b_place_{i}" style="flex:2;min-width:150px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px">{place}</select><select name="b_size_{i}" style="width:110px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px">{size}</select></div>'
-                f'<label>Picture{" · you have one" if b.get("figure") else ""}</label><input type="file" name="b_fig_{i}" accept=".svg,image/svg+xml">'
+                f'<label>Picture{" · you have one" if b.get("figure") else ""}</label><input type="file" name="b_fig_{i}" accept=".svg,.png,.webp,.jpg,.jpeg,image/svg+xml,image/png,image/webp,image/jpeg">'
                 f'<label>Only for these sectors (none selected = every company; hold Ctrl to pick several)</label><select name="b_sec_{i}" multiple size="3" {SEL}>{sec}</select>'
                 + (f'<label><input type="checkbox" name="b_del_{i}" value="1" style="width:auto"> Remove this building</label>' if b.get("figure") else "") + '</div>')
     growth_box = f'''<details style="margin-top:14px"{" open" if (lvs or bls) else ""}><summary><b>11. Growth with points</b> (stages and buildings, optional)</summary>
@@ -2432,7 +2498,7 @@ Every design is checked by two AIs and approved by us before it appears in the <
 <form method="post" action="/account/designs/studio" enctype="multipart/form-data" style="margin-bottom:18px;border:2px solid var(--accent);border-radius:12px;padding:14px">{tok_}
 <h3 style="margin-top:0">⚡ The easy way: just upload your pictures</h3>
 <p class="note" style="margin-top:0">Choose your SVG pictures or one ZIP with them. Hyperstead does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it.</p>
-<label>Your pictures (SVG) or a ZIP</label><input type="file" name="q_files" multiple accept=".svg,.zip,image/svg+xml,application/zip">
+<label>Your pictures (SVG, PNG, WebP or JPEG) or a ZIP</label><input type="file" name="q_files" multiple accept=".svg,.png,.webp,.jpg,.jpeg,.zip,image/svg+xml,image/png,image/webp,image/jpeg,application/zip">
 <label>Name of your world (optional)</label><input name="q_name" maxlength="50" placeholder="e.g. Ecosystem">
 <label>Layout</label><select name="q_layout" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"><option value="">Let Hyperstead choose</option>{"".join(f'<option value="{k}">{e(t)}</option>' for k, t in DS.LAYOUTS.items())}</select>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_motion" value="1" checked style="width:auto"> With motion (things sway, circle and travel; untick for a calm world)</label>
@@ -3945,7 +4011,7 @@ def admin_designs():
             msg = str(err)
     rows = q_all("SELECT * FROM designs WHERE status NOT IN ('withdrawn') ORDER BY (status='ai_pass') DESC, id DESC LIMIT 100")
     tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
-    trs = "".join(f'<tr><td>#{d["id"]} {e(d["name"])}<br><small>{e(eur(d["price"]))}</small>{design_preview(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
+    trs = "".join(f'<tr><td>#{d["id"]} {e(d["name"])}<br><small>{e(eur(d["price"]))}</small>{design_preview(d)}{design_rasters(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
                   f'<td><form method="post" style="margin:0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
                   '<button class="sec" name="act" value="review">Run AI check</button> '
                   + ('<button name="act" value="approve">Approve</button> ' if d["status"] == "ai_pass" else "")

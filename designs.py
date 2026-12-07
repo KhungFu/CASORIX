@@ -1,6 +1,10 @@
 """Designs (Themes) fuer Hyperstead-Instanzen (Wunsch ABI 2026-11-12). Ein Design ist NUR DATEN: Farben, Schriftart aus fester Liste und optional SVG-Grafiken
 (Logo, Hintergrund). Kein Skript, kein Netz, keine Links nach aussen. Alles andere wird abgelehnt, nicht "repariert". Eigene Welten mit Code (Stufe 3) gibt es NICHT.
 Reine Hilfen ohne Flask und ohne Datenbank."""
+import base64
+import binascii
+import functools
+import io
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -12,7 +16,17 @@ FONTS = {
     "mono": 'ui-monospace,"SF Mono",Menlo,Consolas,monospace',
     "rounded": '"Trebuchet MS","Segoe UI",system-ui,sans-serif',
 }
-MAX_JSON = 500_000  # mit Welt-Paket; die Pruef-KIs lesen alles, darum gesamt begrenzt
+MAX_JSON = 500_000  # mit Welt-Paket; die Pruef-KIs lesen alles, darum gesamt begrenzt (ohne PNG/WebP-Bilder gezaehlt)
+# Rasterbilder in Welten (Wunsch ABI 2026-12-07, Karte "SVGs plus PNG-Upload"): PNG/WebP/JPEG nur in world-Bildern, nach Inhalt erkannt,
+# vom Server mit Pillow NEU gerechnet (nur Pixel, keine Metadaten/Textbloecke/Profile), auf RASTER_SIDE verkleinert und immer als PNG gespeichert.
+MAX_TOTAL = 15_000_000       # ganze Datei inkl. Bilder (base64)
+RASTER_IN_MAX = 6_000_000    # ein Bild vor dem Neurechnen (Bytes)
+RASTER_OUT_MAX = 1_600_000   # ein Bild nach dem Neurechnen (Bytes PNG)
+RASTER_SIDE = 768            # laengste Seite fuer Figuren/Gebaeude
+RASTER_SIDE_BIG = 1600       # Kulisse und Boden
+RASTER_PIXELS_MAX = 40_000_000  # Eingabe: gegen Pixelbomben
+RASTER_MAX = 60              # Bilder je Design
+RASTER_RE = re.compile(r"^data:image/(png|webp|jpeg);base64,([A-Za-z0-9+/]+={0,2})$")
 MAX_SVG = 100_000
 MAX_NODES = 2500
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._&'-]{1,48}[A-Za-z0-9.]$")
@@ -103,6 +117,99 @@ def clean_svg(src, what="svg"):
     return src
 
 
+def raster_kind(data):
+    """Bildart nach Magic Bytes (nie nach Dateiname) -> 'png' | 'webp' | 'jpeg' | None."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpeg"
+    return None
+
+
+@functools.lru_cache(maxsize=256)
+def _raster_png(data, side):
+    """Bytes -> neu gerechnetes PNG (Bytes). Gleiche Eingabe = gleiche Ausgabe, darum zwischengespeichert (Instanz prueft vor jeder Auslieferung)."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            if im.format not in ("PNG", "WEBP", "JPEG"):
+                raise DesignError("only PNG, WebP or JPEG pictures.")
+            w, h = im.size
+            if w < 8 or h < 8 or w * h > RASTER_PIXELS_MAX:
+                raise DesignError("the picture is too small or has far too many pixels.")
+            im.seek(0)
+            im = im.convert("RGBA")  # nur Pixel; Animation (weitere Bilder), EXIF, ICC, Text-Bloecke fallen weg
+            if max(w, h) > side:
+                im.thumbnail((side, side), Image.LANCZOS)
+            if im.getextrema()[3][0] == 255:
+                im = im.convert("RGB")  # ganz deckend: ohne Alphakanal = kleiner
+            out = io.BytesIO()
+            im.save(out, "PNG", optimize=True)
+    except DesignError:
+        raise
+    except Exception:
+        raise DesignError("this picture cannot be read (broken or not a real PNG/WebP/JPEG).")
+    if out.tell() > RASTER_OUT_MAX:
+        raise DesignError(f"the picture is still larger than {RASTER_OUT_MAX // 1000} KB after shrinking; please save it smaller.")
+    return out.getvalue()
+
+
+def clean_raster(src, what="picture", big=False):
+    """data:image/...;base64 oder rohe Bytes -> data:image/png;base64 (neu gerechnet). Jede Abweichung -> DesignError."""
+    if isinstance(src, (bytes, bytearray)):
+        data = bytes(src)
+    else:
+        m = RASTER_RE.match(str(src or "").strip())
+        if not m:
+            raise DesignError(f"{what}: a picture must be SVG text or data:image/png;base64,... (PNG, WebP or JPEG).")
+        if len(m.group(2)) > RASTER_IN_MAX * 4 // 3 + 4:
+            raise DesignError(f"{what}: larger than {RASTER_IN_MAX // 1_000_000} MB.")
+        try:
+            data = base64.b64decode(m.group(2), validate=True)
+        except (ValueError, binascii.Error):
+            raise DesignError(f"{what}: the picture data is broken.")
+    if len(data) > RASTER_IN_MAX:
+        raise DesignError(f"{what}: larger than {RASTER_IN_MAX // 1_000_000} MB.")
+    if not raster_kind(data):
+        raise DesignError(f"{what}: only PNG, WebP or JPEG pictures (or SVG).")
+    try:
+        png = _raster_png(data, RASTER_SIDE_BIG if big else RASTER_SIDE)
+    except DesignError as e:
+        raise DesignError(f"{what}: {e.problems[0]}")
+    return "data:image/png;base64," + base64.b64encode(png).decode()
+
+
+def is_raster(v):
+    return isinstance(v, str) and v.startswith("data:image/")
+
+
+def clean_picture(src, what="picture", big=False):
+    """Bild einer Welt: SVG-Text (Positivliste) oder PNG/WebP/JPEG (neu gerechnet)."""
+    if isinstance(src, (bytes, bytearray)) and raster_kind(bytes(src)):
+        return clean_raster(src, what, big)
+    if is_raster(src):
+        return clean_raster(src, what, big)
+    if isinstance(src, (bytes, bytearray)):
+        try:
+            src = bytes(src).decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise DesignError(f"{what}: not an SVG, PNG, WebP or JPEG file.")
+    return clean_svg(src, what)
+
+
+def strip_rasters(obj):
+    """Fuer die Pruef-KIs und die Code-Ansicht: Rasterbilder durch einen kurzen Hinweis ersetzen (die KI liest Text, kein base64)."""
+    if isinstance(obj, dict):
+        return {k: strip_rasters(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [strip_rasters(v) for v in obj]
+    if is_raster(obj):
+        return f"[PNG picture, {len(obj) * 3 // 4 // 1000} KB, re-drawn by the server without metadata]"
+    return obj
+
+
 def clean_world(w):
     """Welt-Paket -> bereinigtes dict. Nur bekannte Felder, Anordnung/Bewegung aus festen Listen, Bilder per clean_svg, Woerter kurz und ohne Links."""
     if not isinstance(w, dict):
@@ -125,7 +232,7 @@ def clean_world(w):
             bad.append(f"world.figures.{k}: unknown. Allowed: {', '.join(FIGURES)}.")
         elif v:
             try:
-                out["figures"][k] = clean_svg(v, f"world.figures.{k}")
+                out["figures"][k] = clean_picture(v, f"world.figures.{k}", big=k in ("scenery", "ground"))
             except DesignError as e:
                 bad += e.problems
     for k in FIGURES_NEEDED:
@@ -200,7 +307,7 @@ def _clean_levels(lv, bad):
         fig = None
         if x.get("figure"):
             try:
-                fig = clean_svg(x["figure"], f"world.levels[{i}].figure")
+                fig = clean_picture(x["figure"], f"world.levels[{i}].figure")
             except DesignError as e:
                 bad += e.problems
                 continue
@@ -252,7 +359,7 @@ def _clean_buildings(bl, bad):
             bad.append(f"{w}.sectors: any of {', '.join(SECTORS)} (empty = every company).")
             sec = []
         try:
-            fig = clean_svg(b.get("figure"), f"{w}.figure")
+            fig = clean_picture(b.get("figure"), f"{w}.figure")
         except DesignError as e:
             bad += e.problems
             fig = None
@@ -264,8 +371,15 @@ def _clean_buildings(bl, bad):
 def validate(raw):
     """Rohes Design (Text oder dict) -> bereinigtes dict. Alle Probleme auf einmal in DesignError."""
     if isinstance(raw, (str, bytes)):
-        if len(raw) > MAX_JSON:
-            raise DesignError(f"The file is larger than {MAX_JSON // 1000} KB.")
+        if len(raw) > MAX_TOTAL:
+            raise DesignError(f"The file is larger than {MAX_TOTAL // 1_000_000} MB.")
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8-sig", errors="replace")
+        n_ras = len(re.findall(r'"data:image/', raw))
+        if len(re.sub(r'"data:image/[^"]*"', '""', raw)) > MAX_JSON:
+            raise DesignError(f"The file is larger than {MAX_JSON // 1000} KB (PNG pictures not counted).")
+        if n_ras > RASTER_MAX:
+            raise DesignError(f"At most {RASTER_MAX} PNG/WebP/JPEG pictures in one design.")
         try:
             raw = json.loads(raw)
         except ValueError:
@@ -364,14 +478,14 @@ AUTO_MAX_FILES = 40
 
 
 def _auto_tokens(name):
-    base = re.sub(r"\.svg$", "", str(name).rsplit("/", 1)[-1], flags=re.I).lower()
+    base = re.sub(r"\.(svg|png|webp|jpe?g)$", "", str(name).rsplit("/", 1)[-1], flags=re.I).lower()
     base = base.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replace("ı", "i").replace("ş", "s").replace("ç", "c").replace("ğ", "g")
     return base, [t for t in re.split(r"[^a-z0-9]+", base) if t]
 
 
 def _auto_label(name, drop=()):
     """Lesbarer Name aus dem Dateinamen ohne Rollenwort und Nummer, z. B. 'wachstum-02-jungbaum.svg' -> 'Jungbaum'."""
-    stem = re.sub(r"\.svg$", "", str(name).rsplit("/", 1)[-1], flags=re.I)
+    stem = re.sub(r"\.(svg|png|webp|jpe?g)$", "", str(name).rsplit("/", 1)[-1], flags=re.I)
     parts = [p for p in re.split(r"[-_.\s]+", stem) if p and not p.isdigit() and _auto_tokens(p)[0] not in drop]
     label = " ".join(parts)[:24].strip() or "Picture"
     label = label[:1].upper() + label[1:]
@@ -382,12 +496,12 @@ def auto_world(files, motion=True, layout="", name=""):
     """{dateiname: svg} -> fertiges Welt-Paket. Fehlende Pflichtbilder werden aus vorhandenen ergaenzt, Wachstum (Stufen + Gebaeude)
     entsteht aus den Stufenbildern und den uebrigen Bildern. Wirft DesignError mit verstaendlicher Meldung."""
     if not files:
-        raise DesignError("Please upload at least one SVG picture (or a ZIP with SVG pictures).")
+        raise DesignError("Please upload at least one picture (SVG, PNG, WebP or JPEG) or a ZIP with pictures.")
     if len(files) > AUTO_MAX_FILES:
         raise DesignError(f"At most {AUTO_MAX_FILES} pictures at once.")
     roles, stages, extra = {}, [], []
     for fn in sorted(files, key=lambda x: _auto_tokens(x)[0]):
-        svg = clean_svg(files[fn], fn.rsplit("/", 1)[-1])
+        svg = clean_picture(files[fn], fn.rsplit("/", 1)[-1], big=True)  # SVG oder PNG/WebP/JPEG; clean_world verkleinert Figuren danach
         base, toks = _auto_tokens(fn)
         role = next((r for r, keys in AUTO_ROLES if any(t.startswith(k) or k in base for t in toks for k in keys if len(k) > 3 or t == k)), None)
         if role == "stage":

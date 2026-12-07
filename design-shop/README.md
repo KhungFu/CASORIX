@@ -10,6 +10,7 @@ Dieses Verzeichnis enthält vier **uploadfertige Design-Datensätze** für den b
 | `catalog/obsidian-orbit.json` | Orbit / Kosmos, Navy, Cyan und Violett | Free |
 | `catalog/desert-atelier.json` | Wüste / Editorial, Sand, Terrakotta und Serif | Free |
 | `catalog/harbour.json` | Jede Firma eine Hafenstadt auf einer alten Seekarte, **wächst mit den Punkten** (4 Stufen, 16 Gebäude, Branchen-Charakter), Segelschiffe legen an | Free |
+| `catalog/ottoman-city.json` | Jede Firma eine prachtvolle **osmanische Stadt**: Palast = Leitung, Viertel mit Kuppeln und Minaretten = Teams, Holzhäuser = Mitglieder, Händlerkarawane mit Brieftauben = Bote. **Aufbau wie der Kosmos** (Palast in der Mitte, Viertel im Kreis), wächst in 4 Stufen (Konak → Karawanenstadt → Stadt der Köşks → Hauptstadt) mit 18 Gebäuden (Basar, Hamam, Moschee, Galata-Turm, Tulpengarten …). Erzeugt von `generators/ottoman_city.py` | Free |
 | `catalog/tree.json` | Firma als Baum, **mit eigener Welt** (`world`: Anordnung Baum, Stamm/Ast/Blatt/Vogel/Wiese, Wörter Tree/Branch/Leaf, wächst vom Setzling zum Wald) zum Testen des Shops | Free |
 
 Jedes JSON enthält Dark- und Light-Farben, eine feste Schriftwahl, ein Logo-SVG und ein Background-SVG. Die SVGs sind inline im JSON, damit keine externen Dateien oder Netzwerkzugriffe nötig sind.
@@ -36,7 +37,7 @@ Jedes JSON enthält Dark- und Light-Farben, eine feste Schriftwahl, ein Logo-SVG
 - Schrift ausschließlich aus `system`, `serif`, `mono`, `rounded`.
 - Optional `logo_svg` und `background_svg` als reines SVG.
 - Keine JavaScript-/HTML-Themes, CSS-Styles, externen Bilder, URLs, Fonts, Tracking, Animationen oder eigenen Visualisierungs-Engines.
-- SVG-Limit 100 KB, max. 2.500 Elemente; JSON-Limit 500 KB. Die Upload-Validierung ist maßgeblich.
+- SVG-Limit 100 KB, max. 2.500 Elemente; JSON-Limit 500 KB (ohne Rasterbilder). Welt-Bilder dürfen auch PNG/WebP/JPEG sein (siehe `SCHEMA.md`). Die Upload-Validierung ist maßgeblich.
 
 Die Shop-Karten zeigen aktuell den Background-SVG-Ausschnitt und Farbfelder; das Logo wird nach Aktivierung in der Markenposition der Kundeninstanz angezeigt. Das Background-SVG wird als Hintergrund von `#vp` verwendet.
 

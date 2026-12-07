@@ -45,7 +45,7 @@ Wer dein Design nutzt, findet die Welt in der App im Grafik-Menü unter „Moder
 
 Ganz oben im Studio steht der Kasten **⚡ The easy way: just upload your pictures**.
 
-1. Deine SVG-Bilder auswählen, oder eine ZIP-Datei mit allen Bildern.
+1. Deine Bilder auswählen (SVG, PNG, WebP oder JPEG), oder eine ZIP-Datei mit allen Bildern.
 2. Wenn du willst, einen Namen für deine Welt eintragen.
 3. Den Haken **With motion** setzen oder wegnehmen: mit Bewegung oder ruhig.
 4. Auf **⚡ Build my world** drücken.
@@ -116,9 +116,13 @@ Tree nutzt `rounded`.
 - **Logo:** quadratisch, gut erkennbar auch ganz klein.
 - **Hintergrund:** breit, etwa 16:10, ruhig, damit die Karten darauf lesbar bleiben.
 
-Die Bilder müssen **SVG** sein und dürfen nur einfache Formen enthalten:
-Linien, Kreise, Rechtecke, Pfade, Farbverläufe. **Keine** Schrift, Fotos, Links, Skripte oder Animationen.
-Höchstens 100 KB je Bild.
+Die Bilder deiner **Welt** (Leitung, Team, Mitglied, Bote, Kulisse, Boden, Stufen, Gebäude) dürfen **SVG** oder **PNG/WebP/JPEG** sein.
+Logo und App-Hintergrund bleiben **nur SVG**.
+
+- **SVG:** nur einfache Formen (Linien, Kreise, Rechtecke, Pfade, Farbverläufe). **Keine** Schrift, Fotos, Links, Skripte oder Animationen. Höchstens 100 KB je Bild.
+- **PNG/WebP/JPEG:** z. B. Bilder aus einer Bild-KI. Höchstens 6 MB je Bild. Hyperstead rechnet jedes Bild neu (nur die Pixel, ohne versteckte Daten),
+  verkleinert es (Figuren 768 px, Kulisse und Boden 1600 px) und speichert es als PNG. Am besten mit durchsichtigem Hintergrund, damit die Figur frei steht.
+  Die Prüf-KI kann Bilder nicht ansehen, darum schaut sich der Betreiber jedes PNG-Bild selbst an, bevor es in den Shop kommt.
 
 So machst du ein SVG:
 - **Inkscape:** zeichnen, dann *Datei → Speichern unter → „Optimiertes SVG“*.
@@ -208,7 +212,7 @@ Wenn etwas nicht passt, steht der Grund unter **My designs**. Ändere es und rei
 
 - [ ] Name und Text selbst geschrieben, ohne falsche Versprechen?
 - [ ] Text gut lesbar, dunkel und hell?
-- [ ] Bilder nur SVG, ohne Schrift und ohne fremde Marken?
+- [ ] Bilder als SVG oder PNG, ohne Schrift und ohne fremde Marken?
 - [ ] Bei einer Welt: Leitung, Team und Mitglied hochgeladen und Wörter eingetragen?
 - [ ] **Check and preview** zeigt kein Problem?
 - [ ] Design als Datei gesichert?
