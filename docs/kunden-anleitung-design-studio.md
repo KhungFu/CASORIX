@@ -71,8 +71,9 @@ Danach siehst du alles im Studio und kannst noch etwas ändern oder gleich einre
 
 ### 1. Studio öffnen
 
-Melde dich im Portal an. Klicke auf **Account → My designs → Open the design studio**.
-Die Adresse ist `/account/designs/studio`.
+Am schnellsten: Öffne den Shop (**Designs** oben im Menü, Adresse `/designs`) und klicke **Upload your world**.
+Bist du noch nicht angemeldet, meldest du dich an oder legst ein Konto an und landest danach direkt im Studio.
+Oder: **Account → My designs → Open the design studio**. Die Adresse ist `/account/designs/studio`.
 
 ### 2. Beispiel wählen
 

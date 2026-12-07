@@ -427,6 +427,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Bauanimation `.own-build` nur fuer Schluessel, die nicht in localStorage `hs-ownbuilt:<welt>` stehen (erster Besuch ohne Animation). `ownCard` im Infofenster.
   Studio Abschnitt 11 (`_studio_growth`, Zeilen `lv_*`/`b_*`, `b_rows`), Vorschau-Tabelle `studio_growth_preview`. Beispiele `harbour.json`, `tree.json`.
   SVG-Attribut `role` nur img/presentation/none (Grafikprogramme setzen es).
+- Shop wie ein Marktplatz (Wunsch ABI 2026-12-07, „wie TradingView/MetaTrader“, keine toten Links): `/designs` hat oben immer „Upload your world“ (`/designs/upload`:
+  angemeldet -> Studio, sonst `/login?next=/account/designs/studio`; `/register` folgt dem Cookie `pcl_next`), Filter `?kind=all|worlds|looks` (`design_is_world`),
+  leerer Shop = „The shop is being built up“ + Zahl wartender Einreichungen, Abschnitt `#how`. `error_page`/`http_error`: freundliche Fehlerseiten (Admin per `page`,
+  `/api/`+`/hook/` JSON, Weiterleitungen unveraendert). Handy: `.mnav` zeigt Platform/Pricing/Designs/Companies. Test `tests/test_shop_upload.py` (Link-Crawler).
 - „Nur hochladen“ (Wunsch ABI 2026-12-04, Laien): Kasten oben im Studio, `act=quick` -> `studio_quick`/`_quick_files` (SVGs oder ZIP nur im Speicher, nur .svg,
   Groessen vor dem Lesen, Basename, max. `AUTO_MAX_FILES`) -> `DS.auto_world` (Rolle aus Dateinamen `AUTO_ROLES` en/de/tr, Stufen nach Nummer mit `AUTO_POINTS`,
   eigenes Leitungsbild = letzte Stufe, Rest = Gebaeude, Layout aus `AUTO_LAYOUT_HINTS`, Haken Bewegung an/aus). Gleiche Dateien = gleiche Welt.

@@ -16,6 +16,7 @@ import time
 from urllib.parse import urlparse
 
 from flask import Flask, Response, abort, jsonify, redirect, request
+from werkzeug.exceptions import HTTPException
 
 import design_review as DR
 import bewertung as BW
@@ -433,8 +434,9 @@ footer{margin-top:24px;padding:25px 0;color:var(--mu);font-size:13px;border-top:
 .pillbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:10px 0;padding:13px 16px;border-radius:99px;border:1px solid #3b526b;background:#172a40;color:var(--tx);font-weight:550;text-decoration:none}.pillbtn:hover{background:#203750}.pillbtn svg{width:20px;height:20px}.or{display:flex;align-items:center;gap:12px;color:var(--mu);font-size:13px;margin:18px 0 8px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}.auth input{border-radius:99px;padding:14px 18px;background:#0a1625;border:1px solid #334a63}.auth input:focus{outline:2px solid var(--ac);border-color:transparent}.auth .go{width:100%;margin-top:12px;border-radius:99px;padding:14px;background:var(--ac);color:#071522;font-weight:750}.auth .go:hover{background:#79e4f0}.auth .mail{text-align:center;font-weight:650;margin:0 0 10px;word-break:break-all}.auth .links{text-align:center;font-size:13px;color:var(--mu);margin-top:16px}
 @media(max-width:820px){.hero{grid-template-columns:1fr;gap:34px;padding:60px 0 50px}.preview{max-width:620px;width:100%;margin:0 auto}.pricing-head{display:block}.pricing-head .sub{margin-top:8px}}
 @media(max-width:600px){.w{width:min(100% - 28px,1120px)}nav{gap:10px}nav a:not(.btn){display:none}nav a:not(.btn):last-child,nav a[href="/login"],nav a[href="/account"]{display:inline}header .w{gap:8px}.btn,button{padding:10px 14px}.hero{padding:48px 0 42px}.hero p{font-size:16px}.preview{padding:12px}.preview-body{grid-template-columns:84px 1fr;gap:8px}.preview-side span{font-size:9px;padding:6px}.preview-node{font-size:9px;min-height:53px}.preview-views span{font-size:8px;padding:4px 5px}section{padding:48px 0}.auth{padding:26px 20px}}
+.mnav{display:none}@media(max-width:600px){.mnav{display:block;border-bottom:1px solid #5a779133;background:rgba(9,19,33,.88)}.mnav .w{display:flex;gap:18px;padding:9px 0;font-size:14px;overflow-x:auto}.mnav a{color:var(--mu);text-decoration:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
-</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>HYPERSTEAD</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a>__NAV__</nav></div></header><main id="main">__BODY__</main><footer><div class="w"><span>© Hyperstead · Your company, your workspace.</span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
+</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>HYPERSTEAD</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a>__NAV__</nav></div></header><div class="mnav" role="navigation" aria-label="Sections"><div class="w"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a></div></div><main id="main">__BODY__</main><footer><div class="w"><span>© Hyperstead · Your company, your workspace.</span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
 
 
 def site(title, body, status=200):
@@ -453,6 +455,42 @@ def plan_cards(link_plan=True, current=""):
         out.append(f'<div class="card plan{" hl" if p.get("highlight") else ""}"><span class="tag">{"Most popular" if p.get("highlight") else "&nbsp;"}</span>'
                    f'<h3>{e(p["name"])}</h3><div class="price">{e(PL.price_label(p))}{per}</div><p>{e(p["tagline"])}</p><ul>{li}</ul>{cta}</div>')
     return '<div class="grid">' + "".join(out) + "</div>"
+
+
+ERR_TXT = {400: ("Something was missing", "The request was not complete. Please go back and try again."),
+           403: ("Not allowed", "This page is not open for you, or the form has expired. Please reload the page and try again."),
+           404: ("Page not found", "This page does not exist (any more). Nothing is lost: pick where you want to go."),
+           405: ("Not possible here", "This address cannot be opened like this. Please use the buttons on the page."),
+           413: ("File too large", "The upload is too large. Please make it smaller and try again."),
+           429: ("Too many attempts", "Please wait a few minutes and try again."),
+           500: ("Something went wrong", "This is our fault. Please try again in a moment.")}
+
+
+def error_page(code):
+    """Keine toten Links (Wunsch ABI 2026-12-07): jede Fehlerseite sagt, was los ist, und bietet Wege weiter. /api/ bekommt JSON."""
+    t, x = ERR_TXT.get(code, ERR_TXT[500] if code >= 500 else ERR_TXT[400])
+    if request.path.startswith(("/api/", "/hook/")):
+        return jsonify({"error": t}), code
+    links = '<a class="btn" href="/">Home</a> <a class="btn sec" href="/designs">Design shop</a> <a class="btn sec" href="/ranking">Companies</a>'
+    if request.path.startswith("/admin"):
+        return page(t, f'<h1>{e(t)}</h1><p>{e(x)}</p><p><a href="/admin">Operator area</a></p>', code)
+    body = f'<div class="w"><section><h2>{e(t)}</h2><p class="sub">{e(x)}</p><div class="actions">{links}</div></section></div>'
+    try:
+        return site(t, body, code)
+    except Exception:  # Fehlerseite darf nie selbst scheitern (z. B. Datenbank weg)
+        return Response(SITE.replace("__TITLE__", t).replace("__NAV__", "").replace("__BODY__", body), status=code, mimetype="text/html")
+
+
+@app.errorhandler(HTTPException)
+def http_error(ex_):
+    if ex_.code is None or ex_.code < 400 or ex_.response is not None:
+        return ex_  # Weiterleitungen und fertige Antworten unveraendert
+    return error_page(ex_.code)
+
+
+@app.errorhandler(500)
+def server_error(_ex):
+    return error_page(500)
 
 
 @app.get("/")
@@ -590,7 +628,10 @@ def register():
     except sqlite3.IntegrityError:
         return entry_form("This e-mail address is already registered. Enter it below and sign in.", email, f.get("plan", ""))
     if not mail_on:
-        return set_cu(redirect("/open"), q1("SELECT * FROM customers WHERE id=?", (cid,)))  # die Instanz entsteht beim Aufruf von /open
+        go = safe_next(request.cookies.get("pcl_next")) or "/open"  # z. B. „Upload your world“ -> direkt ins Studio
+        r = set_cu(redirect(go), q1("SELECT * FROM customers WHERE id=?", (cid,)))  # die Instanz entsteht beim Aufruf von /open
+        r.delete_cookie("pcl_next")
+        return r
     try:
         PM.send(cfg_send(), email, "Confirm your Hyperstead account",
                 f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\nIf you did not register, ignore this message.")
@@ -1709,13 +1750,61 @@ def design_csp(resp):
     return resp
 
 
+SHOP_KINDS = {"all": "All", "worlds": "Worlds", "looks": "Looks"}  # Welten = Design mit Feld world, Looks = nur Farben/Schrift/Bilder
+
+
+def design_is_world(d):
+    try:
+        return bool(DS.validate(d["data"]).get("world"))
+    except DS.DesignError:
+        return False
+
+
 @app.get("/designs")
 def designs_list():
+    """Shop wie ein Marktplatz (Wunsch ABI 2026-12-07): oben immer „Upload your world“, Ablauf in 4 Schritten,
+    leerer Shop sagt ehrlich, dass er im Aufbau ist, und fuehrt zum Hochladen statt ins Leere."""
     if not state()["done"]:
         return redirect("/setup")
+    kind = request.args.get("kind", "all")
+    kind = kind if kind in SHOP_KINDS else "all"
     rows = q_all("SELECT * FROM designs WHERE status='approved' ORDER BY id DESC LIMIT 100")
-    cards = "".join(design_card(d) for d in rows) or "<p>No designs yet.</p>"
-    return site("Designs", f'<div class="w"><section><h2>Design shop</h2><p class="sub">Change the look of your Hyperstead. Every design is checked by an AI and approved by us before it appears here.</p><div class="grid">{cards}</div></section></div>')
+    if kind != "all":
+        rows = [d for d in rows if design_is_world(d) == (kind == "worlds")]
+    waiting = (q1("SELECT COUNT(*) AS n FROM designs WHERE status IN ('review','needs_ai','ai_pass','ai_unknown')") or {"n": 0})["n"]
+    tabs = " ".join(f'<a class="btn{"" if k == kind else " sec"}" href="/designs{"" if k == "all" else "?kind=" + k}"{" aria-current=page" if k == kind else ""}>{v}</a>'
+                    for k, v in SHOP_KINDS.items())
+    cards = "".join(design_card(d) for d in rows)
+    if not cards:
+        what = {"worlds": "worlds", "looks": "looks"}.get(kind, "designs")
+        more = f" {waiting} submission{'s are' if waiting != 1 else ' is'} being checked right now." if waiting else ""
+        cards = (f'<div class="card" style="grid-column:1/-1;text-align:center;padding:34px"><h3>The shop is being built up</h3>'
+                 f'<p>There are no approved {what} yet.{e(more)} Be one of the first: upload your world and it will appear here after the check.</p>'
+                 f'<p><a class="btn" href="/designs/upload">Upload your world</a> <a class="btn sec" href="#how">How it works</a></p></div>')
+    steps = "".join(f'<div class="card"><h3>{i}. {t}</h3><p>{x}</p></div>' for i, (t, x) in enumerate([
+        ("Build or upload", "Open the design studio. Upload your SVG pictures or a ZIP, or start from an example. No code needed."),
+        ("Name and price", "Write a name and a short description. Give it away for free or set a price."),
+        ("We check it", "Two AIs check every upload for safety, then we approve it by hand. You see the status under My designs."),
+        ("In the shop", "Approved designs and worlds appear here. Every Hyperstead customer can use or buy them."),
+    ], 1))
+    return site("Designs", f'''<div class="w"><section><div class="pricing-head"><div><h2>Design shop</h2><p class="sub">Worlds and looks for your Hyperstead, made by the community. Every upload is checked by AI and approved by us before it appears here.</p></div>
+<div class="actions"><a class="btn" href="/designs/upload">Upload your world</a><a class="btn sec" href="/account/designs">My designs</a></div></div>
+<nav aria-label="Filter" class="actions" style="margin-bottom:18px">{tabs}</nav><div class="grid">{cards}</div></section>
+<section id="how"><h2>How uploading works</h2><p class="sub">Like a market for indicators or themes, only without code: you upload pictures and texts, Hyperstead does the rest.</p><div class="grid">{steps}</div>
+<p style="margin-top:18px"><a class="btn" href="/designs/upload">Start now</a></p></section></div>''')
+
+
+@app.get("/designs/upload")
+def designs_upload():
+    """Einstieg zum Hochladen: angemeldet direkt ins Studio, sonst erklaeren und zur Anmeldung mit Rueckweg."""
+    if not state()["done"]:
+        return redirect("/setup")
+    if customer_from_cookie():
+        return redirect("/account/designs/studio")
+    nxt = "/account/designs/studio"
+    return site("Upload your world", f'''<div class="w"><section><h2>Upload your world</h2><p class="sub">To upload a world or a look you need a Hyperstead account. It is free for 30 days.
+After signing in you go straight to the design studio: drop your SVG files or a ZIP there, Hyperstead sorts them by itself.</p>
+<div class="actions"><a class="btn" href="/login?next={nxt}">Sign in or create a free account</a><a class="btn sec" href="/designs">Back to the shop</a></div></section></div>''')
 
 
 def q_all(sql, a=()):
