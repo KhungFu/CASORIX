@@ -439,8 +439,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   lru_cache, weil die Instanz vor jeder Auslieferung neu prueft). Nur Welt-Bilder, Logo/Hintergrund bleiben SVG. `MAX_JSON` zaehlt ohne data-URLs, `MAX_TOTAL` 15 MB.
   Pruef-KI bekommt `DS.strip_rasters` (Hinweis statt base64), Betreiber sieht die Bilder in `/admin/designs` (`design_rasters`). Studio `_pic_upload`, Code-Ansicht
   per `_studio_rasters` mit der neu gerechneten Fassung, „Nur hochladen“ nimmt .png/.webp/.jpg (ZIP max. 15 MB). App: `svgUrl` reicht `data:image/png;base64` durch. Tests `tests/test_welt_png.py`.
-- Vorlage `design-shop/catalog/ottoman-city.json` (Wunsch ABI 2026-12-07: osmanische Stadt; ABI: Aufbau wie der Kosmos = Layout `orbits` ohne Kreisen, KEINE eigenen
-  Organigramme) wird von `design-shop/generators/ottoman_city.py` erzeugt (reines SVG, Licht von links oben, Kulisse nur grosse Formen, weil die App sie stark vergroessert).
+- Innenansicht eigener Welten (Wunsch ABI 2026-12-07: „nur das zusaetzliche Organigramm muss weg, die Stadt waechst, ich klick mich rein und sehe zu“):
+  `hubInsideOwn(f)` zeigt dieselbe Firma per `ownFirm(f,true)` gross (Namen, Klick ueber data-agent/data-dep, Leitung data-dep=-1), Zeile Stufe/Punkte/Gebaeude, KEIN `hubOrgChart`.
+  Haeuser eines Viertels ohne die Teamleitung selbst (sonst doppelter Name).
+- Vorlage `design-shop/catalog/ottoman-city.json` (Wunsch ABI 2026-12-07: osmanische Hafenstadt, Layout `harbour`, Bote = Kayik mit Brieftauben, Bewegung `dock`) wird von `design-shop/generators/ottoman_city.py` erzeugt (reines SVG, Licht von links oben, Kulisse nur grosse Formen, weil die App sie stark vergroessert).
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

@@ -99,11 +99,10 @@ def test_nur_hochladen_mit_png():
     assert w["figures"]["team"].startswith("<svg")
 
 
-def test_ottoman_city_wie_kosmos():
+def test_ottoman_city_stadt_am_wasser():
     v = DS.validate((ROOT / "design-shop" / "catalog" / "ottoman-city.json").read_text(encoding="utf-8"))
     w = v["world"]
-    assert w["layout"] == "orbits"  # Wunsch ABI: Aufbau wie der Kosmos, keine eigene Anordnung
-    assert all(m in ("none", "travel") for m in w["motion"].values())
+    assert w["layout"] == "harbour" and w["motion"]["messenger"] == "dock"
     assert len(w["levels"]) == 4 and len(w["buildings"]) >= 12
     assert w["words"]["lead"] == "Palace"
 
@@ -155,3 +154,12 @@ def test_nur_hochladen_zip_mit_png(P):
     assert "background_svg" not in v  # App-Hintergrund bleibt SVG
     d = {"code": json.dumps(v), "name": v["name"], "price": "0", "act": "submit"}
     assert "Please fix this" not in form(k, **d).get_data(as_text=True)
+
+
+def test_innenansicht_eigene_welt_ohne_organigramm():
+    """Wunsch ABI 2026-12-07: hineinklicken zeigt die eigene Stadt gross (wachsen zusehen), kein Organigramm daneben."""
+    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    i = html.index("function hubInsideOwn(f)")
+    body = html[i:html.index("\nfunction ", i + 10)]
+    assert "ownFirm(f, true)" in body and "hubOrgChart" not in body
+    assert "HUB.world==='eigen' && OWN ? hubInsideOwn(f)" in html

@@ -489,17 +489,23 @@ def member_house():
 
 
 def messenger():
-    """Bote = Haendler mit Kamel und Warenballen, darueber zwei Brieftauben mit Brief."""
+    """Bote = Haendler-Kayik mit Ladung und Haendler, darueber zwei Brieftauben mit Brief (legt an beiden Haefen an)."""
     s = S(120, 120)
-    shadow(s, 62, 104, 40, 6)
-    camel(s, 70, 104, 44)
-    for k, c in enumerate((RED[1], IZNIK[1], TURQ[1])):  # Warenballen am Sattel
-        s.add(f'<rect x="{54 + k * 9}" y="{60 - (k % 2) * 3}" width="8" height="{11 + (k % 2) * 3}" rx="1.5" fill="{c}" stroke="{INK}" stroke-width=".4"/>')
-    person(s, 28, 104, 26, RED[1], hat="fez")
-    s.add(f'<line x1="34" y1="84" x2="48" y2="76" stroke="{WOOD[2]}" stroke-width=".8"/>')
-    pigeon(s, 22, 28, 1.3)
-    pigeon(s, 70, 16, 1.0)
-    path(s, "M31,33 l6,-1.2 l1,4.4 l-6,1.2 Z", PLASTER[0], sw=.4)
+    s.add(f'<ellipse cx="60" cy="98" rx="48" ry="6" fill="{WATER[0]}" opacity=".45"/>')
+    path(s, "M10,84 L110,84 Q104,100 84,102 L34,102 Q16,100 10,84 Z", s.lin([(0, WOOD[0]), (.6, WOOD[1]), (1, WOOD[2])], 0, 0, 0, 1), sw=.9)
+    path(s, "M10,84 L110,84 L108,88 L12,88 Z", RED[1], sw=.5)
+    for k in range(6):
+        s.add(f'<line x1="{20 + k * 15}" y1="90" x2="{22 + k * 15}" y2="100" stroke="{WOOD[2]}" stroke-width=".5" opacity=".6"/>')
+    s.add(f'<line x1="56" y1="84" x2="56" y2="20" stroke="{WOOD[2]}" stroke-width="2" stroke-linecap="round"/>')
+    path(s, "M57,22 Q84,40 90,78 L58,78 Z", s.lin([(0, PLASTER[0]), (1, PLASTER[2])]), sw=.7)
+    path(s, "M55,26 Q36,46 30,78 L54,78 Z", s.lin([(0, PLASTER[1]), (1, STONE[2])]), sw=.7)
+    for k, c in enumerate((RED[1], IZNIK[1], "#d9c08a", TURQ[1])):  # Ladung
+        s.add(f'<rect x="{18 + k * 8}" y="{76 - (k % 2) * 3}" width="7" height="{8 + (k % 2) * 3}" rx="1" fill="{c}" stroke="{INK}" stroke-width=".4"/>')
+    person(s, 94, 84, 14, RED[1], hat="fez")
+    flag(s, 56, 22, 10)
+    pigeon(s, 22, 18, 1.0)
+    pigeon(s, 86, 8, .8)
+    path(s, "M29,22 l5,-1 l.8,3.6 l-5,1 Z", PLASTER[0], sw=.4)
     return s.svg()
 
 
@@ -524,6 +530,10 @@ def ground():
         s.add(f'<path d="{d}" fill="none" stroke="{STONE[0]}" stroke-width="6" stroke-dasharray="2 2.4" opacity=".7" stroke-linecap="round"/>')
     s.add(f'<ellipse cx="200" cy="140" rx="22" ry="9" fill="{STONE[1]}" stroke="{INK}" stroke-width="1"/>')
     s.add(f'<ellipse cx="200" cy="139" rx="17" ry="6.5" fill="{WATER[1]}"/>')
+    # Kaimauer vorne (dahinter liegt das Wasser, an dem die Kayiks anlegen)
+    s.add(f'<rect x="20" y="222" width="360" height="12" fill="{s.lin([(0, STONE[1]), (1, STONE[3])], 0, 0, 0, 1)}" stroke="{INK}" stroke-width="1"/>')
+    for k in range(18):
+        s.add(f'<line x1="{20 + k * 20}" y1="222" x2="{20 + k * 20}" y2="234" stroke="{STONE[3]}" stroke-width=".8"/>')
     return s.svg()
 
 
@@ -836,30 +846,30 @@ def build():
 
     bld("Fountain", 0, "front", "s", b_fountain())
     bld("Cypress grove", 0, "left", "s", b_cypresses(), 2)
-    bld("Bazaar stalls", 100, "front", "s", b_bazaar(), 2)
-    bld("Mosque", 300, "back", "m", b_mosque())
-    bld("Hamam", 300, "left", "s", b_hamam())
-    bld("Caravanserai", 300, "right", "s", b_caravanserai())
-    bld("City wall", 300, "ring", "s", b_wall(), 6)
-    bld("Grand bazaar", 500, "back", "s", b_grand_bazaar(), sectors=["marketing", "consulting", "service", "web", "other"])
-    bld("Workshops", 500, "left", "s", b_workshops(), sectors=["software", "engineering"])
-    bld("Library", 500, "right", "s", b_library(), sectors=["writing", "media", "education"])
-    bld("Merchant boats", 700, "front", "s", b_pier())
-    bld("Clock tower", 700, "front", "s", b_clock_tower())
-    bld("Tulip garden", 700, "left", "s", b_tulip_garden())
-    bld("Galata tower", 700, "right", "m", b_galata())
-    bld("Great mosque", 1500, "back", "m", b_mosque(great=True))
-    bld("Water kiosk", 1500, "front", "s", b_kiosk())
-    bld("Imperial gate", 1500, "front", "m", b_sea_gate())
-    bld("Galleons", 1500, "right", "s", b_galleon())
+    bld("Bazaar stalls", 100, "front", "m", b_bazaar(), 2)
+    bld("Mosque", 300, "back", "l", b_mosque())
+    bld("Hamam", 300, "left", "m", b_hamam())
+    bld("Caravanserai", 300, "right", "m", b_caravanserai())
+    bld("City wall", 300, "ring", "m", b_wall(), 6)
+    bld("Grand bazaar", 500, "back", "m", b_grand_bazaar(), sectors=["marketing", "consulting", "service", "web", "other"])
+    bld("Workshops", 500, "left", "m", b_workshops(), sectors=["software", "engineering"])
+    bld("Library", 500, "right", "m", b_library(), sectors=["writing", "media", "education"])
+    bld("Pier with boats", 700, "water", "m", b_pier())
+    bld("Clock tower", 700, "front", "m", b_clock_tower())
+    bld("Tulip garden", 700, "left", "m", b_tulip_garden())
+    bld("Galata tower", 700, "right", "l", b_galata())
+    bld("Great mosque", 1500, "back", "l", b_mosque(great=True))
+    bld("Water kiosk", 1500, "front", "m", b_kiosk())
+    bld("Sea gate", 1500, "water", "l", b_sea_gate())
+    bld("Galleons", 1500, "water", "m", b_galleon(), 2)
 
     world = {
-        "layout": "orbits",
+        "layout": "harbour",
         "figures": {"lead": palace(stage=3), "team": team_mosque(), "member": member_house(), "messenger": messenger(),
                     "scenery": scenery(), "ground": ground()},
-        "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "travel"},
+        "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "dock"},
         "words": {"world": "Ottoman City", "company": "City", "lead": "Palace", "team": "Quarter", "member": "House",
-                  "messenger": "Merchant caravan"},
+                  "messenger": "Merchant boat"},
         "levels": [{"name": "Konak", "points": 0, "figure": palace(stage=0)},
                    {"name": "Caravan town", "points": 300, "figure": palace(stage=1)},
                    {"name": "City of kiosks", "points": 700, "figure": palace(stage=2)},
@@ -870,7 +880,7 @@ def build():
         "name": "Ottoman City",
         "description": ("Every company is a splendid Ottoman city on the Bosporus: the palace is the headquarters, quarters with domes and minarets "
                         "are the teams, wooden houses the members. Bazaars, hamams, gardens and walls grow with the reward points, "
-                        "and merchant caravans with carrier pigeons carry the work between partner companies. Built like the cosmos: palace in the middle, quarters around it."),
+                        "and merchant boats with carrier pigeons carry the work between partner companies. Click a city to go inside and watch it grow."),
         "price_cents": 0,
         "version": 1,
         "font": "serif",
