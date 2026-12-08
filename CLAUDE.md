@@ -439,6 +439,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   lru_cache, weil die Instanz vor jeder Auslieferung neu prueft). Nur Welt-Bilder, Logo/Hintergrund bleiben SVG. `MAX_JSON` zaehlt ohne data-URLs, `MAX_TOTAL` 15 MB.
   Pruef-KI bekommt `DS.strip_rasters` (Hinweis statt base64), Betreiber sieht die Bilder in `/admin/designs` (`design_rasters`). Studio `_pic_upload`, Code-Ansicht
   per `_studio_rasters` mit der neu gerechneten Fassung, „Nur hochladen“ nimmt .png/.webp/.jpg (ZIP max. 15 MB). App: `svgUrl` reicht `data:image/png;base64` durch. Tests `tests/test_welt_png.py`.
+- KI-Bildpakete (Wunsch ABI 2026-12-08, Ottoman-City-ZIP von ChatGPT mit PNGs auf weissem Grund + erfundenen JSONs): `QUICK_ZIP_MAX` 50 MB (`MAX_CONTENT_LENGTH` 52 MB),
+  `RASTER_IN_MAX` 12 MB, `_raster_png` verkleinert zu grosse PNGs stufenweise (4/5) bis `RASTER_SIDE_MIN` statt abzulehnen, `DS.cut_plain_background` stellt
+  Figuren/Gebaeude auf einfarbig hellem Grund frei (nur in `auto_world`, nie scenery/ground), `AUTO_SKIP` (preview/cover…), palace/saray -> lead, bazaar/markt -> team.
+  Echtes Schema fuer KI-Auftraege: `docs/welt-schema.md` (kein Layout `city`, keine Dateipfade, Bilder als data-URL). Tests in `tests/test_welt_png.py`.
 - Innenansicht eigener Welten (Wunsch ABI 2026-12-07: „nur das zusaetzliche Organigramm muss weg, die Stadt waechst, ich klick mich rein und sehe zu“):
   `hubInsideOwn(f)` zeigt dieselbe Firma per `ownFirm(f,true)` gross (Namen, Klick ueber data-agent/data-dep, Leitung data-dep=-1), Zeile Stufe/Punkte/Gebaeude, KEIN `hubOrgChart`.
   Haeuser eines Viertels ohne die Teamleitung selbst (sonst doppelter Name).

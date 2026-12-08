@@ -38,7 +38,7 @@ DB = os.environ.get("PORTAL_DB", "/data/portal.db")
 SESSION_DAYS = 7
 app = Flask(__name__)
 SMALL_BODY = 1024 * 1024                    # Formulare und Webhooks sind klein
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # Obergrenze fuer alles (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
+app.config["MAX_CONTENT_LENGTH"] = 52 * 1024 * 1024  # Obergrenze fuer alles (Design-Studio: ZIP bis 50 MB) (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
 BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/(invoice|files)"), re.compile(r"/api/instance-requests/c[0-9]{1,9}/[0-9]+/files"),
                   re.compile(r"/account/designs(/studio)?"))  # Welt-Paket: Code (max. DS.MAX_JSON) + bis zu 7 SVG-Dateien
 
@@ -2047,8 +2047,8 @@ def _pic_upload(name):
         return "\x00"  # faellt in DS.validate sicher durch
 
 
-QUICK_ZIP_MAX = 15 * 1024 * 1024  # mit PNG-Bildern (Wunsch ABI 2026-12-07); globale Grenze 16 MB je Anfrage
-QUICK_RASTER_TOTAL = 40 * 1024 * 1024  # alle PNG/WebP/JPEG zusammen, vor dem Neurechnen
+QUICK_ZIP_MAX = 50 * 1024 * 1024  # mit PNG-Bildern (Wunsch ABI 2026-12-07, 2026-12-08 von 15 auf 50 MB); globale Grenze 52 MB je Anfrage
+QUICK_RASTER_TOTAL = 60 * 1024 * 1024  # alle PNG/WebP/JPEG zusammen, vor dem Neurechnen
 PIC_EXT = (".svg", ".png", ".webp", ".jpg", ".jpeg")
 
 
@@ -2497,7 +2497,7 @@ def design_studio():
 Every design is checked by two AIs and approved by us before it appears in the <a href="/designs">shop</a>. Paid designs: we keep {fee} %.</p>
 <form method="post" action="/account/designs/studio" enctype="multipart/form-data" style="margin-bottom:18px;border:2px solid var(--accent);border-radius:12px;padding:14px">{tok_}
 <h3 style="margin-top:0">⚡ The easy way: just upload your pictures</h3>
-<p class="note" style="margin-top:0">Choose your SVG pictures or one ZIP with them. Hyperstead does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it.</p>
+<p class="note" style="margin-top:0">Choose your pictures (SVG, PNG, WebP or JPEG) or one ZIP with them (up to {QUICK_ZIP_MAX // 1024 // 1024} MB). PNG pictures on a plain white or grey ground are cut out by themselves; files called preview or cover are left out. Hyperstead does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it.</p>
 <label>Your pictures (SVG, PNG, WebP or JPEG) or a ZIP</label><input type="file" name="q_files" multiple accept=".svg,.png,.webp,.jpg,.jpeg,.zip,image/svg+xml,image/png,image/webp,image/jpeg,application/zip">
 <label>Name of your world (optional)</label><input name="q_name" maxlength="50" placeholder="e.g. Ecosystem">
 <label>Layout</label><select name="q_layout" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"><option value="">Let Hyperstead choose</option>{"".join(f'<option value="{k}">{e(t)}</option>' for k, t in DS.LAYOUTS.items())}</select>

@@ -1,0 +1,105 @@
+# Welt-Schema: so sieht eine Hyperstead-Design-Datei aus
+
+Stand 2026-12-08. Maßgeblich ist der Code: `designs.py` (`validate`, `clean_world`, `_clean_levels`, `_clean_buildings`).
+Was hier nicht steht, lehnt die Prüfung ab („Unknown field …“). Beispiele, die die echte Prüfung bestehen:
+`design-shop/catalog/tree.json` (nur SVG) und `design-shop/catalog/ottoman-city.json` (Hafenstadt).
+
+## Der wichtigste Punkt zuerst
+
+Eine Design-Datei ist **eine einzige JSON-Datei**. Bilder stehen **in** der Datei, nie als Dateipfad:
+
+- SVG als Text: `"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 200\">…</svg>"`
+- PNG/WebP/JPEG als data-URL: `"data:image/png;base64,iVBORw0KG…"`
+
+Ein Feld wie `"background": "assets/ottoman-city-background.png"` funktioniert darum **nicht**.
+Für Laien ist der einfachste Weg ohnehin, **keine JSON-Datei** zu schreiben, sondern die Bilder (oder ein ZIP) im Studio unter
+„⚡ The easy way: just upload your pictures“ hochzuladen. Hyperstead baut die JSON-Datei dann selbst (`DS.auto_world`).
+
+## Oberste Ebene
+
+| Feld | Pflicht | Wert |
+|---|---|---|
+| `name` | ja | 3 bis 50 Zeichen, Buchstaben/Ziffern/Leerzeichen und `. _ & ' -` |
+| `description` | nein | Text für den Shop, max. 400 Zeichen, ohne `<` `>` |
+| `price_cents` | nein | `0` = kostenlos, sonst 100 bis 99900 (Cent) |
+| `version` | nein | Zahl, z. B. `1` |
+| `font` | nein | `system`, `serif`, `mono` oder `rounded` |
+| `colors` | nein | dunkler Modus: Farbnamen → `#rrggbb` |
+| `colors_light` | nein | heller Modus, gleiche Farbnamen |
+| `logo_svg` | nein | **nur SVG**, quadratisch |
+| `background_svg` | nein | **nur SVG**, App-Hintergrund |
+| `world` | nein | die eigene Welt, siehe unten |
+
+Erlaubte Farbnamen: `bg`, `panel`, `panel2`, `line`, `text`, `mute`, `accent`, `accent2`, `blue`, `green`, `red`, `yellow`,
+`orange`, `chip`, `dotgrid`, `edge`, `hover`, `toastbg`, `ground`. Andere Felder (z. B. `theme_id`, `palette`, `assets`,
+`rendering`, `mapping`) gibt es nicht.
+
+## `world`
+
+Erlaubt sind nur `layout`, `figures`, `motion`, `words`, `levels`, `buildings`.
+
+| Feld | Wert |
+|---|---|
+| `layout` | `orbits` (wie der Kosmos), `grid` (Raster, wie eine Stadt), `tree` (Baum), `network` (Molekül), `harbour` (Stadt an der Küste). **Ein Layout `city` gibt es nicht**; für eine Stadt `grid` oder `harbour` nehmen. |
+| `figures` | Bilder je Rolle: `lead` (Leitung, Pflicht), `team` (Abteilung, Pflicht), `member` (Mitarbeiter, Pflicht), `messenger` (Bote zwischen Partnerfirmen), `scenery` (Kulisse), `ground` (Boden unter jeder Firma) |
+| `motion` | `lead`: `none`/`spin`/`pulse`; `team` und `member`: `none`/`orbit`/`spin`/`pulse`/`sway`; `messenger`: `travel`/`dock`/`none` |
+| `words` | eigene Wörter, je max. 24 Zeichen ohne Links: `world`, `company`, `lead`, `team`, `member`, `messenger` |
+| `levels` | Wachstumsstufen, max. 6, Punkte streng aufsteigend: `{"name", "points", "figure"?}`; `figure` ersetzt ab dieser Stufe das Leitungsbild |
+| `buildings` | Gebäude, die ab einer Punktzahl dazukommen, max. 32: `{"name", "points", "place", "size", "count", "sectors", "figure"}` |
+
+Gebäude: `figure` ist Pflicht. `place` = `back`, `left`, `right`, `front`, `water`, `ring`. `size` = `s`, `m`, `l`.
+`count` = 1 bis 8. `sectors` = leer (alle Firmen) oder aus `software`, `web`, `marketing`, `writing`, `media`, `consulting`,
+`service`, `education`, `engineering`, `other`.
+
+Bilder: SVG max. 100 KB, nur einfache Formen (keine Schrift, keine Fotos, keine Links nach außen, keine Skripte).
+PNG/WebP/JPEG nur in `world` (nicht Logo/Hintergrund), je Bild max. 12 MB vor dem Neurechnen; Hyperstead rechnet neu
+(Figuren 768 px, Kulisse/Boden 1600 px, immer PNG, max. 1,6 MB, fotoartige Bilder werden dafür weiter verkleinert).
+Ganze Datei max. 15 MB, ohne die PNG-Bilder max. 500 KB.
+
+## Kleinstes gültiges Beispiel
+
+```json
+{
+  "name": "Ottoman City",
+  "description": "Every company is an Ottoman city on the coast.",
+  "price_cents": 0,
+  "version": 1,
+  "font": "serif",
+  "colors": {"bg": "#17243A", "text": "#E9D5B2", "accent": "#D9A441", "accent2": "#2F9C9A"},
+  "world": {
+    "layout": "harbour",
+    "figures": {
+      "lead":   "data:image/png;base64,…Palast…",
+      "team":   "data:image/png;base64,…Basar…",
+      "member": "data:image/png;base64,…Karawanserei…",
+      "scenery": "data:image/png;base64,…Stadtpanorama…"
+    },
+    "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "dock"},
+    "words": {"world": "Ottoman City", "company": "City", "lead": "Palace", "team": "Bazaar", "member": "Caravanserai"},
+    "levels": [
+      {"name": "Settlement", "points": 0},
+      {"name": "Market town", "points": 100},
+      {"name": "Trade city", "points": 300},
+      {"name": "Imperial city", "points": 1500}
+    ],
+    "buildings": [
+      {"name": "Harbor", "points": 300, "place": "water", "size": "l", "count": 1, "figure": "data:image/png;base64,…Hafen…"}
+    ]
+  }
+}
+```
+
+## Auftrag an eine Bild-KI (z. B. ChatGPT), damit es ohne Nacharbeit passt
+
+Am einfachsten bittet man die KI nur um **Bilder mit passenden Dateinamen in einem ZIP**, nicht um eine JSON-Datei:
+
+> Erstelle für eine Hyperstead-Welt einzelne PNG-Bilder, jedes auf durchsichtigem oder einfarbig weißem Hintergrund,
+> quadratisch, isometrisch, gleicher Lichteinfall von links oben, ohne Schrift im Bild. Benenne die Dateien genau so:
+> `lead-palace.png` (Hauptgebäude der Firma), `team-bazaar.png` (Abteilung), `member-workshop.png` (kleines Haus für einen Mitarbeiter),
+> `messenger-boat.png` (Bote, z. B. Boot oder Vogel), `background-city.png` (breite Kulisse 16:9, darf voll bemalt sein),
+> optional `ground-island.png` (Boden unter jeder Firma), Wachstumsstufen `stage-01-settlement.png`, `stage-02-market-town.png`,
+> `stage-03-trade-city.png`, `stage-04-imperial-city.png` (gleiches Hauptgebäude, von klein nach groß), und weitere Gebäude mit
+> beliebigem Namen (z. B. `harbor.png`, `caravanserai.png`). Keine Vorschaubilder, keine JSON-Datei. Packe alles in ein ZIP (max. 50 MB).
+
+Dieses ZIP im Studio hochladen, fertig. Wer trotzdem eine JSON-Datei von der KI will, gibt ihr diese Datei (`docs/welt-schema.md`)
+mit und verlangt: „Nur die Felder aus dem Schema, Bilder als data-URL in der Datei, kein Feld, das dort nicht steht.“

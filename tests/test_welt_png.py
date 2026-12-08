@@ -163,3 +163,71 @@ def test_innenansicht_eigene_welt_ohne_organigramm():
     body = html[i:html.index("\nfunction ", i + 10)]
     assert "ownFirm(f, true)" in body and "hubOrgChart" not in body
     assert "HUB.world==='eigen' && OWN ? hubInsideOwn(f)" in html
+
+
+def _noise_png(w, h):
+    """Fotoartiges Bild (Rauschen) = als PNG sehr gross, wie KI-Kulissen."""
+    import os
+    im = Image.frombytes("RGB", (w, h), os.urandom(w * h * 3))
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
+def test_fotoartige_kulisse_wird_verkleinert_statt_abgelehnt():
+    """Wunsch ABI 2026-12-08: KI-Kulisse 1672x941 war nach dem Neurechnen ueber 1,6 MB und wurde abgelehnt."""
+    v = DS.clean_raster(_noise_png(1672, 941), big=True)
+    data = base64.b64decode(v.split(",", 1)[1])
+    assert len(data) <= DS.RASTER_OUT_MAX
+    with Image.open(io.BytesIO(data)) as im:
+        assert max(im.size) < 1600 and max(im.size) >= DS.RASTER_SIDE_MIN
+
+
+def _on_white(w=300, h=300, ground=(244, 244, 242)):
+    im = Image.new("RGB", (w, h), ground)
+    for x in range(80, 220):
+        for y in range(60, 240):
+            im.putpixel((x, y), (180, 60, 30))
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
+def test_gebaeude_auf_weissem_grund_wird_freigestellt():
+    with Image.open(io.BytesIO(DS.cut_plain_background(_on_white()))) as im:
+        assert im.mode == "RGBA"
+        assert im.getpixel((2, 2))[3] == 0 and im.getpixel((150, 150))[3] == 255
+
+
+def test_bunte_kulisse_bleibt_unveraendert():
+    src = _on_white(ground=(30, 90, 160))  # dunkler Grund: kein Freistellen
+    assert DS.cut_plain_background(src) == src
+    src = _noise_png(64, 64)
+    assert DS.cut_plain_background(src) == src
+
+
+def test_nur_hochladen_ki_stadtpaket(P):
+    """Paket wie ABIs Ottoman-City-ZIP 2026-12-08: Bilder auf weissem Grund, Vorschau, JSON-Dateien, Kulisse als Foto."""
+    import zipfile
+    import portal
+    assert portal.QUICK_ZIP_MAX >= 50 * 1024 * 1024
+    k = kunde(P, "anna")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("city/README.txt", "hello")
+        z.writestr("city/tree.json", "{}")
+        z.writestr("city/preview.jpg", _png(400, 300, "JPEG"))
+        z.writestr("city/assets/ottoman-palace.png", _on_white())
+        z.writestr("city/assets/ottoman-bazaar.png", _on_white())
+        z.writestr("city/assets/ottoman-harbor.png", _on_white())
+        z.writestr("city/assets/ottoman-city-background.png", _noise_png(1672, 941))
+    buf.seek(0)
+    h = form(k, act="quick", q_files=(buf, "ottoman_city.zip")).get_data(as_text=True)
+    assert "Please fix this" not in h
+    w = code_of(h)["world"]
+    assert w["layout"] == "harbour"
+    assert all(b["name"] != "Preview" for b in w.get("buildings", []))
+    lead = base64.b64decode(w["figures"]["lead"].split(",", 1)[1])
+    with Image.open(io.BytesIO(lead)) as im:
+        assert im.mode == "RGBA" and im.getpixel((1, 1))[3] == 0  # freigestellt
+    assert w["figures"]["team"] != w["figures"]["scenery"]

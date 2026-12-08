@@ -20,10 +20,11 @@ MAX_JSON = 500_000  # mit Welt-Paket; die Pruef-KIs lesen alles, darum gesamt be
 # Rasterbilder in Welten (Wunsch ABI 2026-12-07, Karte "SVGs plus PNG-Upload"): PNG/WebP/JPEG nur in world-Bildern, nach Inhalt erkannt,
 # vom Server mit Pillow NEU gerechnet (nur Pixel, keine Metadaten/Textbloecke/Profile), auf RASTER_SIDE verkleinert und immer als PNG gespeichert.
 MAX_TOTAL = 15_000_000       # ganze Datei inkl. Bilder (base64)
-RASTER_IN_MAX = 6_000_000    # ein Bild vor dem Neurechnen (Bytes)
+RASTER_IN_MAX = 12_000_000   # ein Bild vor dem Neurechnen (Bytes)
 RASTER_OUT_MAX = 1_600_000   # ein Bild nach dem Neurechnen (Bytes PNG)
 RASTER_SIDE = 768            # laengste Seite fuer Figuren/Gebaeude
 RASTER_SIDE_BIG = 1600       # Kulisse und Boden
+RASTER_SIDE_MIN = 480        # so weit wird ein zu grosses Bild hoechstens verkleinert
 RASTER_PIXELS_MAX = 40_000_000  # Eingabe: gegen Pixelbomben
 RASTER_MAX = 60              # Bilder je Design
 RASTER_RE = re.compile(r"^data:image/(png|webp|jpeg);base64,([A-Za-z0-9+/]+={0,2})$")
@@ -147,6 +148,12 @@ def _raster_png(data, side):
                 im = im.convert("RGB")  # ganz deckend: ohne Alphakanal = kleiner
             out = io.BytesIO()
             im.save(out, "PNG", optimize=True)
+            # Fotoartige Bilder (z. B. KI-Kulissen) sind als PNG oft zu gross: schrittweise kleiner rechnen statt ablehnen
+            # (Wunsch ABI 2026-12-08). Fest in Stufen, darum gleiche Eingabe = gleiche Ausgabe.
+            while out.tell() > RASTER_OUT_MAX and max(im.size) > RASTER_SIDE_MIN:
+                im = im.resize((max(8, im.width * 4 // 5), max(8, im.height * 4 // 5)), Image.LANCZOS)
+                out = io.BytesIO()
+                im.save(out, "PNG", optimize=True)
     except DesignError:
         raise
     except Exception:
@@ -154,6 +161,53 @@ def _raster_png(data, side):
     if out.tell() > RASTER_OUT_MAX:
         raise DesignError(f"the picture is still larger than {RASTER_OUT_MAX // 1000} KB after shrinking; please save it smaller.")
     return out.getvalue()
+
+
+def cut_plain_background(data, tol=28):
+    """Ganz deckendes Bild mit einfarbigem hellem Rand (typisch fuer KI-Bilder von Gebaeuden) -> PNG mit durchsichtigem Rand.
+    Nur wenn alle vier Ecken fast gleich und hell sind; gefuellt wird nur, was vom Rand aus zusammenhaengt. Sonst unveraendert."""
+    from PIL import Image, ImageDraw
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            w, h = im.size
+            if w * h > RASTER_PIXELS_MAX:
+                return data
+            im = im.convert("RGBA")
+    except Exception:
+        return data  # clean_raster meldet den Fehler
+    if im.getextrema()[3][0] != 255:
+        return data  # hat schon Durchsicht
+    if max(w, h) > 2000:
+        im.thumbnail((2000, 2000), Image.LANCZOS)
+        w, h = im.size
+    rgb = im.convert("RGB")
+    corners = [rgb.getpixel(p) for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
+    ref = tuple(sum(c[i] for c in corners) // 4 for i in range(3))
+    if min(ref) < 200 or any(max(abs(c[i] - ref[i]) for i in range(3)) > tol for c in corners):
+        return data
+    mark = (255, 0, 255)
+    while mark in set(corners):
+        mark = (mark[0], mark[1], mark[2] - 1)
+    step = max(1, min(w, h) // 64)
+    for x in list(range(0, w, step)) + [w - 1]:
+        for y in (0, h - 1):
+            if max(abs(a - b) for a, b in zip(rgb.getpixel((x, y)), ref)) <= tol:
+                ImageDraw.floodfill(rgb, (x, y), mark, thresh=tol)
+    for y in list(range(0, h, step)) + [h - 1]:
+        for x in (0, w - 1):
+            if max(abs(a - b) for a, b in zip(rgb.getpixel((x, y)), ref)) <= tol:
+                ImageDraw.floodfill(rgb, (x, y), mark, thresh=tol)
+    r, g, b = rgb.split()
+    hit = Image.merge("RGB", (r.point(lambda v: 255 if v == mark[0] else 0), g.point(lambda v: 255 if v == mark[1] else 0), b.point(lambda v: 255 if v == mark[2] else 0)))
+    mask = hit.convert("L").point(lambda v: 255 if v == 255 else 0)  # nur Pixel, die in allen drei Kanaelen die Markierung tragen
+    if mask.getbbox() is None:
+        return data
+    alpha = Image.eval(mask, lambda v: 255 - v)
+    out = im.copy()
+    out.putalpha(alpha)
+    buf = io.BytesIO()
+    out.save(buf, "PNG")
+    return buf.getvalue()
 
 
 def clean_raster(src, what="picture", big=False):
@@ -467,8 +521,10 @@ AUTO_ROLES = (
     ("messenger", ("messenger", "bote", "bird", "vogel", "ship", "schiff", "boat", "boot", "rocket", "rakete", "kurye", "kus", "gemi", "courier")),
     ("member", ("member", "mitarbeiter", "agent", "worker", "employee", "staff", "calisan", "uye", "person", "mitglied")),
     ("team", ("team", "gruppe", "group", "ekip", "abteilung", "department", "squad", "quartier", "quarter", "viertel")),
-    ("lead", ("lead", "leitung", "boss", "chef", "ceo", "main", "haupt", "lider", "yonetici", "king", "koenig", "head")),
+    ("lead", ("lead", "leitung", "boss", "chef", "ceo", "main", "haupt", "lider", "yonetici", "king", "koenig", "head", "palace", "palast", "saray", "castle", "schloss")),
 )
+AUTO_TEAM_EXTRA = ("bazaar", "bazar", "market", "markt", "pazar", "carsi")  # Stadtviertel = Team (nur wenn noch kein Teambild da ist)
+AUTO_SKIP = ("preview", "vorschau", "onizleme", "thumbnail", "screenshot", "cover")  # Vorschaubilder gehoeren nicht in die Welt
 AUTO_LAYOUT_HINTS = (("harbour", ("ship", "schiff", "hafen", "harbour", "harbor", "lighthouse", "leuchtturm", "liman", "gemi", "boat", "pier")),
                      ("orbits", ("sun", "sonne", "planet", "moon", "mond", "star", "stern", "gunes", "gezegen", "space", "kosmos", "cosmos")),
                      ("network", ("atom", "molek", "molec", "cell", "zelle", "neuron", "node", "knoten")),
@@ -495,15 +551,22 @@ def _auto_label(name, drop=()):
 def auto_world(files, motion=True, layout="", name=""):
     """{dateiname: svg} -> fertiges Welt-Paket. Fehlende Pflichtbilder werden aus vorhandenen ergaenzt, Wachstum (Stufen + Gebaeude)
     entsteht aus den Stufenbildern und den uebrigen Bildern. Wirft DesignError mit verstaendlicher Meldung."""
-    if not files:
+    if not files or all(any(t in AUTO_SKIP for t in _auto_tokens(f)[1]) for f in files):
         raise DesignError("Please upload at least one picture (SVG, PNG, WebP or JPEG) or a ZIP with pictures.")
     if len(files) > AUTO_MAX_FILES:
         raise DesignError(f"At most {AUTO_MAX_FILES} pictures at once.")
     roles, stages, extra = {}, [], []
     for fn in sorted(files, key=lambda x: _auto_tokens(x)[0]):
-        svg = clean_picture(files[fn], fn.rsplit("/", 1)[-1], big=True)  # SVG oder PNG/WebP/JPEG; clean_world verkleinert Figuren danach
         base, toks = _auto_tokens(fn)
+        if any(t in AUTO_SKIP for t in toks):
+            continue
         role = next((r for r, keys in AUTO_ROLES if any(t.startswith(k) or k in base for t in toks for k in keys if len(k) > 3 or t == k)), None)
+        if role is None and "team" not in roles and any(k in base for k in AUTO_TEAM_EXTRA):
+            role = "team"
+        data = files[fn]
+        if role not in ("scenery", "ground") and isinstance(data, (bytes, bytearray)) and raster_kind(bytes(data)):
+            data = cut_plain_background(bytes(data))  # Gebaeude auf weissem/grauem Grund -> freigestellt
+        svg = clean_picture(data, fn.rsplit("/", 1)[-1], big=True)  # SVG oder PNG/WebP/JPEG; clean_world verkleinert Figuren danach
         if role == "stage":
             num = next((int(t) for t in toks if t.isdigit()), len(stages) + 1)
             stages.append((num, fn, svg))
