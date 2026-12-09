@@ -705,6 +705,21 @@ _ICONS = {
 }
 
 
+def social_problem(prov):
+    """Warum der Knopf eines Anbieters fehlt ('' = er ist da). Nur fuer den Betreiberbereich."""
+    if social_cfg(prov):
+        return ""
+    cid, sec = get(f"social_{prov}_id"), get(f"social_{prov}_secret")
+    if prov == "google" and not cid:
+        cid, sec = get("oauth_client_id"), get("oauth_client_secret")
+    if not cid:
+        return ""
+    if not sec:
+        return "The client secret is missing. Enter it again."
+    return ("The saved client secret can no longer be read. This happens when the main key PCL_SECRET_KEY in the .env changed. "
+            f"Enter the secret again (or put it into PCL_SOCIAL_{prov.upper()}_SECRET in the .env and restart).")
+
+
 def social_buttons():
     on = [k for k in SO.ORDER if social_cfg(k)]
     if not on or not base_url().startswith("https://"):
@@ -859,7 +874,9 @@ def admin_social():
     for k in SO.ORDER:
         pr = SO.PROVIDERS[k]
         on = "ON" if social_cfg(k) else "off"
-        blocks += (f'<h2>{pr["name"]} ({on})</h2><p><small>Create an app at <a href="{pr["console"]}" target="_blank" rel="noopener">{pr["name"]}</a> and enter this redirect URI: '
+        why = social_problem(k)
+        why = f'<p class="err">{e(why)}</p>' if why else ""
+        blocks += (f'<h2>{pr["name"]} ({on})</h2>{why}<p><small>Create an app at <a href="{pr["console"]}" target="_blank" rel="noopener">{pr["name"]}</a> and enter this redirect URI: '
                    f'<code>{e(social_redirect(k))}</code></small></p>'
                    f'<label>Client ID</label><input name="{k}_id" value="{e(get(f"social_{k}_id"))}" autocomplete="off">'
                    f'<label>Client secret (leave empty to keep)</label><input type="password" name="{k}_secret" autocomplete="new-password">')
@@ -1477,6 +1494,11 @@ def admin():
     rows = [("Operator", operator()["username"]), ("Public address", get("base_url")), ("Mail sending", f'{get("mail_user")} via {get("mail_host")}:{get("mail_port")}'),
             ("Mail receiving", f'{get("imap_host")}:{get("imap_port")}')]
     lines = "".join(f"<p><b>{e(a)}</b><br>{e(b)}</p>" for a, b in rows)
+    bad = [SO.PROVIDERS[k]["name"] for k in SO.ORDER if social_problem(k)]
+    if bad:  # Knopf auf der Anmeldeseite fehlt, obwohl ein Zugang eingetragen ist
+        lines += f'<p class="err">Sign-in button hidden: {e(", ".join(bad))}. <a href="/admin/social">Social sign-in</a> says why.</p>'
+    elif any(social_cfg(k) for k in SO.ORDER) and not base_url().startswith("https://"):
+        lines += '<p class="err">Sign-in buttons hidden: the public address is not https.</p>'
     lines += (f'<form method="post" action="/admin/address" style="margin:0 0 14px"><input type="hidden" name="_csrf" value="{csrf()}">'
               f'<input name="base" value="{e(get("base_url"))}" placeholder="https://example.com" style="width:70%"><button class="sec">Change address</button></form>')
     with _lock, db() as c:
@@ -4161,6 +4183,11 @@ def seed_from_env():
             put(f"social_{k}_id", cid[:200])
             put(f"social_{k}_secret", enc(sec))
             notes.append(f"{k} sign-in taken from .env")
+        elif cid and sec and get(f"social_{k}_secret") and not dec(get(f"social_{k}_secret")):
+            # gespeichertes Geheimnis unlesbar (Hauptschluessel geaendert): sonst verschwindet der Knopf still (ABI 2026-12-09)
+            put(f"social_{k}_id", cid[:200])
+            put(f"social_{k}_secret", enc(sec))
+            notes.append(f"{k} sign-in: saved secret could not be read (main key changed?), taken again from .env")
     s = state()
     if s["operator"] and s["address"] and s["send"] and s["recv"] and not s["done"]:
         put("setup_done", "1")

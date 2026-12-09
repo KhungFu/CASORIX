@@ -457,6 +457,23 @@ def test_social_facebook_ohne_mail(P, monkeypatch):
     assert r.status_code == 400 and "did not share an e-mail" in r.get_data(as_text=True)
 
 
+def test_social_unlesbares_geheimnis_wird_erklaert_und_aus_env_geholt(P, monkeypatch):
+    """Hauptschluessel geaendert -> Geheimnis unlesbar -> Knopf weg (ABI 2026-12-09). Betreiber sieht den Grund, .env repariert es."""
+    c, t = _social_setup(P, monkeypatch, {"id": "1", "email": "a@x.de", "verified": True, "name": "A"})
+    c.post("/admin/social", data={"_csrf": tokens(P, c, "/admin/social"), "google_id": "gid", "google_secret": "gsec"})
+    assert "Continue with Google" in c.get("/login").get_data(as_text=True)
+    P.put("social_google_secret", "gAAAA-nicht-mehr-lesbar")  # wie nach einem neuen PCL_SECRET_KEY
+    assert "Continue with Google" not in c.get("/login").get_data(as_text=True)
+    assert "PCL_SECRET_KEY" in c.get("/admin/social").get_data(as_text=True)
+    assert "Sign-in button hidden: Google" in c.get("/admin").get_data(as_text=True)
+    monkeypatch.setenv("PCL_SOCIAL_GOOGLE_ID", "gid")
+    monkeypatch.setenv("PCL_SOCIAL_GOOGLE_SECRET", "gsec")
+    notes = P.seed_from_env()
+    assert any("could not be read" in n for n in notes)
+    assert "Continue with Google" in c.get("/login").get_data(as_text=True)
+    assert "Sign-in button hidden" not in c.get("/admin").get_data(as_text=True)
+
+
 # ---------- Werte aus der .env ----------
 def test_env_wird_uebernommen_aber_ueberschreibt_nichts(P, monkeypatch):
     for k, v in (("PCL_OPERATOR_USER", "boss"), ("PCL_OPERATOR_EMAIL", "boss@example.com"), ("PCL_OPERATOR_PASSWORD", "correct horse battery"),
