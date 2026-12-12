@@ -92,3 +92,12 @@ erzeugt, weil das Geld kostet. Ersten Test bitte selbst anstoßen: im Chat einem
 **Ehrlich:** Alle Anbieter sind nach der Dokumentation der Anbieter gebaut und nur gegen simulierte Antworten getestet (auch der ältere
 Gemini-Weg). Beim ersten echten Aufruf kann ein Feldname oder Modellname abweichen; die Fehlermeldung des Anbieters steht dann im Ergebnis
 des Agenten (HTTP-Code + Text), damit lässt es sich schnell anpassen.
+
+## Modellauswahl beim Anbieter (Wunsch ABI 2026-12-12)
+
+Unter 🔑 API keys → „Models for images and video“ steht je gewähltem Bildanbieter und je Videoanbieter aus `VIDEO_PROVIDER` ein Feld für das Modell
+(`<ANBIETER>_IMAGE_MODEL`, `<ANBIETER>_VIDEO_MODEL`, `<ANBIETER>_I2V_MODEL`). „🔄 Load models“ ruft `GET /api/media/models` auf; `medien_modelle.py`
+fragt den Anbieter nach seiner aktuellen Liste (OpenAI, Gemini, OpenRouter, xAI, Together, DeepInfra, fal, Replicate, BytePlus ModelArk für
+Seedance/Seedream, Pollinations), nur feste https-Adressen, keine Weiterleitung, max. 8 MB, Namen streng geprüft, Zwischenspeicher 10 Minuten.
+Ohne Schlüssel, ohne Listen-API (z. B. Kling, Runway, Luma, MiniMax, Vidu, PixVerse, LTX) oder bei Fehlern erscheint die von Hand gepflegte Liste
+`KNOWN` (Stand 2026-12-12, Seedance inkl. `dreamina-seedance-2-5-flash-261115`, nur 480p/720p). Nur gegen simulierte Antworten getestet.

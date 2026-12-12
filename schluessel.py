@@ -74,6 +74,17 @@ CHOICES = {
 }
 VIDEO_CHOICES = ("gemini", "openai", "openrouter", "runway", "luma", "kling", "minimax", "wan", "seedance", "higgsfield", "fal", "replicate",
                  "xai", "vidu", "pixverse", "ltx")
+# Modell je Bild-/Videoanbieter (Wunsch ABI 2026-12-12): Auswahl aus der Liste des Anbieters (medien_modelle.py) oder frei eingetippt.
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
+
+
+def image_model_name(prov):
+    return "POLLINATIONS_MODEL" if prov == "pollinations" else f"{prov.upper()}_IMAGE_MODEL"
+
+
+MODELS = {image_model_name(p): ("image", p) for p in CHOICES["IMAGE_PROVIDER"]}
+MODELS.update({f"{p.upper()}_VIDEO_MODEL": ("video", p) for p in VIDEO_CHOICES})
+MODELS.update({f"{p.upper()}_I2V_MODEL": ("video", p) for p in VIDEO_CHOICES})
 RESTART = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_CMD_CHAT_ID"}  # liest app.py nur beim Start
 MAX_LEN = 4000
 
@@ -145,7 +156,7 @@ def load():
     fe = _fernet()
     out = {}
     for k, v in raw.items():
-        if k not in NAMES and k not in CHOICES and k != "VIDEO_PROVIDER":
+        if k not in NAMES and k not in CHOICES and k not in MODELS and k != "VIDEO_PROVIDER":
             continue
         try:
             out[k] = fe.decrypt(str(v).encode()).decode()
@@ -170,6 +181,8 @@ def check_value(name, value):
         raise KeysError(f"{name}: invalid value")
     if name in CHOICES and value and value.lower() not in CHOICES[name]:
         raise KeysError(f"{name}: allowed are {', '.join(CHOICES[name])}")
+    if name in MODELS and value and not MODEL_RE.match(value):
+        raise KeysError(f"{name}: not a valid model name")
     if name == "VIDEO_PROVIDER" and value:
         bad = [p for p in re.split(r"[\s,;]+", value.lower()) if p and p not in VIDEO_CHOICES]
         if bad:
@@ -183,7 +196,7 @@ def save(changes):
         raise KeysError("invalid data")
     clean = {}
     for k, v in changes.items():
-        if k not in NAMES and k not in CHOICES and k != "VIDEO_PROVIDER":
+        if k not in NAMES and k not in CHOICES and k not in MODELS and k != "VIDEO_PROVIDER":
             raise KeysError(f"{k} cannot be set here")
         clean[k] = check_value(k, v)
     fe = _fernet()
@@ -221,4 +234,7 @@ def status():
             "groups": [{"title": t, "keys": [dict(one(n), label=l) for n, l in items]} for t, items in GROUPS
                        if t != "Telegram" or os.environ.get("PCL_TELEGRAM", "0").strip() == "1"],
             "choices": [dict(one(n), label=n, options=list(o), value=os.environ.get(n, "")) for n, o in CHOICES.items()]
-            + [dict(one("VIDEO_PROVIDER"), label="VIDEO_PROVIDER", options=list(VIDEO_CHOICES), value=os.environ.get("VIDEO_PROVIDER", ""))]}
+            + [dict(one("VIDEO_PROVIDER"), label="VIDEO_PROVIDER", options=list(VIDEO_CHOICES), value=os.environ.get("VIDEO_PROVIDER", ""))],
+            "models": [dict(one(n), kind=k, provider=p, value=os.environ.get(n, ""),
+                            label=f"{'Image' if k == 'image' else ('Video, start image' if n.endswith('_I2V_MODEL') else 'Video')} model for {p}")
+                       for n, (k, p) in MODELS.items()]}

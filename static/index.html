@@ -2314,19 +2314,42 @@ async function showKeys(){
     ${r.ready?'':`<div class="task" style="padding:10px;border-color:var(--bad)">⚠ ${esc(r.error)}</div>`}
     ${r.groups.map(g=>`<details ${g.title==='AI providers'?'open':''}><summary><b>${esc(g.title)}</b> <small style="color:var(--mute)">(${g.keys.filter(k=>k.set).length}/${g.keys.length} set)</small></summary>${g.keys.map(row).join('')}</details>`).join('')}
     <details><summary><b>Choices</b> <small style="color:var(--mute)">(which service is used)</small></summary>${r.choices.map(choice).join('')}</details>
+    <details id="key_models"><summary><b>Models for images and video</b> <small style="color:var(--mute)">(per provider, loaded from the provider)</small></summary>
+      <div style="color:var(--mute);font-size:12px;margin:6px 0">Shown for the chosen image provider and every video provider in VIDEO_PROVIDER. “Load models” asks the provider for its current models (where it offers a list). Empty = the provider's default model.</div>
+      ${keyModelRows(r)}</details>
     <div class="row" style="margin:10px 0"><button class="btn pri" id="key_save" title="Encrypt and save the entered keys" ${r.ready?'':'disabled'}>Save</button><span id="key_st" style="color:var(--mute);font-size:12px"></span></div>`;
   const send=async keys=>{
     const res=await api('/keys','PUT',{keys});
     toast(res.restart&&res.restart.length?'Saved. Telegram changes take effect after a restart.':'Saved ('+res.changed.length+')');
     S.providers=await api('/providers'); showKeys();
   };
+  body.querySelectorAll('[data-mload]').forEach(b=>b.onclick=async()=>{
+    const [kind,prov,name]=b.dataset.mload.split('|'); const st=$('#mst_'+name); st.textContent='loading …';
+    try{ const m=await api('/media/models?kind='+kind+'&provider='+encodeURIComponent(prov));
+      $('#opt_'+name).innerHTML=m.models.map(o=>`<option value="${esc(o)}">`).join('');
+      $('#key_'+name).placeholder='default: '+m.default;
+      st.textContent=(m.live?m.models.length+' models (live from the provider)':m.models.length+' known models')+(m.note?' · '+m.note:'');
+    }catch(e){ st.textContent=e.message; }
+  });
   $('#key_save').onclick=async()=>{
-    const keys={};
-    body.querySelectorAll('[data-key]').forEach(i=>{ const v=i.value.trim(); if(i.type==='password'){ if(v) keys[i.dataset.key]=v; } else { const c=r.choices.find(x=>x.name===i.dataset.key); if(c && v!==(c.value||'')) keys[i.dataset.key]=v; } });
+    const keys={}; const known=r.choices.concat(r.models||[]);
+    body.querySelectorAll('[data-key]').forEach(i=>{ const v=i.value.trim(); if(i.type==='password'){ if(v) keys[i.dataset.key]=v; } else { const c=known.find(x=>x.name===i.dataset.key); if(c && v!==(c.value||'')) keys[i.dataset.key]=v; } });
     if(!Object.keys(keys).length){ toast('Nothing changed.'); return; }
     try{ await send(keys); }catch(e){ toast(e.message); }
   };
   body.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=async()=>{ if(confirm('Delete '+b.dataset.kdel+'?')){ try{ await send({[b.dataset.kdel]:''}); }catch(e){ toast(e.message); } } });
+}
+/* Modell je Bild-/Videoanbieter (Wunsch ABI 2026-12-12): nur fuer den gewaehlten Bildanbieter und die eingeschalteten Videoanbieter */
+function keyModelRows(r){
+  const val=n=>((r.choices||[]).find(c=>c.name===n)||{}).value||'';
+  const img=(val('IMAGE_PROVIDER')||'pollinations').toLowerCase();
+  const vids=val('VIDEO_PROVIDER').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  const rows=(r.models||[]).filter(m=>(m.kind==='image'&&m.provider===img)||(m.kind==='video'&&vids.includes(m.provider)&&(!m.name.endsWith('_I2V_MODEL')||['wan','higgsfield','fal','replicate'].includes(m.provider))));
+  if(!rows.length) return '<div class="task" style="padding:8px">Choose IMAGE_PROVIDER or VIDEO_PROVIDER above and save first.</div>';
+  return rows.map(m=>`<div class="task" style="padding:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label for="key_${m.name}" style="flex:1 1 180px"><b>${esc(m.label)}</b><br><small style="color:var(--mute)">${esc(m.name)}</small></label>
+    <input id="key_${m.name}" data-key="${m.name}" value="${esc(m.value||'')}" list="opt_${m.name}" placeholder="provider default" style="flex:2 1 220px"><datalist id="opt_${m.name}"></datalist>
+    <button class="btn" data-mload="${m.kind}|${m.provider}|${m.name}" title="Ask the provider for its current models">🔄 Load models</button>
+    <small id="mst_${m.name}" style="flex:1 1 100%;color:var(--mute)"></small></div>`).join('');
 }
 $('#btnKeys').onclick=showKeys;
 
@@ -2526,7 +2549,7 @@ const HELP=[
 <li><b>Too many wrong passwords:</b> sign-in is blocked for 10 minutes.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
 <ul><li><b>Choose an AI:</b> provider and model. “▶ Test” checks whether the AI answers. Keys come from the <code>.env</code> file or from 🔑 API keys.</li>
-<li><b>🔑 API keys:</b> enter your own keys for AI, search, images, video, and voice. They are stored encrypted and never shown again (not even to agents). Choices (e.g. IMAGE_PROVIDER) only accept known services. In the cloud version, commands on the server, local AI, printers and the workshop are switched off.</li>
+<li><b>🔑 API keys:</b> enter your own keys for AI, search, images, video, and voice. They are stored encrypted and never shown again (not even to agents). Choices (e.g. IMAGE_PROVIDER) only accept known services. Under <b>Models for images and video</b> “🔄 Load models” asks the provider for its current models (for example new Seedance versions) and you pick one from the list; empty means the provider's default model. In the cloud version, commands on the server, local AI, printers and the workshop are switched off.</li>
 <li><b>Permissions:</b> checkboxes decide what the agent may do (delegate, write files, web, images, media, programming, recruiting, publishing, cloud …). The server checks every permission itself.</li>
 <li><b>Team:</b> In the blueprint, drag an agent's bottom dot onto another agent: the second is put under the first. Tapping a line removes the connection. “🗂 Arrange” lays everything out as an org chart. The boss only distributes tasks to their own team.</li>
 <li><b>🔀 AI for group:</b> switch several agents to another AI at once.</li>

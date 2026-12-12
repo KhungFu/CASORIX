@@ -5595,6 +5595,17 @@ def api_keys_put():
     return jsonify({"ok": True, "changed": names, "restart": restart})
 
 
+@app.get("/api/media/models")
+def api_media_models():
+    """Modelle eines Bild- oder Videoanbieters: live beim Anbieter, sonst bekannte Liste (Wunsch ABI 2026-12-12)."""
+    import medien_modelle as MM
+    kind, prov = request.args.get("kind", ""), request.args.get("provider", "").lower()
+    try:
+        return jsonify(MM.models(kind, prov))
+    except MM.ModelsError as e:
+        abort(400, str(e))
+
+
 @app.get("/api/providers")
 def api_providers():
     return jsonify([{"id": k, "label": v["label"], "configured": provider_configured(k),

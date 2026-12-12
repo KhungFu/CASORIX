@@ -58,6 +58,16 @@ def _model_env(k, default):
     return m or default
 
 
+def image_model_env(prov):
+    """Name der Modell-Variable je Bildanbieter (Auswahl unter 🔑 API keys, Wunsch ABI 2026-12-12)."""
+    return "POLLINATIONS_MODEL" if prov == "pollinations" else f"{prov.upper()}_IMAGE_MODEL"
+
+
+def _img_model(prov, default):
+    """<ANBIETER>_IMAGE_MODEL vor dem alten IMAGE_MODEL (gilt fuer alle) vor dem Standard."""
+    return _model_env(image_model_env(prov), _model_env("IMAGE_MODEL", default))
+
+
 def enabled():
     """Globaler Schalter (PCL_ALLOW_WEB=0 sperrt alle Internet-Werkzeuge)."""
     return _env("PCL_ALLOW_WEB", "1") != "0"
@@ -827,7 +837,7 @@ def _gen_gemini(prompt, refs, fmt, call):
     key = _env("GEMINI_API_KEY").split(",")[0].strip()
     if not key:
         raise ToolError("IMAGE_PROVIDER=gemini, but GEMINI_API_KEY is missing")
-    model = _model_env("IMAGE_MODEL", GEMINI_IMAGE_MODEL)
+    model = _img_model("gemini", GEMINI_IMAGE_MODEL)
     parts = [{"text": prompt}] + [{"inline_data": {"mime_type": mime, "data": base64.b64encode(d).decode()}} for _, d, mime in refs]
     img_cfg = {"aspectRatio": fmt[1]}
     size = _env("IMAGE_SIZE").upper()  # 1K | 2K | 4K, leer = Standard des Modells
@@ -854,7 +864,7 @@ def _gen_openai(prompt, refs, fmt, call):
     if not key:
         raise ToolError("IMAGE_PROVIDER=openai, but OPENAI_API_KEY is missing")
     base = _env("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    fields = {"model": _model_env("IMAGE_MODEL", "gpt-image-1"), "prompt": prompt, "size": fmt[0]}
+    fields = {"model": _img_model("openai", "gpt-image-1"), "prompt": prompt, "size": fmt[0]}
     quality = str(call.get("quality") or _env("IMAGE_QUALITY")).strip().lower()
     if quality:
         if quality not in ("low", "medium", "high", "auto"):
@@ -889,7 +899,7 @@ def _gen_openrouter(prompt, refs, fmt, call):
     key = _env("OPENROUTER_API_KEY").split(",")[0].strip()
     if not key:
         raise ToolError("IMAGE_PROVIDER=openrouter, but OPENROUTER_API_KEY is missing")
-    model = _model_env("IMAGE_MODEL", OPENROUTER_IMAGE_MODEL)
+    model = _img_model("openrouter", OPENROUTER_IMAGE_MODEL)
     body = {"model": model, "prompt": prompt, "aspect_ratio": fmt[1], "output_format": "png"}
     size = _env("IMAGE_SIZE").upper()
     if size:
@@ -1063,7 +1073,7 @@ def _gen_nvidia(prompt, refs, fmt, call):
     key = _env("NVIDIA_API_KEY").split(",")[0].strip()
     if not key:
         raise ToolError("IMAGE_PROVIDER=nvidia, but NVIDIA_API_KEY is missing")
-    model = _model_env("IMAGE_MODEL", NVIDIA_IMAGE_MODEL)
+    model = _img_model("nvidia", NVIDIA_IMAGE_MODEL)
     body = {"prompt": prompt[:10000], "seed": int(time.time() * 1000) % 2_000_000_000}
     if "schnell" in model:
         body["steps"] = 4  # schnell kann nur 1024x1024
@@ -1093,7 +1103,7 @@ def _gen_cloudflare(prompt, refs, fmt, call):
     acc, key = _env("CF_ACCOUNT_ID").strip(), _env("CF_API_TOKEN").split(",")[0].strip()
     if not acc or not key:
         raise ToolError("IMAGE_PROVIDER=cloudflare, but CF_ACCOUNT_ID or CF_API_TOKEN is missing")
-    model = _model_env("IMAGE_MODEL", CLOUDFLARE_IMAGE_MODEL)
+    model = _img_model("cloudflare", CLOUDFLARE_IMAGE_MODEL)
     url = f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/{model}"
     w, h = _scaled(fmt, 1024)
     headers = {"Authorization": "Bearer " + key}
@@ -1127,7 +1137,7 @@ def _gen_hf(prompt, refs, fmt, call):
         raise ToolError("IMAGE_PROVIDER=hf, but HF_TOKEN is missing")
     if refs:
         raise ToolError("Hugging Face (text to image) cannot take reference images here")
-    model = _model_env("IMAGE_MODEL", HF_IMAGE_MODEL)
+    model = _img_model("hf", HF_IMAGE_MODEL)
     sub = _env("HF_IMAGE_PROVIDER", "hf-inference").strip().strip("/") or "hf-inference"
     w, h = _scaled(fmt, 1024)
     r = requests.post(f"https://router.huggingface.co/{sub}/models/{model}", timeout=300,
@@ -1173,7 +1183,7 @@ def _more_key(prov):
     key = _env(env).split(",")[0].strip()
     if not key:
         raise ToolError(f"IMAGE_PROVIDER={prov}, but {env} is missing")
-    return key, _model_env("IMAGE_MODEL", model)
+    return key, _img_model(prov, model)
 
 
 def _no_refs(prov, refs):
