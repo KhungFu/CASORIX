@@ -126,11 +126,17 @@ TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/") 
 # Alle Anbieter sprechen das OpenAI-kompatible Chat-Format.
 # Modellnamen aendern sich oft -> im Agenten-Panel frei editierbar.
 # "kind": openai = OpenAI-kompatibles Chat-Format, anthropic = native Claude-API. "models_url" = Liste der Modelle (live).
-def _oa(label, base, key_env, model, kind="openai", models=None, key_alt=()):
-    """Eintrag fuer einen Online-Anbieter: base = Adresse ohne /chat/completions bzw. /v1/messages bzw. /responses."""
+def _oa(label, base, key_env, model, kind="openai", models=None, key_alt=(), models_url=None, models_auth=None, not_chat=()):
+    """Eintrag fuer einen Online-Anbieter: base = Adresse ohne /chat/completions bzw. /v1/messages bzw. /responses.
+    models_url = eigene Modellliste trotz fester `models` (die dann nur Ersatz sind), models_auth="bearer" = Bearer statt x-api-key."""
     url = {"anthropic": base + "/v1/messages", "responses": base + "/responses"}.get(kind, base + "/chat/completions")
-    cfg = {"label": label, "url": url, "models_url": None if models else base + ("/v1/models" if kind == "anthropic" else "/models"),
-           "key_env": key_env, "model": model}
+    if not models_url:
+        models_url = None if models else base + ("/v1/models" if kind == "anthropic" else "/models")
+    cfg = {"label": label, "url": url, "models_url": models_url, "key_env": key_env, "model": model}
+    if models_auth:
+        cfg["models_auth"] = models_auth
+    if not_chat:
+        cfg["not_chat"] = tuple(not_chat)
     if kind != "openai":
         cfg["kind"] = kind
     if models:
@@ -246,10 +252,13 @@ PROVIDERS = {
     "zai": _oa("Z.AI (GLM)", "https://api.z.ai/api/paas/v4", "GLM_API_KEY", "glm-5.3", key_alt=("ZAI_API_KEY", "Z_AI_API_KEY")),
     "kimi": _oa("Kimi / Moonshot", "https://api.moonshot.ai/v1", "KIMI_API_KEY", "kimi-k3", key_alt=("KIMI_CODING_API_KEY",)),
     "kimi_cn": _oa("Kimi / Moonshot (China)", "https://api.moonshot.cn/v1", "KIMI_CN_API_KEY", "kimi-k3"),
+    # MiniMax: Modellliste im OpenAI-Format unter /v1/models mit Bearer (Wunsch ABI 2026-12-13), feste Liste nur als Ersatz
     "minimax": _oa("MiniMax", "https://api.minimax.io/anthropic", "MINIMAX_API_KEY", "MiniMax-M3", kind="anthropic",
-                   models=["MiniMax-M4", "MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7"]),
+                   models=["MiniMax-M4", "MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7"],
+                   models_url="https://api.minimax.io/v1/models", models_auth="bearer", not_chat=("hailuo", "video", "music")),
     "minimax_cn": _oa("MiniMax (China)", "https://api.minimaxi.com/anthropic", "MINIMAX_CN_API_KEY", "MiniMax-M3", kind="anthropic",
-                      models=["MiniMax-M4", "MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7"]),
+                      models=["MiniMax-M4", "MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7"],
+                      models_url="https://api.minimaxi.com/v1/models", models_auth="bearer", not_chat=("hailuo", "video", "music")),
     "alibaba_coding": _oa("Alibaba Cloud Coding Plan", "https://coding-intl.dashscope.aliyuncs.com/v1", "ALIBABA_CODING_PLAN_API_KEY",
                           "qwen3-coder-plus", key_alt=("DASHSCOPE_API_KEY",)),
     "stepfun": _oa("StepFun Step Plan", "https://api.stepfun.ai/step_plan/v1", "STEPFUN_API_KEY", "step-3.7-flash"),
@@ -1229,14 +1238,15 @@ def list_models(pid, force=False):
     if hit and not force and time.time() - hit[0] < 600:
         return hit[1]
     keys = provider_keys(pid)
-    res = {**base, "models": [cfg["model"]]}
+    res = {**base, "models": cfg.get("models") or [cfg["model"]]}
     if cfg["key_env"] and not keys:
         res["error"] = f"No key ({cfg['key_env']}) in .env"
     else:
         try:
             headers = {}
             if keys and keys[0]:
-                headers = ({"x-api-key": keys[0], "anthropic-version": "2023-06-01"} if cfg.get("kind") == "anthropic"
+                headers = ({"x-api-key": keys[0], "anthropic-version": "2023-06-01"}
+                           if cfg.get("kind") == "anthropic" and cfg.get("models_auth") != "bearer"
                            else {"Authorization": f"Bearer {keys[0]}"})
             r = requests.get(cfg["models_url"], headers=headers, timeout=15)
             if r.status_code != 200:
@@ -1244,7 +1254,7 @@ def list_models(pid, force=False):
             data = r.json()
             items = data if isinstance(data, list) else data.get("data", [])  # Together liefert eine reine Liste
             ids = [str(m.get("id", "")).removeprefix("models/") for m in items if isinstance(m, dict)]
-            ids = sorted({i for i in ids if i and not any(x in i.lower() for x in _NOT_CHAT)})
+            ids = sorted({i for i in ids if i and not any(x in i.lower() for x in _NOT_CHAT + cfg.get("not_chat", ()))})
             if ids:
                 res = {**base, "models": ids, "live": True}
         except Exception as e:

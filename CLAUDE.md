@@ -95,7 +95,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   + `plugins/model-providers`) fuehrt. `_oa()` baut Eintraege (xai, zai, kimi, minimax = kind anthropic, router/meta = kind `responses` ->
   `_post_responses`, `key_alt` = weitere Schluesselnamen wie bei Hermes, z. B. DASHSCOPE_API_KEY fuer qwen). `CLOUD_EXCLUDED` (ollama, CLI-Abos, cli,
   cloudflare-Chat) + `provider_offered()`: nicht in `/api/providers`, nicht zuweisbar, `_call_llm` bricht mit Hinweis ab, `model_health` meldet sie
-  zum Umstellen. Nicht gebaut: OAuth-Abos (Nous/Codex/xAI/MiniMax/Copilot), Bedrock, Vertex, Azure Foundry. Tests `tests/test_hermes_anbieter.py`.
+  zum Umstellen. MiniMax: Chat-Modellliste live per `models_url` + `models_auth="bearer"` (feste `models` nur Ersatz, `not_chat` sortiert Video/Musik aus); fest bleiben nur perplexity (`/v1/models` fuehrt nur Agent-API-Modelle), cloudflare-Chat, tencent_tokenplan. Nicht gebaut: OAuth-Abos (Nous/Codex/xAI/MiniMax/Copilot), Bedrock, Vertex, Azure Foundry. Tests `tests/test_hermes_anbieter.py`.
 - Claude-/Codex-CLI in der Cloud VORLAEUFIG zum Testen (Wunsch ABI 2026-12-12, spaeter nur auf ABIs Zeichen wieder entfernen): angeboten, laufen nur
   mit `PCL_CLOUD_CLI=1` (setzt `PCL_ALLOW_CLI=1` nach `CLOUD_LOCKED`, `CODEX_HOME` = `<tokens>/codex`), immer feste Startzeile (`PCL_CLI_*` ignoriert,
   Codex `--sandbox read-only`). Image mit Build-Arg `HS_AI_CLI=1`, Verwalter reicht `PCL_CLOUD_CLI` an Instanzen weiter, Claude-Token per KS

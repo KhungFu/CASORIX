@@ -96,7 +96,20 @@ def test_minimax_ueber_anthropic_schnittstelle(monkeypatch):
     text, _ = A._call_llm({"provider": "minimax", "model": "", "id": 0, "name": "T", "perms": "{}"},
                           [{"role": "user", "content": "Hi"}])
     assert text == "ok" and seen["url"] == "https://api.minimax.io/anthropic/v1/messages" and seen["headers"]["x-api-key"] == "mm"
-    assert "MiniMax-M3" in A.list_models("minimax")["models"]
+    got = {}
+
+    def get(url, headers=None, **kw):
+        got.update(url=url, headers=headers)
+        return R({"data": [{"id": "MiniMax-M5"}, {"id": "MiniMax-Hailuo-3"}, {"id": "speech-3-hd"}]})
+    monkeypatch.setattr(A.requests, "get", get)
+    A._models_cache.pop("minimax", None)
+    r = A.list_models("minimax", force=True)
+    assert r["live"] and r["models"] == ["MiniMax-M5"]  # Modellliste live, Video/Sprache aussortiert
+    assert got["url"] == "https://api.minimax.io/v1/models" and got["headers"]["Authorization"] == "Bearer mm"
+    A._models_cache.pop("minimax", None)
+    monkeypatch.setattr(A.requests, "get", lambda *a, **k: R({"error": "x"}, 500))
+    assert "MiniMax-M3" in A.list_models("minimax", force=True)["models"]  # Ersatzliste
+    A._models_cache.pop("minimax", None)
 
 
 def test_openai_kompatibel_xai(monkeypatch):
