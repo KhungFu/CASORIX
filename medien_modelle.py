@@ -13,7 +13,7 @@ import time
 
 import requests
 
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
+NAME_RE = re.compile(r"^@?[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")  # @ vorn fuer Cloudflare (@cf/...)
 MAX_MODELS = 400
 MAX_BYTES = 8 * 1024 * 1024
 TIMEOUT = 20
@@ -35,7 +35,7 @@ KNOWN = {
         "together": ["black-forest-labs/FLUX.1-schnell"],
         "deepinfra": ["black-forest-labs/FLUX-1-schnell"],
         "fireworks": ["flux-1-schnell-fp8", "flux-1-dev-fp8", "flux-kontext-pro", "flux-kontext-max"],
-        "recraft": ["recraftv3", "recraftv2"],
+        "recraft": ["recraftv3", "recraftv4_1", "recraftv4_1_pro", "recraftv4_1_utility", "recraftv2"],
         "seedream": ["seedream-4-0-250828"],
         "minimax": ["image-01"],
         "bfl": ["flux-2-pro", "flux-2-flex", "flux-kontext-pro", "flux-kontext-max", "flux-pro-1.1-ultra", "flux-pro-1.1"],
@@ -53,7 +53,7 @@ KNOWN = {
         "openrouter": ["google/veo-3.1", "minimax/hailuo-3", "alibaba/wan-2.7", "bytedance/seedance-2.0"],
         "runway": ["gen4.5", "gen4_turbo", "veo3.1"],
         "luma": ["ray-2", "ray-flash-2"],
-        "kling": ["kling-v2-5-turbo", "kling-v2-1-master", "kling-v2-1"],
+        "kling": ["kling-v2-5-turbo", "kling-v3", "kling-v3-omni", "kling-video-o1", "kling-v2-6", "kling-v2-1-master", "kling-v2-1"],
         "minimax": ["MiniMax-Hailuo-2.3", "MiniMax-Hailuo-02"],
         "wan": ["wan2.2-t2v-plus", "wan2.2-i2v-plus"],
         "seedance": ["dreamina-seedance-2-0-260128", "dreamina-seedance-2-5-flash-261115", "dreamina-seedance-2-0-fast-260128",
@@ -164,9 +164,16 @@ def _deepinfra(kind, key):
 def _fal(kind, key):
     out = []
     for cat in (("text-to-image", "image-to-image") if kind == "image" else ("text-to-video", "image-to-video")):
-        d = _get("https://api.fal.ai/v1/models", {"Authorization": "Key " + key} if key else {},
-                 {"category": cat, "limit": 200, "status": "active"})
-        out += _ids(d.get("models") or [], "endpoint_id")
+        cursor = ""
+        for _ in range(3):  # fal erlaubt max. 100 je Seite
+            params = {"category": cat, "limit": 100, "status": "active"}
+            if cursor:
+                params["cursor"] = cursor
+            d = _get("https://api.fal.ai/v1/models", {"Authorization": "Key " + key} if key else {}, params)
+            out += _ids(d.get("models") or [], "endpoint_id")
+            cursor = str(d.get("next_cursor") or "") if d.get("has_more") else ""
+            if not cursor:
+                break
     return out
 
 
@@ -191,10 +198,107 @@ def _pollinations(kind, key):
         if isinstance(m, str):
             out.append(m)
         elif isinstance(m, dict):
-            outs = m.get("output_modalities") or ["image"]
+            outs = m.get("output_modalities") or [m.get("category") or "image"]
             if kind in outs:
                 out.append(str(m.get("id") or m.get("name") or ""))
     return out
+
+
+def _spec_models(node, out):
+    """Sammelt in einer OpenAPI-Beschreibung alle const/enum-Werte unter Eigenschaften namens "model"."""
+    if isinstance(node, dict):
+        props = node.get("properties")
+        if isinstance(props, dict) and isinstance(props.get("model"), dict):
+            _spec_values(props["model"], out)
+        for v in node.values():
+            _spec_models(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            _spec_models(v, out)
+
+
+def _spec_values(node, out):
+    if isinstance(node, dict):
+        if isinstance(node.get("const"), str):
+            out.append(node["const"])
+        for v in node.get("enum") or []:
+            if isinstance(v, str):
+                out.append(v)
+        for k in ("oneOf", "anyOf", "allOf"):
+            for v in node.get(k) or []:
+                _spec_values(v, out)
+
+
+def _runway(kind, key):
+    """Runway hat keine Modellliste, aber eine oeffentliche OpenAPI-Beschreibung mit allen Modellnamen je Endpunkt."""
+    d = _get("https://docs.dev.runwayml.com/openapi.json")
+    paths = d.get("paths") or {}
+    out = []
+    for p in (("/v1/text_to_image",) if kind == "image" else ("/v1/text_to_video", "/v1/image_to_video")):
+        body = (((paths.get(p) or {}).get("post") or {}).get("requestBody") or {})
+        _spec_models(body, out)
+    return out
+
+
+def _bfl(kind, key):
+    """Black Forest Labs: jedes Modell ist ein eigener Endpunkt /v1/<modell> in der oeffentlichen OpenAPI-Beschreibung."""
+    d = _get("https://api.bfl.ai/openapi.json")
+    out = []
+    for p, ops in (d.get("paths") or {}).items():
+        name = p[4:] if p.startswith("/v1/") else ""
+        if (name.startswith("flux-") and "/" not in name and isinstance(ops, dict) and "post" in ops
+                and not re.search(r"video|fill|expand|finetun|tools", name)):
+            out.append(name)
+    return sorted(out, reverse=True)
+
+
+def _cloudflare(kind, key):
+    acc = (os.environ.get("CF_ACCOUNT_ID") or "").strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{32}", acc):
+        raise ModelsError("CF_ACCOUNT_ID is missing")
+    d = _get(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/models/search",
+             {"Authorization": "Bearer " + key}, {"task": "Text-to-Image", "per_page": 100})
+    return _ids(d.get("result") or [], "name")
+
+
+def _hf(kind, key):
+    sub = (os.environ.get("HF_IMAGE_PROVIDER") or "hf-inference").strip().strip("/") or "hf-inference"
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", sub):
+        raise ModelsError("HF_IMAGE_PROVIDER is not valid")
+    d = _get("https://huggingface.co/api/models", {"Authorization": "Bearer " + key} if key else {},
+             {"inference_provider": sub, "pipeline_tag": "text-to-image", "sort": "trendingScore", "limit": 200})
+    return _ids(d if isinstance(d, list) else [])
+
+
+def _fireworks(kind, key):
+    out, token = [], ""
+    for _ in range(5):  # max. 1000 Eintraege
+        params = {"pageSize": 200}
+        if token:
+            params["pageToken"] = token
+        d = _get("https://api.fireworks.ai/v1/accounts/fireworks/models", {"Authorization": "Bearer " + key}, params)
+        for n in _ids(d.get("models") or [], "name"):
+            short = n.rsplit("/", 1)[-1]
+            if re.search(r"flux|stable-diffusion|sdxl|playground|kontext|japanese-stable", short):
+                out.append(short)
+        token = str(d.get("nextPageToken") or "")
+        if not token:
+            break
+    return out
+
+
+def _dashscope(kind, key):
+    base = (os.environ.get("DASHSCOPE_BASE_URL") or "https://dashscope-intl.aliyuncs.com").rstrip("/")
+    d = _get(base + "/compatible-mode/v1/models", {"Authorization": "Bearer " + key})
+    pat = r"(t2i|text2image|qwen-image|wanx.*image)" if kind == "image" else r"(t2v|i2v|wanx.*video)"
+    return [m for m in _ids(d.get("data") or []) if re.search(pat, m)]
+
+
+def _minimax(kind, key):
+    base = (os.environ.get("MINIMAX_BASE_URL") or "https://api.minimax.io").rstrip("/")
+    d = _get(base + "/v1/models", {"Authorization": "Bearer " + key})
+    pat = r"image" if kind == "image" else r"(hailuo|video)"
+    return [m for m in _ids(d.get("data") or []) if re.search(pat, m, re.I)]
 
 
 # (Art, Anbieter) -> Abfrage; True = geht auch ohne Schluessel
@@ -209,7 +313,40 @@ LIVE = {
     ("image", "replicate"): (_replicate, False), ("video", "replicate"): (_replicate, False),
     ("image", "seedream"): (_ark, False), ("video", "seedance"): (_ark, False),
     ("image", "pollinations"): (_pollinations, True),
+    ("image", "runway"): (_runway, True), ("video", "runway"): (_runway, True),
+    ("image", "bfl"): (_bfl, True),
+    ("image", "cloudflare"): (_cloudflare, False),
+    ("image", "hf"): (_hf, True),
+    ("image", "fireworks"): (_fireworks, False),
+    ("image", "dashscope"): (_dashscope, False), ("video", "wan"): (_dashscope, False),
+    ("image", "minimax"): (_minimax, False), ("video", "minimax"): (_minimax, False),
 }
+# Ohne Modellliste und ohne oeffentliche Beschreibung (Stand 2026-12-12): nur KNOWN + Betreiber-Datei.
+NO_LIST = ("nvidia", "recraft", "ideogram", "stability", "luma", "kling", "higgsfield", "vidu", "pixverse", "ltx")
+
+
+def extra_models(kind, prov):
+    """Vom Betreiber gepflegte Zusatzliste PCL_MEDIA_MODELS_FILE (JSON {"image": {"luma": [...]}, "video": {...}}), max. 1 MB."""
+    path = (os.environ.get("PCL_MEDIA_MODELS_FILE") or "").strip()
+    if not path:
+        return []
+    try:
+        st = os.stat(path)
+        if st.st_size > 1024 * 1024:
+            return []
+        ck = ("file", path, st.st_mtime, st.st_size)
+        with _lock:
+            data = _cache.get(ck)
+        if data is None:
+            import json
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+            with _lock:
+                _cache[ck] = data
+        names = ((data or {}).get(kind) or {}).get(prov) or []
+        return [str(n) for n in names] if isinstance(names, list) else []
+    except (OSError, ValueError, AttributeError):
+        return []
 
 
 def clean(names):
@@ -238,11 +375,15 @@ def models(kind, prov):
     elif not key and not fn[1]:
         note = f"Enter {keyname} first to load the provider's current models."
     else:
-        ck = (kind, prov, hashlib.sha256(key.encode()).hexdigest()[:16])
+        ctx = "|".join([key, os.environ.get("CF_ACCOUNT_ID", ""), os.environ.get("HF_IMAGE_PROVIDER", ""),
+                        os.environ.get("DASHSCOPE_BASE_URL", ""), os.environ.get("MINIMAX_BASE_URL", "")])
+        ck = (kind, prov, hashlib.sha256(ctx.encode()).hexdigest()[:16])
         with _lock:
             hit = _cache.get(ck)
         if hit and time.time() - hit[0] < CACHE_S:
             live = hit[1]
+            if not live:
+                note = "The provider's list had no matching models, known models are shown."
         else:
             try:
                 live = clean(fn[0](kind, key))
@@ -250,4 +391,7 @@ def models(kind, prov):
                     _cache[ck] = (time.time(), live)
             except (ModelsError, requests.RequestException, ValueError, AttributeError, TypeError) as e:
                 note = f"Could not load the list from the provider ({str(e)[:120]}), known models are shown."
-    return {"models": clean(live + known), "live": bool(live), "default": known[0], "note": note}
+            else:
+                if not live:
+                    note = "The provider's list had no matching models, known models are shown."
+    return {"models": clean(live + extra_models(kind, prov) + known), "live": bool(live), "default": known[0], "note": note}

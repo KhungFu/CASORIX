@@ -107,7 +107,8 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - Modellauswahl (Wunsch ABI 2026-12-12): `medien_modelle.py` (MM) `models(kind, prov)` = Live-Liste beim Anbieter (`LIVE`, nur https, ohne Redirects,
   `MAX_BYTES`, `NAME_RE`, Cache 600 s je Schluessel-Hash) + `KNOWN` (erstes = Standard). Route `GET /api/media/models`. KS `MODELS` = `<P>_IMAGE_MODEL`
   (pollinations: `POLLINATIONS_MODEL`), `<P>_VIDEO_MODEL`, `<P>_I2V_MODEL`; UI `keyModelRows` im 🔑-Fenster. `agent_tools._img_model` = Anbieter-Modell vor
-  `IMAGE_MODEL`. Tests `tests/test_medien_modelle.py`.
+  `IMAGE_MODEL`. Tests `tests/test_medien_modelle.py`. Ab 2026-12-13 auch Runway/BFL (oeffentliche OpenAPI, `_spec_models`), Cloudflare, HF, Fireworks,
+  DashScope, MiniMax live; `NO_LIST` = ohne Liste -> `KNOWN` + Betreiber-Datei `PCL_MEDIA_MODELS_FILE`. `NAME_RE`/`MODEL_RE` erlauben `@` vorn (`@cf/...`).
 - Chat: Tabelle `chats`, `/api/agents/<id>/chat` (+`/order`). Uploads: `/api/projects/<id>/upload` → `input/` über `save_input`
   (Name bereinigt, nie überschreiben, `renamed` in der Antwort). Chat-POST nimmt `files` (nur Pfade in `input/`, dazu automatisch Dateien aus `input/`, deren Name in der Nachricht steht), stellt `files_note` vor die Nachricht
   und hängt den INHALT an (`chat_attachment_block`: Text/PDF/DOCX über `tools.read_file`, Bilder als Bild über `call_llm(..., images=)`:

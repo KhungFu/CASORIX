@@ -100,4 +100,12 @@ Unter 🔑 API keys → „Models for images and video“ steht je gewähltem Bi
 fragt den Anbieter nach seiner aktuellen Liste (OpenAI, Gemini, OpenRouter, xAI, Together, DeepInfra, fal, Replicate, BytePlus ModelArk für
 Seedance/Seedream, Pollinations), nur feste https-Adressen, keine Weiterleitung, max. 8 MB, Namen streng geprüft, Zwischenspeicher 10 Minuten.
 Ohne Schlüssel, ohne Listen-API (z. B. Kling, Runway, Luma, MiniMax, Vidu, PixVerse, LTX) oder bei Fehlern erscheint die von Hand gepflegte Liste
-`KNOWN` (Stand 2026-12-12, Seedance inkl. `dreamina-seedance-2-5-flash-261115`, nur 480p/720p). Nur gegen simulierte Antworten getestet.
+`KNOWN` (Stand 2026-12-12, Seedance inkl. `dreamina-seedance-2-5-flash-261115`, nur 480p/720p).
+
+Seit dem zweiten Schritt (ABI 2026-12-13: „alle Anbieter sollen das haben“) zusätzlich live: Runway (Modellnamen aus der öffentlichen
+OpenAPI-Beschreibung `docs.dev.runwayml.com/openapi.json`, ohne Schlüssel), Black Forest Labs (jeder Endpunkt `/v1/flux-*` in `api.bfl.ai/openapi.json`),
+Cloudflare (`ai/models/search?task=Text-to-Image`, braucht `CF_ACCOUNT_ID`), Hugging Face (`/api/models?inference_provider=<HF_IMAGE_PROVIDER>`),
+Fireworks (`accounts/fireworks/models`, gefiltert auf Bildmodelle), Alibaba DashScope (`compatible-mode/v1/models`) und MiniMax (`/v1/models`).
+Keine Liste und keine öffentliche Beschreibung haben (Stand 2026-12-12): Luma, Kling, Vidu, PixVerse, LTX, Recraft, Ideogram, Stability, NVIDIA-Bilder, Higgsfield.
+Für sie gilt `KNOWN` plus die Betreiber-Datei `PCL_MEDIA_MODELS_FILE` (JSON `{"video": {"luma": ["ray-3"]}}`), die ohne neue Version ergänzt werden kann.
+Runway, BFL, Hugging Face, fal, OpenRouter und Pollinations wurden am 2026-12-12 echt abgefragt; die übrigen nur gegen simulierte Antworten.

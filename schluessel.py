@@ -75,7 +75,7 @@ CHOICES = {
 VIDEO_CHOICES = ("gemini", "openai", "openrouter", "runway", "luma", "kling", "minimax", "wan", "seedance", "higgsfield", "fal", "replicate",
                  "xai", "vidu", "pixverse", "ltx")
 # Modell je Bild-/Videoanbieter (Wunsch ABI 2026-12-12): Auswahl aus der Liste des Anbieters (medien_modelle.py) oder frei eingetippt.
-MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
+MODEL_RE = re.compile(r"^@?[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
 
 
 def image_model_name(prov):

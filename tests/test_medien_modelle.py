@@ -141,3 +141,84 @@ def test_bildmodell_je_anbieter_vor_altem_image_model(monkeypatch):
 def test_ui_knopf():
     html = open(os.path.join(os.path.dirname(__file__), "..", "static", "index.html"), encoding="utf-8").read()
     assert "data-mload" in html and "Ask the provider for its current models" in html and "/media/models?kind=" in html
+
+
+def test_runway_aus_oeffentlicher_beschreibung(fake):
+    routes, calls = fake
+    model = {"type": "string", "enum": ["gen4.5", "seedance2_5"]}
+    routes["runwayml.com/openapi.json"] = Resp({"paths": {
+        "/v1/text_to_video": {"post": {"requestBody": {"content": {"application/json": {"schema": {
+            "oneOf": [{"properties": {"model": {"const": "veo3.1"}}}, {"properties": {"model": model}}]}}}}}},
+        "/v1/text_to_image": {"post": {"requestBody": {"content": {"application/json": {"schema": {
+            "properties": {"model": {"anyOf": [{"const": "gen4_image"}]}}}}}}}}}})
+    r = MM.models("video", "runway")
+    assert r["live"] and r["models"][:3] == ["veo3.1", "gen4.5", "seedance2_5"]
+    assert MM.models("image", "runway")["models"][0] == "gen4_image"
+    assert "Authorization" not in calls[0][1]["headers"]  # oeffentlich, kein Schluessel noetig
+
+
+def test_bfl_endpunkte_als_modelle(fake):
+    routes, _ = fake
+    routes["api.bfl.ai/openapi.json"] = Resp({"paths": {
+        "/v1/flux-3-image": {"post": {}}, "/v1/flux-3-video": {"post": {}}, "/v1/flux-pro-1.0-fill": {"post": {}},
+        "/v1/flux-tools/erase-v1": {"post": {}}, "/v1/get_result": {"get": {}}, "/v1/flux-2-pro": {"post": {}}}})
+    r = MM.models("image", "bfl")
+    assert r["models"][:2] == ["flux-3-image", "flux-2-pro"] and "flux-3-video" not in r["models"]
+    assert "flux-pro-1.0-fill" not in r["models"] and "flux-tools/erase-v1" not in r["models"]
+
+
+def test_cloudflare_braucht_konto(fake, monkeypatch):
+    routes, calls = fake
+    monkeypatch.setenv("CF_API_TOKEN", "cf")
+    monkeypatch.setenv("CF_ACCOUNT_ID", "../evil")
+    assert "CF_ACCOUNT_ID" in MM.models("image", "cloudflare")["note"] and not calls
+    monkeypatch.setenv("CF_ACCOUNT_ID", "a" * 32)
+    routes["api.cloudflare.com"] = Resp({"result": [{"name": "@cf/black-forest-labs/flux-3-klein"}]})
+    assert MM.models("image", "cloudflare")["models"][0] == "@cf/black-forest-labs/flux-3-klein"
+    assert calls[-1][1]["params"]["task"] == "Text-to-Image"
+
+
+def test_fireworks_mehrere_seiten(fake, monkeypatch):
+    routes, calls = fake
+    monkeypatch.setenv("FIREWORKS_API_KEY", "fw")
+    pages = [Resp({"models": [{"name": "accounts/fireworks/models/llama-9"}], "nextPageToken": "p2"}),
+             Resp({"models": [{"name": "accounts/fireworks/models/flux-2-dev-fp8"}]})]
+    routes["api.fireworks.ai"] = type("P", (), {})()
+    import medien_modelle as M2
+
+    def get(url, **kw):
+        calls.append((url, kw))
+        return pages.pop(0)
+    monkeypatch.setattr(M2.requests, "get", get)
+    r = MM.models("image", "fireworks")
+    assert r["models"][0] == "flux-2-dev-fp8" and "llama-9" not in r["models"]
+    assert calls[-1][1]["params"]["pageToken"] == "p2"
+
+
+def test_leere_liste_und_pollinations_kategorie(fake, monkeypatch):
+    routes, _ = fake
+    monkeypatch.setenv("MINIMAX_API_KEY", "mm")
+    routes["api.minimax.io"] = Resp({"data": [{"id": "MiniMax-M4"}]})
+    r = MM.models("video", "minimax")
+    assert not r["live"] and "no matching" in r["note"]
+    routes["pollinations"] = Resp([{"name": "flux-3", "category": "image"}, {"name": "veo-x", "category": "video"}])
+    assert MM.models("image", "pollinations")["models"][0] == "flux-3"
+    assert "veo-x" not in MM.models("image", "pollinations")["models"]
+
+
+def test_betreiber_datei(fake, tmp_path, monkeypatch):
+    f = tmp_path / "modelle.json"
+    f.write_text(json.dumps({"video": {"luma": ["ray-3.2", "bad name;"]}}), encoding="utf-8")
+    monkeypatch.setenv("PCL_MEDIA_MODELS_FILE", str(f))
+    r = MM.models("video", "luma")
+    assert r["models"][0] == "ray-3.2" and "bad name;" not in r["models"] and r["default"] == "ray-2"
+    f.write_text("kaputt", encoding="utf-8")
+    os.utime(f, (1, 1))
+    assert MM.models("video", "luma")["models"][0] == "ray-2"
+
+
+def test_alle_bekannten_modelle_gueltig():
+    for kind, provs in MM.KNOWN.items():
+        for prov, names in provs.items():
+            assert MM.clean(names) == names, (kind, prov)
+            assert KS.MODEL_RE.match(names[0])
