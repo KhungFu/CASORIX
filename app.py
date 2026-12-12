@@ -75,6 +75,17 @@ CLOUD_LOCKED = {"PCL_ALLOW_SHELL": "0", "PCL_ALLOW_CLI": "0", "PCL_ALLOW_WERKSTA
                 "PCL_CLAUDE_CONNECTORS": "", "PCL_CLAUDE_MCP": "", "PCL_BROWSER": "0"}
 if CLOUD:
     os.environ.update(CLOUD_LOCKED)
+# Vorlaeufig zum Testen (Wunsch ABI 2026-12-12): Claude- und Codex-CLI (eigenes Abo) duerfen in der Cloud laufen, wenn der Betreiber
+# PCL_CLOUD_CLI=1 setzt. Nur diese zwei festen Programme ohne eigene Werkzeuge; freier CLI-Befehl, Werkstatt, Shell und
+# Claude-Verbindungen bleiben gesperrt. Wird spaeter wieder entfernt (nur auf ABIs Zeichen).
+CLOUD_CLI = CLOUD and os.environ.get("PCL_CLOUD_CLI", "0") == "1"
+if CLOUD_CLI:
+    os.environ["PCL_ALLOW_CLI"] = "1"
+    os.environ.setdefault("CODEX_HOME", str(Path(os.environ.get("PCL_TOKENS_DIR") or BASE / "tokens") / "codex"))
+    try:  # Anmeldung der Codex-CLI bleibt im Datenordner (HOME ist im Container nur /tmp)
+        Path(os.environ["CODEX_HOME"]).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
 import schluessel as KS  # eigene API-Schluessel aus der Oberflaeche (verschluesselt), ueberschreiben .env
 import konten as KO  # noqa: E402  Konten der Cloud-Version (Wunsch ABI 2026-11-12)
 import designs as DS  # noqa: E402  Designs (nur Daten), vom Portal geholt
@@ -298,7 +309,8 @@ PROVIDERS = {
 # Cloud-Version (Wunsch ABI 2026-12-12): nur Online-APIs, die auch Hermes Agent fuehrt. Keine lokalen Modelle (Ollama auf dem
 # Server, LM Studio, vLLM, llama.cpp), keine Programme auf dem Server (CLI-Abos) und kein Cloudflare Workers AI (fuehrt Hermes nicht;
 # Cloudflare bleibt nur als Bildanbieter). Die Eintraege bleiben fuer die lokale Version im Code.
-CLOUD_EXCLUDED = ("ollama", "claude_cli", "codex_cli", "cli", "cloudflare")
+# Claude-/Codex-CLI bleiben vorerst zum Testen angeboten (Wunsch ABI 2026-12-12), laufen aber nur mit PCL_CLOUD_CLI=1.
+CLOUD_EXCLUDED = ("ollama", "cli", "cloudflare")
 
 
 def provider_offered(pid):
@@ -875,7 +887,8 @@ def _call_llm(agent, messages, images=None):
 
     if pid == "cli" or PROVIDERS[pid].get("kind") == "cli":
         if not ALLOW_CLI:
-            raise RuntimeError("CLI agents are off. Set PCL_ALLOW_CLI=1 in .env.")
+            raise RuntimeError("CLI agents are off. Set PCL_CLOUD_CLI=1 in the operator .env." if CLOUD
+                               else "CLI agents are off. Set PCL_ALLOW_CLI=1 in .env.")
         if pid == "cli":
             cmd = (agent.get("cli_command") or "").strip()
             if not cmd:
@@ -885,7 +898,10 @@ def _call_llm(agent, messages, images=None):
             cfg = PROVIDERS[pid]
             if not shutil.which(cfg["bin"]):
                 raise RuntimeError(f"'{cfg['bin']}' is not installed or not signed in on the server.")
-            argv = shlex.split(os.environ.get(cfg["cmd_env"], "").strip() or cfg["cmd"])
+            # Cloud: immer die feste Startzeile (ohne Werkzeuge), nie eine eigene aus der Umgebung
+            argv = shlex.split(cfg["cmd"] if CLOUD else (os.environ.get(cfg["cmd_env"], "").strip() or cfg["cmd"]))
+            if CLOUD and pid == "codex_cli":
+                argv[2:2] = ["--sandbox", "read-only"]
             model = (agent.get("model") or "").strip()
             if model:  # Modellflag direkt hinter das Programm (vor ein abschliessendes "-")
                 argv[cfg.get("model_pos", 1):cfg.get("model_pos", 1)] = [cfg["model_flag"], model]

@@ -13,6 +13,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng fonts-dejavu-core ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# Vorlaeufig zum Testen (Wunsch ABI 2026-12-12): Claude- und Codex-CLI mit ins Image, nur mit
+#   docker build --build-arg HS_AI_CLI=1 -t hyperstead:latest .   (wirkt nur zusammen mit PCL_CLOUD_CLI=1 in der .env)
+ARG HS_AI_CLI=0
+RUN if [ "$HS_AI_CLI" = "1" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends nodejs npm \
+        && npm install -g --no-fund --no-audit @anthropic-ai/claude-code @openai/codex \
+        && npm cache clean --force && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

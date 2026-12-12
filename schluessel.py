@@ -43,7 +43,13 @@ GROUPS = [
         ("REPLICATE_API_TOKEN", "Replicate"), ("LUMAAI_API_KEY", "Luma"), ("MINIMAX_API_KEY", "MiniMax (AI and video)"),
         ("DASHSCOPE_API_KEY", "Alibaba DashScope (Qwen and Wan)"), ("CF_API_TOKEN", "Cloudflare token (images)"),
         ("CF_ACCOUNT_ID", "Cloudflare account ID (images)"), ("ARK_API_KEY", "BytePlus (Seedance)"), ("HIGGSFIELD_API_KEY", "Higgsfield"),
-        ("KLING_ACCESS_KEY", "Kling access key"), ("KLING_SECRET_KEY", "Kling secret key")]),
+        ("KLING_ACCESS_KEY", "Kling access key"), ("KLING_SECRET_KEY", "Kling secret key"),
+        # Weitere Bild-/Videoanbieter (Wunsch ABI 2026-12-12); xAI, Together, DeepInfra, Fireworks stehen unter AI providers
+        ("RUNWAYML_API_SECRET", "Runway"), ("BFL_API_KEY", "Black Forest Labs (FLUX)"), ("IDEOGRAM_API_KEY", "Ideogram"),
+        ("RECRAFT_API_KEY", "Recraft"), ("STABILITY_API_KEY", "Stability AI"), ("VIDU_API_KEY", "Vidu"),
+        ("PIXVERSE_API_KEY", "PixVerse"), ("LTX_API_KEY", "LTX (Lightricks)")]),
+    # Vorlaeufig zum Testen (Wunsch ABI 2026-12-12): Langzeit-Token aus "claude setup-token", wirkt nur mit PCL_CLOUD_CLI=1
+    ("AI subscriptions (test)", [("CLAUDE_CODE_OAUTH_TOKEN", "Claude subscription token (claude setup-token)")]),
     ("Telegram", [("TELEGRAM_BOT_TOKEN", "Bot token"), ("TELEGRAM_CHAT_ID", "Your chat ID"), ("TELEGRAM_CMD_CHAT_ID", "Second chat only for commands (optional)")]),
     ("Cloud upload", [("GITHUB_UPLOAD_TOKEN", "GitHub token"), ("GITHUB_UPLOAD_REPO", "GitHub repository (owner/repo)"),
                       ("GDRIVE_CLIENT_ID", "Google Drive client ID"), ("GDRIVE_CLIENT_SECRET", "Google Drive client secret"),
@@ -60,11 +66,14 @@ GROUPS = [
 NAMES = {n: lbl for _, items in GROUPS for n, lbl in items}
 # Nicht geheime Auswahl, nur feste Werte (keine Adressen: sonst koennte man interne Dienste ansprechen)
 CHOICES = {
-    "IMAGE_PROVIDER": ("pollinations", "openai", "gemini", "openrouter", "nvidia", "cloudflare", "hf"),
+    "IMAGE_PROVIDER": ("pollinations", "openai", "gemini", "openrouter", "nvidia", "cloudflare", "hf", "xai", "together", "deepinfra",
+                       "fireworks", "recraft", "seedream", "minimax", "bfl", "ideogram", "stability", "runway", "luma", "dashscope",
+                       "fal", "replicate"),
     "TTS_ENGINE": ("auto", "piper", "espeak", "elevenlabs", "openai"),
     "AUDIO_PROVIDER": ("elevenlabs", "fal"),
 }
-VIDEO_CHOICES = ("gemini", "openai", "openrouter", "runway", "luma", "kling", "minimax", "wan", "seedance", "higgsfield", "fal", "replicate")
+VIDEO_CHOICES = ("gemini", "openai", "openrouter", "runway", "luma", "kling", "minimax", "wan", "seedance", "higgsfield", "fal", "replicate",
+                 "xai", "vidu", "pixverse", "ltx")
 RESTART = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_CMD_CHAT_ID"}  # liest app.py nur beim Start
 MAX_LEN = 4000
 

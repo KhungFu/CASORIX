@@ -13,7 +13,10 @@
 services:
   # Das Portal: oeffentliche Seite der Plattform mit Einrichtungsassistent (Betreiber). Das ist der Standard-Start.
   hyperstead-portal:
-    build: ../..
+    build:
+      context: ../..
+      args:
+        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-/Codex-CLI ins Image (dazu PCL_CLOUD_CLI=1)
     image: hyperstead:latest
     container_name: hyperstead-portal
     command: ["python", "portal.py"]
@@ -39,7 +42,10 @@ services:
   # Der Verwalter startet je Kunde eine eigene Instanz. Er hat den Docker-Socket und ist NUR im internen Netz erreichbar (kein Port nach aussen).
   # DOCKER_GID = Gruppen-Nummer des Docker-Sockets (stat -c %g /var/run/docker.sock), der Installations-Assistent traegt sie ein.
   hyperstead-verwalter:
-    build: ../..
+    build:
+      context: ../..
+      args:
+        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-/Codex-CLI ins Image (dazu PCL_CLOUD_CLI=1)
     image: hyperstead:latest
     command: ["python", "verwalter.py"]
     env_file: ../../.env
@@ -88,7 +94,10 @@ services:
   # Eine Beispiel-Kunden-Instanz (nur mit: docker compose --profile instanz up). Spaeter startet der Verwalter solche Instanzen selbst.
   hyperstead:
     profiles: ["instanz"]
-    build: ../..
+    build:
+      context: ../..
+      args:
+        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-/Codex-CLI ins Image (dazu PCL_CLOUD_CLI=1)
     image: hyperstead:latest
     env_file: ../../.env
     ports:

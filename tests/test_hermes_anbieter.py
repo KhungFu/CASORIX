@@ -26,16 +26,17 @@ def test_alle_online_anbieter_mit_https_und_schluessel():
         assert A.provider_offered(pid)
 
 
-def test_cloud_bietet_keine_lokalen_und_keine_cli(client, monkeypatch):
+def test_cloud_bietet_keine_lokalen_und_keinen_freien_cli_befehl(client, monkeypatch):
     monkeypatch.setattr(A, "CLOUD", True)
     ids = {p["id"] for p in client.get("/api/providers").json}
-    assert not ids & {"ollama", "claude_cli", "codex_cli", "cli", "cloudflare"}
+    assert not ids & {"ollama", "cli", "cloudflare"}
+    assert {"claude_cli", "codex_cli"} <= ids  # vorlaeufig zum Testen (Wunsch ABI 2026-12-12)
     assert set(HERMES) <= ids
     assert not A.provider_configured("ollama")
     pid = A.ex("INSERT INTO projects(name,goal,created) VALUES('P','',0)")
     aid = A.ex("INSERT INTO agents(project_id,name,provider) VALUES(?,?,?)", (pid, "A", "mock"))
     assert client.put(f"/api/agents/{aid}", json={"provider": "ollama"}, headers={"X-PCL": "1"}).status_code == 400
-    assert client.post("/api/models/assign", json={"provider": "claude_cli", "agent_ids": [aid]},
+    assert client.post("/api/models/assign", json={"provider": "cli", "agent_ids": [aid]},
                        headers={"X-PCL": "1"}).status_code == 400
     # Altes lokales Agentenmodell erscheint unter "⚠ Models", damit der Kunde umstellen kann
     A.ex("UPDATE agents SET provider='ollama' WHERE id=?", (aid,))
@@ -110,3 +111,28 @@ def test_openai_kompatibel_xai(monkeypatch):
     assert A._call_llm({"provider": "xai", "model": "", "id": 0, "name": "T", "perms": "{}"},
                        [{"role": "user", "content": "x"}])[0] == "hi"
     assert seen["url"] == "https://api.x.ai/v1/chat/completions"
+
+
+def test_cloud_cli_zum_testen_nur_feste_startzeile(monkeypatch):
+    """Claude-/Codex-CLI in der Cloud (Wunsch ABI 2026-12-12): nur mit PCL_CLOUD_CLI=1, immer ohne eigene Werkzeuge."""
+    monkeypatch.setattr(A, "CLOUD", True)
+    monkeypatch.setattr(A, "ALLOW_CLI", False)
+    agent = {"provider": "codex_cli", "model": "", "id": 1, "name": "A", "perms": "{}", "project_id": 1}
+    msgs = [{"role": "user", "content": "hallo"}]
+    try:
+        A._call_llm(agent, msgs)
+        assert False
+    except RuntimeError as e:
+        assert "PCL_CLOUD_CLI" in str(e)
+    monkeypatch.setattr(A, "ALLOW_CLI", True)
+    monkeypatch.setattr(A.shutil, "which", lambda b: "/usr/bin/" + b)
+    monkeypatch.setenv("PCL_CLI_CODEX", "codex exec --dangerously-bypass-approvals-and-sandbox -")
+    monkeypatch.setenv("PCL_CLI_CLAUDE", "claude -p --tools Bash")
+    seen = []
+    monkeypatch.setattr(A, "_run_cli", lambda argv, prompt, **kw: seen.append(argv) or "ok")
+    assert A._call_llm(agent, msgs)[0] == "ok"
+    assert seen[-1][:4] == ["codex", "exec", "--sandbox", "read-only"] and "--dangerously-bypass-approvals-and-sandbox" not in seen[-1]
+    A._call_llm(dict(agent, provider="claude_cli"), msgs)
+    assert seen[-1][seen[-1].index("--tools") + 1] == "" and "Bash" not in seen[-1]
+    assert not A.provider_offered("cli")
+    assert "CLAUDE_CODE_OAUTH_TOKEN" in KS.NAMES  # Abo-Token traegt der Kunde unter 🔑 API keys ein

@@ -55,6 +55,8 @@ def build_spec(label, plan_key, env_in):
     env.update({"PCL_CLOUD": "1", "PCL_PLAN_KEY": plan["key"], "PCL_SECRET_KEY": instance_key(label), "TRUST_PROXY": "1",
                 "HOST": "0.0.0.0", "PORT": "8787", "PCL_LABEL": label, "PCL_PROXY_HOST": netz.proxy_name(),
                 "PCL_PORTAL_URL": os.environ.get("PORTAL_INTERNAL_URL", "http://hyperstead-portal:8787")})
+    if os.environ.get("PCL_CLOUD_CLI", "0") == "1":  # vorlaeufig zum Testen: Claude-/Codex-CLI in den Instanzen (Wunsch ABI 2026-12-12)
+        env["PCL_CLOUD_CLI"] = "1"
     port = instances.instance_port(int(label[1:]))
     bind = os.environ.get("PORTAL_BIND", "").strip() or "127.0.0.1"
     spec = {

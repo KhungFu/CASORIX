@@ -96,6 +96,14 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   `_post_responses`, `key_alt` = weitere Schluesselnamen wie bei Hermes, z. B. DASHSCOPE_API_KEY fuer qwen). `CLOUD_EXCLUDED` (ollama, CLI-Abos, cli,
   cloudflare-Chat) + `provider_offered()`: nicht in `/api/providers`, nicht zuweisbar, `_call_llm` bricht mit Hinweis ab, `model_health` meldet sie
   zum Umstellen. Nicht gebaut: OAuth-Abos (Nous/Codex/xAI/MiniMax/Copilot), Bedrock, Vertex, Azure Foundry. Tests `tests/test_hermes_anbieter.py`.
+- Claude-/Codex-CLI in der Cloud VORLAEUFIG zum Testen (Wunsch ABI 2026-12-12, spaeter nur auf ABIs Zeichen wieder entfernen): angeboten, laufen nur
+  mit `PCL_CLOUD_CLI=1` (setzt `PCL_ALLOW_CLI=1` nach `CLOUD_LOCKED`, `CODEX_HOME` = `<tokens>/codex`), immer feste Startzeile (`PCL_CLI_*` ignoriert,
+  Codex `--sandbox read-only`). Image mit Build-Arg `HS_AI_CLI=1`, Verwalter reicht `PCL_CLOUD_CLI` an Instanzen weiter, Claude-Token per KS
+  `CLAUDE_CODE_OAUTH_TOKEN` (Gruppe „AI subscriptions (test)“).
+- Weitere Bildanbieter (Wunsch ABI 2026-12-12): `IMAGE_MORE` (Schluessel + Standardmodell) / `IMAGE_MORE_GEN` in agent_tools: xai, together, deepinfra,
+  fireworks, recraft, seedream, minimax, bfl (Abfrage nur *.bfl.ai), ideogram, stability, runway, luma, dashscope, fal (`fal_run(prefer=)`), replicate
+  (Abfrage nur api.replicate.com). Ohne Referenzbilder -> `_no_refs` vor dem Aufruf. Video zusaetzlich xai, vidu, pixverse (ohne Startbild), ltx.
+  Nur gegen Mocks getestet (`tests/test_bild_video_mehr.py`).
 - Chat: Tabelle `chats`, `/api/agents/<id>/chat` (+`/order`). Uploads: `/api/projects/<id>/upload` → `input/` über `save_input`
   (Name bereinigt, nie überschreiben, `renamed` in der Antwort). Chat-POST nimmt `files` (nur Pfade in `input/`, dazu automatisch Dateien aus `input/`, deren Name in der Nachricht steht), stellt `files_note` vor die Nachricht
   und hängt den INHALT an (`chat_attachment_block`: Text/PDF/DOCX über `tools.read_file`, Bilder als Bild über `call_llm(..., images=)`:
