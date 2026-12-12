@@ -102,7 +102,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   `CLAUDE_CODE_OAUTH_TOKEN` (Gruppe „AI subscriptions (test)“).
 - Weitere Bildanbieter (Wunsch ABI 2026-12-12): `IMAGE_MORE` (Schluessel + Standardmodell) / `IMAGE_MORE_GEN` in agent_tools: xai, together, deepinfra,
   fireworks, recraft, seedream, minimax, bfl (Abfrage nur *.bfl.ai), ideogram, stability, runway, luma, dashscope, fal (`fal_run(prefer=)`), replicate
-  (Abfrage nur api.replicate.com). Ohne Referenzbilder -> `_no_refs` vor dem Aufruf. Video zusaetzlich xai, vidu, pixverse (ohne Startbild), ltx.
+  (Abfrage nur api.replicate.com). Ohne Referenzbilder -> `_no_refs` vor dem Aufruf. Video zusaetzlich xai, vidu, pixverse (ohne Startbild), ltx. seedance Std. Seedance 2.0 (`dreamina-seedance-2-0-260128`, JSON-Felder ratio/duration/generate_audio, Startbild `role first_frame`), 1.x-Modelle weiter mit --Schaltern im Text.
   Nur gegen Mocks getestet (`tests/test_bild_video_mehr.py`).
 - Chat: Tabelle `chats`, `/api/agents/<id>/chat` (+`/order`). Uploads: `/api/projects/<id>/upload` → `input/` über `save_input`
   (Name bereinigt, nie überschreiben, `renamed` in der Antwort). Chat-POST nimmt `files` (nur Pfade in `input/`, dazu automatisch Dateien aus `input/`, deren Name in der Nachricht steht), stellt `files_note` vor die Nachricht

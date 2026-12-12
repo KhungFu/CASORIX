@@ -26,7 +26,7 @@ die Agenten können mit `"provider": "wan"` einen anderen aus der Liste wählen.
 | `kling` | Kling AI | `KLING_ACCESS_KEY` + `KLING_SECRET_KEY` | `kling-v2-5-turbo` | Kling-Entwicklerplattform, Ressourcenpaket kaufen. App-Abo zählt nicht. |
 | `minimax` | MiniMax Hailuo | `MINIMAX_API_KEY` | `MiniMax-Hailuo-2.3` | platform.minimax.io, Guthaben. Hailuo-App-Abo zählt nicht. |
 | `wan` | Alibaba Wan (DashScope / Model Studio) | `DASHSCOPE_API_KEY` | `wan2.2-t2v-plus`, mit Bild `wan2.2-i2v-plus` | Alibaba Cloud Model Studio (international). Derselbe Key wie für Qwen über DashScope. |
-| `seedance` | ByteDance Seedance (BytePlus ModelArk) | `ARK_API_KEY` | `seedance-1-0-pro-250528` | BytePlus-Konto. |
+| `seedance` | ByteDance Seedance 2.0 (BytePlus ModelArk) | `ARK_API_KEY` | `dreamina-seedance-2-0-260128` (mit Ton), schneller `dreamina-seedance-2-0-fast-260128` | BytePlus-Konto. Ältere Modelle wie `seedance-1-0-pro-250528` gehen weiter (`SEEDANCE_VIDEO_MODEL`). |
 | `higgsfield` | Higgsfield (MiniMax H3, Kling, Wan, Seedance, Hailuo …) | `HIGGSFIELD_API_KEY_ID` + `HIGGSFIELD_API_KEY_SECRET` | `minimax/h3/text-to-video`, mit Bild `minimax/h3/image-to-video` | Key auf console.higgsfield.ai, API-Credits. Ob Abo-Credits der Web-App für die API gelten, vorher prüfen. |
 | `fal` | fal.ai (Hunderte Modelle: Kling, Wan, Hailuo, Pika, LTX, PixVerse, Vidu …) | `FAL_KEY` | `minimax/h3-max/text-to-video` (MiniMax H3 Max, 0,03 $/s), mit Bild `fal-ai/wan/v2.2-a14b/image-to-video` | fal.ai-Guthaben. |
 | `replicate` | Replicate (viele offene Modelle) | `REPLICATE_API_TOKEN` | `wan-video/wan-2.2-t2v-fast`, mit Bild `…-i2v-fast` | Replicate-Guthaben. Startbild-Feld je Modell: `REPLICATE_IMAGE_FIELD` (Standard `image`). |

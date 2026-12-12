@@ -30,7 +30,7 @@ VIDEO = {
     "kling": (("KLING_ACCESS_KEY", "KLING_SECRET_KEY"), "kling-v2-5-turbo", None),
     "minimax": (("MINIMAX_API_KEY",), "MiniMax-Hailuo-2.3", None),
     "wan": (("DASHSCOPE_API_KEY",), "wan2.2-t2v-plus", "wan2.2-i2v-plus"),
-    "seedance": (("ARK_API_KEY",), "seedance-1-0-pro-250528", None),
+    "seedance": (("ARK_API_KEY",), "dreamina-seedance-2-0-260128", None),
     "higgsfield": (("HIGGSFIELD_API_KEY",), "minimax/h3/text-to-video", "minimax/h3/image-to-video"),
     "fal": (("FAL_KEY",), "minimax/h3-max/text-to-video", "fal-ai/wan/v2.2-a14b/image-to-video"),  # H3 Max: 0,03 $/s (fal.ai/pricing)
     "replicate": (("REPLICATE_API_TOKEN",), "wan-video/wan-2.2-t2v-fast", "wan-video/wan-2.2-i2v-fast"),
@@ -429,16 +429,25 @@ def gen_seedance(keys, model, call, root, deadline):
     base = T._env("ARK_BASE_URL", "https://ark.ap-southeast.bytepluses.com/api/v3").rstrip("/")
     h = {"Authorization": "Bearer " + keys[0]}
     img = image_input(root, call.get("image"))
-    flags = f" --ratio {'adaptive' if img else (_aspect(call) or '16:9')} --duration {_seconds(call, 3, 12) or 5}"
-    if call.get("resolution") in ("480p", "720p", "1080p"):
-        flags += f" --resolution {call['resolution']}"
-    content = [{"type": "text", "text": _prompt(call) + flags}]
-    if img:
-        content.append({"type": "image_url", "image_url": {"url": img[2]}})
-    d = _json(requests.post(base + "/contents/generations/tasks", headers=h, json={"model": model, "content": content}, timeout=120),
-              "Seedance (BytePlus)")
-    tid = d.get("id")
-    while d.get("status") not in ("succeeded", "failed", "cancelled"):
+    if "seedance-2" in model:  # Seedance 2.0 (Wunsch ABI 2026-12-12): Parameter als JSON-Felder, Startbild mit role first_frame, mit Ton
+        body = {"model": model, "content": [{"type": "text", "text": _prompt(call)}],
+                "ratio": "adaptive" if img else (_aspect(call) or "16:9"), "duration": _seconds(call, 4, 15) or 5,
+                "generate_audio": True, "watermark": False}
+        if call.get("resolution") in ("480p", "720p", "1080p"):
+            body["resolution"] = call["resolution"]
+        if img:
+            body["content"].append({"type": "image_url", "image_url": {"url": img[2]}, "role": "first_frame"})
+        body.update(_extra("seedance"))
+    else:  # Seedance 1.x: Parameter als --Schalter im Text
+        flags = f" --ratio {'adaptive' if img else (_aspect(call) or '16:9')} --duration {_seconds(call, 3, 12) or 5}"
+        if call.get("resolution") in ("480p", "720p", "1080p"):
+            flags += f" --resolution {call['resolution']}"
+        body = {"model": model, "content": [{"type": "text", "text": _prompt(call) + flags}]}
+        if img:
+            body["content"].append({"type": "image_url", "image_url": {"url": img[2]}})
+    d = _json(requests.post(base + "/contents/generations/tasks", headers=h, json=body, timeout=120), "Seedance (BytePlus)")
+    tid = re.sub(r"[^\w-]", "", str(d.get("id") or ""))
+    while d.get("status") not in ("succeeded", "failed", "cancelled", "expired"):
         _wait(deadline)
         d = _json(requests.get(f"{base}/contents/generations/tasks/{tid}", headers=h, timeout=60), "Seedance (BytePlus)")
     if d["status"] != "succeeded":
