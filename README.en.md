@@ -326,6 +326,7 @@ This list is extended with every change to the program. Each row says what the s
 | `PCL_AUTO_RESUME`, `PCL_RETRY_MIN`, `PCL_RETRY_MAX` in `.env` | Default: on, first wait 5 minutes (doubles, at most 120), at most 6 attempts. After that the task counts as failed. With `PCL_AUTO_RESUME=0` tasks fail right away on errors and after a restart, as before. | Nothing to do, or change the values in `.env` and restart Hyperstead. |
 | Columns `retries` and `retry_at` (older `data.db`) | Added automatically at start. | Nothing. |
 | Rust build folder `.rust/<name>/target-<version>-<id>` | Every Rust version builds in its own folder, so old build leftovers no longer cause error E0514. The old `target/` folder stays and is no longer used. | Nothing. If you need space, delete old `.rust/*/target` folders yourself. |
+| Ollama, Claude/Codex CLI, CLI agent or Cloudflare Workers AI in the cloud version (`PCL_CLOUD=1`) | The cloud version only offers online APIs that Hermes Agent also knows. These providers are missing from the list, calls stop with a note, and affected agents appear under “⚠ Models”. Cloudflare stays as an image provider. | Under “⚠ Models”, switch the agents to an online provider and enter its key under 🔑 API keys. |
 
 ## Access from the internet
 
@@ -571,6 +572,7 @@ with **▶ Test** you check key and model immediately. This is how you set the r
 | Groq, Gemini, DeepSeek, Qwen | `GROQ_API_KEY`, `GEMINI_API_KEY`, … | several keys separated by commas = rotation when a limit is hit |
 | Mistral, NVIDIA NIM, Together, Perplexity | `MISTRAL_API_KEY`, `NVIDIA_API_KEY`, `TOGETHER_API_KEY`, `PERPLEXITY_API_KEY` | Perplexity models (`sonar`) search the web themselves |
 | Hugging Face, Cloudflare Workers AI | `HF_TOKEN` or `CF_ACCOUNT_ID` + `CF_API_TOKEN` | small free quotas |
+| More online providers as in Hermes Agent: xAI, Z.AI (GLM), Kimi/Moonshot, MiniMax, Alibaba Coding Plan, StepFun, Xiaomi MiMo, Tencent TokenHub/TokenPlan, Nous Portal, Fireworks, NovitaAI, Nebius, DeepInfra, GMI Cloud, Arcee, Upstage, Cohere, Vercel AI Gateway, Kilo Code, OpenCode Zen/Go, CommandCode, Actual, Ollama Cloud, Ramp Router, Meta Model API | `XAI_API_KEY`, `GLM_API_KEY`, `KIMI_API_KEY`, … (all in `.env.example`) | in the cloud version, enter them under 🔑 API keys; Ramp Router and Meta use the Responses API, MiniMax and Tencent TokenPlan the Claude interface |
 | Ollama | – | local models on the Pi |
 | Claude (CLI, your subscription) / ChatGPT (Codex CLI, your subscription) | – | built in: `claude -p --tools "" --strict-mcp-config --no-session-persistence` (Claude without its own tools, connectors only on request via [docs/ki-verbindungen.md](docs/ki-verbindungen.md); the work instruction replaces the Claude Code system prompt) or `codex exec --skip-git-repo-check --ephemeral -` (Codex runs in a read-only sandbox by itself), model in the drop-down (Claude: sonnet/opus/haiku); needs `PCL_ALLOW_CLI=1` and the signed-in program on the Pi |
 | CLI agent | – | a command that reads the prompt from stdin, e.g. `claude -p --model sonnet`; needs `PCL_ALLOW_CLI=1` |

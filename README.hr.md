@@ -325,6 +325,7 @@ Ovaj popis se dopunjuje pri svakoj promjeni programa. Svaki redak kaže što sus
 | `PCL_AUTO_RESUME`, `PCL_RETRY_MIN`, `PCL_RETRY_MAX` u `.env` | Zadano: uključeno, prvo čekanje 5 minuta (udvostručuje se, najviše 120), najviše 6 pokušaja. Nakon toga zadatak se smatra neuspješnim. S `PCL_AUTO_RESUME=0` zadaci kod pogreške i nakon ponovnog pokretanja odmah propadaju, kao prije. | Ništa, ili promijenite vrijednosti u `.env` i ponovno pokrenite Hyperstead. |
 | Stupci `retries` i `retry_at` (starija `data.db`) | Dodaju se automatski pri pokretanju. | Ništa. |
 | Rust mapa za izgradnju `.rust/<ime>/target-<verzija>-<oznaka>` | Svaka verzija Rusta gradi u vlastitoj mapi, pa stari ostaci izgradnje više ne uzrokuju pogrešku E0514. Stara mapa `target/` ostaje i više se ne koristi. | Ništa. Ako vam treba prostor, sami izbrišite stare mape `.rust/*/target`. |
+| Ollama, Claude/Codex CLI, CLI agent ili Cloudflare Workers AI u Cloud verziji (`PCL_CLOUD=1`) | Cloud verzija nudi samo online API-je koje poznaje i Hermes Agent. Ovi pružatelji nedostaju na popisu, pozivi se prekidaju uz napomenu, a pogođeni agenti pojavljuju se pod „⚠ Models“. Cloudflare ostaje kao pružatelj slika. | Pod „⚠ Models“ prebacite agente na online pružatelja i unesite njegov ključ pod 🔑 API keys. |
 
 ## Pristup s interneta
 
@@ -569,6 +570,7 @@ sa **▶ Test** odmah provjeravate ključ i model. Tako postavljate odgovarajuć
 | Groq, Gemini, DeepSeek, Qwen | `GROQ_API_KEY`, `GEMINI_API_KEY`, … | više ključeva odvojenih zarezom = rotacija kada se dostigne limit |
 | Mistral, NVIDIA NIM, Together, Perplexity | `MISTRAL_API_KEY`, `NVIDIA_API_KEY`, `TOGETHER_API_KEY`, `PERPLEXITY_API_KEY` | Perplexity modeli (`sonar`) sami pretražuju web |
 | Hugging Face, Cloudflare Workers AI | `HF_TOKEN` odnosno `CF_ACCOUNT_ID` + `CF_API_TOKEN` | male besplatne kvote |
+| Dodatni online pružatelji kao u Hermes Agentu: xAI, Z.AI (GLM), Kimi/Moonshot, MiniMax, Alibaba Coding Plan, StepFun, Xiaomi MiMo, Tencent TokenHub/TokenPlan, Nous Portal, Fireworks, NovitaAI, Nebius, DeepInfra, GMI Cloud, Arcee, Upstage, Cohere, Vercel AI Gateway, Kilo Code, OpenCode Zen/Go, CommandCode, Actual, Ollama Cloud, Ramp Router, Meta Model API | `XAI_API_KEY`, `GLM_API_KEY`, `KIMI_API_KEY`, … (svi u `.env.example`) | u Cloud verziji unesite ih pod 🔑 API keys; Ramp Router i Meta koriste Responses API, MiniMax i Tencent TokenPlan Claude sučelje |
 | Ollama | – | lokalni modeli na Pi-ju |
 | Claude (CLI, vaša pretplata) / ChatGPT (Codex CLI, vaša pretplata) | – | ugrađeno: `claude -p --tools "" --strict-mcp-config --no-session-persistence` (Claude bez vlastitih alata i konektora, samo tekst; radne upute zamjenjuju sistemski prompt Claude Codea) odnosno `codex exec --skip-git-repo-check --ephemeral -` (Codex sam radi u sandboxu samo za čitanje), model u padajućem izborniku (Claude: sonnet/opus/haiku); treba `PCL_ALLOW_CLI=1` i prijavljen program na Pi-ju |
 | CLI agent | – | naredba koja čita prompt sa stdin-a, npr. `claude -p --model sonnet`; treba `PCL_ALLOW_CLI=1` |

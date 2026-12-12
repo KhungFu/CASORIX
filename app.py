@@ -115,6 +115,20 @@ TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/") 
 # Alle Anbieter sprechen das OpenAI-kompatible Chat-Format.
 # Modellnamen aendern sich oft -> im Agenten-Panel frei editierbar.
 # "kind": openai = OpenAI-kompatibles Chat-Format, anthropic = native Claude-API. "models_url" = Liste der Modelle (live).
+def _oa(label, base, key_env, model, kind="openai", models=None, key_alt=()):
+    """Eintrag fuer einen Online-Anbieter: base = Adresse ohne /chat/completions bzw. /v1/messages bzw. /responses."""
+    url = {"anthropic": base + "/v1/messages", "responses": base + "/responses"}.get(kind, base + "/chat/completions")
+    cfg = {"label": label, "url": url, "models_url": None if models else base + ("/v1/models" if kind == "anthropic" else "/models"),
+           "key_env": key_env, "model": model}
+    if kind != "openai":
+        cfg["kind"] = kind
+    if models:
+        cfg["models"] = list(models)
+    if key_alt:
+        cfg["key_alt"] = tuple(key_alt)
+    return cfg
+
+
 PROVIDERS = {
     "anthropic": {
         "label": "Claude (Anthropic API)",
@@ -150,6 +164,7 @@ PROVIDERS = {
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "models_url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
         "key_env": "GEMINI_API_KEY",
+        "key_alt": ("GOOGLE_API_KEY",),
         "model": "gemini-3.1-flash-lite",
     },
     "deepseek": {
@@ -164,6 +179,7 @@ PROVIDERS = {
         "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
         "models_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
         "key_env": "QWEN_API_KEY",
+        "key_alt": ("DASHSCOPE_API_KEY",),  # Hermes nennt den Schluessel DASHSCOPE_API_KEY
         "model": "qwen-plus",
     },
     "mistral": {
@@ -212,6 +228,46 @@ PROVIDERS = {
         "needs_env": "CF_ACCOUNT_ID",
         "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     },
+    # --- Weitere Online-Anbieter, die auch Hermes Agent (Nous Research) fuehrt (Wunsch ABI 2026-12-12).
+    # Adressen, Schluesselnamen und API-Art aus hermes_cli/auth.py + plugins/model-providers (Stand 2026-12-12).
+    # "key_alt" = weitere Schluesselnamen (wie bei Hermes), "kind": responses = OpenAI-Responses-API (/responses).
+    "xai": _oa("xAI (Grok)", "https://api.x.ai/v1", "XAI_API_KEY", "grok-4.3"),
+    "zai": _oa("Z.AI (GLM)", "https://api.z.ai/api/paas/v4", "GLM_API_KEY", "glm-5.3", key_alt=("ZAI_API_KEY", "Z_AI_API_KEY")),
+    "kimi": _oa("Kimi / Moonshot", "https://api.moonshot.ai/v1", "KIMI_API_KEY", "kimi-k3", key_alt=("KIMI_CODING_API_KEY",)),
+    "kimi_cn": _oa("Kimi / Moonshot (China)", "https://api.moonshot.cn/v1", "KIMI_CN_API_KEY", "kimi-k3"),
+    "minimax": _oa("MiniMax", "https://api.minimax.io/anthropic", "MINIMAX_API_KEY", "MiniMax-M3", kind="anthropic",
+                   models=["MiniMax-M4", "MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7"]),
+    "minimax_cn": _oa("MiniMax (China)", "https://api.minimaxi.com/anthropic", "MINIMAX_CN_API_KEY", "MiniMax-M3", kind="anthropic",
+                      models=["MiniMax-M4", "MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7"]),
+    "alibaba_coding": _oa("Alibaba Cloud Coding Plan", "https://coding-intl.dashscope.aliyuncs.com/v1", "ALIBABA_CODING_PLAN_API_KEY",
+                          "qwen3-coder-plus", key_alt=("DASHSCOPE_API_KEY",)),
+    "stepfun": _oa("StepFun Step Plan", "https://api.stepfun.ai/step_plan/v1", "STEPFUN_API_KEY", "step-3.7-flash"),
+    "xiaomi": _oa("Xiaomi MiMo", "https://api.xiaomimimo.com/v1", "XIAOMI_API_KEY", "mimo-v2.6-flash"),
+    "tencent_tokenhub": _oa("Tencent TokenHub", "https://tokenhub.tencentmaas.com/v1", "TOKENHUB_API_KEY", "hy3"),
+    "tencent_tokenplan": _oa("Tencent TokenPlan", "https://api.lkeap.cloud.tencent.com/plan/anthropic", "TOKENPLAN_API_KEY", "hy3",
+                             kind="anthropic", models=["hy3", "hy3-preview"]),
+    "nous": _oa("Nous Portal (API key)", "https://inference-api.nousresearch.com/v1", "NOUS_API_KEY", "Hermes-4-405B"),
+    "fireworks": _oa("Fireworks AI", "https://api.fireworks.ai/inference/v1", "FIREWORKS_API_KEY",
+                     "accounts/fireworks/models/glm-5p2"),
+    "novita": _oa("NovitaAI", "https://api.novita.ai/openai/v1", "NOVITA_API_KEY", "moonshotai/kimi-k2.5"),
+    "nebius": _oa("Nebius Token Factory", "https://api.tokenfactory.nebius.com/v1", "NEBIUS_API_KEY",
+                  "meta-llama/Llama-3.3-70B-Instruct", key_alt=("NEBIUS_TOKEN_FACTORY_API_KEY",)),
+    "deepinfra": _oa("DeepInfra", "https://api.deepinfra.com/v1/openai", "DEEPINFRA_API_KEY", "meta-llama/Llama-3.3-70B-Instruct"),
+    "gmi": _oa("GMI Cloud", "https://api.gmi-serving.com/v1", "GMI_API_KEY", "deepseek-ai/DeepSeek-V3.2"),
+    "arcee": _oa("Arcee AI", "https://api.arcee.ai/api/v1", "ARCEEAI_API_KEY", "trinity-mini"),
+    "upstage": _oa("Upstage (Solar)", "https://api.upstage.ai/v1", "UPSTAGE_API_KEY", "solar-pro3"),
+    "cohere": _oa("Cohere", "https://api.cohere.ai/compatibility/v1", "COHERE_API_KEY", "command-a-03-2025"),
+    "ai_gateway": _oa("Vercel AI Gateway", "https://ai-gateway.vercel.sh/v1", "AI_GATEWAY_API_KEY", "openai/gpt-5.4-mini"),
+    "kilocode": _oa("Kilo Code Gateway", "https://api.kilo.ai/api/gateway", "KILOCODE_API_KEY", "openai/gpt-5.4"),
+    "opencode_zen": _oa("OpenCode Zen", "https://opencode.ai/zen/v1", "OPENCODE_ZEN_API_KEY", "kimi-k3"),
+    "opencode_go": _oa("OpenCode Go", "https://opencode.ai/zen/go/v1", "OPENCODE_GO_API_KEY", "kimi-k3"),
+    "commandcode": _oa("CommandCode", "https://api.commandcode.ai/provider/v1", "COMMANDCODE_API_KEY", "", key_alt=("CMD_API_KEY",)),
+    "actual": _oa("Actual Computer (hosted)", "https://api.actual.inc/v1", "ACTUAL_API_KEY", ""),
+    "ollama_cloud": _oa("Ollama Cloud (ollama.com)", "https://ollama.com/v1", "OLLAMA_API_KEY", "gpt-oss:120b"),
+    "router": _oa("Ramp Router", "https://api.router.com/v1", "RAMP_ROUTER_API_KEY", "", kind="responses",
+                  key_alt=("ROUTER_API_KEY",)),
+    "meta": _oa("Meta Model API", "https://api.meta.ai/v1", "MODEL_API_KEY", "muse-spark", kind="responses",
+                key_alt=("META_API_KEY", "META_MODEL_API_KEY")),
     "ollama": {
         "label": "Ollama (lokal)",
         "url": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/v1/chat/completions"),
@@ -239,6 +295,15 @@ PROVIDERS = {
     },
     "mock": {"label": "Mock (Test, kostenlos)", "url": None, "key_env": None, "model": "mock"},
 }
+# Cloud-Version (Wunsch ABI 2026-12-12): nur Online-APIs, die auch Hermes Agent fuehrt. Keine lokalen Modelle (Ollama auf dem
+# Server, LM Studio, vLLM, llama.cpp), keine Programme auf dem Server (CLI-Abos) und kein Cloudflare Workers AI (fuehrt Hermes nicht;
+# Cloudflare bleibt nur als Bildanbieter). Die Eintraege bleiben fuer die lokale Version im Code.
+CLOUD_EXCLUDED = ("ollama", "claude_cli", "codex_cli", "cli", "cloudflare")
+
+
+def provider_offered(pid):
+    """Darf dieser Anbieter neu zugewiesen und aufgerufen werden?"""
+    return pid in PROVIDERS and not (CLOUD and pid in CLOUD_EXCLUDED)
 
 # delegate  = darf Aufgaben an direkte Mitarbeiter verteilen (Chefs lesen danach IMMER deren Berichte)
 # judge     = darf Ergebnisse beurteilen und zur Ueberarbeitung zurueckgeben
@@ -512,10 +577,15 @@ _key_idx = {}
 
 
 def provider_keys(pid):
-    env = PROVIDERS[pid]["key_env"]
+    cfg = PROVIDERS[pid]
+    env = cfg["key_env"]
     if not env:
         return [None]
-    return [k.strip() for k in os.environ.get(env, "").split(",") if k.strip()]
+    for name in (env,) + tuple(cfg.get("key_alt") or ()):  # erster gesetzter Name gilt (Reihenfolge wie bei Hermes)
+        keys = [k.strip() for k in os.environ.get(name, "").split(",") if k.strip()]
+        if keys:
+            return keys
+    return []
 
 
 _ollama_cache = {"t": 0, "ok": False}
@@ -538,6 +608,8 @@ def ollama_reachable():
 
 
 def provider_configured(pid):
+    if not provider_offered(pid):
+        return False
     if pid == "mock":
         return True
     if pid == "cli":
@@ -794,6 +866,9 @@ def _call_llm(agent, messages, images=None):
         raise RuntimeError("This agent has no AI assigned yet (Settings -> Provider or menu ⚠ Models).")
     if pid not in PROVIDERS:
         raise RuntimeError(f"Unknown provider: {pid}")
+    if not provider_offered(pid):
+        raise RuntimeError(f"{PROVIDERS[pid]['label']} is not available in the cloud version. Choose an online provider "
+                           "in the menu “⚠ Models”.")
 
     if pid == "mock":
         return mock_llm(agent, messages)
@@ -872,6 +947,8 @@ def _call_llm(agent, messages, images=None):
             try:
                 if cfg.get("kind") == "anthropic":
                     r = _post_anthropic(cfg, keys[idx], model, messages)
+                elif cfg.get("kind") == "responses":
+                    r = _post_responses(cfg, keys[idx], model, messages)
                 else:
                     r = _post_openai(cfg, keys[idx], model, messages)
             except requests.RequestException as e:
@@ -1042,8 +1119,36 @@ def _post_anthropic(cfg, key, model, messages):
     return requests.post(cfg["url"], headers=headers, timeout=300, json=body)
 
 
+def _post_responses(cfg, key, model, messages):
+    """OpenAI-Responses-API (Ramp Router, Meta Model API): Systemtext als instructions, Verlauf als input."""
+    system = "\n\n".join(str(m["content"]) for m in messages if m["role"] == "system")
+    inp = []
+    for m in messages:
+        if m["role"] == "system":
+            continue
+        c = m["content"]
+        if isinstance(c, list):  # Bilder aus _with_images
+            c = [{"type": "input_text", "text": p.get("text", "")} if p.get("type") == "text" else
+                 {"type": "input_image", "image_url": (p.get("image_url") or {}).get("url", "")} for p in c]
+        inp.append({"role": m["role"], "content": c})
+    body = {"model": model, "input": inp, "store": False}
+    if system.strip():
+        body["instructions"] = system
+    if MAX_OUTPUT:
+        body["max_output_tokens"] = MAX_OUTPUT
+    return requests.post(cfg["url"], headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                         timeout=300, json=body)
+
+
 def _parse_reply(cfg, d, messages):
-    if cfg.get("kind") == "anthropic":
+    if cfg.get("kind") == "responses":
+        text = d.get("output_text") or "".join(
+            p.get("text", "") for o in (d.get("output") or []) if isinstance(o, dict) and o.get("type") == "message"
+            for p in (o.get("content") or []) if isinstance(p, dict) and p.get("type") in ("output_text", "text"))
+        u = d.get("usage") or {}
+        tok = u.get("total_tokens") or ((u.get("input_tokens") or 0) + (u.get("output_tokens") or 0))
+        why = (d.get("incomplete_details") or {}).get("reason") if isinstance(d.get("incomplete_details"), dict) else d.get("status")
+    elif cfg.get("kind") == "anthropic":
         text = "".join(p.get("text", "") for p in d.get("content", []) if p.get("type") == "text")
         u = d.get("usage") or {}
         tok = (u.get("input_tokens") or 0) + (u.get("output_tokens") or 0)
@@ -1058,6 +1163,7 @@ def _parse_reply(cfg, d, messages):
         tok = (d.get("usage") or {}).get("total_tokens")
     if not str(text).strip():
         hint = {"length": "answer cut off as too long", "max_tokens": "answer cut off as too long",
+                "max_output_tokens": "answer cut off as too long",
                 "content_filter": "filtered by the provider", "safety": "filtered by the provider"}.get(str(why).lower(), "")
         err = (d.get("error") or {}).get("message", "") if isinstance(d.get("error"), dict) else ""
         raise EmptyReply(f"{cfg['label']} returned an empty answer (reason: {why or 'unknown'}"
@@ -3416,6 +3522,11 @@ def model_health(refresh=False, cached_only=False):
                         "reason": "No AI assigned yet.", "unassigned": True})
             continue
         cfg = PROVIDERS.get(pid)
+        if cfg and not provider_offered(pid):  # Cloud: lokale KI/CLI -> Besitzer stellt hier auf einen Online-Anbieter um
+            out.append({"agent_id": a["id"], "name": a["name"], "project_id": a["project_id"], "project": a["project"],
+                        "provider": pid, "provider_label": cfg["label"], "model": a["model"], "effective": a["model"] or cfg["model"],
+                        "reason": "Not available in the cloud version (local AI). Choose an online provider."})
+            continue
         if not cfg or pid in ("mock", "cli") or cfg.get("kind") == "cli":
             continue
         eff = a["model"] or (cfg["model"] if cached_only and pid not in _models_cache else default_model(pid))
@@ -5471,7 +5582,7 @@ def api_keys_put():
 @app.get("/api/providers")
 def api_providers():
     return jsonify([{"id": k, "label": v["label"], "configured": provider_configured(k),
-                     "model": v["model"]} for k, v in PROVIDERS.items()])
+                     "model": v["model"]} for k, v in PROVIDERS.items() if provider_offered(k)])
 
 
 @app.get("/api/providers/<pid>/models")
@@ -5492,7 +5603,7 @@ def api_models_replace():
     d = request.get_json(force=True)
     old_p, new_p = d.get("provider", ""), d.get("to_provider") or d.get("provider")
     old_m, new_m = str(d.get("from_model") or ""), str(d.get("to_model") or "")[:100]
-    if (old_p and old_p not in PROVIDERS) or new_p not in PROVIDERS:
+    if (old_p and old_p not in PROVIDERS) or not provider_offered(new_p):
         abort(400, "Unknown provider")
     sql, args = "SELECT id FROM agents WHERE provider=? AND model=?", [old_p, old_m]
     if d.get("project_id"):
@@ -5527,7 +5638,7 @@ def api_models_assign():
     """Stellt ausgewaehlte Agenten (Gruppe) auf einen Anbieter + Modell um."""
     d = request.get_json(force=True)
     pid, model = d.get("provider"), str(d.get("model") or "")[:100]
-    if pid not in PROVIDERS:
+    if not provider_offered(pid):
         abort(400, "Unknown provider")
     try:
         ids = sorted({int(i) for i in (d.get("agent_ids") or [])})[:500]
@@ -5548,7 +5659,7 @@ def api_provider_test():
     """Kurzer Funktionstest: laeuft Key + Modell? Zeigt Antwortzeit und Antwort."""
     d = request.get_json(force=True)
     pid = d.get("provider")
-    if pid not in PROVIDERS:
+    if not provider_offered(pid):
         abort(400, "Unknown provider")
     if pid == "cli" and not d.get("cli_command"):
         abort(400, "No CLI command entered.")
@@ -6138,7 +6249,7 @@ def api_agent_new(pid):
     d = request.get_json(force=True)
     perms = dict(DEFAULT_PERMS)
     perms.update({k: bool(v) for k, v in (d.get("perms") or {}).items() if k in DEFAULT_PERMS})
-    prov = d.get("provider") if d.get("provider") in PROVIDERS else "mock"
+    prov = d.get("provider") if provider_offered(d.get("provider")) else "mock"
     aid = ex(
         "INSERT INTO agents(project_id,name,role,x,y,provider,model,system_prompt,perms,created)"
         " VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -6176,7 +6287,7 @@ def api_agent_put(aid):
         if k in d:
             ex(f"UPDATE agents SET {k}=? WHERE id=?", (float(d[k]), aid))
     if "provider" in d:
-        if d["provider"] not in PROVIDERS:
+        if not provider_offered(d["provider"]):
             abort(400, "Unknown provider")
         ex("UPDATE agents SET provider=? WHERE id=?", (d["provider"], aid))
         changed.append("provider")
@@ -7362,11 +7473,12 @@ MEDIA_TYPES = {"mp4": "video/mp4", "m4v": "video/mp4", "webm": "video/webm", "mo
 
 
 def default_provider():
-    for pid in ("anthropic", "openai", "openrouter", "groq", "gemini", "deepseek", "qwen", "mistral", "nvidia",
-                "together", "perplexity", "huggingface", "cloudflare"):
-        if provider_configured(pid):
+    first = ("anthropic", "openai", "openrouter", "groq", "gemini", "deepseek", "qwen", "mistral", "nvidia",
+             "together", "perplexity", "huggingface", "cloudflare")
+    for pid in first + tuple(p for p in PROVIDERS if p not in first):
+        if PROVIDERS[pid].get("key_env") and provider_configured(pid):
             return pid
-    return "ollama" if ollama_reachable() else "mock"
+    return "ollama" if provider_offered("ollama") and ollama_reachable() else "mock"
 
 
 @app.get("/api/templates")
@@ -7440,7 +7552,7 @@ def api_project_from_template():
     chosen = {}
     for tier in ("lead", "team"):
         m = (d.get("models") or {}).get(tier) or {}
-        pv = m.get("provider") if m.get("provider") in PROVIDERS else (d.get("provider") if d.get("provider") in PROVIDERS else default_provider())
+        pv = m.get("provider") if provider_offered(m.get("provider")) else (d.get("provider") if provider_offered(d.get("provider")) else default_provider())
         chosen[tier] = ("", "") if d.get("ai_later") else (pv, str(m.get("model") or "")[:100])  # KI spaeter: Einrichtungs-Leitfaden fuehrt hin
     prov = chosen["lead"][0]
     specs = tpl["agents"]

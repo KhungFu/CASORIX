@@ -324,6 +324,7 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | `.env` içinde `PCL_AUTO_RESUME`, `PCL_RETRY_MIN`, `PCL_RETRY_MAX` | Varsayılan: açık, ilk bekleme 5 dakika (iki katına çıkar, en fazla 120), en fazla 6 deneme. Sonrasında görev başarısız sayılır. `PCL_AUTO_RESUME=0` ile görevler hata durumunda ve yeniden başlatmadan sonra eskisi gibi hemen başarısız olur. | Bir şey yapmanız gerekmez ya da `.env` içindeki değerleri değiştirip Hyperstead'i yeniden başlatın. |
 | `retries` ve `retry_at` sütunları (eski `data.db`) | Başlangıçta otomatik eklenir. | Hiçbir şey. |
 | Rust derleme klasörü `.rust/<ad>/target-<sürüm>-<kimlik>` | Her Rust sürümü kendi klasöründe derler, böylece eski derleme kalıntıları artık E0514 hatasına yol açmaz. Eski `target/` klasörü kalır ve artık kullanılmaz. | Hiçbir şey. Yer gerekiyorsa eski `.rust/*/target` klasörlerini kendiniz silin. |
+| Bulut sürümünde (`PCL_CLOUD=1`) Ollama, Claude/Codex CLI, CLI ajanı veya Cloudflare Workers AI | Bulut sürümü yalnızca Hermes Agent'ın da tanıdığı çevrim içi API'leri sunar. Bu sağlayıcılar listede yer almaz, çağrılar bir uyarıyla durur ve etkilenen ajanlar „⚠ Models“ altında görünür. Cloudflare görsel sağlayıcısı olarak kalır. | „⚠ Models“ altında ajanları çevrim içi bir sağlayıcıya geçirin ve anahtarını 🔑 API keys altına girin. |
 
 ## İnternetten erişim
 
@@ -563,6 +564,7 @@ Ajan başına **sağlayıcı ve model** seçersiniz (panel → Ayarlar). Uygulam
 | Groq, Gemini, DeepSeek, Qwen | `GROQ_API_KEY`, `GEMINI_API_KEY`, … | virgülle ayrılmış birden çok anahtar = sınıra gelince döndürme |
 | Mistral, NVIDIA NIM, Together, Perplexity | `MISTRAL_API_KEY`, `NVIDIA_API_KEY`, `TOGETHER_API_KEY`, `PERPLEXITY_API_KEY` | Perplexity modelleri (`sonar`) webde kendileri arar |
 | Hugging Face, Cloudflare Workers AI | `HF_TOKEN` ya da `CF_ACCOUNT_ID` + `CF_API_TOKEN` | küçük ücretsiz kotalar |
+| Hermes Agent'taki gibi diğer çevrim içi sağlayıcılar: xAI, Z.AI (GLM), Kimi/Moonshot, MiniMax, Alibaba Coding Plan, StepFun, Xiaomi MiMo, Tencent TokenHub/TokenPlan, Nous Portal, Fireworks, NovitaAI, Nebius, DeepInfra, GMI Cloud, Arcee, Upstage, Cohere, Vercel AI Gateway, Kilo Code, OpenCode Zen/Go, CommandCode, Actual, Ollama Cloud, Ramp Router, Meta Model API | `XAI_API_KEY`, `GLM_API_KEY`, `KIMI_API_KEY`, … (hepsi `.env.example` içinde) | bulut sürümünde 🔑 API keys altına girin; Ramp Router ve Meta, Responses API'yi, MiniMax ve Tencent TokenPlan ise Claude arayüzünü kullanır |
 | Ollama | – | Pi üzerindeki yerel modeller |
 | Claude (CLI, aboneliğiniz) / ChatGPT (Codex CLI, aboneliğiniz) | – | yerleşik: `claude -p --tools "" --strict-mcp-config --no-session-persistence` (Claude kendi araçları ve bağlayıcıları olmadan, yalnızca metin; çalışma talimatı Claude Code sistem istemini değiştirir) ya da `codex exec --skip-git-repo-check --ephemeral -` (Codex kendi başına salt okunur bir sandbox'ta çalışır), model açılır listede (Claude: sonnet/opus/haiku); `PCL_ALLOW_CLI=1` ve Pi'de oturumu açılmış program gerekir |
 | CLI ajanı | – | istemi stdin'den okuyan bir komut, ör. `claude -p --model sonnet`; `PCL_ALLOW_CLI=1` gerekir |
