@@ -194,7 +194,7 @@ def test_instanz_liefert_welt_aus(monkeypatch):
 
 def test_oberflaeche_zeichnet_eigene_welt_sicher():
     h = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "eigen:()=>hubOwn()" in h and "ownSet(d&&d.world)" in h
+    assert "eigen:()=>hubOwn()" in h and "ownSet(d&&d.world, d&&d.name)" in h
     js = h[h.index("let OWN=null"):h.index("/* Molekül-Welt")]
     assert "innerHTML" not in js and "requestAnimationFrame" not in js
     assert "b.textContent=" in js  # Menuename aus Kundentext nie als HTML

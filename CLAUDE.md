@@ -524,6 +524,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `#btnDesign` sichtbar mit `cloud_mode`. Liste zeigt Welten (`world` = Name im Menue, `mine`), „Use this world“ schaltet um und oeffnet die Welt. `may_use_design`: eigene
   freigegebene Designs immer (auch Starter), sonst Lizenz/Tarif wie bisher. Shop `/designs/<id>`: „Use this world“ + `WORLD_HOWTO` (MODERN → ✨ Name), `/use` fuehrt zurueck
   auf die Seite. Instanz holt das Design alle 120 s (Cache 60 s) und beim Zurueckkehren in den Tab; neue Welt im Menue -> Toast. Kein refresh-instances noetig. Tests `tests/test_welt_aussuchen.py`.
+- Welt erschien trotz Auswahl nicht (ABI 2026-12-13): Kunden-Instanzen liefen auf altem Image (kannten Begriff `row` noch nicht) und `/api/design` schwieg bei Fehlern.
+  Jetzt: Verwalter `auto_refresh` (im 5-min-Takt vor `reconnect_peers`, `D.image_id`, `PCL_AUTO_REFRESH` Std. 1) setzt Instanzen mit altem Image per `refresh_image` neu auf.
+  Instanz `/api/design`: prueft nur bei neuer Portal-Antwort (sha256), ETag + `no-cache` (Browser laedt 8-MB-Welten nicht alle 2 min neu), `name` = Shop-Name fuers Menue
+  (`ownSet(w, title)`, Portal `world_name` = Designname), Fehler in `_design_cache["err"]` -> `/api/design/state` -> Warnkasten im Design-Fenster. Tests in `tests/test_welt_aussuchen.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

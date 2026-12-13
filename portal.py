@@ -2169,7 +2169,8 @@ def may_use_design(cu, d):
 
 
 WORLD_HOWTO = ("Open your Hyperstead, click the view menu at the top (the button left of the zoom) and choose "
-               "MODERN → ✨ {name} (all companies). It shows up within about two minutes, or at once after reloading the page.")
+               "MODERN → ✨ {name} (all companies). It shows up within about two minutes, or at once after reloading the page. "
+               "Right after an update of Hyperstead it can take up to five minutes more.")
 
 
 @app.after_request
@@ -2190,12 +2191,8 @@ def design_is_world(d):
 
 
 def world_name(d):
-    """Name der Welt, wie er im App-Menue steht (words.world), sonst leer."""
-    try:
-        w = DS.validate(d["data"]).get("world") or {}
-        return str((w.get("words") or {}).get("world") or "")[:24]
-    except DS.DesignError:
-        return ""
+    """Name der Welt, wie er im App-Menue steht: der Name im Shop (Wunsch ABI 2026-12-13: ein Name, nicht words.world)."""
+    return str(d["name"] or "")[:40] if design_is_world(d) else ""
 
 
 @app.get("/designs")

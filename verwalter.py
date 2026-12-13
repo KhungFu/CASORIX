@@ -191,8 +191,38 @@ def reconnect_peers():
 RECONNECT_EVERY = int(os.environ.get("PCL_RECONNECT_INTERVAL", "300"))  # Sekunden, 0 = nur einmal beim Start
 
 
+AUTO_REFRESH = os.environ.get("PCL_AUTO_REFRESH", "1") != "0"
+
+
+def auto_refresh():
+    """Instanzen mit altem Image (nach git pull + start.sh) selbst auf das neue Image setzen (Wunsch ABI 2026-12-13: Welt erschien nicht,
+    weil die Instanz noch alten Code hatte). Datenvolumen und Laufzustand bleiben (refresh_image). Wirft nie. -> Liste der erneuerten Labels."""
+    done = []
+    if not AUTO_REFRESH:
+        return done
+    try:
+        want = D.image_id(IMAGE)
+        if not want:
+            return done
+        for name, _state in D.list_managed():
+            m = re.fullmatch(r"hs-(c[0-9]{1,9})", name)
+            i = D.inspect(name) if m else None
+            if not i or not i.get("Image") or i["Image"] == want:
+                continue
+            try:
+                refresh_image(m.group(1))
+                done.append(m.group(1))
+                print(f"NOTE: instance {m.group(1)} moved to the new program version", flush=True)
+            except Exception as e:
+                print(f"WARNING: refresh of {m.group(1)} failed: {e.__class__.__name__}", flush=True)
+    except Exception as e:  # Hintergrundarbeit darf den Verwalter nie stoppen
+        print(f"WARNING: auto refresh failed: {e.__class__.__name__}", flush=True)
+    return done
+
+
 def _reconnect_loop():
     while True:
+        auto_refresh()
         reconnect_peers()
         if RECONNECT_EVERY <= 0:
             return

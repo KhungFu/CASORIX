@@ -178,6 +178,17 @@ def disconnect(net, container):
         raise
 
 
+def image_id(name):
+    """ID des lokalen Images (z. B. hyperstead:latest) oder "" wenn es fehlt."""
+    import urllib.parse
+    try:
+        return (call("GET", "/images/" + urllib.parse.quote(name, safe="") + "/json") or {}).get("Id", "")
+    except DockerError as e:
+        if e.status == 404:
+            return ""
+        raise
+
+
 def list_managed():
     """Namen aller vom Verwalter angelegten Container (Label hyperstead.managed=1), auch gestoppte."""
     flt = json.dumps({"label": ["hyperstead.managed=1"]})

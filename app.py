@@ -4952,27 +4952,53 @@ def api_designs_select():
     return jsonify(data), code
 
 
-_design_cache = {"t": 0, "v": {}}
+_design_cache = {"t": 0, "v": {}, "sig": "", "err": ""}
 
 
 @app.get("/api/design")
 def api_design():
-    """Aktives Design aus dem Portal (nur Cloud-Instanz mit PCL_PORTAL_URL). Wird erneut geprueft, 60 s zwischengespeichert, Fehler = kein Design."""
+    """Aktives Design aus dem Portal (nur Cloud-Instanz mit PCL_PORTAL_URL). Wird erneut geprueft, 60 s zwischengespeichert, Fehler = kein Design.
+    Gleiche Antwort des Portals wird nicht noch einmal geprueft (Welten mit PNGs sind gross). ETag: der Browser laedt nur bei Aenderung neu.
+    Fehler stehen in `_design_cache["err"]` (Design-Fenster zeigt sie, Wunsch ABI 2026-12-13: Welt erschien still nicht)."""
     url, label = os.environ.get("PCL_PORTAL_URL", "").rstrip("/"), os.environ.get("PCL_LABEL", "")
     if not (CLOUD and url and label):
         return jsonify({})
-    if time.time() - _design_cache["t"] < 60:
-        return jsonify(_design_cache["v"])
-    out = {}
-    try:
-        import instances as _IN
-        r = requests.get(f"{url}/api/instance-design/{label}", headers={"Authorization": "Bearer " + _IN.design_token(os.environ.get("PCL_SECRET_KEY", ""))}, timeout=5)
-        if r.status_code == 200 and r.json().get("design"):
-            out = DS.revalidate_for_use(r.json()["design"])
-    except Exception:
-        out = {}
-    _design_cache.update(t=time.time(), v=out)
-    return jsonify(out)
+    if time.time() - _design_cache["t"] >= 60:
+        out, err = _design_cache["v"], ""
+        try:
+            import instances as _IN
+            r = requests.get(f"{url}/api/instance-design/{label}", headers={"Authorization": "Bearer " + _IN.design_token(os.environ.get("PCL_SECRET_KEY", ""))}, timeout=(5, 30))
+            if r.status_code != 200:
+                out, err = {}, f"The design service answered with HTTP {r.status_code}."
+            else:
+                raw = getattr(r, "content", b"") or json.dumps(r.json(), sort_keys=True).encode()
+                sig = hashlib.sha256(raw if isinstance(raw, bytes) else str(raw).encode()).hexdigest()
+                if sig != _design_cache["sig"]:
+                    d = r.json().get("design")
+                    out = DS.revalidate_for_use(d) if d else {}
+                    if d and d.get("name"):
+                        out["name"] = str(d["name"])[:60]
+                    _design_cache["sig"] = sig
+        except DS.DesignError as e:
+            out, err = {}, f"The active design does not fit this version of Hyperstead: {str(e)[:200]}"
+        except Exception as e:
+            out, err = {}, f"The design service is not reachable right now ({e.__class__.__name__})."
+        if err:
+            _design_cache["sig"] = ""
+        _design_cache.update(t=time.time(), v=out, err=err)
+    resp = jsonify(_design_cache["v"])
+    resp.headers["Cache-Control"] = "private, no-cache"
+    resp.add_etag()
+    return resp.make_conditional(request)
+
+
+@app.get("/api/design/state")
+def api_design_state():
+    """Kurzer Stand fuer das Design-Fenster: aktive Welt/Name und letzter Fehler beim Laden (ohne Inhalt)."""
+    api_design()
+    v = _design_cache["v"] or {}
+    w = v.get("world") or {}
+    return jsonify({"name": v.get("name", ""), "world": bool(w), "error": _design_cache["err"]})
 
 
 @app.put("/api/account/notify")

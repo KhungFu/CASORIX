@@ -66,3 +66,91 @@ def test_auswahl_in_der_app_ist_da():
     assert "async function showDesigns()" in HTML and "$('#btnDesign').onclick=showDesigns;" in HTML
     assert re.search(r"cloud_mode && \$\('#btnDesign'\)\) \$\('#btnDesign'\)\.style\.display=''", HTML)
     assert "'Use this world'" in HTML and "visibilitychange" in HTML
+
+
+HAFEN = Path("/mnt/project-files/hyperstead/osmanische-stadt/ottoman-city-png.json")
+
+
+def _instanz(monkeypatch, antwort):
+    import app as A
+    monkeypatch.setattr(A, "CLOUD", True)
+    monkeypatch.setenv("PCL_PORTAL_URL", "http://portal.test")
+    monkeypatch.setenv("PCL_LABEL", "c5")
+    monkeypatch.setenv("PCL_SECRET_KEY", "i" * 40)
+    calls = []
+
+    class R:
+        status_code = 200
+        def __init__(self, d): self.d = d; self.content = json.dumps(d).encode()
+        def json(self): return self.d
+    monkeypatch.setattr(A.requests, "get", lambda url, **kw: calls.append(url) or R(antwort["v"]))
+    A.app.testing = True
+    A._design_cache.update(t=0, v={}, sig="", err="")
+    return A, A.app.test_client(), calls
+
+
+def test_ganzer_weg_portal_instanz_menue(P, monkeypatch):
+    """Echte Welt (Hafenstadt-JSON, falls vorhanden, sonst Beispiel) vom Portal bis zu den Feldern, die ownSet fuers Menue braucht."""
+    des, op = kunde(P, "dora"), operator(P)
+    design = json.loads(HAFEN.read_text()) if HAFEN.exists() else P.GUIDE_EXAMPLE
+    design = dict(design, name="Osmanische Hafenstadt")
+    upload(P, des, design)
+    did = P.q1("SELECT id FROM designs ORDER BY id DESC LIMIT 1")["id"]
+    approve(P, op, did)
+    des.post(f"/designs/{did}/use", data={"_csrf": tok(des, f"/designs/{did}")})
+    # Shop nennt denselben Namen wie das Menue
+    h = des.get(f"/designs/{did}").get_data(as_text=True)
+    assert "MODERN → ✨ Osmanische Hafenstadt (all companies)" in h
+    cid = P.q1("SELECT id FROM customers WHERE username='dora'")["id"]
+    h = {"Authorization": "Bearer " + P.IN.design_token(P.IN.instance_key(f"c{cid}"))}
+    live = P.app.test_client().get(f"/api/instance-design/c{cid}", headers=h).get_json()
+    assert live["design"]["name"] == "Osmanische Hafenstadt"
+    A, c, calls = _instanz(monkeypatch, {"v": live})
+    r = c.get("/api/design")
+    d = r.get_json()
+    w = d["world"]
+    # genau die Bedingungen aus ownSet (index.html): Anordnung bekannt, lead/team/member vorhanden
+    assert w["layout"] in ("circle", "grid", "tree", "network", "row") and all(w["figures"].get(k) for k in ("lead", "team", "member"))
+    assert d["name"] == "Osmanische Hafenstadt"
+    # Browser bekommt bei gleichem Stand nur 304 (Welten mit PNGs sind gross)
+    assert c.get("/api/design", headers={"If-None-Match": r.headers["ETag"]}).status_code == 304
+    assert c.get("/api/design/state").get_json() == {"name": "Osmanische Hafenstadt", "world": True, "error": ""}
+
+
+def test_instanz_meldet_fehler_statt_still(monkeypatch):
+    A, c, _ = _instanz(monkeypatch, {"v": {"design": {"name": "X", "colors": {"accent": "red;}body{display:none"}}}})
+    assert c.get("/api/design").get_json() == {}
+    st = c.get("/api/design/state").get_json()
+    assert st["error"].startswith("The active design does not fit this version of Hyperstead")
+    assert "⚠ Your active design could not be loaded" in HTML
+
+
+def test_verwalter_frischt_alte_instanzen_selbst_auf(monkeypatch):
+    import importlib
+    import sys
+    import docker_api as D
+    from test_verwalter import FakeDocker
+    monkeypatch.setenv("PCL_SECRET_KEY", "m" * 40)
+    sys.modules.pop("verwalter", None)
+    V = importlib.import_module("verwalter")
+    f = FakeDocker()
+    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume", "remove_volume"):
+        monkeypatch.setattr(D, n, getattr(f, n))
+    V.provision("c1", "trial", {})
+    V.provision("c2", "trial", {})
+    V.fake = f
+    img = {"hs-c1": "sha256:alt", "hs-c2": "sha256:neu"}
+    orig = f.inspect
+    monkeypatch.setattr(D, "inspect", lambda n: (lambda i: i and dict(i, Image=img.get(n, "sha256:neu")))(orig(n)))
+    monkeypatch.setattr(D, "image_id", lambda name: "sha256:neu")
+    f.log.clear()
+    assert V.auto_refresh() == ["c1"]
+    assert ("remove", "hs-c1") in f.log and ("remove", "hs-c2") not in f.log
+    assert f.c["hs-c1"]["state"] == "running"
+    monkeypatch.setattr(V, "AUTO_REFRESH", False)
+    img["hs-c2"] = "sha256:alt"
+    assert V.auto_refresh() == []
+    # kaputtes Docker stoppt den Verwalter nie
+    monkeypatch.setattr(V, "AUTO_REFRESH", True)
+    monkeypatch.setattr(D, "image_id", lambda name: (_ for _ in ()).throw(D.DockerError(0, "down")))
+    assert V.auto_refresh() == []

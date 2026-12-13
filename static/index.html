@@ -2084,9 +2084,11 @@ async function showDesigns(){
   let d; try{ const r=await fetch('/api/designs',{headers:{'X-PCL':'1'}}); d=await r.json(); if(!r.ok) throw new Error(d.error||('Error '+r.status)); }
   catch(e){ body.innerHTML='<p>'+esc(e.message||'Designs are not available right now.')+'</p>'; return; }
   const list=Array.isArray(d.designs)?d.designs:[], shop=String(d.shop||'');
+  let st={}; try{ st=await api('/design/state'); }catch(e){}
   const sw=c=>(c||[]).map(x=>`<span style="display:inline-block;width:22px;height:22px;border-radius:6px;margin-right:4px;border:1px solid #8884;background:${esc(x)}"></span>`).join('');
   const card=(x,act)=>`<div class="task" style="padding:10px;margin-bottom:10px"><b>${x.world?'✨ ':''}${esc(x.name)}</b>${x.world?' <small>(world)</small>':''}${x.mine?' <small>· yours</small>':''}<div style="margin:6px 0">${sw(x.colors)}</div><small>${esc(x.descr||'')}</small>${x.world&&x.active?`<div style="margin-top:6px"><small>Find it in the view menu: MODERN → ✨ ${esc(x.world)} (all companies).</small></div>`:''}<div class="row" style="margin-top:8px">${act}</div></div>`;
-  body.innerHTML='<p><small>Only one design or world is active at a time. A world adds its own entry to the view menu under MODERN.</small></p>'
+  body.innerHTML=(st.error?`<div class="task" style="padding:10px;margin-bottom:10px;border-color:#ef4444">⚠ Your active design could not be loaded: ${esc(st.error)}<br><small>Hyperstead tries again every minute.</small></div>`:'')
+    +'<p><small>Only one design or world is active at a time. A world adds its own entry to the view menu under MODERN.</small></p>'
     +card({name:'Standard',descr:'The original look.'},d.default_active?'<span>✅ Active</span>':'<button class="btn pri" data-d="0" title="Go back to the original look">Use</button>')
     +list.map(x=>card(x,x.active?(x.world?`<button class="btn" data-open="1" title="Show this world now">Show the world</button>`:'<span>✅ Active</span>')
       :x.allowed?`<button class="btn pri" data-d="${+x.id}" data-w="${x.world?1:0}" title="${x.world?'Use this world now':'Use this design now'}">${x.world?'Use this world':'Use'}</button>`
@@ -3557,10 +3559,10 @@ const OWN_TERM={circle:'orbits',row:'harbour',edge:'water',pause:'dock'}, ownTer
 const ownMot=m=>{ const o={}; Object.keys(m||{}).forEach(k=>{ const v=m[k]; o[k]=v==='circle'?'orbit':ownTerm(v); }); return o; };
 // SVG-Text -> data-URL; PNG kommt schon als vom Server neu gerechnete data:image/png-URL (designs.clean_raster, Wunsch ABI 2026-12-07)
 const svgUrl=s=>/^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test(s)?s:'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(s)));
-function ownSet(w){
+function ownSet(w, title){
   const lay = w && typeof w==='object' ? ownTerm(w.layout) : '';
   const ok = w && typeof w==='object' && OWN_LAYOUTS.includes(lay) && w.figures && w.figures.lead && w.figures.team && w.figures.member;
-  OWN = ok ? {layout:lay, motion:ownMot(w.motion), words:w.words||{}, url:{}} : null;
+  OWN = ok ? {layout:lay, motion:ownMot(w.motion), words:w.words||{}, url:{}, title:String(title||'')} : null;
   if(OWN){
     ['lead','team','member','messenger','scenery','ground'].forEach(k=>{ const s=w.figures[k]; if(typeof s==='string' && s) OWN.url[k]=svgUrl(s); });
     // Wachstum nach Punkten: Stufen + Gebaeude (vom Portal geprueft, hier nur noch Typen/Grenzen absichern)
@@ -3576,9 +3578,9 @@ function ownSet(w){
   if(OWN){
     if(!b){ b=document.createElement('button'); b.setAttribute('role','menuitemradio'); b.className='vsub'; b.dataset.view='hub'; b.dataset.hubworld='eigen';
       $('#gViewMenu').appendChild(b);
-      if(ownSet.done) toast('New world in the view menu: MODERN → ✨ '+short(OWN.words.world||'My world',24)); }
-    b.textContent='✨ '+short(OWN.words.world||'My world',24)+' (all companies)';
-    b.title='All companies in the world from your design: '+(OWN.words.world||'your own world');
+      if(ownSet.done) toast('New world in the view menu: MODERN → ✨ '+short(OWN.title||OWN.words.world||'My world',40)); }
+    b.textContent='✨ '+short(OWN.title||OWN.words.world||'My world',40)+' (all companies)';  // Name wie im Shop (Wunsch ABI 2026-12-13: ein Name)
+    b.title='All companies in the world from your design: '+(OWN.title||OWN.words.world||'your own world');
   } else if(b){ b.remove(); if(HUB.world==='eigen'){ HUB.world='stadt'; if(VIEW==='hub'){ HUB.sig=''; drawHub(); } } }
   markView(); ownSet.done=true;
   if(VIEW==='hub' && HUB.world==='eigen'){ HUB.sig=''; drawHub(); }
@@ -4297,7 +4299,7 @@ $('#atomsvg').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' '
 async function applyDesign(){
   try{
     const d=await api('/design'); let st=document.getElementById('designStyle');
-    ownSet(d&&d.world);
+    ownSet(d&&d.world, d&&d.name);
     if(!d||(!Object.keys(d.dark||{}).length&&!d.font&&!d.background&&!d.logo)){ if(st) st.remove(); return; }
     if(!st){ st=document.createElement('style'); st.id='designStyle'; document.head.appendChild(st); }
     const rule=(o)=>Object.entries(o||{}).map(([k,v])=>`--${k}:${v}`).join(';');
