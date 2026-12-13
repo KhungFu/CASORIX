@@ -1,5 +1,7 @@
 # Geheimnisse und lokale Daten - niemals committen
 .env
+.env.bak-*
+.env.tmp-*
 .session_secret
 tokens/
 data.db

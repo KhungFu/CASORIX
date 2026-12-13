@@ -406,6 +406,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 ```
 Windows: `install.ps1` + `deploy/windows/hyperstead-start.bat`, Doku `docs/windows.md`. Subprozesse mit `text=True` immer `encoding="utf-8", errors="replace"` (Windows-Standard ist cp1252), `.env` mit `utf-8-sig`, `_run_cli` loest das Programm per `shutil.which` auf (`claude.cmd`). Auf echtem Windows ungetestet.
 Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung weiter per Playwright (nicht im Repo).
+`env_sync.py` (Wunsch ABI 2026-12-13): ergaenzt fehlende Schluessel aus `.env.example`/`deploy/cloud/env.example` (auto = Vorlage mit mehr Treffern), Vorschau ohne `--write`, sonst Sicherung `.env.bak-<zeit>` (600) und nur Anhaengen. Auskommentiert vorhanden = vorhanden, optionale Zeilen bleiben `#`, Geheimnisse (`SECRET`-Muster) immer leer, Ausgabe nur Namen. Nur stdlib. Tests `tests/test_env_sync.py`.
 
 ## Roadmap (Reihenfolge nach Wunsch des Besitzers)
 1. Betrieb stabilisieren: echte Provider-Keys testen, Tunnel (Tailscale) einrichten.
