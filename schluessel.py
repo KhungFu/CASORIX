@@ -28,15 +28,24 @@ GROUPS = [
         # Weitere Online-Anbieter wie bei Hermes Agent (Wunsch ABI 2026-12-12); MiniMax/DashScope stehen unter Bilder/Video
         ("XAI_API_KEY", "xAI (Grok)"), ("GLM_API_KEY", "Z.AI (GLM)"), ("KIMI_API_KEY", "Kimi / Moonshot"),
         ("KIMI_CN_API_KEY", "Kimi / Moonshot (China)"), ("MINIMAX_CN_API_KEY", "MiniMax (China)"),
-        ("ALIBABA_CODING_PLAN_API_KEY", "Alibaba Cloud Coding Plan"), ("STEPFUN_API_KEY", "StepFun Step Plan"),
-        ("XIAOMI_API_KEY", "Xiaomi MiMo"), ("TOKENHUB_API_KEY", "Tencent TokenHub"), ("TOKENPLAN_API_KEY", "Tencent TokenPlan"),
+        ("STEPFUN_API_KEY", "StepFun Step Plan"),
+        ("XIAOMI_API_KEY", "Xiaomi MiMo"), ("TOKENHUB_API_KEY", "Tencent TokenHub"),
         ("NOUS_API_KEY", "Nous Portal"), ("FIREWORKS_API_KEY", "Fireworks AI"), ("NOVITA_API_KEY", "NovitaAI"),
         ("NEBIUS_API_KEY", "Nebius Token Factory"), ("DEEPINFRA_API_KEY", "DeepInfra"), ("GMI_API_KEY", "GMI Cloud"),
         ("ARCEEAI_API_KEY", "Arcee AI"), ("UPSTAGE_API_KEY", "Upstage (Solar)"), ("COHERE_API_KEY", "Cohere"),
         ("AI_GATEWAY_API_KEY", "Vercel AI Gateway"), ("KILOCODE_API_KEY", "Kilo Code Gateway"),
-        ("OPENCODE_ZEN_API_KEY", "OpenCode Zen"), ("OPENCODE_GO_API_KEY", "OpenCode Go"), ("COMMANDCODE_API_KEY", "CommandCode"),
+        ("OPENCODE_ZEN_API_KEY", "OpenCode Zen"), ("COMMANDCODE_API_KEY", "CommandCode"),
         ("ACTUAL_API_KEY", "Actual Computer"), ("OLLAMA_API_KEY", "Ollama Cloud (ollama.com)"),
         ("RAMP_ROUTER_API_KEY", "Ramp Router"), ("MODEL_API_KEY", "Meta Model API")]),
+    # Wie bei Hermes Agent (Wunsch ABI 2026-12-13). Adressen nur in fester Form, geprueft in check_value + cloud_plattformen.py
+    ("Cloud platforms (AWS, Google, Azure)", [
+        ("AWS_BEARER_TOKEN_BEDROCK", "AWS Bedrock API key"), ("AWS_ACCESS_KEY_ID", "AWS access key ID (instead of a Bedrock API key)"),
+        ("AWS_SECRET_ACCESS_KEY", "AWS secret access key"), ("AWS_SESSION_TOKEN", "AWS session token (only for temporary keys)"),
+        ("AWS_REGION", "AWS region for Bedrock (e.g. us-east-1)"),
+        ("VERTEX_SERVICE_ACCOUNT_KEY", "Google Vertex AI: service-account key (paste the whole JSON file)"),
+        ("VERTEX_PROJECT_ID", "Google Cloud project ID (empty = from the key file)"), ("VERTEX_REGION", "Vertex region (empty = global)"),
+        ("AZURE_FOUNDRY_API_KEY", "Azure AI Foundry API key"),
+        ("AZURE_FOUNDRY_RESOURCE", "Azure resource name (the <name> in <name>.openai.azure.com)")]),
     ("Search", [("BRAVE_API_KEY", "Brave Search"), ("TAVILY_API_KEY", "Tavily"), ("PEXELS_API_KEY", "Pexels (photos)")]),
     ("Images, video, voice", [
         ("POLLINATIONS_API_KEY", "Pollinations"), ("ELEVENLABS_API_KEY", "ElevenLabs"), ("FAL_KEY", "fal.ai"),
@@ -71,6 +80,7 @@ CHOICES = {
                        "fal", "replicate"),
     "TTS_ENGINE": ("auto", "piper", "espeak", "elevenlabs", "openai"),
     "AUDIO_PROVIDER": ("elevenlabs", "fal"),
+    "AZURE_FOUNDRY_API_STYLE": ("openai", "anthropic"),  # openai = .../openai/v1, anthropic = Claude unter .../anthropic
 }
 VIDEO_CHOICES = ("gemini", "openai", "openrouter", "runway", "luma", "kling", "minimax", "wan", "seedance", "higgsfield", "fal", "replicate",
                  "xai", "vidu", "pixverse", "ltx")
@@ -85,6 +95,23 @@ def image_model_name(prov):
 MODELS = {image_model_name(p): ("image", p) for p in CHOICES["IMAGE_PROVIDER"]}
 MODELS.update({f"{p.upper()}_VIDEO_MODEL": ("video", p) for p in VIDEO_CHOICES})
 MODELS.update({f"{p.upper()}_I2V_MODEL": ("video", p) for p in VIDEO_CHOICES})
+def _platform_checks():
+    """Adressen/Regionen nur in fester, gepruefter Form (kein Zugriff auf beliebige Hosts ueber das Schluesselfenster)."""
+    import cloud_plattformen as CP
+
+    def rx(pat, msg):
+        def chk(v):
+            if not pat.match(v):
+                raise ValueError(msg)
+        return chk
+
+    return {"AWS_REGION": rx(CP.REGION_RE, "not an AWS region (e.g. us-east-1)"),
+            "VERTEX_REGION": rx(CP.GCP_REGION_RE, "global or a region like europe-west4"),
+            "VERTEX_PROJECT_ID": rx(CP.GCP_PROJECT_RE, "not a Google Cloud project ID"),
+            "AZURE_FOUNDRY_RESOURCE": rx(CP.AZURE_RESOURCE_RE, "only the resource name, e.g. my-foundry")}
+
+
+PLATFORM_CHECKS = _platform_checks()
 RESTART = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_CMD_CHAT_ID"}  # liest app.py nur beim Start
 MAX_LEN = 4000
 
@@ -175,10 +202,20 @@ def apply():
     return len(vals)
 
 
+LONG = {"VERTEX_SERVICE_ACCOUNT_KEY": 12000}  # Dienstkonto-JSON (auch als Base64) ist laenger als ein Schluessel
+
+
 def check_value(name, value):
     value = str(value or "").strip()
-    if len(value) > MAX_LEN or re.search(r"[\r\n\x00]", value):
+    if name == "VERTEX_SERVICE_ACCOUNT_KEY":
+        value = re.sub(r"[\r\n]+", " ", value)  # aus der Datei kopiert: Zeilenumbrueche zwischen den Feldern sind egal
+    if len(value) > LONG.get(name, MAX_LEN) or re.search(r"[\r\n\x00]", value):
         raise KeysError(f"{name}: invalid value")
+    if value and name in PLATFORM_CHECKS:
+        try:
+            PLATFORM_CHECKS[name](value)
+        except Exception as e:
+            raise KeysError(f"{name}: {e}")
     if name in CHOICES and value and value.lower() not in CHOICES[name]:
         raise KeysError(f"{name}: allowed are {', '.join(CHOICES[name])}")
     if name in MODELS and value and not MODEL_RE.match(value):

@@ -25,10 +25,11 @@ import threading
 import time
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import requests
 import agent_tools as tools
+import cloud_plattformen as CP  # AWS Bedrock, Google Vertex AI, Azure AI Foundry wie bei Hermes Agent
 import cloud_upload as cloud
 import github_repo as GH  # Recht 'github': Repository ueber die GitHub-Schnittstelle bearbeiten (nur mit Freigabe schreibend)
 import youtube_channel as yt
@@ -126,7 +127,8 @@ TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/") 
 # Alle Anbieter sprechen das OpenAI-kompatible Chat-Format.
 # Modellnamen aendern sich oft -> im Agenten-Panel frei editierbar.
 # "kind": openai = OpenAI-kompatibles Chat-Format, anthropic = native Claude-API. "models_url" = Liste der Modelle (live).
-def _oa(label, base, key_env, model, kind="openai", models=None, key_alt=(), models_url=None, models_auth=None, not_chat=()):
+def _oa(label, base, key_env, model, kind="openai", models=None, key_alt=(), models_url=None, models_auth=None, not_chat=(),
+        auth=None, models_prefix=None):
     """Eintrag fuer einen Online-Anbieter: base = Adresse ohne /chat/completions bzw. /v1/messages bzw. /responses.
     models_url = eigene Modellliste trotz fester `models` (die dann nur Ersatz sind), models_auth="bearer" = Bearer statt x-api-key."""
     url = {"anthropic": base + "/v1/messages", "responses": base + "/responses"}.get(kind, base + "/chat/completions")
@@ -137,6 +139,10 @@ def _oa(label, base, key_env, model, kind="openai", models=None, key_alt=(), mod
         cfg["models_auth"] = models_auth
     if not_chat:
         cfg["not_chat"] = tuple(not_chat)
+    if auth:
+        cfg["auth"] = auth  # bearer = Authorization: Bearer statt x-api-key (Anthropic-Format)
+    if models_prefix:
+        cfg["models_prefix"] = models_prefix  # Live-Liste nur mit diesem Anfang (CommandCode Claude: "claude-")
     if kind != "openai":
         cfg["kind"] = kind
     if models:
@@ -288,6 +294,39 @@ PROVIDERS = {
                   key_alt=("ROUTER_API_KEY",)),
     "meta": _oa("Meta Model API", "https://api.meta.ai/v1", "MODEL_API_KEY", "muse-spark", kind="responses",
                 key_alt=("META_API_KEY", "META_MODEL_API_KEY")),
+    # --- Nachtrag 2026-12-13 (Wunsch ABI: Hermes vollstaendig ohne lokale LLMs). Quelle: hermes-agent plugins/model-providers/
+    # alibaba, alibaba-coding-plan, commandcode, bedrock, vertex, azure-foundry und hermes_cli/auth.py (_REGISTRY_ROWS), Stand 84f9ea8.
+    "alibaba_cn": _oa("Qwen Cloud / DashScope (China)", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY",
+                      "qwen3.6-plus"),
+    # CommandCode mit Claude-Modellen ueber die Anthropic-Schnittstelle (Bearer), gleicher Schluessel wie "commandcode"
+    "commandcode_anthropic": _oa("CommandCode (Claude)", "https://api.commandcode.ai/provider", "COMMANDCODE_API_KEY",
+                                 "claude-sonnet-4-6", kind="anthropic", key_alt=("CMD_API_KEY",), auth="bearer",
+                                 models=["claude-sonnet-4-6", "claude-opus-4-7", "claude-haiku-4-5-20251001"],
+                                 models_url="https://api.commandcode.ai/provider/v1/models", models_auth="bearer",
+                                 models_prefix="claude-"),
+    # Cloud-Plattformen (cloud_plattformen.py). url = nur Anzeige, die echte Adresse entsteht je Aufruf aus Region/Projekt/Endpunkt.
+    "bedrock": {
+        "label": "AWS Bedrock", "kind": "bedrock", "url": "https://bedrock-runtime.amazonaws.com", "models_url": None,
+        # Bedrock-API-Schluessel; sonst AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY (SigV4), Region AWS_REGION
+        "key_env": "AWS_BEARER_TOKEN_BEDROCK", "model": "us.anthropic.claude-sonnet-5",
+        "models": ["us.anthropic.claude-sonnet-5", "us.anthropic.claude-opus-5-5", "us.anthropic.claude-sonnet-4-6",
+                   "us.anthropic.claude-opus-4-6-v1", "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+                   "us.anthropic.claude-sonnet-4-5-20250929-v1:0", "us.amazon.nova-pro-v1:0", "us.amazon.nova-lite-v1:0",
+                   "us.amazon.nova-micro-v1:0", "deepseek.v3.2", "us.meta.llama4-maverick-17b-instruct-v1:0",
+                   "us.meta.llama4-scout-17b-instruct-v1:0"],
+    },
+    "vertex": {
+        "label": "Google Vertex AI", "auth": "vertex", "url": "https://aiplatform.googleapis.com", "models_url": None,
+        "key_env": "VERTEX_SERVICE_ACCOUNT_KEY", "model": "google/gemini-3.8-flash",  # Projekt/Region: VERTEX_PROJECT_ID, VERTEX_REGION
+        "models": ["google/gemini-3.8-flash", "google/gemini-4-neon", "google/gemini-4-hydrogen", "google/gemini-4-carbon",
+                   "google/gemini-4-argon", "google/gemini-3.7-flash", "google/gemini-3.1-pro-preview", "google/gemini-3-pro-preview",
+                   "google/gemini-3.6-flash", "google/gemini-3.5-flash", "google/gemini-3.5-flash-lite",
+                   "google/gemini-3-flash-preview", "google/gemini-3.1-flash-lite"],
+    },
+    "azure": {
+        "label": "Azure AI Foundry (model = deployment name)", "auth": "azure", "url": "https://ai.azure.com", "models_url": None,
+        "key_env": "AZURE_FOUNDRY_API_KEY", "model": "",  # Endpunkt: AZURE_FOUNDRY_RESOURCE (+ _API_STYLE) oder AZURE_FOUNDRY_BASE_URL
+    },
     "ollama": {
         "label": "Ollama (lokal)",
         "url": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/v1/chat/completions"),
@@ -296,13 +335,13 @@ PROVIDERS = {
         "model": os.environ.get("OLLAMA_MODEL", "qwen2.5:3b"),
     },
     "claude_cli": {
-        "label": "Claude (CLI, your subscription)",
+        "label": "Claude (CLI, your subscription, temporary test)",
         "kind": "cli", "url": None, "key_env": None, "model": "",
         "bin": "claude", "cmd_env": "PCL_CLI_CLAUDE", "cmd": 'claude -p --tools "" --strict-mcp-config --no-session-persistence', "model_flag": "--model",
         "models": ["sonnet", "opus", "haiku"],
     },
     "codex_cli": {
-        "label": "ChatGPT (Codex CLI, your subscription)",
+        "label": "ChatGPT (Codex CLI, your subscription, temporary test)",
         "kind": "cli", "url": None, "key_env": None, "model": "",
         "bin": "codex", "cmd_env": "PCL_CLI_CODEX", "cmd": "codex exec --skip-git-repo-check --ephemeral -", "model_flag": "-m", "model_pos": 2,
         "models": [],
@@ -319,7 +358,12 @@ PROVIDERS = {
 # Server, LM Studio, vLLM, llama.cpp), keine Programme auf dem Server (CLI-Abos) und kein Cloudflare Workers AI (fuehrt Hermes nicht;
 # Cloudflare bleibt nur als Bildanbieter). Die Eintraege bleiben fuer die lokale Version im Code.
 # Claude-/Codex-CLI bleiben vorerst zum Testen angeboten (Wunsch ABI 2026-12-12), laufen aber nur mit PCL_CLOUD_CLI=1.
-CLOUD_EXCLUDED = ("ollama", "cli", "cloudflare")
+# Abo-Plaene, deren Bedingungen Aufrufe aus Server-Anwendungen/Automatik verbieten (Wunsch ABI 2026-12-13: keine Abmahnung riskieren):
+# Alibaba Coding Plan ("must not be used for API calls in automated scripts", help.aliyun.com/en/model-studio/coding-plan-faq),
+# Tencent TokenPlan ("must not be used via API calls in automated scripts, custom application backends", tencentcloud.com/document/product/1300/81315),
+# OpenCode Go ("designed for OpenCode and other coding agents", opencode.ai/docs/go). Lokal bleiben sie fuer den eigenen Gebrauch im Code.
+CLOUD_PLAN_ONLY_TOOLS = ("alibaba_coding", "tencent_tokenplan", "opencode_go")
+CLOUD_EXCLUDED = ("ollama", "cli", "cloudflare") + CLOUD_PLAN_ONLY_TOOLS
 
 
 def provider_offered(pid):
@@ -602,6 +646,12 @@ def provider_keys(pid):
     env = cfg["key_env"]
     if not env:
         return [None]
+    if cfg.get("auth") == "vertex":  # Dienstkonto-JSON enthaelt Kommas: nie aufteilen
+        return ["vertex"] if CP.vertex_ready() else []
+    if cfg.get("auth") == "azure" and not CP.azure_configured():
+        return []
+    if cfg.get("kind") == "bedrock" and not os.environ.get(env, "").strip():
+        return ["sigv4"] if CP.aws_ready() else []  # AWS-Schluesselpaar statt Bedrock-API-Schluessel
     for name in (env,) + tuple(cfg.get("key_alt") or ()):  # erster gesetzter Name gilt (Reihenfolge wie bei Hermes)
         keys = [k.strip() for k in os.environ.get(name, "").split(",") if k.strip()]
         if keys:
@@ -958,6 +1008,10 @@ def _call_llm(agent, messages, images=None):
     if not keys:
         raise RuntimeError(f"No API key for {cfg['label']} ({cfg['key_env']}) in .env")
     model = agent.get("model") or default_model(pid)
+    pcfg = cfg
+    cfg = _platform_cfg(cfg)  # Vertex/Azure: echte Adresse und API-Art erst jetzt (aus Region, Projekt, Endpunkt)
+    if cfg.get("auth") == "vertex":
+        model = CP.vertex_model(model)
     if images:
         messages = _with_images(cfg, messages, images)
     if pid == "ollama":
@@ -970,7 +1024,11 @@ def _call_llm(agent, messages, images=None):
         for i in range(len(keys)):
             idx = (start + i) % len(keys)
             try:
-                if cfg.get("kind") == "anthropic":
+                if cfg.get("kind") == "bedrock":
+                    r = CP.post_bedrock(keys[idx], model, messages, MAX_OUTPUT or 8192)
+                elif cfg.get("auth") == "vertex":
+                    r = _post_vertex(cfg, model, messages)
+                elif cfg.get("kind") == "anthropic":
                     r = _post_anthropic(cfg, keys[idx], model, messages)
                 elif cfg.get("kind") == "responses":
                     r = _post_responses(cfg, keys[idx], model, messages)
@@ -1036,16 +1094,52 @@ def _model_gone(status, text):
 MAX_OUTPUT = int(os.environ.get("PCL_MAX_OUTPUT", "0"))  # 0 = Standard des Anbieters (Claude: 8192)
 
 
+def _platform_cfg(cfg):
+    """Vertex/Azure: Kopie des Eintrags mit der echten Adresse. Andere Anbieter unveraendert."""
+    try:
+        if cfg.get("auth") == "vertex":
+            sa = CP.vertex_credentials()
+            if not sa:
+                raise CP.PlatformError("VERTEX_SERVICE_ACCOUNT_KEY is missing.")
+            return dict(cfg, url=CP.vertex_base(sa) + "/chat/completions", _sa=sa)
+        if cfg.get("auth") == "azure":
+            chat, _, kind = CP.azure_urls()
+            if CLOUD:  # Kundenadresse: nur oeffentliche Ziele (kein Zugriff ins Servernetz)
+                tools.check_public(urlparse(chat).hostname)
+            return dict(cfg, url=chat, kind=kind)
+    except (CP.PlatformError, tools.ToolError) as e:
+        raise RuntimeError(f"{cfg['label']}: {e}") from None
+    return cfg
+
+
+def _post_vertex(cfg, model, messages):
+    """Vertex: Zugriffstoken aus dem Dienstkonto (gecacht), bei 401 einmal neu holen."""
+    for again in (False, True):
+        try:
+            tok = CP.vertex_token(cfg["_sa"])
+        except requests.RequestException as e:
+            raise RuntimeError(f"Google sign-in for Vertex AI not reachable: {str(e)[:200]}") from None
+        except CP.PlatformError as e:
+            raise RuntimeError(str(e)) from None
+        r = _post_openai(cfg, tok, model, messages)
+        if r.status_code != 401 or again:
+            return r
+        CP.vertex_forget(cfg["_sa"])
+    return r
+
+
 def _post_openai(cfg, key, model, messages):
     headers = {"Content-Type": "application/json"}
-    if key:
+    if key and cfg.get("auth") == "azure":
+        headers.update(CP.azure_headers(key))  # Azure: api-key UND Bearer (wie hermes azure_detect)
+    elif key:
         headers["Authorization"] = f"Bearer {key}"
     body = {"model": model, "messages": messages, "temperature": 0.4}
     if MAX_OUTPUT:
         body["max_tokens"] = MAX_OUTPUT
     elif cfg is PROVIDERS["openrouter"] and not model.endswith((":free", "openrouter/free")):
         body["max_tokens"] = 8192  # ohne Angabe reserviert OpenRouter die Hoechstlaenge und meldet bei wenig Guthaben 402
-    return requests.post(cfg["url"], headers=headers, timeout=180, json=body)
+    return requests.post(cfg["url"], headers=headers, timeout=180, json=body, allow_redirects=not cfg.get("auth"))
 
 
 def _env_secs(name, default):
@@ -1138,10 +1232,16 @@ def _post_anthropic(cfg, key, model, messages):
     system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
     chat = [{"role": m["role"], "content": m["content"]} for m in messages if m["role"] != "system"]
     headers = {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    if cfg.get("auth") == "bearer":  # CommandCode u. a. (hermes anthropic_endpoints._requires_bearer_auth)
+        headers.pop("x-api-key")
+        headers["Authorization"] = f"Bearer {key}"
+    elif cfg.get("auth") == "azure":
+        headers.update(CP.azure_headers(key))
+        headers.pop("x-api-key")
     body = {"model": model, "max_tokens": MAX_OUTPUT or 8192, "messages": chat}
     if system.strip():
         body["system"] = system
-    return requests.post(cfg["url"], headers=headers, timeout=300, json=body)
+    return requests.post(cfg["url"], headers=headers, timeout=300, json=body, allow_redirects=cfg.get("auth") != "azure")
 
 
 def _post_responses(cfg, key, model, messages):
@@ -1166,7 +1266,9 @@ def _post_responses(cfg, key, model, messages):
 
 
 def _parse_reply(cfg, d, messages):
-    if cfg.get("kind") == "responses":
+    if cfg.get("kind") == "bedrock":
+        text, tok, why = CP.parse_converse(d)
+    elif cfg.get("kind") == "responses":
         text = d.get("output_text") or "".join(
             p.get("text", "") for o in (d.get("output") or []) if isinstance(o, dict) and o.get("type") == "message"
             for p in (o.get("content") or []) if isinstance(p, dict) and p.get("type") in ("output_text", "text"))
@@ -1232,6 +1334,13 @@ def list_models(pid, force=False):
     base = {"default": cfg["model"], "live": False, "error": ""}
     if cfg.get("kind") == "cli":
         return {**base, "models": cfg.get("models", [])}
+    if cfg.get("auth") == "azure":  # Liste beim eigenen Endpunkt (nur OpenAI-Art, Anthropic-Art hat keine)
+        try:
+            murl = CP.azure_urls()[1]
+        except CP.PlatformError as e:
+            return {**base, "models": [], "error": str(e)}
+        if murl:
+            cfg = dict(cfg, models_url=murl)
     if pid in ("mock", "cli") or not cfg.get("models_url"):
         return {**base, "models": cfg.get("models") or ([cfg["model"]] if cfg["model"] else [])}
     hit = _models_cache.get(pid)
@@ -1244,17 +1353,22 @@ def list_models(pid, force=False):
     else:
         try:
             headers = {}
-            if keys and keys[0]:
+            if keys and keys[0] and cfg.get("auth") == "azure":
+                headers = CP.azure_headers(keys[0])
+            elif keys and keys[0]:
                 headers = ({"x-api-key": keys[0], "anthropic-version": "2023-06-01"}
                            if cfg.get("kind") == "anthropic" and cfg.get("models_auth") != "bearer"
                            else {"Authorization": f"Bearer {keys[0]}"})
-            r = requests.get(cfg["models_url"], headers=headers, timeout=15)
+            if cfg.get("auth") == "azure" and CLOUD:
+                tools.check_public(urlparse(cfg["models_url"]).hostname)
+            r = requests.get(cfg["models_url"], headers=headers, timeout=15, allow_redirects=cfg.get("auth") != "azure")
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
             data = r.json()
             items = data if isinstance(data, list) else data.get("data", [])  # Together liefert eine reine Liste
             ids = [str(m.get("id", "")).removeprefix("models/") for m in items if isinstance(m, dict)]
-            ids = sorted({i for i in ids if i and not any(x in i.lower() for x in _NOT_CHAT + cfg.get("not_chat", ()))})
+            ids = sorted({i for i in ids if i and not any(x in i.lower() for x in _NOT_CHAT + cfg.get("not_chat", ()))
+                          and i.startswith(cfg.get("models_prefix") or "")})
             if ids:
                 res = {**base, "models": ids, "live": True}
         except Exception as e:

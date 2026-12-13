@@ -22,6 +22,8 @@ def test_alle_online_anbieter_mit_https_und_schluessel():
         cfg = A.PROVIDERS[pid]
         assert cfg["url"].startswith("https://"), pid
         assert cfg["key_env"], pid
+        if pid in A.CLOUD_PLAN_ONLY_TOOLS:  # Abo nur fuer Programmierwerkzeuge: in der Cloud nicht angeboten
+            continue
         assert cfg["key_env"] in KS.NAMES, pid  # Kunde kann den Schluessel in der Oberflaeche eintragen
         assert A.provider_offered(pid)
 
@@ -31,7 +33,7 @@ def test_cloud_bietet_keine_lokalen_und_keinen_freien_cli_befehl(client, monkeyp
     ids = {p["id"] for p in client.get("/api/providers").json}
     assert not ids & {"ollama", "cli", "cloudflare"}
     assert {"claude_cli", "codex_cli"} <= ids  # vorlaeufig zum Testen (Wunsch ABI 2026-12-12)
-    assert set(HERMES) <= ids
+    assert set(HERMES) - set(A.CLOUD_PLAN_ONLY_TOOLS) <= ids
     assert not A.provider_configured("ollama")
     pid = A.ex("INSERT INTO projects(name,goal,created) VALUES('P','',0)")
     aid = A.ex("INSERT INTO agents(project_id,name,provider) VALUES(?,?,?)", (pid, "A", "mock"))

@@ -95,8 +95,17 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   + `plugins/model-providers`) fuehrt. `_oa()` baut Eintraege (xai, zai, kimi, minimax = kind anthropic, router/meta = kind `responses` ->
   `_post_responses`, `key_alt` = weitere Schluesselnamen wie bei Hermes, z. B. DASHSCOPE_API_KEY fuer qwen). `CLOUD_EXCLUDED` (ollama, CLI-Abos, cli,
   cloudflare-Chat) + `provider_offered()`: nicht in `/api/providers`, nicht zuweisbar, `_call_llm` bricht mit Hinweis ab, `model_health` meldet sie
-  zum Umstellen. MiniMax: Chat-Modellliste live per `models_url` + `models_auth="bearer"` (feste `models` nur Ersatz, `not_chat` sortiert Video/Musik aus); fest bleiben nur perplexity (`/v1/models` fuehrt nur Agent-API-Modelle), cloudflare-Chat, tencent_tokenplan. Nicht gebaut: OAuth-Abos (Nous/Codex/xAI/MiniMax/Copilot), Bedrock, Vertex, Azure Foundry. Tests `tests/test_hermes_anbieter.py`.
-- Claude-/Codex-CLI in der Cloud VORLAEUFIG zum Testen (Wunsch ABI 2026-12-12, spaeter nur auf ABIs Zeichen wieder entfernen): angeboten, laufen nur
+  zum Umstellen. MiniMax: Chat-Modellliste live per `models_url` + `models_auth="bearer"` (feste `models` nur Ersatz, `not_chat` sortiert Video/Musik aus); fest bleiben nur perplexity (`/v1/models` fuehrt nur Agent-API-Modelle), cloudflare-Chat, tencent_tokenplan. Tests `tests/test_hermes_anbieter.py`.
+- Cloud-Plattformen wie Hermes (Wunsch ABI 2026-12-13, Quelle hermes-agent 84f9ea8): `cloud_plattformen.py` (CP) ohne boto3/google-auth. `bedrock` (kind
+  `bedrock`, Converse-API, `AWS_BEARER_TOKEN_BEDROCK` oder SigV4 aus `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, `sigv4_headers` gegen botocore geprueft,
+  `provider_keys` -> "sigv4"), `vertex` (`auth` vertex: Dienstkonto-JSON `VERTEX_SERVICE_ACCOUNT_KEY`, JWT RS256 an feste `GOOGLE_TOKEN_URL`, nie token_uri
+  der Datei, Token-Cache, 401 = neu holen, `VERTEX_CREDENTIALS_PATH` nur lokal), `azure` (`auth` azure: `AZURE_FOUNDRY_RESOURCE` + `_API_STYLE` im 🔑-Fenster,
+  `AZURE_FOUNDRY_BASE_URL` nur .env, nur https auf `AZURE_HOST_SUFFIXES`, Cloud zusaetzlich `check_public`, ohne Redirects, Kopfzeilen api-key + Bearer).
+  `_platform_cfg` baut je Aufruf die echte Adresse. Dazu alibaba_cn, commandcode_anthropic (`auth` bearer, `models_prefix`). `CLOUD_PLAN_ONLY_TOOLS` (alibaba_coding,
+  tencent_tokenplan, opencode_go) stehen in `CLOUD_EXCLUDED`: Bedingungen erlauben die Plaene nur in Programmierwerkzeugen (ABI 2026-12-13: keine
+  Abmahnung riskieren), Alibaba Token Plan/Coding Plan China darum gar nicht gebaut. StepFun Step Plan und CommandCode-API erlauben laut Doku jeden Client. Nicht gebaut: OAuth-Abos (Nous/Codex/xAI/MiniMax/Anthropic/Google AI Ultra/Ollama Cloud; offen laut ABI bis Pruefung der
+  Anbieterbedingungen), Qwen OAuth (eingestellt), Copilot (nur Labs-Plugin), Entra-ID fuer Azure. Tests `tests/test_cloud_plattformen.py`, nur Mocks.
+- Claude-/Codex-CLI in der Cloud VORLAEUFIG zum Testen (Wunsch ABI 2026-12-12, am 2026-12-13 bestaetigt, spaeter nur auf ABIs Zeichen wieder entfernen; Label „temporary test“): angeboten, laufen nur
   mit `PCL_CLOUD_CLI=1` (setzt `PCL_ALLOW_CLI=1` nach `CLOUD_LOCKED`, `CODEX_HOME` = `<tokens>/codex`), immer feste Startzeile (`PCL_CLI_*` ignoriert,
   Codex `--sandbox read-only`). Image mit Build-Arg `HS_AI_CLI=1`, Verwalter reicht `PCL_CLOUD_CLI` an Instanzen weiter, Claude-Token per KS
   `CLAUDE_CODE_OAUTH_TOKEN` (Gruppe „AI subscriptions (test)“).
