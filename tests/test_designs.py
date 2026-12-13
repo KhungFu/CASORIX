@@ -110,10 +110,14 @@ def P(tmp_path, monkeypatch):
     p.put("setup_done", "1")
     p.put("base_url", "https://hs.example.com")
     p.verdict = {"v": "pass"}
-    monkeypatch.setattr(p.DR, "review_twice", lambda d, cfg: {"verdict": p.verdict["v"], "findings": ["fine" if p.verdict["v"] == "pass" else "problem"]})
+    monkeypatch.setattr(p.DR, "review_chain", lambda d, a, b: {"verdict": p.verdict["v"], "findings": ["fine" if p.verdict["v"] == "pass" else "problem"]})
     p.put("review_provider", "anthropic")
     p.put("review_model", "m")
     p.put("review_key", p.enc("k"))
+    p.put("review2_provider", "openai")  # zweite, andere KI (Wunsch ABI 2026-12-13)
+    p.put("review2_model", "m2")
+    p.put("review2_base", "https://ai2.example.com/v1")
+    p.put("review2_key", p.enc("k2"))
     p.app.testing = True
     return p
 

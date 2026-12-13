@@ -1,6 +1,6 @@
 # Welt-Schema: so sieht eine Hyperstead-Design-Datei aus
 
-Stand 2026-12-08. Maßgeblich ist der Code: `designs.py` (`validate`, `clean_world`, `_clean_levels`, `_clean_buildings`).
+Stand 2026-12-13. Für Kunden steht die englische Fassung im Shop unter `/designs/guide` (mit Beispiel zum Herunterladen). Maßgeblich ist der Code: `designs.py` (`validate`, `clean_world`, `_clean_levels`, `_clean_buildings`).
 Was hier nicht steht, lehnt die Prüfung ab („Unknown field …“). Beispiele, die die echte Prüfung bestehen:
 `design-shop/catalog/tree.json` (nur SVG) und `design-shop/catalog/ottoman-city.json` (Hafenstadt).
 

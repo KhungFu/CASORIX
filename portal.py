@@ -40,7 +40,12 @@ app = Flask(__name__)
 SMALL_BODY = 1024 * 1024                    # Formulare und Webhooks sind klein
 app.config["MAX_CONTENT_LENGTH"] = 52 * 1024 * 1024  # Obergrenze fuer alles (Design-Studio: ZIP bis 50 MB) (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
 BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/(invoice|files)"), re.compile(r"/api/instance-requests/c[0-9]{1,9}/[0-9]+/files"),
-                  re.compile(r"/account/designs(/studio)?"))  # Welt-Paket: Code (max. DS.MAX_JSON) + bis zu 7 SVG-Dateien
+                  re.compile(r"/account/designs(/studio)?"), re.compile(r"/admin/designs"))  # Welt-Paket: Code (max. DS.MAX_TOTAL) + Bilder
+# Werkzeug >= 3.1 begrenzt jedes Formularfeld OHNE Datei auf 500 KB (413). Das Design-JSON (Textfeld "json" bzw. Code-Ansicht "code") enthaelt PNGs als
+# data-URL und ist darum oft mehrere MB gross: ohne hoehere Grenze ging jede Welt mit echten Bildern beim Einreichen verloren (Fehler ABI 2026-12-13).
+# Nur fuer die Design-Pfade (_body_limit), ueberall sonst bleiben 500 KB je Feld und 1 MB gesamt.
+DESIGN_FORM_PATHS = re.compile(r"/account/designs(/studio)?|/admin/designs")
+DESIGN_FIELD_MAX = DS.MAX_TOTAL + 1024 * 1024
 
 
 @app.before_request
@@ -49,6 +54,8 @@ def _body_limit():
     n = request.content_length
     if n and n > SMALL_BODY and not any(p.fullmatch(request.path) for p in BIG_BODY_PATHS):
         abort(413)
+    if DESIGN_FORM_PATHS.fullmatch(request.path):
+        request.max_form_memory_size = DESIGN_FIELD_MAX
 _lock = threading.Lock()
 _login_limit = KO.Limiter()
 _setup_limit = KO.Limiter()
@@ -1699,12 +1706,34 @@ def fee_pct():
         return FEE_DEFAULT
 
 
-def review_cfg():
-    prov = get("review_provider")
-    key = dec(get("review_key"))
-    if prov not in ("anthropic", "openai") or not key or not get("review_model") or (prov == "openai" and not get("review_base")):
+def review_cfg(n=1):
+    """n=1: Pruef-KI A (Waechter, auch fuer Bewertungen), n=2: zweite, andere KI B (Kurator) nur fuer Designs/Welten (Wunsch ABI 2026-12-13)."""
+    pre = "review_" if n == 1 else "review2_"
+    prov = get(pre + "provider")
+    key = dec(get(pre + "key"))
+    if prov not in ("anthropic", "openai") or not key or not get(pre + "model") or (prov == "openai" and not get(pre + "base")):
         return None
-    return {"provider": prov, "key": key, "model": get("review_model"), "base_url": get("review_base")}
+    return {"provider": prov, "key": key, "model": get(pre + "model"), "base_url": get(pre + "base")}
+
+
+def design_report(rep):
+    """Pruefbericht je KI als eigene Zeile (Verwaltungsseite)."""
+    parts = [x.strip() for x in re.split(r";\s*(?=AI [12] \()", rep or "") if x.strip()]
+    return "<br>".join(f"<small>{e(x)}</small>" for x in parts)
+
+
+def notify_design_green(d):
+    """Betreiber per Mail: beide KIs gruen, Freigabe wartet auf sein OK. Ohne Mailserver steht es nur in /admin/designs. Nie Designinhalt in der Mail."""
+    op, cfg = operator(), cfg_send()
+    if not (op and op["email"] and cfg):
+        return False
+    try:
+        PM.send(cfg, op["email"], f"All green: design #{d['id']} waits for your OK",
+                f"Both review AIs passed the design #{d['id']} \"{d['name'][:60]}\".\n\nNothing is published yet. Look at it and approve or reject it here:\n"
+                f"{(get('base_url') or '').rstrip('/')}/admin/designs")
+        return True
+    except Exception:  # Mailstoerung aendert nichts am Status
+        return False
 
 
 def eur(c):
@@ -1716,20 +1745,22 @@ def run_review(did):
     d = q1("SELECT * FROM designs WHERE id=?", (did,))
     if not d or d["status"] not in ("review", "needs_ai", "ai_fail", "ai_unknown", "ai_pass"):
         return
-    cfg = review_cfg()
-    if not cfg:
-        ex("UPDATE designs SET status='needs_ai', report=? WHERE id=?", ("No review AI is set up yet. The operator has to set it up first.", did))
+    cfg, cfg2 = review_cfg(1), review_cfg(2)
+    if not cfg or not cfg2:
+        ex("UPDATE designs SET status='needs_ai', report=? WHERE id=?", ("The review AIs are not set up yet (two different AIs are needed). The operator has to set them up first.", did))
         return
     try:
-        res = DR.review_twice(DS.validate(d["data"]), cfg)
+        res = DR.review_chain(DS.validate(d["data"]), cfg, cfg2)
         st = "ai_" + res["verdict"]
         rep = res["verdict"].upper() + ": " + ("; ".join(res["findings"]) or "no findings")
     except (DR.ReviewError, DS.DesignError) as err:
         st, rep = "needs_ai", "Review not possible: " + str(err)[:200]
-    ex("UPDATE designs SET status=?, report=?, updated=? WHERE id=? AND status IN ('review','needs_ai','ai_fail','ai_unknown','ai_pass')", (st, rep[:1500], time.time(), did))
+    n = ex_n("UPDATE designs SET status=?, report=?, updated=? WHERE id=? AND status IN ('review','needs_ai','ai_fail','ai_unknown','ai_pass')", (st, rep[:1500], time.time(), did))
+    if n and st == "ai_pass" and d["status"] != "ai_pass":  # nur beim Wechsel auf gruen, nicht bei jeder erneuten Pruefung
+        notify_design_green(d)
 
 
-STATUS_TXT = {"review": "In review", "needs_ai": "Waiting for the review AI", "ai_pass": "Passed the AI check, waiting for the operator", "ai_fail": "Did not pass the AI check",
+STATUS_TXT = {"review": "In review", "needs_ai": "Waiting for the review AI", "ai_pass": "All green: both AIs passed it, waiting for the operator's OK", "ai_fail": "Did not pass the AI check",
               "ai_unknown": "The AI check was not clear", "approved": "Live in the shop", "rejected": "Rejected", "withdrawn": "Withdrawn"}
 
 
@@ -1764,10 +1795,17 @@ def design_rasters(d):
             + "</div></details>")
 
 
-def design_card(d, cu=None):
+def design_owner(d):
+    """Name des Designers; owner 0 = vom Betreiber selbst eingestellt (Verwaltungsseite)."""
+    if not d["owner"]:
+        return "Hyperstead"
     own = q1("SELECT username FROM customers WHERE id=?", (d["owner"],))
+    return own["username"] if own else "?"
+
+
+def design_card(d, cu=None):
     return (f'<div class="card">{design_preview(d)}<h3 style="margin-top:10px">{e(d["name"])}</h3><p>{e(d["descr"])}</p>'
-            f'<p class="note">by {e(own["username"] if own else "?")} · {e(eur(d["price"]))}</p><a class="btn sec" href="/designs/{d["id"]}">Open</a></div>')
+            f'<p class="note">by {e(design_owner(d))} · {e(eur(d["price"]))}</p><a class="btn sec" href="/designs/{d["id"]}">Open</a></div>')
 
 
 def plan_allows_design(cu, d):
@@ -1826,7 +1864,7 @@ def designs_list():
         ("In the shop", "Approved designs and worlds appear here. Every Hyperstead customer can use or buy them."),
     ], 1))
     return site("Designs", f'''<div class="w"><section><div class="pricing-head"><div><h2>Design shop</h2><p class="sub">Worlds and looks for your Hyperstead, made by the community. Every upload is checked by AI and approved by us before it appears here.</p></div>
-<div class="actions"><a class="btn" href="/designs/upload">Upload your world</a><a class="btn sec" href="/account/designs">My designs</a></div></div>
+<div class="actions"><a class="btn" href="/designs/upload">Upload your world</a><a class="btn sec" href="/designs/guide">How to make a world</a><a class="btn sec" href="/account/designs">My designs</a></div></div>
 <nav aria-label="Filter" class="actions" style="margin-bottom:18px">{tabs}</nav><div class="grid">{cards}</div></section>
 <section id="how"><h2>How uploading works</h2><p class="sub">Like a market for indicators or themes, only without code: you upload pictures and texts, Hyperstead does the rest.</p><div class="grid">{steps}</div>
 <p style="margin-top:18px"><a class="btn" href="/designs/upload">Start now</a></p></section></div>''')
@@ -1842,7 +1880,116 @@ def designs_upload():
     nxt = "/account/designs/studio"
     return site("Upload your world", f'''<div class="w"><section><h2>Upload your world</h2><p class="sub">To upload a world or a look you need a Hyperstead account. It is free for 30 days.
 After signing in you go straight to the design studio: drop your SVG files or a ZIP there, Hyperstead sorts them by itself.</p>
-<div class="actions"><a class="btn" href="/login?next={nxt}">Sign in or create a free account</a><a class="btn sec" href="/designs">Back to the shop</a></div></section></div>''')
+<div class="actions"><a class="btn" href="/login?next={nxt}">Sign in or create a free account</a><a class="btn sec" href="/designs/guide">How to make a world</a><a class="btn sec" href="/designs">Back to the shop</a></div></section></div>''')
+
+
+# ------------------------------------------------ Anleitung fuer Welten (Wunsch ABI 2026-12-13: Muster im Design-Shop, an das sich Programmierer und Bild-KIs halten)
+# Alles aus den echten Listen in designs.py gebaut, damit die Seite nie etwas anderes sagt als die Pruefung. Beispiel-JSON besteht DS.validate (Test).
+_G_SVG = {"lead": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#d9a441"/></svg>',
+          "team": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="15" y="30" width="70" height="55" fill="#2f9c9a"/></svg>',
+          "member": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="30" y="40" width="40" height="40" fill="#e9d5b2"/></svg>'}
+GUIDE_EXAMPLE = {
+    "name": "Harbour Town", "description": "Every company is a small town on the coast that grows into a big port.", "price_cents": 0, "version": 1, "font": "serif",
+    "colors": {"bg": "#17243a", "text": "#e9d5b2", "accent": "#d9a441", "accent2": "#2f9c9a"},
+    "world": {"layout": "harbour", "figures": dict(_G_SVG),
+              "motion": {"lead": "pulse", "team": "sway", "member": "sway", "messenger": "dock"},
+              "words": {"world": "Harbour Town", "company": "Town", "lead": "Town hall", "team": "Quarter", "member": "House"},
+              "levels": [{"name": "Village", "points": 0}, {"name": "Market town", "points": 100}, {"name": "Port city", "points": 300}],
+              "buildings": [{"name": "Warehouse", "points": 300, "place": "back", "size": "m", "count": 2, "sectors": [], "figure": _G_SVG["team"]}]}}
+GUIDE_ROLE_TXT = {"lead": "the main building or figure of a company (the boss)", "team": "a department (a quarter, a planet, a branch)",
+                  "member": "one AI employee (a house, a moon, a leaf)", "messenger": "travels between partner companies (a ship, a bird, a rocket)",
+                  "scenery": "the wide picture behind everything (16:9, may be fully painted)", "ground": "the ground under each company (an island, a meadow)",
+                  "stage": "growth stages of the lead, numbered from small to big"}
+
+
+@app.get("/designs/guide")
+def designs_guide():
+    """Musteranleitung: Weg A nur Bilder mit Dateinamen (empfohlen, keine JSON), Weg B JSON fuer Programmierer, haeufige Fehler."""
+    if not state()["done"]:
+        return redirect("/setup")
+    roles = dict(DS.AUTO_ROLES)
+    order = ("lead", "team", "member", "stage", "messenger", "scenery", "ground")
+    role_rows = "".join(f'<tr><td><b>{r}</b>{" (required)" if r in DS.FIGURES_NEEDED else ""}</td><td>{e(GUIDE_ROLE_TXT[r])}</td>'
+                        f'<td><code>{e(", ".join(roles[r][:6]))}</code></td></tr>' for r in order)
+    pts = ", ".join(str(p) for p in DS.AUTO_POINTS)
+    prompt = ("Create single PNG pictures for a Hyperstead world. Every picture on a transparent or plain white background, square, "
+              "same style and light from the top left, no text or letters in the pictures. Name the files exactly like this: "
+              "lead-palace.png (main building of a company), team-bazaar.png (a department), member-house.png (a small house for one employee), "
+              "messenger-boat.png (a boat or bird travelling between companies), background-city.png (wide scenery 16:9, may be fully painted), "
+              "optional ground-island.png, growth stages stage-01-village.png, stage-02-market-town.png, stage-03-port-city.png "
+              "(the same main building from small to big) and further buildings with any name such as harbor.png or warehouse.png. "
+              "No preview pictures, no JSON file. Put everything into one ZIP file.")
+    lay_rows = "".join(f"<tr><td><code>{k}</code></td><td>{e(t)}</td></tr>" for k, t in DS.LAYOUTS.items())
+    mot = "; ".join(f'<code>{k}</code>: {", ".join(v)}' for k, v in DS.MOTIONS.items())
+    example = e(json.dumps(GUIDE_EXAMPLE, ensure_ascii=False, indent=1))
+    return site("How to make a world", f'''<div class="w"><section><h2>How to make a world</h2>
+<p class="sub">A guide for designers, programmers and AI image tools such as ChatGPT or Canva. Good pictures from any program can be used, and the world grows with the reward points of each company.</p>
+<div class="card"><h3>Do I need a JSON file?</h3><p><b>No.</b> The easy way needs only pictures with the right file names (way A). Hyperstead builds the JSON file itself.
+A JSON file is only for programmers who want to set every detail by hand (way B). A JSON file made by a chatbot without this guide is almost always rejected, because it uses file paths or fields that do not exist.</p></div>
+<h2 style="margin-top:26px">Way A: just pictures (recommended)</h2>
+<ol><li>Make the pictures (SVG, PNG, WebP or JPEG). PNG pictures on a plain white or grey ground are cut out by themselves. No text inside the pictures.</li>
+<li>Name the files by their role. A file name only has to <i>contain</i> one of these words (English, German or Turkish); a number or a second word may follow, e.g. <code>lead-palace.png</code>.</li>
+<li>Put them into one ZIP (up to {QUICK_ZIP_MAX // 1024 // 1024} MB, at most {DS.AUTO_MAX_FILES} pictures). Files called preview, cover, thumbnail or screenshot are left out.</li>
+<li>Open the <a href="/designs/upload">design studio</a>, choose the ZIP under “⚡ The easy way”, press “Build my world”, look at the preview and press <b>“Submit to the shop”</b>. Only then it goes to the check.</li></ol>
+<table><tr><th>Role</th><th>What it is</th><th>Words that work in the file name</th></tr>{role_rows}</table>
+<p class="note">Growth: stage pictures are sorted by their number and reached at {e(pts)} points. All other pictures become buildings that appear one after the other as the points grow. The same points always give the same picture, buildings never disappear again.
+Missing required pictures are filled in from the others. The layout is chosen from the file names (ship/harbour → harbour, sun/planet → orbits, atom/cell → network, house/city → grid, otherwise tree), or you pick it in the studio.</p>
+<h3>Text for ChatGPT, Canva or another image AI</h3><p>Copy this and change the things in it (palace, bazaar …) to your theme:</p>
+<textarea readonly rows="7" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit">{e(prompt)}</textarea>
+<h2 style="margin-top:26px">How a world moves and grows</h2>
+<p>A world is not a film: it shows each company, and it changes with what the company really does. These are the things Hyperstead can do today. You choose them in the studio (or in the JSON under <code>motion</code>, <code>levels</code> and <code>buildings</code>).</p>
+<table><tr><th>What</th><th>How it works</th><th>Options</th></tr>
+<tr><td><b>Motion of the pictures</b></td><td>Lead, teams and members can move all the time (off when the viewer has switched motion off).</td><td>lead: {e(", ".join(DS.MOTIONS["lead"]))}; team and member: {e(", ".join(DS.MOTIONS["team"]))} (orbit = circles its lead or team)</td></tr>
+<tr><td><b>Messenger</b></td><td>Travels on a route between two companies that are partners. More work between them = more and faster messengers; quiet partners = one slow one. No partners = no messenger.</td><td>{e(", ".join(DS.MOTIONS["messenger"]))} (dock = stops at both ends, like a ship in a port)</td></tr>
+<tr><td><b>Growth stages</b></td><td>The picture of the lead changes when the company reaches more reward points (from small to big). Points come from good work, never from money.</td><td>up to {DS.LEVELS_MAX} stages, each with a name and points; with a picture or without</td></tr>
+<tr><td><b>Buildings that appear</b></td><td>From a number of points a building appears at a fixed place and stays for good. It is built up with a short animation the first time someone sees it.</td><td>up to {DS.BUILDINGS_MAX}; place: {e(", ".join(DS.PLACES))}; size s/m/l; count 1 to {DS.BUILD_COUNT_MAX}; only for some sectors if you like</td></tr>
+<tr><td><b>Busy or calm</b></td><td>Routes between partners glow while they work together right now.</td><td>automatic</td></tr>
+<tr><td><b>Scenery and ground</b></td><td>The background and the ground under each company stand still.</td><td>one picture each</td></tr></table>
+<h3>Ideas and how to build them</h3>
+<table><tr><th>Idea</th><th>How to build it today</th></tr>
+<tr><td>Caravans cross the desert</td><td>Layout <code>grid</code> or <code>harbour</code>, a camel caravan as <b>messenger</b> with motion <code>travel</code> (or <code>dock</code> so it rests at each oasis town). It walks between partner companies.</td></tr>
+<tr><td>An oasis rises</td><td><b>Stages</b>: <code>stage-01-spring.png</code>, <code>stage-02-pond.png</code>, <code>stage-03-oasis.png</code>; <b>buildings</b> such as palms and tents that appear with more points; sand as <b>scenery</b>, an island of sand as <b>ground</b>.</td></tr>
+<tr><td>Galaxies form</td><td>Layout <code>orbits</code>; stages from a dust cloud to a spiral galaxy as the lead; teams and members as stars with motion <code>orbit</code>; a comet as messenger.</td></tr>
+<tr><td>Birds build their nests</td><td>Layout <code>tree</code>; stages from a few twigs to a big nest; buildings such as more nests or eggs from more points; a bird as messenger flying to partner trees; leaves with motion <code>sway</code>.</td></tr></table>
+<h3>Not possible yet (wishes we have noted)</h3>
+<ul><li>Moving parts <i>inside</i> a picture (animated GIF, SVG animation, several frames): every picture is one still image; it can only move as a whole.</li>
+<li>Free walks across the map, e.g. a caravan that wanders without a partner company, or animals walking between the buildings of one company.</li>
+<li>Your own motion paths, speeds or timing, day and night, weather, sounds.</li>
+<li>Pictures that change for anything other than reward points and sectors (e.g. the season or the number of open tasks).</li></ul>
+<h2 style="margin-top:26px">Way B: a JSON file (for programmers)</h2>
+<ul><li>One single JSON file. Pictures are <b>inside</b> the file: SVG as text, PNG/WebP/JPEG as <code>data:image/png;base64,…</code>. <b>Never a file path</b> like <code>assets/palace.png</code>.</li>
+<li>Only the fields below. Every other field is rejected (“Unknown field”).</li>
+<li>Whole file up to {DS.MAX_TOTAL // 1_000_000} MB, without the PNG/WebP/JPEG pictures up to {DS.MAX_JSON // 1000} KB. SVG up to {DS.MAX_SVG // 1000} KB each, simple shapes only (no text, no scripts, no links).
+PNG/WebP/JPEG only inside <code>world</code>; logo and app background stay SVG.</li>
+<li>Upload it under <a href="/account/designs">My designs</a> (paste or choose the file) or paste it in the studio under “For experts”.</li></ul>
+<table><tr><th>Field</th><th>Value</th></tr>
+<tr><td><code>name</code> (required)</td><td>3 to 50 characters: letters, digits, spaces and <code>. _ &amp; ' -</code></td></tr>
+<tr><td><code>description</code></td><td>text for the shop, up to 400 characters</td></tr>
+<tr><td><code>price_cents</code></td><td>0 = free, otherwise 100 to 99900</td></tr>
+<tr><td><code>font</code></td><td>{e(", ".join(DS.FONTS))}</td></tr>
+<tr><td><code>colors</code>, <code>colors_light</code></td><td>colour name → <code>#rrggbb</code>, e.g. bg, panel, text, mute, accent, accent2, line, edge</td></tr>
+<tr><td><code>logo_svg</code>, <code>background_svg</code></td><td>SVG text only</td></tr>
+<tr><td><code>world.layout</code></td><td>one of the layouts below</td></tr>
+<tr><td><code>world.figures</code></td><td>{e(", ".join(DS.FIGURES))} (lead, team and member required)</td></tr>
+<tr><td><code>world.motion</code></td><td>{mot}</td></tr>
+<tr><td><code>world.words</code></td><td>{e(", ".join(DS.WORDS))}, up to 24 characters each, no links</td></tr>
+<tr><td><code>world.levels</code></td><td>up to {DS.LEVELS_MAX}: <code>{{"name", "points", "figure"}}</code>, points rising; figure (optional) replaces the lead from this stage</td></tr>
+<tr><td><code>world.buildings</code></td><td>up to {DS.BUILDINGS_MAX}: <code>{{"name", "points", "place", "size", "count", "sectors", "figure"}}</code>; place: {e(", ".join(DS.PLACES))}; size: s, m, l; count 1 to {DS.BUILD_COUNT_MAX}; sectors: empty = all, or {e(", ".join(DS.SECTORS))}</td></tr></table>
+<h3>Layouts</h3><table>{lay_rows}</table>
+<h3>A complete example that passes the check</h3><p><a class="btn sec" href="/designs/guide/example.json">Download the example</a></p>
+<pre style="white-space:pre-wrap;overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px">{example}</pre>
+<h3>Common mistakes (seen in files made by chatbots)</h3>
+<ul><li><code>"layout": "city"</code> does not exist: use <code>grid</code> or <code>harbour</code>.</li>
+<li>File paths such as <code>"lead": "assets/palace.png"</code> or a field <code>assets</code>: the pictures must be inside the file.</li>
+<li>Invented fields such as <code>theme_id</code>, <code>palette</code>, <code>rendering</code>, <code>mapping</code>: remove them.</li>
+<li>Several JSON files: a design is always one file.</li></ul>
+<p style="margin-top:18px"><a class="btn" href="/designs/upload">Upload your world</a> <a class="btn sec" href="/designs">Back to the shop</a></p></section></div>''')
+
+
+@app.get("/designs/guide/example.json")
+def designs_guide_example():
+    return Response(json.dumps(GUIDE_EXAMPLE, ensure_ascii=False, indent=2), mimetype="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="hyperstead-world-example.json"', "X-Content-Type-Options": "nosniff"})
 
 
 def q_all(sql, a=()):
@@ -1871,9 +2018,8 @@ def design_detail(did):
             act = '<p class="note">On the Starter plan, changing the design is an extra. Please upgrade your plan or choose a paid design.</p>'
     else:
         act = '<a class="btn" href="/register">Start free trial</a> <a class="btn sec" href="/login">Sign in</a>'
-    own = q1("SELECT username FROM customers WHERE id=?", (d["owner"],))
     return site(d["name"], f'<div class="w"><section><div class="card" style="max-width:560px">{design_preview(d)}<h2 style="margin-top:12px">{e(d["name"])}</h2><p>{e(d["descr"])}</p>'
-                           f'<p class="note">by {e(own["username"] if own else "?")} · {e(eur(d["price"]))}</p>{act}</div></section></div>')
+                           f'<p class="note">by {e(design_owner(d))} · {e(eur(d["price"]))}</p>{act}</div></section></div>')
 
 
 @app.post("/designs/<int:did>/use")
@@ -1942,7 +2088,17 @@ def grant_design(session):
 
 
 def submit_design(cu, raw):
-    """Ein Design einreichen (Hochladen und Design-Studio). -> (Fehlertext, Erfolgstext). Prueft immer mit DS.validate, startet die Pruef-KI."""
+    """Ein Design einreichen (Hochladen, Design-Studio, Verwaltungsseite mit cu=None = Betreiber, owner 0). -> (Fehlertext, Erfolgstext).
+    Prueft immer mit DS.validate und startet die Pruefkette; auch Betreiber-Designs gehen erst nach beiden KIs und seinem OK live."""
+    if cu is None:
+        try:
+            v = DS.validate(raw)
+        except DS.DesignError as err:
+            return "Not accepted: " + " | ".join(err.problems[:6]), ""
+        did = ex("INSERT INTO designs(owner,name,descr,price,data,status,created,updated) VALUES(?,?,?,?,?,?,?,?)",
+                 (0, v["name"], v["description"], v["price_cents"], json.dumps(v), "review", time.time(), time.time()))
+        threading.Thread(target=run_review, args=(did,), daemon=True).start()
+        return "", f"Added as #{did}. The AI check starts now."
     if not _upload_limit.hit(str(cu["id"]), 10, 3600):
         return "Too many uploads. Please wait a little.", ""
     if (q1("SELECT COUNT(*) AS n FROM designs WHERE owner=? AND status NOT IN ('withdrawn','rejected')", (cu["id"],)) or {"n": 0})["n"] >= 10:
@@ -1972,7 +2128,7 @@ def account_designs():
     rows = "".join(f'<tr><td>{e(d["name"])}<br><small>{e(eur(d["price"]))}</small></td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
                    f'<td>{"" if d["status"] in ("withdrawn", "rejected") else f"<form method=post action=/account/designs/{d["id"]}/withdraw style=margin:0><input type=hidden name=_csrf value={csrf()}><button class=sec>Withdraw</button></form>"}</td></tr>' for d in mine)
     sample = e(json.dumps({"name": "My design", "description": "Calm green", "price_cents": 0, "colors": {"accent": "#2e8b57", "bg": "#0b120c"}, "font": "system"}, indent=1))
-    return site("My designs", f'''<div class="w"><section><h2>My designs</h2><p><a class="btn" href="/account/designs/studio">Open the design studio (no code needed)</a></p><p class="sub">A design is data only: colours, a font from a fixed list and optional SVG graphics (logo, background).
+    return site("My designs", f'''<div class="w"><section><h2>My designs</h2><p><a class="btn" href="/account/designs/studio">Open the design studio (no code needed)</a> <a class="btn sec" href="/designs/guide">How to make a world</a></p><p class="sub">A design is data only: colours, a font from a fixed list and optional SVG graphics (logo, background).
 No scripts, no links, no external files. Every design is checked by an AI and approved by us. Free or paid; we keep a fee of {fee_pct()} % of paid sales.</p>
 <form method="post" action="/account/designs" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{csrf()}">
 <label>Paste the design (JSON) or choose a file</label><textarea name="json" rows="9" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:monospace">{sample}</textarea>
@@ -2460,6 +2616,9 @@ def design_studio():
     has_logo, has_bg = bool(raw.get("logo_svg")), bool(raw.get("background_svg"))
     err_html = ('<div class="err"><b>Please fix this:</b><ul>' + "".join(f"<li>{e(p)}</li>" for p in probs[:12]) + "</ul></div>") if probs else ""
     ok_html = f'<div class="ok">{e(ok)} <a href="/account/designs">See your submissions</a></div>' if ok else ""
+    if not ok and v and request.method == "POST" and request.form.get("act") in ("quick", "start", "code", "preview"):  # noch nicht eingereicht: klar sagen
+        ok_html = ('<div class="ok"><b>Not submitted yet.</b> Check the preview, change what you like, then press <b>“Submit to the shop”</b> at the bottom of the form. '
+                   'Only then it goes to the check and appears under <a href="/account/designs">My designs</a>.</div>')
     prev = (f'{studio_world(v)}<h3>Dark</h3>{studio_mock(v)}<h3>Light</h3>{studio_mock(v, True)}<p class="note">This is a small copy of the app. The real app looks the same with your colours, logo and background.</p>'
             if v else '<p class="note">The preview appears as soon as the check finds no problems.</p>')
     _studio_rasters(raw, v)
@@ -2519,7 +2678,7 @@ def design_studio():
 Every design is checked by two AIs and approved by us before it appears in the <a href="/designs">shop</a>. Paid designs: we keep {fee} %.</p>
 <form method="post" action="/account/designs/studio" enctype="multipart/form-data" style="margin-bottom:18px;border:2px solid var(--accent);border-radius:12px;padding:14px">{tok_}
 <h3 style="margin-top:0">⚡ The easy way: just upload your pictures</h3>
-<p class="note" style="margin-top:0">Choose your pictures (SVG, PNG, WebP or JPEG) or one ZIP with them (up to {QUICK_ZIP_MAX // 1024 // 1024} MB). PNG pictures on a plain white or grey ground are cut out by themselves; files called preview or cover are left out. Hyperstead does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it.</p>
+<p class="note" style="margin-top:0">Choose your pictures (SVG, PNG, WebP or JPEG) or one ZIP with them (up to {QUICK_ZIP_MAX // 1024 // 1024} MB). PNG pictures on a plain white or grey ground are cut out by themselves; files called preview or cover are left out. Hyperstead does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it. You do not need a JSON file. <a href="/designs/guide">Guide: file names, text for ChatGPT or Canva, JSON for programmers</a>.</p>
 <label>Your pictures (SVG, PNG, WebP or JPEG) or a ZIP</label><input type="file" name="q_files" multiple accept=".svg,.png,.webp,.jpg,.jpeg,.zip,image/svg+xml,image/png,image/webp,image/jpeg,application/zip">
 <label>Name of your world (optional)</label><input name="q_name" maxlength="50" placeholder="e.g. Ecosystem">
 <label>Layout</label><select name="q_layout" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"><option value="">Let Hyperstead choose</option>{"".join(f'<option value="{k}">{e(t)}</option>' for k, t in DS.LAYOUTS.items())}</select>
@@ -3995,23 +4154,43 @@ def admin_designs():
         act = f.get("act", "")
         try:
             if act == "config":
-                prov = f.get("provider", "")
-                if prov not in ("", "anthropic", "openai"):
-                    raise ValueError("Unknown provider.")
-                put("review_provider", prov)
-                put("review_model", (f.get("model") or "").strip()[:100])
-                base = (f.get("base") or "").strip()
-                if base and not base.startswith("https://"):
-                    raise ValueError("The address must start with https://.")
-                put("review_base", base[:200])
-                if (f.get("key") or "").strip():
-                    put("review_key", enc(f["key"].strip()))
+                for n, pre in ((1, "review_"), (2, "review2_")):  # KI 1 = Waechter, KI 2 = andere KI, die bestaetigt
+                    sfx = "" if n == 1 else "2"
+                    prov = f.get("provider" + sfx, "")
+                    if prov not in ("", "anthropic", "openai"):
+                        raise ValueError("Unknown provider.")
+                    base = (f.get("base" + sfx) or "").strip()
+                    if base and not base.startswith("https://"):
+                        raise ValueError("The address must start with https://.")
+                    put(pre + "provider", prov)
+                    put(pre + "model", (f.get("model" + sfx) or "").strip()[:100])
+                    put(pre + "base", base[:200])
+                    if (f.get("key" + sfx) or "").strip():
+                        put(pre + "key", enc(f["key" + sfx].strip()))
+                c1, c2 = review_cfg(1), review_cfg(2)
+                if c1 and c2 and DR.same_ai(c1, c2):
+                    raise ValueError("Saved, but AI 2 is the same model as AI 1. Please choose a different model for AI 2, otherwise nothing passes the check.")
                 pct = (f.get("fee") or "").strip()
                 if pct:
                     if not pct.isdigit() or not 0 <= int(pct) <= 100:
                         raise ValueError("The fee is a whole number from 0 to 100.")
                     put("design_fee_pct", pct)
                 ok = "Saved."
+            elif act == "add":  # Betreiber stellt selbst eine Welt/ein Design ein: JSON (Feld oder Datei) oder Bilder/ZIP wie "Nur hochladen"
+                if any(x and x.filename for x in request.files.getlist("q_files")):
+                    raw, probs = studio_quick(f)
+                    if not raw.get("world"):
+                        raise ValueError(" | ".join(probs[:6]) or "No pictures found.")
+                    raw = json.dumps(raw)
+                elif request.files.get("file") and request.files["file"].filename:
+                    raw = request.files["file"].read(DS.MAX_TOTAL + 1)
+                else:
+                    raw = (f.get("json") or "").strip()
+                if not raw:
+                    raise ValueError("Paste a design, choose a JSON file or choose pictures/a ZIP.")
+                err_, ok = submit_design(None, raw)
+                if err_:
+                    raise ValueError(err_)
             else:
                 did = int(f.get("id", ""))
                 d = q1("SELECT * FROM designs WHERE id=?", (did,))
@@ -4033,23 +4212,44 @@ def admin_designs():
             msg = str(err)
     rows = q_all("SELECT * FROM designs WHERE status NOT IN ('withdrawn') ORDER BY (status='ai_pass') DESC, id DESC LIMIT 100")
     tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
-    trs = "".join(f'<tr><td>#{d["id"]} {e(d["name"])}<br><small>{e(eur(d["price"]))}</small>{design_preview(d)}{design_rasters(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
+    trs = "".join(f'<tr><td>#{d["id"]} {e(d["name"])}<br><small>by {e(design_owner(d))} · {e(eur(d["price"]))}</small>{design_preview(d)}{design_rasters(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br>{design_report(d["report"])}</td>'
                   f'<td><form method="post" style="margin:0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
                   '<button class="sec" name="act" value="review">Run AI check</button> '
                   + ('<button name="act" value="approve">Approve</button> ' if d["status"] == "ai_pass" else "")
                   + ('<button class="sec" name="act" value="reject">Reject</button>' if d["status"] != "rejected" else "") + "</form></td></tr>" for d in rows)
     owed = q_all("SELECT designer, SUM(amount-fee) AS due, SUM(fee) AS fee FROM design_sales GROUP BY designer")
     owed_html = "".join(f'<tr><td>{e((q1("SELECT username FROM customers WHERE id=?", (o["designer"],)) or {"username": "?"})["username"])}</td><td>{e(eur(o["due"] or 0))} to pay out</td><td>{e(eur(o["fee"] or 0))} our fee</td></tr>' for o in owed)
-    cfg = review_cfg()
-    return page("Designs", f'''<h1>Design shop</h1><p>Review AI: <b>{"ON" if cfg else "OFF"}</b>. Fee: {fee_pct()} %. Payouts to designers are made by you by hand for now (Stripe Connect is not built).</p>
+    c1, c2 = review_cfg(1), review_cfg(2)
+    same = bool(c1 and c2 and DR.same_ai(c1, c2))
+    mail_ok = bool(cfg_send() and (operator() or {"email": ""})["email"])
+
+    def ai_box(n, title, hint):
+        pre, sfx = ("review_", "") if n == 1 else ("review2_", "2")
+        on = (c1 if n == 1 else c2) is not None
+        return (f'<fieldset style="border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0"><legend><b>{title}</b>: {"ON" if on else "OFF"}</legend><p style="margin:0 0 6px">{hint}</p>'
+                f'<label>Provider</label><select name="provider{sfx}"><option value="">off</option><option value="anthropic" {"selected" if get(pre + "provider") == "anthropic" else ""}>Anthropic</option>'
+                f'<option value="openai" {"selected" if get(pre + "provider") == "openai" else ""}>OpenAI-compatible</option></select>'
+                f'<label>Model</label><input name="model{sfx}" value="{e(get(pre + "model"))}" placeholder="model name">'
+                f'<label>Address (OpenAI-compatible only, https://…/v1)</label><input name="base{sfx}" value="{e(get(pre + "base"))}">'
+                f'<label>API key {"(stored)" if get(pre + "key") else ""}</label><input type="password" name="key{sfx}" autocomplete="new-password"></fieldset>')
+    chain = ('<ol><li>Rule check by the server (only allowed fields, SVG allow list, pictures re-drawn without metadata, size limits). Anything else is refused at once.</li>'
+             '<li>AI 1 checks the safety.</li><li>Only if AI 1 says pass: AI 2, a <b>different</b> model, checks the safety again on its own and looks for false statements.</li>'
+             f'<li>All green: you get an e-mail{"" if mail_ok else " (<b>no mail server set up</b>: you only see it here)"}.</li>'
+             '<li>Nothing is published until you press “Approve”. Pictures (PNG) are not read by the AIs, so look at them below before you approve.</li></ol>')
+    add = f'''<h1 style="margin-top:22px">Add a world or design yourself</h1><p>It goes through the same check as every customer upload.
+The file names and the JSON format are explained in the <a href="/designs/guide">guide</a>.</p>
+<form method="post" enctype="multipart/form-data">{tok}<input type="hidden" name="act" value="add">
+<label>Pictures or one ZIP (the easy way, no JSON needed)</label><input type="file" name="q_files" multiple accept=".svg,.png,.webp,.jpg,.jpeg,.zip">
+<label>Name of the world (for pictures/ZIP)</label><input name="q_name" maxlength="50"><input type="hidden" name="q_motion" value="1">
+<label>Or a JSON file</label><input type="file" name="file" accept=".json,application/json">
+<label>Or paste the JSON</label><textarea name="json" rows="5" style="width:100%;background:inherit;color:inherit;border:1px solid #555;border-radius:8px;padding:8px;font-family:monospace"></textarea><button>Add and start the check</button></form>'''
+    return page("Designs", f'''<h1>Design shop</h1><p>Fee: {fee_pct()} %. Payouts to designers are made by you by hand for now (Stripe Connect is not built).</p>
+<h2>How a world gets into the shop</h2>{chain}{'<p class="err"><b>AI 1 and AI 2 are the same model.</b> Choose a different model for AI 2.</p>' if same else ""}
 <form method="post">{tok}<input type="hidden" name="act" value="config">
-<label>Review AI provider</label><select name="provider"><option value="">off</option><option value="anthropic" {"selected" if get("review_provider") == "anthropic" else ""}>Anthropic</option>
-<option value="openai" {"selected" if get("review_provider") == "openai" else ""}>OpenAI-compatible</option></select>
-<label>Model</label><input name="model" value="{e(get("review_model"))}" placeholder="model name">
-<label>Address (OpenAI-compatible only, https://…/v1)</label><input name="base" value="{e(get("review_base"))}">
-<label>API key {"(stored)" if get("review_key") else ""}</label><input type="password" name="key" autocomplete="new-password">
+{ai_box(1, "AI 1 (guard)", "Checks every design and world first. Also used for customer reviews.")}
+{ai_box(2, "AI 2 (confirms, must be a different model)", "Confirms the result of AI 1 on its own and checks for false statements. Without AI 2 nothing can pass.")}
 <label>Fee on paid sales in percent</label><input name="fee" value="{fee_pct()}"><button>Save</button></form>
-<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><h1 style="margin-top:22px">Submissions</h1><table>{trs or "<tr><td>None yet.</td></tr>"}</table>
+<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div>{add}<h1 style="margin-top:22px">Submissions</h1><table>{trs or "<tr><td>None yet.</td></tr>"}</table>
 <h1 style="margin-top:22px">Owed to designers</h1><table>{owed_html or "<tr><td>No sales yet.</td></tr>"}</table><p><a href="/admin">Back</a></p>''')
 
 

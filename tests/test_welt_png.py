@@ -231,3 +231,76 @@ def test_nur_hochladen_ki_stadtpaket(P):
     with Image.open(io.BytesIO(lead)) as im:
         assert im.mode == "RGBA" and im.getpixel((1, 1))[3] == 0  # freigestellt
     assert w["figures"]["team"] != w["figures"]["scenery"]
+
+
+def test_grosse_welt_mit_echten_bildern_kommt_in_der_pruefung_an(P):
+    """Fehler ABI 2026-12-13: Welten mit echten PNGs (Design-JSON mehrere MB) gingen beim Einreichen verloren, weil Werkzeug jedes
+    Formular-Textfeld auf 500 KB begrenzt (413). Ablauf: Nur hochladen -> Einreichen im Studio und Einfuegen unter "My designs" -> Betreiber sieht es."""
+    import time
+    import zipfile
+    from test_designs import operator
+    k = kunde(P, "anna")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("lead.png", _noise_png(500, 500))
+        z.writestr("team.png", _noise_png(400, 400))
+        z.writestr("member.png", _noise_png(200, 200))
+        z.writestr("background.png", _noise_png(1600, 1000))
+    buf.seek(0)
+    h = form(k, act="quick", q_name="Big City", q_files=(buf, "big.zip")).get_data(as_text=True)
+    v = code_of(h)
+    code = json.dumps(v)
+    assert len(code) > 1_000_000  # deutlich ueber Werkzeugs 500 KB je Feld
+    r = form(k, act="submit", code=code, name=v["name"], price="0")
+    assert r.status_code == 200 and "Received." in r.get_data(as_text=True)
+    r = k.post("/account/designs", data={"_csrf": tok(k, "/account/designs"), "json": code}, content_type="multipart/form-data")
+    assert r.status_code == 200 and "Received." in r.get_data(as_text=True)
+    for _ in range(50):  # Pruef-KI laeuft im Hintergrund
+        if all(d["status"] == "ai_pass" for d in P.q_all("SELECT status FROM designs")):
+            break
+        time.sleep(0.05)
+    assert [d["status"] for d in P.q_all("SELECT status FROM designs")] == ["ai_pass", "ai_pass"]
+    assert "Big City" in k.get("/account/designs").get_data(as_text=True)
+    assert "Big City" in operator(P).get("/admin/designs").get_data(as_text=True)
+
+
+def test_formulargrenze_nur_fuer_designs_gross(P):
+    """Die hoehere Feldgrenze oeffnet keine anderen Pfade: dort bleibt 1 MB gesamt (_body_limit)."""
+    assert P.DESIGN_FIELD_MAX >= DS.MAX_TOTAL and P.app.config.get("MAX_FORM_MEMORY_SIZE", 500_000) <= 500_000
+    k = kunde(P, "anna")
+    r = k.post("/account", data={"_csrf": "x", "x": "a" * 2_000_000}, content_type="multipart/form-data")
+    assert r.status_code == 413
+
+
+def test_feldgrenze_anderswo_bleibt_500_kb(P):
+    k = kunde(P, "anna")
+    r = k.post("/login", data={"_csrf": "x", "user": "a" * 600_000}, content_type="multipart/form-data")
+    assert r.status_code == 413
+
+
+def test_anleitung_im_shop(P):
+    """Wunsch ABI 2026-12-13: Musteranleitung im Design-Shop (keine JSON noetig; wenn doch, dann so), Beispiel besteht die echte Pruefung."""
+    c = P.app.test_client()
+    assert 'href="/designs/guide"' in c.get("/designs").get_data(as_text=True)
+    h = c.get("/designs/guide").get_data(as_text=True)
+    assert "Do I need a JSON file?" in h and "lead-palace.png" in h and "&#34;layout&#34;: &#34;city&#34;" not in h
+    assert "<script" not in h.lower()
+    assert "How a world moves and grows" in h and "Not possible yet" in h and "Caravans cross the desert" in h
+    for m in set(sum(DS.MOTIONS.values(), ())):
+        assert m in h
+    for r in DS.FIGURES_NEEDED + ("stage", "messenger", "scenery", "ground"):
+        assert f"<b>{r}</b>" in h
+    r = c.get("/designs/guide/example.json")
+    assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"]
+    v = DS.validate(r.get_data())
+    assert v["world"]["layout"] == "harbour" and len(v["world"]["levels"]) == 3
+    k = kunde(P, "anna")
+    assert 'href="/designs/guide"' in k.get("/account/designs/studio").get_data(as_text=True)
+    assert 'href="/designs/guide"' in k.get("/account/designs").get_data(as_text=True)
+
+
+def test_nach_bauen_steht_noch_nicht_eingereicht(P):
+    """Nach "Build my world" ist die Welt nur Vorschau; die Seite sagt deutlich, dass sie erst mit "Submit to the shop" eingereicht ist."""
+    k = kunde(P, "anna")
+    h = form(k, act="quick", q_files=(io.BytesIO(SVG.encode()), "lead.svg")).get_data(as_text=True)
+    assert "Not submitted yet." in h and P.q_all("SELECT id FROM designs") == []

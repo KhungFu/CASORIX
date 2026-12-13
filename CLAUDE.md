@@ -465,6 +465,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `hubInsideOwn(f)` zeigt dieselbe Firma per `ownFirm(f,true)` gross (Namen, Klick ueber data-agent/data-dep, Leitung data-dep=-1), Zeile Stufe/Punkte/Gebaeude, KEIN `hubOrgChart`.
   Haeuser eines Viertels ohne die Teamleitung selbst (sonst doppelter Name).
 - Vorlage `design-shop/catalog/ottoman-city.json` (Wunsch ABI 2026-12-07: osmanische Hafenstadt, Layout `harbour`, Bote = Kayik mit Brieftauben, Bewegung `dock`) wird von `design-shop/generators/ottoman_city.py` erzeugt (reines SVG, Licht von links oben, Kulisse nur grosse Formen, weil die App sie stark vergroessert).
+- Welten einreichen/Pruefkette (Fehler + Wunsch ABI 2026-12-13): Werkzeug >= 3.1 begrenzt Formular-Textfelder auf 500 KB -> Welten mit PNGs gingen mit 413 verloren.
+  `_body_limit` setzt `request.max_form_memory_size = DESIGN_FIELD_MAX` NUR fuer `DESIGN_FORM_PATHS` (/account/designs[/studio], /admin/designs).
+  Pruefkette `DR.review_chain(design, KI1, KI2)`: KI 1 (`review_*`) Sicherheit, nur bei pass KI 2 (`review2_*`, `same_ai` = anderes Modell Pflicht) Sicherheit + Falschaussagen;
+  ohne KI 2 -> `needs_ai`. Wechsel auf `ai_pass` -> `notify_design_green` (Mail an Betreiber, ohne Inhalt). Live NUR per Approve. `/admin/designs`: beide KIs, Kette erklaert,
+  „Add a world or design yourself“ (JSON/Datei/Bilder-ZIP, owner 0 = „Hyperstead“, `design_owner`, gleiche Kette), Bericht je KI (`design_report`).
+  Musteranleitung `/designs/guide` (+ `example.json` = `GUIDE_EXAMPLE`, aus den Listen in designs.py gebaut): keine JSON noetig, Dateinamen, Text fuer ChatGPT/Canva, JSON fuer Programmierer, haeufige Fehler.
+  Studio sagt nach Bauen/Vorschau „Not submitted yet“. Tests `tests/test_pruefkette.py`, `tests/test_welt_png.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 
