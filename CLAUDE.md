@@ -503,6 +503,9 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Rueckmeldung (Wunsch ABI 2026-12-13): Meldungen stehen OBEN (`note`), Speichern meldet je KI `review_summary` (Anbieter, Modell, Schluessel maskiert, ready/fehlt).
   Gespeicherte Schluessel nur per `masked` (erste 6 Zeichen + Punkte, unter 16 Zeichen ganz verdeckt) als Platzhalter + `stored_hint`, nie als `value`; auch Stripe/Social.
   `run_review` liefert den Berichtstext, „Run AI check“ meldet Status + Bericht und markiert die Zeile (`g.checked`).
+  Fehler nennen die KI (`_named`) und bei HTTP-Fehlern Status + Erklaerung `HTTP_HINTS` + Anbietertext ohne Schluessel (`http_reason`). Speichern prueft das Modell gegen
+  die Live-Liste (nur Hinweis). Gemini laeuft bei den Pruef-KIs ueber die eigene Schnittstelle (`kind` gemini, `GEMINI_NATIVE`, `x-goog-api-key`, `maxOutputTokens` 4096 wegen
+  Denk-Tokens), weil neue Schluessel „AQ.“ am OpenAI-kompatiblen Weg mit Bearer scheitern (ABI 2026-12-13). Agenten in app.py nutzen weiter den OpenAI-kompatiblen Weg.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

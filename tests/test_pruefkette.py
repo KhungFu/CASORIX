@@ -137,7 +137,7 @@ def test_gemini_und_grok_speichern(P):
     op = operator(P)
     _save(P, op, provider="gemini", model="gemini-3-flash", key="g", provider2="xai", model2="grok-4", key2="x")
     c1, c2 = P.review_cfg(1), P.review_cfg(2)
-    assert c1["url"] == P.AN.PROVIDERS["gemini"]["url"] and c1["kind"] == "openai" and c1["key"] == "g"
+    assert c1["url"] == P.AN.PROVIDERS["gemini"]["url"] and c1["kind"] == "gemini" and c1["key"] == "g"
     assert c2["url"] == "https://api.x.ai/v1/chat/completions" and c2["model"] == "grok-4"
     _save(P, op, provider="minimax", model="MiniMax-M2", key="mm", provider2="xai", model2="grok-4")
     assert P.review_cfg(1)["kind"] == "anthropic" and P.review_cfg(2)["key"] == "x"  # KI 2 behaelt ihren Schluessel
@@ -251,3 +251,44 @@ def test_zeitueberschreitung_nennt_die_ki(monkeypatch):
     with pytest.raises(DR.ReviewError) as e:
         DR.review_chain({}, a, b)
     assert "AI 2 (nemotron-big)" in str(e.value) and "ReadTimeout" in str(e.value)
+
+
+def test_http_fehler_mit_grund_ohne_schluessel(monkeypatch):
+    class Bad(_R):
+        def raise_for_status(self):
+            raise DR.requests.HTTPError(response=self)
+    key = "AQ.Ab8SECRETSECRETSECRET"
+    monkeypatch.setattr(DR.requests, "post", lambda url, **kw: Bad([{"error": {"code": 404, "message": f"models/gemini-3.8-flash is not found for key {key}"}}], 404))
+    a = {"provider": "gemini", "kind": "openai", "url": "https://g.example/c", "key": key, "model": "gemini-flash-latest"}
+    with pytest.raises(DR.ReviewError) as e:
+        DR.review_chain({}, a, dict(a, model="gemini-3.8-flash"))
+    t = str(e.value)
+    assert t.startswith("AI 1 (gemini-flash-latest)") and "HTTP 404" in t and "does not exist" in t and "gemini-3.8-flash is not found" in t
+    assert "SECRET" not in t
+
+
+def test_unbekanntes_modell_beim_speichern(P, monkeypatch):
+    monkeypatch.setattr(P.DR, "list_models", lambda ent, key: (["gemini-flash-latest", "gemini-2.5-pro"], ""))
+    op = operator(P)
+    h = _save(P, op, provider="gemini", model="gemini-flash-latest", key="g", provider2="gemini", model2="gemini-3.8-flash", key2="g2")
+    assert "AI 2: the model “gemini-3.8-flash” is not in the model list of Gemini" in h and "AI 1: the model" not in h
+    assert P.get("review2_model") == "gemini-3.8-flash"  # gespeichert wird trotzdem, nur mit Hinweis
+
+
+def test_gemini_eigene_schnittstelle_mit_aq_schluessel(monkeypatch):
+    seen = {}
+    ans = {"candidates": [{"content": {"parts": [{"text": "thinking", "thought": True}, {"text": '{"verdict":"pass","findings":[]}'}]}}]}
+    monkeypatch.setattr(DR.requests, "post", lambda url, **kw: seen.update(url=url, **kw) or _R(ans))
+    v = DR.review({}, {"provider": "gemini", "kind": "gemini", "url": "x", "key": "AQ.Ab8key", "model": "models/gemini-flash-latest"})
+    assert v["verdict"] == "pass"
+    assert seen["url"] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+    assert seen["headers"] == {"x-goog-api-key": "AQ.Ab8key", "content-type": "application/json"} and seen["allow_redirects"] is False
+    monkeypatch.setattr(DR.requests, "post", lambda url, **kw: _R({"candidates": [{"finishReason": "MAX_TOKENS", "content": {"parts": []}}]}))
+    with pytest.raises(DR.ReviewError, match="MAX_TOKENS"):
+        DR.review({}, {"provider": "gemini", "kind": "gemini", "url": "x", "key": "k", "model": "gemini-x"})
+    got = {}
+    data = {"models": [{"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent"]},
+                       {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]}]}
+    monkeypatch.setattr(DR.requests, "get", lambda url, **kw: got.update(url=url, **kw) or _R(data))
+    names, _ = DR.list_models({"models_url": "https://x/openai/models", "native": "gemini"}, "AQ.Ab8key")
+    assert names == ["gemini-flash-latest"] and got["headers"] == {"x-goog-api-key": "AQ.Ab8key"} and "/v1beta/models" in got["url"]

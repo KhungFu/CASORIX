@@ -50,7 +50,8 @@ def parse(text):
     return {"verdict": v, "findings": f}
 
 
-REVIEW_KINDS = ("openai", "anthropic", "responses")  # Schnittstellen, die die Pruef-KI sprechen kann (ohne Bedrock/Vertex/Azure)
+GEMINI_NATIVE = "https://generativelanguage.googleapis.com/v1beta"
+REVIEW_KINDS = ("openai", "anthropic", "responses", "gemini")  # Schnittstellen, die die Pruef-KI sprechen kann (ohne Bedrock/Vertex/Azure)
 MODEL_RE = re.compile(r"^[@A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
 
 
@@ -79,6 +80,18 @@ def review(design, cfg, timeout=90, system=SYSTEM, user=None):
                                              "messages": [{"role": "user", "content": content}]}, timeout=timeout)
             r.raise_for_status()
             text = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
+        elif kind == "gemini":  # eigene Gemini-Schnittstelle: neue Schluessel "AQ." gehen am OpenAI-kompatiblen Weg nicht (Fehler bei ABI 2026-12-13)
+            model = str(cfg["model"]).removeprefix("models/")
+            if not MODEL_RE.match(model) or "/" in model:
+                raise ReviewError("The Gemini model name is not valid.")
+            r = _post(f"{GEMINI_NATIVE}/models/{model}:generateContent", headers={"x-goog-api-key": cfg["key"], "content-type": "application/json"},
+                      json={"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": [{"text": content}]}],
+                            "generationConfig": {"temperature": 0, "maxOutputTokens": 4096}}, timeout=timeout)  # Denk-Tokens zaehlen mit
+            r.raise_for_status()
+            cand = (r.json().get("candidates") or [{}])[0]
+            text = "".join(p_.get("text", "") for p_ in (cand.get("content") or {}).get("parts", []) if isinstance(p_, dict) and not p_.get("thought"))
+            if not text:
+                raise ReviewError(f"Gemini sent no answer (reason: {str(cand.get('finishReason') or 'unknown')[:40]}).")
         elif kind == "responses":
             r = _post(url, headers={"Authorization": "Bearer " + cfg["key"]},
                       json={"model": cfg["model"], "instructions": system, "input": content, "max_output_tokens": 800}, timeout=timeout)
@@ -94,11 +107,42 @@ def review(design, cfg, timeout=90, system=SYSTEM, user=None):
             text = r.json()["choices"][0]["message"]["content"]
     except ReviewError:
         raise
+    except requests.HTTPError as e:
+        raise ReviewError(http_reason(e.response, cfg.get("key"))) from None
     except requests.RequestException as e:
         raise ReviewError(f"The review AI is not reachable ({e.__class__.__name__}).")
     except (KeyError, IndexError, ValueError, TypeError, AttributeError):
         raise ReviewError("The review AI answered in an unexpected format.")
     return parse(text or "")
+
+
+HTTP_HINTS = {400: "the request was refused (often: unknown model name or a key that does not fit this provider)",
+              401: "the API key is wrong or not active", 403: "the API key has no access to this model or service",
+              404: "this model name does not exist at this provider", 429: "too many requests or no credit left",
+              500: "error at the provider", 502: "error at the provider", 503: "the provider is busy, try again later"}
+
+
+def http_reason(resp, key=""):
+    """Grund einer HTTP-Fehlerantwort: Status, Erklaerung und kurzer Anbietertext (Wunsch ABI 2026-12-13). Den Schluessel nie mit ausgeben."""
+    code = getattr(resp, "status_code", 0) or 0
+    text = ""
+    try:
+        d = resp.json()
+        err = d.get("error") if isinstance(d, dict) else None
+        if isinstance(d, list) and d and isinstance(d[0], dict):  # Gemini liefert manchmal eine Liste
+            err = d[0].get("error")
+        text = (err.get("message") if isinstance(err, dict) else err if isinstance(err, str) else "") or (d.get("message", "") if isinstance(d, dict) else "")
+    except (ValueError, AttributeError):
+        try:
+            text = resp.text or ""
+        except Exception:  # noqa: BLE001 - nur Zusatzinfo
+            text = ""
+    text = re.sub(r"\s+", " ", str(text))
+    if key and len(str(key)) >= 6:
+        text = text.replace(str(key), "[key]")
+    text = re.sub(r"(AIza|sk-|AQ\.)[A-Za-z0-9_.\-]{8,}", "[key]", text)[:240]
+    hint = HTTP_HINTS.get(code, "the provider refused the request")
+    return f"The review AI answered with HTTP {code}: {hint}." + (f" Provider says: {text}" if text else "")
 
 
 def list_models(entry, key, timeout=15):
@@ -111,8 +155,10 @@ def list_models(entry, key, timeout=15):
     if not str(url).startswith("https://"):
         return fixed, "The model list address must use https."
     kind = entry.get("kind", "openai")
-    h = {"Authorization": "Bearer " + key} if kind != "anthropic" or entry.get("models_auth") == "bearer" or entry.get("auth") == "bearer" \
-        else {"x-api-key": key, "anthropic-version": "2023-06-01"}
+    if entry.get("native") == "gemini":  # Gemini: eigene Liste mit x-goog-api-key (geht mit alten und neuen Schluesseln)
+        url, kind = GEMINI_NATIVE + "/models?pageSize=1000", "gemini"
+    h = {"x-goog-api-key": key} if kind == "gemini" else {"Authorization": "Bearer " + key} \
+        if kind != "anthropic" or entry.get("models_auth") == "bearer" or entry.get("auth") == "bearer" else {"x-api-key": key, "anthropic-version": "2023-06-01"}
     try:
         r = requests.get(url, headers=h, timeout=timeout, allow_redirects=False, stream=True)
         raw = r.raw.read(2_000_001, decode_content=True)
@@ -124,6 +170,8 @@ def list_models(entry, key, timeout=15):
     items = d if isinstance(d, list) else (d.get("data") or d.get("models") or []) if isinstance(d, dict) else []
     names = []
     for it in items:
+        if isinstance(it, dict) and it.get("supportedGenerationMethods") and "generateContent" not in it["supportedGenerationMethods"]:
+            continue  # Gemini: nur Modelle, die Text erzeugen
         n = it.get("id") or it.get("name") if isinstance(it, dict) else it
         if isinstance(n, str):
             n = n.removeprefix("models/")  # Gemini liefert "models/<name>"

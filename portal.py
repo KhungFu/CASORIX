@@ -1733,7 +1733,7 @@ def _review_providers():
         if pid in AN.CLOUD_EXCLUDED or pid == "mock" or c.get("kind", "openai") not in DR.REVIEW_KINDS or c.get("auth") in ("vertex", "azure") \
                 or not str(c.get("url") or "").startswith("https://"):
             continue
-        out[pid] = c
+        out[pid] = dict(c, native="gemini") if pid == "gemini" else c
     return dict(sorted(out.items(), key=lambda kv: kv[1]["label"].lower()))
 
 
@@ -1760,7 +1760,8 @@ def review_cfg(n=1):
     ent = REVIEW_PROVIDERS.get(prov)
     if not ent:
         return None
-    return {"provider": prov, "kind": ent.get("kind", "openai"), "url": ent["url"], "key": key, "model": model, "auth": ent.get("auth")}
+    kind = "gemini" if ent.get("native") == "gemini" else ent.get("kind", "openai")  # Gemini ueber die eigene Schnittstelle (neue AQ.-Schluessel)
+    return {"provider": prov, "kind": kind, "url": ent["url"], "key": key, "model": model, "auth": ent.get("auth")}
 
 
 def review_summary(n):
@@ -4345,6 +4346,14 @@ def admin_designs():
                     if (f.get("key" + sfx) or "").strip():
                         put(pre + "key", enc(f["key" + sfx].strip()))
                 c1, c2 = review_cfg(1), review_cfg(2)
+                unknown = []
+                if not f.get("load"):  # gewaehltes Modell gegen die Liste des Anbieters pruefen (Wunsch ABI 2026-12-13)
+                    for n, c in ((1, c1), (2, c2)):
+                        ent = REVIEW_PROVIDERS.get((c or {}).get("provider", ""))
+                        if c and ent and ent.get("models_url"):
+                            names, hint = DR.list_models(ent, c["key"])
+                            if names and not hint and c["model"] not in names and c["model"].removeprefix("models/") not in names:
+                                unknown.append(f"AI {n}: the model “{c['model']}” is not in the model list of {ent['label']}. Press “Save and load the models” and choose one from the list.")
                 if c1 and c2 and DR.same_ai(c1, c2):
                     raise ValueError("Saved, but AI 2 is the same model as AI 1. Please choose a different model for AI 2, otherwise nothing passes the check.")
                 pct = (f.get("fee") or "").strip()
@@ -4353,6 +4362,8 @@ def admin_designs():
                         raise ValueError("The fee is a whole number from 0 to 100.")
                     put("design_fee_pct", pct)
                 ok = "Saved. " + " ".join(review_summary(n) for n in (1, 2))
+                if unknown:
+                    msg = "Please check: " + " ".join(unknown)
                 if f.get("load") in ("1", "2"):  # Modellliste beim Anbieter holen, wie im Agentenfenster
                     n = int(f["load"])
                     pre = "review_" if n == 1 else "review2_"

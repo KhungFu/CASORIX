@@ -110,6 +110,7 @@ def P(tmp_path, monkeypatch):
     p.put("setup_done", "1")
     p.put("base_url", "https://hs.example.com")
     p.verdict = {"v": "pass"}
+    monkeypatch.setattr(p.DR, "list_models", lambda ent, key: ([], "no list in tests"))  # nie echtes Netz
     monkeypatch.setattr(p.DR, "review_chain", lambda d, a, b: {"verdict": p.verdict["v"], "findings": ["fine" if p.verdict["v"] == "pass" else "problem"]})
     p.put("review_provider", "anthropic")
     p.put("review_model", "m")
