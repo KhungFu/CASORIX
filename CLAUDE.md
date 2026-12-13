@@ -506,6 +506,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Fehler nennen die KI (`_named`) und bei HTTP-Fehlern Status + Erklaerung `HTTP_HINTS` + Anbietertext ohne Schluessel (`http_reason`). Speichern prueft das Modell gegen
   die Live-Liste (nur Hinweis). Gemini laeuft bei den Pruef-KIs ueber die eigene Schnittstelle (`kind` gemini, `GEMINI_NATIVE`, `x-goog-api-key`, `maxOutputTokens` 4096 wegen
   Denk-Tokens), weil neue Schluessel „AQ.“ am OpenAI-kompatiblen Weg mit Bearer scheitern (ABI 2026-12-13). Agenten in app.py nutzen weiter den OpenAI-kompatiblen Weg.
+- Betreiber-Dashboard `/admin` (Wunsch ABI 2026-12-13: „Nachrichten auf /admin hinterlassen, dort bestaetigen, aufgeraeumt“): Kacheln (wartet auf Freigabe, in Pruefung,
+  live, Bewertungen, Kunden, Pruef-KIs x von 2, Stripe), Kasten „Waiting for your approval“ (alle `ai_pass` mit Vorschau, PNGs, Bericht) -> `POST /admin/decide`
+  (Betreiber + CSRF, Meldung nur feste Texte `DASH_DONE`), „Needs your attention“, „Areas“, Kunden/Einstellungen in `<details>`. `design_decide` = gemeinsame
+  Freigabe/Ablehnung fuer Dashboard und /admin/designs (bedingtes UPDATE, Audit `design_approved`/`design_rejected`, Grund `designs.reason` per `clean_reason`).
+  Gruen-Mail an den Betreiber verlinkt `/admin`. Designer bekommen ihren Stand (Wunsch ABI: per Mail und im Kundenbereich): `CUSTOMER_STATUS` (nie KI-Bericht),
+  `notify_designer` bei ai_pass/ai_fail (nur beim Wechsel)/approved/rejected (+ Grund), nur bestaetigte Konten mit Mailserver; `/account` zeigt „News about your uploads“
+  + „My designs (n new)“ (`design_news`, `designs.cust_seen` wird beim Oeffnen von /account/designs gesetzt). Tests `tests/test_admin_dashboard.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

@@ -126,6 +126,10 @@ def init_db():
                          ("deleted", "INTEGER DEFAULT 0"), ("deleting", "INTEGER DEFAULT 0")):
             if col not in have:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
+        dhave = {r["name"] for r in c.execute("PRAGMA table_info(designs)")}
+        for col, ddl in (("reason", "TEXT DEFAULT ''"), ("cust_seen", "REAL DEFAULT 0")):  # Grund fuer den Designer, zuletzt gesehen (Wunsch ABI 2026-12-13)
+            if col not in dhave:
+                c.execute(f"ALTER TABLE designs ADD COLUMN {col} {ddl}")
     apply_live()
 
 
@@ -1072,9 +1076,12 @@ def account():
     pay_note = f'<p class="note">{e(cu["pay_note"])}</p>' if cu["pay_note"] and cu["pay_note"] != "paid" else ""
     n_new = q1("SELECT COUNT(*) n FROM requests WHERE to_customer=? AND status='new'", (cu["id"],))["n"]
     reqn = f" ({n_new} new)" if n_new else ""
+    dn = design_news(cu["id"])
+    dnews = (f'<p class="ok" role="status">News about your uploads: {dn} {"world or design has" if dn == 1 else "worlds or designs have"} a new status. '
+             '<a href="/account/designs">See the status</a></p>') if dn else ""
     return site("Account", f'''<div class="w"><section><h2>Your profile</h2><p class="sub">{e(cu["username"])} · {e(cu["email"])}</p><p class="sub">{e(status)}</p>
 <div class="card"><h3>Your instance</h3>{inst_html(cu)}</div>
-<p style="margin-top:14px"><a class="btn sec" href="/designs">Design shop</a> <a class="btn sec" href="/account/designs">My designs</a> <a class="btn sec" href="/account/requests">Requests{reqn}</a></p>
+<p style="margin-top:14px"><a class="btn sec" href="/designs">Design shop</a> <a class="btn sec" href="/account/designs">My designs{f" ({dn} new)" if dn else ""}</a> <a class="btn sec" href="/account/requests">Requests{reqn}</a></p>{dnews}
 <h2 style="margin-top:28px">Choose a plan</h2><p class="sub">{e(hint)}</p>{paid_msg}{req if not cfg else ""}{pay_note}
 <form method="post" action="{action}"><input type="hidden" name="_csrf" value="{csrf()}">{opts}</form>{billing}
 <form method="post" action="/logout" style="margin-top:24px"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Sign out</button></form></section></div>''')
@@ -1505,6 +1512,53 @@ def admin_backup():
     return redirect("/admin")
 
 
+DASH_CSS = """<style>.box{width:min(1040px,100%)}.dtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}
+.tile{display:block;border:1px solid #27272b;border-radius:12px;padding:12px;background:#0b0b0c;color:inherit;text-decoration:none}
+.tile b{display:block;font-size:24px;line-height:1.2}.tile span{font-size:13px;color:#9a9aa2}.tile.hot{border-color:#f97316}.tile.bad{border-color:#ff8a8a}.tile.good b{color:#8ad9a0}
+.dsec{border-top:1px solid #27272b;margin-top:22px;padding-top:6px}.dsec h2{font-size:17px;margin:10px 0}
+.appr{border:1px solid #f97316;border-radius:12px;padding:12px;margin:10px 0}.appr h3{margin:0 0 4px;font-size:16px}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.areas a{display:block;border:1px solid #27272b;border-radius:10px;padding:10px;text-decoration:none}
+.areas a small{margin-top:2px}.todo li{margin:4px 0}details>summary{cursor:pointer}</style>"""
+
+DASH_DONE = {"approved": ("ok", "Approved: the design is live in the shop."), "rejected": ("ok", "Rejected. The designer gets a message."),
+             "error": ("err", "Not possible: the design was already decided or changed. Look at the list below.")}  # feste Texte, nichts aus der Adresse wird angezeigt
+
+
+@app.post("/admin/decide")
+def admin_decide():
+    """Freigeben/Ablehnen direkt vom Dashboard (Wunsch ABI 2026-12-13). Gleiche Regeln wie /admin/designs (design_decide), danach zurueck."""
+    op = op_from_cookie()
+    if not op:
+        abort(401)
+    if not csrf_ok():
+        abort(403)
+    try:
+        did, act = int(request.form.get("id", "")), request.form.get("act", "")
+        design_decide(did, act, op["username"], request.form.get("reason", ""))
+        done = "approved" if act == "approve" else "rejected"
+    except (ValueError, DS.DesignError):
+        done = "error"
+    return redirect(f"/admin?done={done}#approve", 303)
+
+
+def dash_approvals(tok):
+    """Kasten 'Waiting for your approval': alle Designs/Welten, die beide KIs bestanden haben."""
+    rows = q_all("SELECT * FROM designs WHERE status='ai_pass' ORDER BY updated ASC LIMIT 50")
+    if not rows:
+        return rows, '<p>Nothing waits for your approval. When both review AIs pass a world or design, it shows up here.</p>'
+    cards = "".join(
+        f'<div class="appr"><h3>#{d["id"]} {e(d["name"])}</h3><small style="margin:0">{e(design_word(d).capitalize())} by {e(design_owner(d))} · {e(eur(d["price"]))}'
+        f' · waiting since {e(time.strftime("%Y-%m-%d %H:%M", time.localtime(d["updated"] or d["created"])))}</small>'
+        f'<p style="margin:6px 0">{e(d["descr"])}</p>{design_preview(d)}{design_rasters(d)}<div style="margin-top:6px">{design_report(d["report"])}</div>'
+        f'<form method="post" action="/admin/decide" style="margin:8px 0 0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
+        '<button name="act" value="approve">Approve and publish</button> '
+        '<input name="reason" maxlength="300" placeholder="Reason for the designer (only if you reject)" style="width:auto;min-width:260px">'
+        '<button class="sec" name="act" value="reject">Reject</button></form>'
+        f'<small><a href="/admin/designs#d{d["id"]}">Open in the design shop admin</a></small></div>' for d in rows)
+    return rows, '<p>Both review AIs passed these. Nothing is published until you approve. PNG pictures are not read by the AIs: look at them first.</p>' + cards
+
+
 @app.get("/admin")
 def admin():
     if not operator():
@@ -1514,16 +1568,11 @@ def admin():
     s = state()
     if not s["done"]:
         return redirect("/setup")
-    rows = [("Operator", operator()["username"]), ("Public address", get("base_url")), ("Mail sending", f'{get("mail_user")} via {get("mail_host")}:{get("mail_port")}'),
-            ("Mail receiving", f'{get("imap_host")}:{get("imap_port")}')]
-    lines = "".join(f"<p><b>{e(a)}</b><br>{e(b)}</p>" for a, b in rows)
-    bad = [SO.PROVIDERS[k]["name"] for k in SO.ORDER if social_problem(k)]
-    if bad:  # Knopf auf der Anmeldeseite fehlt, obwohl ein Zugang eingetragen ist
-        lines += f'<p class="err">Sign-in button hidden: {e(", ".join(bad))}. <a href="/admin/social">Social sign-in</a> says why.</p>'
-    elif any(social_cfg(k) for k in SO.ORDER) and not base_url().startswith("https://"):
-        lines += '<p class="err">Sign-in buttons hidden: the public address is not https.</p>'
-    lines += (f'<form method="post" action="/admin/address" style="margin:0 0 14px"><input type="hidden" name="_csrf" value="{csrf()}">'
-              f'<input name="base" value="{e(get("base_url"))}" placeholder="https://example.com" style="width:70%"><button class="sec">Change address</button></form>')
+    tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
+    waiting, appr_html = dash_approvals(tok)
+    in_check = q1("SELECT COUNT(*) n FROM designs WHERE status IN ('review','needs_ai','ai_unknown')")["n"]
+    live = q1("SELECT COUNT(*) n FROM designs WHERE status='approved'")["n"]
+    rate_n = q1("SELECT COUNT(*) n FROM ratings g WHERE g.status IN ('check','held') OR EXISTS(SELECT 1 FROM rating_reports p WHERE p.request_id=g.request_id AND p.handled=0)")["n"]
     with _lock, db() as c:
         cus = c.execute("SELECT * FROM customers WHERE deleted=0 ORDER BY id DESC LIMIT 200").fetchall()
     opts = "".join(f'<option value="{p["key"]}">{e(p["name"])}</option>' for p in PL.PLANS)
@@ -1544,10 +1593,64 @@ def admin():
         f'<label style="display:block"><input type="checkbox" name="drop_backups" value="1" style="width:auto"> also delete all backups of this customer (no way back)</label>'
         + ('<small class="err">Has a Stripe subscription: cancel it in Stripe yourself.</small>' if u["stripe_sub"] else "") +
         '<button class="sec">Delete customer</button></form></details></td></tr>' for u in cus)
-    table = (f'<h1 style="margin-top:22px">Customers ({len(cus)})</h1><table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus
-             else '<h1 style="margin-top:22px">Customers</h1><p>No customers yet.</p>')
-    return page("Operator", f'<h1>Operator area</h1>{lines}<p><a href="/admin/payments">Payments (Stripe)</a> · <a href="/admin/designs">Design shop</a> · <a href="/admin/ratings">Customer ratings</a> · <a href="/admin/site">Site builder (plans, prices, texts)</a> · <a href="/admin/social">Social sign-in</a></p>{backup_box()}{table}<form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{csrf()}">'
-                            '<button class="sec">Sign out</button></form>')
+    ais = [review_cfg(1), review_cfg(2)]
+    ai_ok = sum(1 for c in ais if c)
+    same = bool(ais[0] and ais[1] and DR.same_ai(ais[0], ais[1]))
+    wants = sum(1 for u in cus if u["wanted"])
+    broken = [u for u in cus if u["inst_note"]]
+    pay_on = bool(stripe_cfg())
+
+    def tile(n, label, href, cls=""):
+        return f'<a class="tile {cls}" href="{href}"><b>{e(str(n))}</b><span>{e(label)}</span></a>'
+    tiles = ('<div class="tiles">'
+             + tile(len(waiting), "waiting for your approval", "#approve", "hot" if waiting else "")
+             + tile(in_check, "designs in the AI check", "/admin/designs")
+             + tile(live, "live in the shop", "/designs")
+             + tile(rate_n, "customer ratings to look at", "/admin/ratings", "hot" if rate_n else "")
+             + tile(len(cus), "customers" + (f" ({wants} want a plan)" if wants else ""), "#customers", "hot" if wants else "")
+             + tile(f"{ai_ok} of 2", "review AIs ready", "/admin/designs", "bad" if ai_ok < 2 or same else "good")
+             + tile("on" if pay_on else "off", "payments (Stripe)", "/admin/payments", "good" if pay_on else "")
+             + "</div>")
+    todo = []
+    if ai_ok < 2:
+        todo.append('Set up both review AIs, otherwise no world or design can pass: <a href="/admin/designs">Design shop</a>. ' + e(" ".join(review_summary(n) for n in (1, 2))))
+    if same:
+        todo.append('AI 1 and AI 2 are the same model. Choose a different model for AI 2: <a href="/admin/designs">Design shop</a>.')
+    if not cfg_send():
+        todo.append("No mail server for sending: you and your customers get no e-mails about new statuses.")
+    bad = [SO.PROVIDERS[k]["name"] for k in SO.ORDER if social_problem(k)]
+    if bad:  # Knopf auf der Anmeldeseite fehlt, obwohl ein Zugang eingetragen ist
+        todo.append(f'Sign-in button hidden: {e(", ".join(bad))}. <a href="/admin/social">Social sign-in</a> says why.')
+    elif any(social_cfg(k) for k in SO.ORDER) and not base_url().startswith("https://"):
+        todo.append("Sign-in buttons hidden: the public address is not https.")
+    for u in broken[:5]:
+        todo.append(f'Instance of {e(u["username"])}: {e(u["inst_note"])} (<a href="#customers">Customers</a>)')
+    if wants:
+        todo.append(f'{wants} customer(s) asked for a plan: <a href="#customers">Customers</a>.')
+    todo_html = ('<ul class="todo">' + "".join(f"<li>{x}</li>" for x in todo) + "</ul>") if todo else '<p class="ok">All fine. Nothing else needs you right now.</p>'
+    done = DASH_DONE.get(request.args.get("done", ""))
+    note = f'<div class="{done[0]}" role="status">{e(done[1])}</div>' if done else ""
+    areas = "".join(f'<a href="{h}">{e(t)}<small>{e(x)}</small></a>' for h, t, x in (
+        ("/admin/designs", "Design shop", "Review AIs, all submissions, add a world yourself"),
+        ("/admin/payments", "Payments (Stripe)", "Keys, prices, webhook"),
+        ("/admin/ratings", "Customer ratings", "Held ratings and reports"),
+        ("/admin/site", "Site builder", "Plans, prices, texts of the start page"),
+        ("/admin/social", "Social sign-in", "Google and other sign-in buttons")))
+    rows = [("Operator", operator()["username"]), ("Public address", get("base_url")), ("Mail sending", f'{get("mail_user")} via {get("mail_host")}:{get("mail_port")}'),
+            ("Mail receiving", f'{get("imap_host")}:{get("imap_port")}')]
+    settings_html = ("".join(f"<p><b>{e(a)}</b><br>{e(b)}</p>" for a, b in rows)
+                     + f'<form method="post" action="/admin/address" style="margin:0 0 14px">{tok}'
+                     f'<input name="base" value="{e(get("base_url"))}" placeholder="https://example.com" style="width:70%"><button class="sec">Change address</button></form>')
+    cust_html = (f'<table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus else "<p>No customers yet.</p>")
+    body = (f'{DASH_CSS}<div class="dtop"><h1>Operator dashboard</h1><form method="post" action="/admin/logout" style="margin:0">{tok}<button class="sec" style="margin:0">Sign out</button></form></div>'
+            f'{note}{tiles}'
+            f'<div class="dsec" id="approve"><h2>Waiting for your approval ({len(waiting)})</h2>{appr_html}</div>'
+            f'<div class="dsec"><h2>Needs your attention</h2>{todo_html}</div>'
+            f'<div class="dsec"><h2>Areas</h2><div class="areas">{areas}</div></div>'
+            f'<div class="dsec" id="customers"><details{" open" if len(cus) <= 5 or wants or broken else ""}><summary><h2 style="display:inline">Customers ({len(cus)})</h2></summary>{cust_html}</details></div>'
+            + (f'<div class="dsec">{bk}</div>' if (bk := backup_box()) else "")
+            + f'<div class="dsec"><details><summary><h2 style="display:inline">Settings</h2></summary>{settings_html}</details></div>')
+    return page("Operator", body)
 
 
 
@@ -1789,8 +1892,8 @@ def notify_design_green(d):
         return False
     try:
         PM.send(cfg, op["email"], f"All green: design #{d['id']} waits for your OK",
-                f"Both review AIs passed the design #{d['id']} \"{d['name'][:60]}\".\n\nNothing is published yet. Look at it and approve or reject it here:\n"
-                f"{(get('base_url') or '').rstrip('/')}/admin/designs")
+                f"Both review AIs passed the design #{d['id']} \"{d['name'][:60]}\".\n\nNothing is published yet. Look at it and approve or reject it on your dashboard:\n"
+                f"{(get('base_url') or '').rstrip('/')}/admin")
         return True
     except Exception:  # Mailstoerung aendert nichts am Status
         return False
@@ -1821,7 +1924,78 @@ def run_review(did):
     n = ex_n("UPDATE designs SET status=?, report=?, updated=? WHERE id=? AND status IN ('review','needs_ai','ai_fail','ai_unknown','ai_pass')", (st, rep[:1500], time.time(), did))
     if n and st == "ai_pass" and d["status"] != "ai_pass":  # nur beim Wechsel auf gruen, nicht bei jeder erneuten Pruefung
         notify_design_green(d)
+    if n and st in ("ai_pass", "ai_fail") and d["status"] != st:  # Designer bekommt den Stand, nie den KI-Bericht (Wunsch ABI 2026-12-13)
+        notify_designer(d, st)
     return rep
+
+
+# Was der Kunde ueber seine Einreichung sieht (Wunsch ABI 2026-12-13): verstaendlicher Stand, nie interne KI-Pruefdetails
+CUSTOMER_STATUS = {"review": ("Received: the automatic safety check is running.", ""),
+                   "needs_ai": ("Received: waiting for the automatic safety check.", ""),
+                   "ai_unknown": ("Received: the check is not finished yet. We look at it.", ""),
+                   "ai_pass": ("Passed the automatic safety check. Hyperstead gives the final OK next.", "ok"),
+                   "ai_fail": ("Not accepted: it did not pass the automatic safety check. Nothing was published. Please change it and upload it again.", "err"),
+                   "approved": ("Live in the shop.", "ok"),
+                   "rejected": ("Not accepted by Hyperstead. Nothing was published.", "err"),
+                   "withdrawn": ("Withdrawn by you.", "")}
+DESIGN_NEWS = ("ai_pass", "ai_fail", "approved", "rejected")  # Staende, die als neue Nachricht zaehlen
+
+
+def clean_reason(txt):
+    """Grund fuer den Designer: eine Zeile Klartext, ohne Steuerzeichen, max. 300 Zeichen."""
+    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", " ", str(txt or ""))).strip()[:300]
+
+
+def design_word(d):
+    return "world" if design_is_world(d) else "design"
+
+
+def notify_designer(d, st, reason=""):
+    """Mail an den Designer ueber den neuen Stand (nur Kunden, nur mit Mailserver). Name nur gekuerzt, nie Bericht oder Inhalt."""
+    if not d["owner"] or st not in DESIGN_NEWS:
+        return False
+    cu, cfg = q1("SELECT * FROM customers WHERE id=? AND deleted=0", (d["owner"],)), cfg_send()
+    if not (cu and cu["email"] and cu["verified"] and cfg):
+        return False
+    w, name = design_word(d), clean_reason(d["name"])[:60]
+    head = {"ai_pass": f"Your {w} “{name}” passed the check", "ai_fail": f"Your {w} “{name}” was not accepted",
+            "approved": f"Your {w} “{name}” is live in the shop", "rejected": f"Your {w} “{name}” was not accepted"}[st]
+    body = CUSTOMER_STATUS[st][0] + (f"\n\nReason: {clean_reason(reason)}" if st == "rejected" and clean_reason(reason) else "")
+    if st == "ai_pass":
+        body += " You get another message then."
+    if st in ("ai_fail", "rejected"):
+        body += f"\n\nHow to make a {w} that passes: {(get('base_url') or '').rstrip('/')}/designs/guide"
+    try:
+        PM.send(cfg, cu["email"], head, body + f"\n\nSee the status of all your uploads: {(get('base_url') or '').rstrip('/')}/account/designs")
+        return True
+    except Exception:  # Mailstoerung aendert nichts am Stand, er steht im Kundenbereich
+        return False
+
+
+def design_decide(did, act, who, reason=""):
+    """Freigeben oder ablehnen, gemeinsam fuer das Dashboard /admin und /admin/designs. Bedingtes UPDATE: nie zwei Entscheidungen. -> Meldung"""
+    d = q1("SELECT * FROM designs WHERE id=?", (did,))
+    if not d:
+        raise ValueError("No such design.")
+    reason = clean_reason(reason)
+    if act == "approve":
+        if d["status"] != "ai_pass":
+            raise ValueError("Only designs that passed the AI check can be approved.")
+        live = json.dumps(DS.validate(d["data"]))  # Schnappschuss: spaetere Uploads aendern nichts am Freigegebenen
+        if not ex_n("UPDATE designs SET status='approved', live=?, reason='', updated=? WHERE id=? AND status='ai_pass'", (live, time.time(), did)):
+            raise ValueError("The design changed in the meantime. Nothing was approved.")
+        audit(who, "design_approved", f"#{did}")
+        notify_designer(d, "approved")
+        return f"Approved: #{did} “{d['name']}” is live in the shop."
+    if act == "reject":
+        if d["status"] in ("rejected", "withdrawn"):
+            raise ValueError("This design is already rejected or withdrawn.")
+        if not ex_n("UPDATE designs SET status='rejected', live='', reason=?, updated=? WHERE id=? AND status NOT IN ('rejected','withdrawn')", (reason, time.time(), did)):
+            raise ValueError("The design changed in the meantime. Nothing was rejected.")
+        audit(who, "design_rejected", f"#{did}")
+        notify_designer(d, "rejected", reason)
+        return f"Rejected: #{did} “{d['name']}”." + (" The designer gets your reason." if d["owner"] else "")
+    raise ValueError("Unknown action.")
 
 
 STATUS_TXT = {"review": "In review", "needs_ai": "Waiting for the review AI", "ai_pass": "All green: both AIs passed it, waiting for the operator's OK", "ai_fail": "Did not pass the AI check",
@@ -2262,7 +2436,8 @@ def account_designs():
         raw = (request.files["file"].read(DS.MAX_TOTAL + 1) if request.files.get("file") else (request.form.get("json") or "").encode()).strip()
         msg, ok = submit_design(cu, raw)
     mine = q_all("SELECT * FROM designs WHERE owner=? ORDER BY id DESC", (cu["id"],))
-    rows = "".join(f'<tr><td>{e(d["name"])}<br><small>{e(eur(d["price"]))}</small></td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br><small>{e(d["report"])}</small></td>'
+    ex("UPDATE designs SET cust_seen=? WHERE owner=?", (time.time(), cu["id"]))  # Stand gelesen: Zaehler auf /account leert sich
+    rows = "".join(f'<tr><td>{e(d["name"])}<br><small>{e(eur(d["price"]))}</small></td><td>{customer_status_html(d)}</td>'
                    f'<td>{"" if d["status"] in ("withdrawn", "rejected") else f"<form method=post action=/account/designs/{d["id"]}/withdraw style=margin:0><input type=hidden name=_csrf value={csrf()}><button class=sec>Withdraw</button></form>"}</td></tr>' for d in mine)
     sample = e(json.dumps({"name": "My design", "description": "Calm green", "price_cents": 0, "colors": {"accent": "#2e8b57", "bg": "#0b120c"}, "font": "system"}, indent=1))
     return site("My designs", f'''<div class="w"><section><h2>My designs</h2><p><a class="btn" href="/account/designs/studio">Open the design studio (no code needed)</a> <a class="btn sec" href="/designs/guide">How to make a world</a></p><p class="sub">A design is data only: colours, a font from a fixed list and optional SVG graphics (logo, background).
@@ -2271,6 +2446,27 @@ No scripts, no links, no external files. Every design is checked by an AI and ap
 <label>Paste the design (JSON) or choose a file</label><textarea name="json" rows="9" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:monospace">{sample}</textarea>
 <input type="file" name="file" accept=".json,application/json"><div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><button>Submit design</button></form>
 <h2 style="margin-top:28px">Your submissions</h2><table>{rows or "<tr><td>None yet.</td></tr>"}</table></section></div>''')
+
+
+def customer_status_html(d):
+    """Stand fuer den Designer: Klartext, bei Ablehnung der Grund des Betreibers, nie der KI-Bericht (Wunsch ABI 2026-12-13)."""
+    txt, cls = CUSTOMER_STATUS.get(d["status"], ("In progress.", ""))
+    new = d["status"] in DESIGN_NEWS and (d["updated"] or 0) > (d["cust_seen"] or 0)
+    out = (f'<b class="{cls}">{e(txt)}</b>' if cls else e(txt)) + (' <span class="pill">new</span>' if new else "")
+    if d["status"] == "rejected" and d["reason"]:
+        out += f'<br><small>Reason: {e(d["reason"])}</small>'
+    if d["status"] == "approved":
+        out += f'<br><small><a href="/designs/{d["id"]}">Open it in the shop</a></small>'
+    if d["status"] in ("ai_fail", "rejected"):
+        out += '<br><small><a href="/designs/guide">How to make it pass</a></small>'
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(d["updated"])) if d["updated"] else ""
+    return out + (f"<br><small>{e(when)}</small>" if when else "")
+
+
+def design_news(cid):
+    """Anzahl neuer Staende (gruen, nicht bestanden, live, abgelehnt), die der Kunde noch nicht auf /account/designs gesehen hat."""
+    return q1("SELECT COUNT(*) n FROM designs WHERE owner=? AND status IN (%s) AND updated > COALESCE(cust_seen,0)" % ",".join("?" * len(DESIGN_NEWS)),
+              (cid, *DESIGN_NEWS))["n"]
 
 
 @app.post("/account/designs/<int:did>/withdraw")
@@ -4404,15 +4600,8 @@ def admin_designs():
                         ok = line + " Press “Approve” to put it into the shop."
                     else:
                         msg = line
-                elif act == "approve":
-                    if d["status"] != "ai_pass":
-                        raise ValueError("Only designs that passed the AI check can be approved.")
-                    live = json.dumps(DS.validate(d["data"]))  # Schnappschuss: spaetere Uploads aendern nichts am Freigegebenen
-                    ex("UPDATE designs SET status='approved', live=?, updated=? WHERE id=?", (live, time.time(), did))
-                    ok = "Approved and live in the shop."
-                elif act == "reject":
-                    ex("UPDATE designs SET status='rejected', live='', updated=? WHERE id=?", (time.time(), did))
-                    ok = "Rejected."
+                elif act in ("approve", "reject"):
+                    ok = design_decide(did, act, op_from_cookie()["username"], f.get("reason", ""))
         except (ValueError, DS.DesignError) as err:
             msg = str(err)
     rows = q_all("SELECT * FROM designs WHERE status NOT IN ('withdrawn') ORDER BY (status='ai_pass') DESC, id DESC LIMIT 100")
@@ -4422,7 +4611,7 @@ def admin_designs():
                   f'<td><form method="post" style="margin:0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
                   '<button class="sec" name="act" value="review" title="Runs AI 1, then AI 2. Takes up to a minute, the page answers when it is done.">Run AI check</button> '
                   + ('<button name="act" value="approve">Approve</button> ' if d["status"] == "ai_pass" else "")
-                  + ('<button class="sec" name="act" value="reject">Reject</button>' if d["status"] != "rejected" else "") + "</form></td></tr>" for d in rows)
+                  + ('<input name="reason" maxlength="300" placeholder="Reason for the designer (if you reject)"><button class="sec" name="act" value="reject">Reject</button>' if d["status"] != "rejected" else "") + "</form></td></tr>" for d in rows)
     owed = q_all("SELECT designer, SUM(amount-fee) AS due, SUM(fee) AS fee FROM design_sales GROUP BY designer")
     owed_html = "".join(f'<tr><td>{e((q1("SELECT username FROM customers WHERE id=?", (o["designer"],)) or {"username": "?"})["username"])}</td><td>{e(eur(o["due"] or 0))} to pay out</td><td>{e(eur(o["fee"] or 0))} our fee</td></tr>' for o in owed)
     c1, c2 = review_cfg(1), review_cfg(2)

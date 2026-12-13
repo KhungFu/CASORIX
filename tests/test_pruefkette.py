@@ -68,13 +68,15 @@ def test_gruen_schickt_eine_mail_an_den_betreiber(P, monkeypatch):
     monkeypatch.setattr(P.PM, "send", lambda cfg, to, subj, body: sent.append((to, subj, body)))
     upload(P, k)
     for _ in range(40):
-        if sent:
+        if len(sent) >= 2:
             break
         time.sleep(0.05)
-    assert len(sent) == 1 and sent[0][0] == "b@example.com" and "All green" in sent[0][1] and "/admin/designs" in sent[0][2]
+    ops = [m for m in sent if m[0] == "b@example.com"]
+    assert len(ops) == 1 and "All green" in ops[0][1] and ops[0][2].rstrip().endswith("/admin")  # Link aufs Dashboard
+    assert len(sent) == 2  # dazu genau eine Nachricht an den Designer (Stand, ohne KI-Bericht)
     did = P.q1("SELECT id FROM designs")["id"]
-    P.run_review(did)  # erneute Pruefung ohne Wechsel: keine zweite Mail
-    assert len(sent) == 1
+    P.run_review(did)  # erneute Pruefung ohne Wechsel: keine weitere Mail
+    assert len(sent) == 2
     assert P.q1("SELECT status FROM designs")["status"] == "ai_pass"  # gruen heisst NICHT veroeffentlicht
 
 
