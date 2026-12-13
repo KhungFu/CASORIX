@@ -41,11 +41,11 @@ app = Flask(__name__)
 SMALL_BODY = 1024 * 1024                    # Formulare und Webhooks sind klein
 app.config["MAX_CONTENT_LENGTH"] = 52 * 1024 * 1024  # Obergrenze fuer alles (Design-Studio: ZIP bis 50 MB) (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
 BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/(invoice|files)"), re.compile(r"/api/instance-requests/c[0-9]{1,9}/[0-9]+/files"),
-                  re.compile(r"/account/designs(/studio)?"), re.compile(r"/admin/designs"))  # Welt-Paket: Code (max. DS.MAX_TOTAL) + Bilder
+                  re.compile(r"/account/designs(/studio|/[0-9]+/resubmit)?"), re.compile(r"/admin/designs"))  # Welt-Paket: Code (max. DS.MAX_TOTAL) + Bilder
 # Werkzeug >= 3.1 begrenzt jedes Formularfeld OHNE Datei auf 500 KB (413). Das Design-JSON (Textfeld "json" bzw. Code-Ansicht "code") enthaelt PNGs als
 # data-URL und ist darum oft mehrere MB gross: ohne hoehere Grenze ging jede Welt mit echten Bildern beim Einreichen verloren (Fehler ABI 2026-12-13).
 # Nur fuer die Design-Pfade (_body_limit), ueberall sonst bleiben 500 KB je Feld und 1 MB gesamt.
-DESIGN_FORM_PATHS = re.compile(r"/account/designs(/studio)?|/admin/designs")
+DESIGN_FORM_PATHS = re.compile(r"/account/designs(/studio|/[0-9]+/resubmit)?|/admin/designs")
 DESIGN_FIELD_MAX = DS.MAX_TOTAL + 1024 * 1024
 
 
@@ -127,7 +127,7 @@ def init_db():
             if col not in have:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} {ddl}")
         dhave = {r["name"] for r in c.execute("PRAGMA table_info(designs)")}
-        for col, ddl in (("reason", "TEXT DEFAULT ''"), ("cust_seen", "REAL DEFAULT 0")):  # Grund fuer den Designer, zuletzt gesehen (Wunsch ABI 2026-12-13)
+        for col, ddl in (("reason", "TEXT DEFAULT ''"), ("cust_seen", "REAL DEFAULT 0"), ("delete_after", "REAL DEFAULT 0"), ("reminded", "REAL DEFAULT 0")):  # Grund fuer den Designer, zuletzt gesehen (Wunsch ABI 2026-12-13)
             if col not in dhave:
                 c.execute(f"ALTER TABLE designs ADD COLUMN {col} {ddl}")
     apply_live()
@@ -295,7 +295,10 @@ def state():
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hyperstead – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png">
 <style>body{margin:0;min-height:100vh;background:#0b0b0c;color:#e8e8ea;font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:16px;box-sizing:border-box}
-.box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(720px,100%)}
+.box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(720px,100%);box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+body{grid-template-columns:minmax(0,1fr)}table{display:block;max-width:100%;overflow-x:auto}img{max-width:100%}
+.warn{border:1px solid #ff8a8a;border-radius:8px;padding:8px;margin:8px 0;color:#ffc4c4;font-size:14px}
+@media(max-width:600px){body{padding:6px}.box{padding:14px;border-radius:10px}}
 .logo{width:48px;height:48px;border-radius:12px;display:block;margin-bottom:10px}h1{font-size:20px;margin:6px 0 12px}
 input,select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #27272b;background:#0b0b0c;color:inherit;font:inherit}
 label{font-size:13px;color:#9a9aa2;display:block;margin-top:8px}
@@ -1076,6 +1079,7 @@ def account():
     pay_note = f'<p class="note">{e(cu["pay_note"])}</p>' if cu["pay_note"] and cu["pay_note"] != "paid" else ""
     n_new = q1("SELECT COUNT(*) n FROM requests WHERE to_customer=? AND status='new'", (cu["id"],))["n"]
     reqn = f" ({n_new} new)" if n_new else ""
+    design_cleanup()
     dn = design_news(cu["id"])
     dnews = (f'<p class="ok" role="status">News about your uploads: {dn} {"world or design has" if dn == 1 else "worlds or designs have"} a new status. '
              '<a href="/account/designs">See the status</a></p>') if dn else ""
@@ -1512,6 +1516,11 @@ def admin_backup():
     return redirect("/admin")
 
 
+OVERRIDE_HTML = ('<div class="warn"><b>The AI check is missing or did not pass.</b> Approve only if you looked at the whole world yourself, pictures included. '
+                 'The server rule check (allowed fields, safe SVG, pictures re-drawn) still runs.'
+                 '<label style="display:flex;gap:6px;align-items:center;color:inherit"><input type="checkbox" name="confirm" value="1" style="width:auto;margin:0"> I looked at it myself</label>'
+                 '<button name="act" value="approve_anyway">Approve anyway</button></div>')
+
 DASH_CSS = """<style>.box{width:min(1040px,100%)}.dtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}
 .tile{display:block;border:1px solid #27272b;border-radius:12px;padding:12px;background:#0b0b0c;color:inherit;text-decoration:none}
@@ -1519,9 +1528,14 @@ DASH_CSS = """<style>.box{width:min(1040px,100%)}.dtop{display:flex;justify-cont
 .dsec{border-top:1px solid #27272b;margin-top:22px;padding-top:6px}.dsec h2{font-size:17px;margin:10px 0}
 .appr{border:1px solid #f97316;border-radius:12px;padding:12px;margin:10px 0}.appr h3{margin:0 0 4px;font-size:16px}
 .areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.areas a{display:block;border:1px solid #27272b;border-radius:10px;padding:10px;text-decoration:none}
-.areas a small{margin-top:2px}.todo li{margin:4px 0}details>summary{cursor:pointer}</style>"""
+.areas a small{margin-top:2px}.todo li{margin:4px 0}details>summary{cursor:pointer}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile b{font-size:20px}.areas{grid-template-columns:minmax(0,1fr)}}</style>"""
 
-DASH_DONE = {"approved": ("ok", "Approved: the design is live in the shop."), "rejected": ("ok", "Rejected. The designer gets a message."),
+DASH_DONE = {"approved": ("ok", "Approved: the design is live in the shop."),
+             "rejected": ("ok", "Rejected. The designer gets a message and 14 days to change it, then it is deleted."),
+             "recheck": ("ok", "The AI check runs again in the background. It can take a few minutes: reload this page."),
+             "confirm": ("err", "Not approved: tick “I looked at it myself” first."),
+             "rules": ("err", "Not approved: the design no longer passes the server rule check."),
              "error": ("err", "Not possible: the design was already decided or changed. Look at the list below.")}  # feste Texte, nichts aus der Adresse wird angezeigt
 
 
@@ -1535,28 +1549,66 @@ def admin_decide():
         abort(403)
     try:
         did, act = int(request.form.get("id", "")), request.form.get("act", "")
-        design_decide(did, act, op["username"], request.form.get("reason", ""))
-        done = "approved" if act == "approve" else "rejected"
-    except (ValueError, DS.DesignError):
-        done = "error"
+        if act == "recheck":  # im Hintergrund: die Kette kann einige Minuten dauern, die Seite soll nicht haengen
+            d = q1("SELECT status FROM designs WHERE id=?", (did,))
+            if not d or d["status"] not in OVERRIDE_FROM or not ex_n("UPDATE designs SET status='review', updated=? WHERE id=? AND status=?", (time.time(), did, d["status"])):
+                raise ValueError("not possible")
+            threading.Thread(target=run_review, args=(did,), daemon=True).start()
+            done = "recheck"
+        else:
+            design_decide(did, act, op["username"], request.form.get("reason", ""), request.form.get("confirm") == "1")
+            done = "approved" if act.startswith("approve") else "rejected"
+    except ValueError as err:
+        done = "confirm" if "Tick the box" in str(err) else "error"
+    except DS.DesignError:
+        done = "rules"
     return redirect(f"/admin?done={done}#approve", 303)
 
 
+def dash_card(d, tok):
+    """Eine Einreichung mit allem, was der Betreiber zum Entscheiden braucht: Vorschau, PNGs, Stand, Bericht, Ja/Nein."""
+    green = d["status"] == "ai_pass"
+    return (f'<div class="appr"{"" if green else " style=\"border-color:#ff8a8a\""}><h3>#{d["id"]} {e(d["name"])}</h3>'
+            f'<small style="margin:0">{e(design_word(d).capitalize())} by {e(design_owner(d))} · {e(eur(d["price"]))}'
+            f' · since {e(time.strftime("%Y-%m-%d %H:%M", time.localtime(d["updated"] or d["created"])))}</small>'
+            f'<p style="margin:6px 0"><b>{e(STATUS_TXT.get(d["status"], d["status"]))}</b></p><p style="margin:6px 0">{e(d["descr"])}</p>'
+            f'{design_preview(d)}{design_rasters(d)}<div style="margin-top:6px">{design_report(d["report"])}</div>'
+            f'<form method="post" action="/admin/decide" style="margin:8px 0 0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
+            + ('<button name="act" value="approve">Approve and publish</button> ' if green else OVERRIDE_HTML)
+            + '<input name="reason" maxlength="300" placeholder="Reason for the designer (only if you reject)" style="width:min(320px,100%)">'
+            f'<button class="sec" name="act" value="reject">Reject (designer gets {REJECT_DAYS} days to change it)</button>'
+            + ("" if green else '<button class="sec" name="act" value="recheck">Run the AI check again</button>') + '</form>'
+            f'<small><a href="/admin/designs#d{d["id"]}">Open in the design shop admin</a></small></div>')
+
+
 def dash_approvals(tok):
-    """Kasten 'Waiting for your approval': alle Designs/Welten, die beide KIs bestanden haben."""
-    rows = q_all("SELECT * FROM designs WHERE status='ai_pass' ORDER BY updated ASC LIMIT 50")
+    """Kasten 'Waiting for your decision' (Wunsch ABI 2026-12-13: alles sehen und Ja/Nein entscheiden): zuerst alle gruenen,
+    dann alle, deren KI-Pruefung haengt, nicht klar ist oder nicht bestanden hat."""
+    green = q_all("SELECT * FROM designs WHERE status='ai_pass' ORDER BY updated ASC LIMIT 50")
+    other = q_all("SELECT * FROM designs WHERE status IN (%s) ORDER BY updated ASC LIMIT 50" % ",".join("?" * len(OVERRIDE_FROM)), OVERRIDE_FROM)
+    if not green and not other:
+        return green, other, '<p>Nothing waits for your decision. Every new world or design shows up here, with or without a finished AI check.</p>'
+    out = ""
+    if green:
+        out += ('<h3 style="margin:10px 0 4px">All green: both review AIs passed these</h3>'
+                '<p>Nothing is published until you approve. PNG pictures are not read by the AIs: look at them first.</p>'
+                + "".join(dash_card(d, tok) for d in green))
+    if other:
+        out += ('<h3 style="margin:14px 0 4px">AI check not finished, not clear or not passed</h3>'
+                '<p>You can run the check again, reject, or approve anyway after looking at it yourself.</p>'
+                + "".join(dash_card(d, tok) for d in other))
+    return green, other, out
+
+
+def dash_recent():
+    """Letzte Einreichungen mit Stand, damit nichts still verschwindet (z. B. vom Designer zurueckgezogen)."""
+    rows = q_all("SELECT * FROM designs ORDER BY updated DESC LIMIT 12")
     if not rows:
-        return rows, '<p>Nothing waits for your approval. When both review AIs pass a world or design, it shows up here.</p>'
-    cards = "".join(
-        f'<div class="appr"><h3>#{d["id"]} {e(d["name"])}</h3><small style="margin:0">{e(design_word(d).capitalize())} by {e(design_owner(d))} · {e(eur(d["price"]))}'
-        f' · waiting since {e(time.strftime("%Y-%m-%d %H:%M", time.localtime(d["updated"] or d["created"])))}</small>'
-        f'<p style="margin:6px 0">{e(d["descr"])}</p>{design_preview(d)}{design_rasters(d)}<div style="margin-top:6px">{design_report(d["report"])}</div>'
-        f'<form method="post" action="/admin/decide" style="margin:8px 0 0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
-        '<button name="act" value="approve">Approve and publish</button> '
-        '<input name="reason" maxlength="300" placeholder="Reason for the designer (only if you reject)" style="width:auto;min-width:260px">'
-        '<button class="sec" name="act" value="reject">Reject</button></form>'
-        f'<small><a href="/admin/designs#d{d["id"]}">Open in the design shop admin</a></small></div>' for d in rows)
-    return rows, '<p>Both review AIs passed these. Nothing is published until you approve. PNG pictures are not read by the AIs: look at them first.</p>' + cards
+        return "<p>No submissions yet.</p>"
+    return ("<table><tr><th>Submission</th><th>Status</th></tr>" + "".join(
+        f'<tr><td>#{d["id"]} {e(d["name"])}<br><small>by {e(design_owner(d))}</small></td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}'
+        + (f'<br><small>Deleted on {e(day(d["delete_after"]))}</small>' if d["status"] == "rejected" and d["delete_after"] else "")
+        + "</td></tr>" for d in rows) + '</table><p><a href="/admin/designs">All submissions</a></p>')
 
 
 @app.get("/admin")
@@ -1569,7 +1621,9 @@ def admin():
     if not s["done"]:
         return redirect("/setup")
     tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
-    waiting, appr_html = dash_approvals(tok)
+    design_cleanup()
+    green, other, appr_html = dash_approvals(tok)
+    waiting = green + other
     in_check = q1("SELECT COUNT(*) n FROM designs WHERE status IN ('review','needs_ai','ai_unknown')")["n"]
     live = q1("SELECT COUNT(*) n FROM designs WHERE status='approved'")["n"]
     rate_n = q1("SELECT COUNT(*) n FROM ratings g WHERE g.status IN ('check','held') OR EXISTS(SELECT 1 FROM rating_reports p WHERE p.request_id=g.request_id AND p.handled=0)")["n"]
@@ -1603,8 +1657,8 @@ def admin():
     def tile(n, label, href, cls=""):
         return f'<a class="tile {cls}" href="{href}"><b>{e(str(n))}</b><span>{e(label)}</span></a>'
     tiles = ('<div class="tiles">'
-             + tile(len(waiting), "waiting for your approval", "#approve", "hot" if waiting else "")
-             + tile(in_check, "designs in the AI check", "/admin/designs")
+             + tile(len(waiting), "waiting for your decision", "#approve", "hot" if waiting else "")
+             + tile(in_check, "in the AI check or stuck", "#approve", "hot" if in_check else "")
              + tile(live, "live in the shop", "/designs")
              + tile(rate_n, "customer ratings to look at", "/admin/ratings", "hot" if rate_n else "")
              + tile(len(cus), "customers" + (f" ({wants} want a plan)" if wants else ""), "#customers", "hot" if wants else "")
@@ -1614,6 +1668,8 @@ def admin():
     todo = []
     if ai_ok < 2:
         todo.append('Set up both review AIs, otherwise no world or design can pass: <a href="/admin/designs">Design shop</a>. ' + e(" ".join(review_summary(n) for n in (1, 2))))
+    if other:
+        todo.append(f'{len(other)} submission(s) without a finished or passed AI check: decide them under <a href="#approve">Waiting for your decision</a>.')
     if same:
         todo.append('AI 1 and AI 2 are the same model. Choose a different model for AI 2: <a href="/admin/designs">Design shop</a>.')
     if not cfg_send():
@@ -1644,7 +1700,8 @@ def admin():
     cust_html = (f'<table><tr><th>Customer</th><th>Plan</th><th></th></tr>{trs}</table>' if cus else "<p>No customers yet.</p>")
     body = (f'{DASH_CSS}<div class="dtop"><h1>Operator dashboard</h1><form method="post" action="/admin/logout" style="margin:0">{tok}<button class="sec" style="margin:0">Sign out</button></form></div>'
             f'{note}{tiles}'
-            f'<div class="dsec" id="approve"><h2>Waiting for your approval ({len(waiting)})</h2>{appr_html}</div>'
+            f'<div class="dsec" id="approve"><h2>Waiting for your decision ({len(waiting)})</h2>{appr_html}</div>'
+            f'<div class="dsec"><h2>Latest submissions</h2>{dash_recent()}</div>'
             f'<div class="dsec"><h2>Needs your attention</h2>{todo_html}</div>'
             f'<div class="dsec"><h2>Areas</h2><div class="areas">{areas}</div></div>'
             f'<div class="dsec" id="customers"><details{" open" if len(cus) <= 5 or wants or broken else ""}><summary><h2 style="display:inline">Customers ({len(cus)})</h2></summary>{cust_html}</details></div>'
@@ -1936,9 +1993,17 @@ CUSTOMER_STATUS = {"review": ("Received: the automatic safety check is running."
                    "ai_pass": ("Passed the automatic safety check. Hyperstead gives the final OK next.", "ok"),
                    "ai_fail": ("Not accepted: it did not pass the automatic safety check. Nothing was published. Please change it and upload it again.", "err"),
                    "approved": ("Live in the shop.", "ok"),
-                   "rejected": ("Not accepted by Hyperstead. Nothing was published.", "err"),
+                   "rejected": ("Not accepted by Hyperstead. Nothing was published. You can change it and submit it again.", "err"),
                    "withdrawn": ("Withdrawn by you.", "")}
 DESIGN_NEWS = ("ai_pass", "ai_fail", "approved", "rejected")  # Staende, die als neue Nachricht zaehlen
+REJECT_DAYS = 14  # Wunsch ABI 2026-12-13: nach "Nein" 14 Tage Zeit zum Aendern, dann wird die Einreichung geloescht
+REMIND_DAYS = 7   # Erinnerung, wenn noch so viele Tage bleiben
+OVERRIDE_FROM = ("review", "needs_ai", "ai_unknown", "ai_fail")  # Betreiber darf ohne fertige KI-Pruefung entscheiden (Warnung + Haken)
+FIXABLE = ("rejected", "ai_fail")  # Designer darf eine geaenderte Fassung derselben Einreichung schicken
+
+
+def day(ts):
+    return time.strftime("%Y-%m-%d", time.localtime(ts)) if ts else ""
 
 
 def clean_reason(txt):
@@ -1961,6 +2026,8 @@ def notify_designer(d, st, reason=""):
     head = {"ai_pass": f"Your {w} “{name}” passed the check", "ai_fail": f"Your {w} “{name}” was not accepted",
             "approved": f"Your {w} “{name}” is live in the shop", "rejected": f"Your {w} “{name}” was not accepted"}[st]
     body = CUSTOMER_STATUS[st][0] + (f"\n\nReason: {clean_reason(reason)}" if st == "rejected" and clean_reason(reason) else "")
+    if st == "rejected" and d["delete_after"]:
+        body += f"\n\nYou have until {day(d['delete_after'])} to change it and submit it again. After that it is deleted."
     if st == "ai_pass":
         body += " You get another message then."
     if st in ("ai_fail", "rejected"):
@@ -1972,30 +2039,68 @@ def notify_designer(d, st, reason=""):
         return False
 
 
-def design_decide(did, act, who, reason=""):
-    """Freigeben oder ablehnen, gemeinsam fuer das Dashboard /admin und /admin/designs. Bedingtes UPDATE: nie zwei Entscheidungen. -> Meldung"""
+def design_decide(did, act, who, reason="", confirm=False):
+    """Freigeben/ablehnen, gemeinsam fuer das Dashboard /admin und /admin/designs. Bedingtes UPDATE: nie zwei Entscheidungen. -> Meldung
+    approve = nach gruener Pruefkette; approve_anyway = ohne fertige/bestandene KI-Pruefung, nur mit Haken (Wunsch ABI 2026-12-13: er entscheidet Ja/Nein selbst).
+    reject = 14 Tage zum Aendern (delete_after), danach loescht design_cleanup die Einreichung."""
     d = q1("SELECT * FROM designs WHERE id=?", (did,))
     if not d:
         raise ValueError("No such design.")
-    reason = clean_reason(reason)
-    if act == "approve":
-        if d["status"] != "ai_pass":
-            raise ValueError("Only designs that passed the AI check can be approved.")
-        live = json.dumps(DS.validate(d["data"]))  # Schnappschuss: spaetere Uploads aendern nichts am Freigegebenen
-        if not ex_n("UPDATE designs SET status='approved', live=?, reason='', updated=? WHERE id=? AND status='ai_pass'", (live, time.time(), did)):
+    reason, now = clean_reason(reason), time.time()
+    if act in ("approve", "approve_anyway"):
+        allowed = ("ai_pass",) if act == "approve" else ("ai_pass",) + OVERRIDE_FROM
+        if d["status"] not in allowed:
+            raise ValueError("Only designs that passed the AI check can be approved." if act == "approve" else "This design cannot be approved in its current state.")
+        if act == "approve_anyway" and d["status"] != "ai_pass" and not confirm:
+            raise ValueError("Tick the box to confirm that you looked at it yourself: the AI check is missing or did not pass.")
+        live = json.dumps(DS.validate(d["data"]))  # Schnappschuss + erneute Regelpruefung des Servers: spaetere Uploads aendern nichts am Freigegebenen
+        if not ex_n("UPDATE designs SET status='approved', live=?, reason='', delete_after=0, updated=? WHERE id=? AND status=?", (live, now, did, d["status"])):
             raise ValueError("The design changed in the meantime. Nothing was approved.")
-        audit(who, "design_approved", f"#{did}")
+        audit(who, "design_approved" if d["status"] == "ai_pass" else "design_approved_without_ai", f"#{did} from {d['status']}")
         notify_designer(d, "approved")
         return f"Approved: #{did} “{d['name']}” is live in the shop."
     if act == "reject":
         if d["status"] in ("rejected", "withdrawn"):
             raise ValueError("This design is already rejected or withdrawn.")
-        if not ex_n("UPDATE designs SET status='rejected', live='', reason=?, updated=? WHERE id=? AND status NOT IN ('rejected','withdrawn')", (reason, time.time(), did)):
+        until = now + REJECT_DAYS * 86400
+        if not ex_n("UPDATE designs SET status='rejected', live='', reason=?, delete_after=?, reminded=0, updated=? WHERE id=? AND status NOT IN ('rejected','withdrawn')",
+                    (reason, until, now, did)):
             raise ValueError("The design changed in the meantime. Nothing was rejected.")
         audit(who, "design_rejected", f"#{did}")
-        notify_designer(d, "rejected", reason)
-        return f"Rejected: #{did} “{d['name']}”." + (" The designer gets your reason." if d["owner"] else "")
+        notify_designer(q1("SELECT * FROM designs WHERE id=?", (did,)), "rejected", reason)
+        return f"Rejected: #{did} “{d['name']}”." + (f" The designer can change it until {day(until)}, then it is deleted." if d["owner"] else f" It is deleted on {day(until)}.")
     raise ValueError("Unknown action.")
+
+
+_cleanup_at = [0.0]
+
+
+def design_cleanup(now=None, force=False):
+    """Abgelehnte Einreichungen nach Ablauf der 14 Tage loeschen, vorher einmal erinnern (nur mit Mailserver). Laeuft beim Aufruf von
+    /admin, /account und /account/designs (hoechstens alle 10 Minuten). Gekaufte Designs (Lizenzen/Verkaeufe) werden nie geloescht."""
+    now = time.time() if now is None else now
+    if not force and now - _cleanup_at[0] < 600:
+        return
+    _cleanup_at[0] = now
+    for d in q_all("SELECT * FROM designs WHERE status='rejected' AND delete_after>0 AND delete_after<?", (now,)):
+        if q1("SELECT 1 FROM licenses WHERE design=?", (d["id"],)) or q1("SELECT 1 FROM design_sales WHERE design=?", (d["id"],)):
+            ex("UPDATE designs SET delete_after=0 WHERE id=?", (d["id"],))  # Kaeufer behalten ihre Zeile, nichts loeschen
+            continue
+        if ex_n("DELETE FROM designs WHERE id=? AND status='rejected' AND delete_after>0 AND delete_after<?", (d["id"], now)):
+            audit("system", "design_deleted_after_reject", f"#{d['id']}")
+    cfg = cfg_send()
+    for d in q_all("SELECT * FROM designs WHERE status='rejected' AND delete_after>? AND delete_after<? AND reminded=0 AND owner>0",
+                   (now, now + REMIND_DAYS * 86400)):
+        if not ex_n("UPDATE designs SET reminded=? WHERE id=? AND reminded=0", (now, d["id"])):
+            continue
+        cu = q1("SELECT * FROM customers WHERE id=? AND deleted=0", (d["owner"],))
+        if cfg and cu and cu["email"] and cu["verified"]:
+            try:
+                PM.send(cfg, cu["email"], f"Reminder: your {design_word(d)} “{clean_reason(d['name'])[:60]}” is deleted on {day(d['delete_after'])}",
+                        f"It was not accepted. You can still change it and submit it again until {day(d['delete_after'])}.\n\n"
+                        f"{(get('base_url') or '').rstrip('/')}/account/designs")
+            except Exception:
+                pass
 
 
 STATUS_TXT = {"review": "In review", "needs_ai": "Waiting for the review AI", "ai_pass": "All green: both AIs passed it, waiting for the operator's OK", "ai_fail": "Did not pass the AI check",
@@ -2435,6 +2540,11 @@ def account_designs():
             abort(403)
         raw = (request.files["file"].read(DS.MAX_TOTAL + 1) if request.files.get("file") else (request.form.get("json") or "").encode()).strip()
         msg, ok = submit_design(cu, raw)
+    return _designs_page(cu, msg, ok)
+
+
+def _designs_page(cu, msg, ok):
+    design_cleanup()
     mine = q_all("SELECT * FROM designs WHERE owner=? ORDER BY id DESC", (cu["id"],))
     ex("UPDATE designs SET cust_seen=? WHERE owner=?", (time.time(), cu["id"]))  # Stand gelesen: Zaehler auf /account leert sich
     rows = "".join(f'<tr><td>{e(d["name"])}<br><small>{e(eur(d["price"]))}</small></td><td>{customer_status_html(d)}</td>'
@@ -2455,6 +2565,16 @@ def customer_status_html(d):
     out = (f'<b class="{cls}">{e(txt)}</b>' if cls else e(txt)) + (' <span class="pill">new</span>' if new else "")
     if d["status"] == "rejected" and d["reason"]:
         out += f'<br><small>Reason: {e(d["reason"])}</small>'
+    if d["status"] == "rejected" and d["delete_after"]:
+        out += f'<br><small class="err">Change it until {e(day(d["delete_after"]))}. After that it is deleted.</small>'
+    if d["status"] in FIXABLE:
+        out += (f'<details style="margin-top:6px"><summary>Send a changed version</summary>'
+                f'<p class="sub"><a href="/account/designs/{d["id"]}/download">Download the current version</a> (JSON), change it, for example in the '
+                '<a href="/account/designs/studio">design studio</a>, and upload it here. Or upload your changed pictures/ZIP.</p>'
+                f'<form method="post" action="/account/designs/{d["id"]}/resubmit" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{csrf()}">'
+                '<label>Pictures or one ZIP</label><input type="file" name="q_files" multiple accept=".svg,.png,.webp,.jpg,.jpeg,.zip,.json">'
+                f'<input type="hidden" name="q_name" value="{e(d["name"])}"><input type="hidden" name="q_motion" value="1">'
+                '<label>Or a JSON file</label><input type="file" name="file" accept=".json,application/json"><button>Submit the changed version</button></form></details>')
     if d["status"] == "approved":
         out += f'<br><small><a href="/designs/{d["id"]}">Open it in the shop</a></small>'
     if d["status"] in ("ai_fail", "rejected"):
@@ -2467,6 +2587,53 @@ def design_news(cid):
     """Anzahl neuer Staende (gruen, nicht bestanden, live, abgelehnt), die der Kunde noch nicht auf /account/designs gesehen hat."""
     return q1("SELECT COUNT(*) n FROM designs WHERE owner=? AND status IN (%s) AND updated > COALESCE(cust_seen,0)" % ",".join("?" * len(DESIGN_NEWS)),
               (cid, *DESIGN_NEWS))["n"]
+
+
+@app.get("/account/designs/<int:did>/download")
+def account_design_download(did):
+    """Eigene Einreichung als JSON (zum Aendern nach einer Ablehnung). Nur der Besitzer, nur als Datei-Download."""
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    d = q1("SELECT * FROM designs WHERE id=? AND owner=?", (did, cu["id"]))
+    if not d:
+        abort(404)
+    fn = re.sub(r"[^a-z0-9]+", "-", str(d["name"]).lower()).strip("-")[:40] or "design"
+    return Response(d["data"], mimetype="application/json", headers={"Content-Disposition": f'attachment; filename="{fn}.json"', "X-Content-Type-Options": "nosniff"})
+
+
+@app.post("/account/designs/<int:did>/resubmit")
+def account_design_resubmit(did):
+    """Geaenderte Fassung derselben Einreichung (nach Ablehnung innerhalb der 14 Tage oder nach nicht bestandener KI-Pruefung).
+    Gleiche Regeln wie beim ersten Hochladen, danach startet die Pruefkette neu; der Betreiber entscheidet wieder."""
+    cu = customer_from_cookie()
+    if not cu:
+        return redirect("/login")
+    if not csrf_ok():
+        abort(403)
+    d = q1("SELECT * FROM designs WHERE id=? AND owner=?", (did, cu["id"]))
+    if not d or d["status"] not in FIXABLE:
+        abort(404)
+    if not _upload_limit.hit(str(cu["id"]), 10, 3600):
+        return _designs_page(cu, "Too many uploads. Please wait a little.", "")
+    try:
+        if any(x and x.filename for x in request.files.getlist("q_files")):
+            raw, probs = studio_quick(request.form)
+            if not raw.get("world"):
+                raise DS.DesignError(probs[:6] or ["No pictures found."])
+        elif request.files.get("file") and request.files["file"].filename:
+            raw = request.files["file"].read(DS.MAX_TOTAL + 1)
+        else:
+            return _designs_page(cu, "Choose pictures, a ZIP or a JSON file.", "")
+        v = DS.validate(raw if isinstance(raw, (str, bytes)) else json.dumps(raw))
+    except DS.DesignError as err:
+        return _designs_page(cu, "Not accepted: " + " | ".join(err.problems[:6]), "")
+    if not ex_n("UPDATE designs SET name=?, descr=?, price=?, data=?, status='review', report='', reason='', delete_after=0, reminded=0, live='', updated=?"
+                " WHERE id=? AND owner=? AND status IN ('rejected','ai_fail')", (v["name"], v["description"], v["price_cents"], json.dumps(v), time.time(), did, cu["id"])):
+        abort(409)
+    audit(f"customer:{cu['id']}", "design_resubmitted", f"#{did}")
+    threading.Thread(target=run_review, args=(did,), daemon=True).start()
+    return _designs_page(cu, "", "Received. The AI check starts now, then Hyperstead decides again.")
 
 
 @app.post("/account/designs/<int:did>/withdraw")
@@ -4600,18 +4767,21 @@ def admin_designs():
                         ok = line + " Press “Approve” to put it into the shop."
                     else:
                         msg = line
-                elif act in ("approve", "reject"):
-                    ok = design_decide(did, act, op_from_cookie()["username"], f.get("reason", ""))
+                elif act in ("approve", "approve_anyway", "reject"):
+                    ok = design_decide(did, act, op_from_cookie()["username"], f.get("reason", ""), f.get("confirm") == "1")
         except (ValueError, DS.DesignError) as err:
             msg = str(err)
-    rows = q_all("SELECT * FROM designs WHERE status NOT IN ('withdrawn') ORDER BY (status='ai_pass') DESC, id DESC LIMIT 100")
+    design_cleanup()
+    rows = q_all("SELECT * FROM designs ORDER BY (status='ai_pass') DESC, (status IN ('review','needs_ai','ai_unknown','ai_fail')) DESC, id DESC LIMIT 100")
     tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
     hit = getattr(g, "checked", None)
     trs = "".join(f'<tr id="d{d["id"]}"{" style=\"outline:2px solid #3b82f6\"" if d["id"] == hit else ""}><td>#{d["id"]} {e(d["name"])}<br><small>by {e(design_owner(d))} · {e(eur(d["price"]))}</small>{design_preview(d)}{design_rasters(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br>{design_report(d["report"])}</td>'
                   f'<td><form method="post" style="margin:0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
                   '<button class="sec" name="act" value="review" title="Runs AI 1, then AI 2. Takes up to a minute, the page answers when it is done.">Run AI check</button> '
                   + ('<button name="act" value="approve">Approve</button> ' if d["status"] == "ai_pass" else "")
-                  + ('<input name="reason" maxlength="300" placeholder="Reason for the designer (if you reject)"><button class="sec" name="act" value="reject">Reject</button>' if d["status"] != "rejected" else "") + "</form></td></tr>" for d in rows)
+                  + (OVERRIDE_HTML if d["status"] in OVERRIDE_FROM else "")
+                  + (f'<br><small>Deleted on {e(day(d["delete_after"]))} unless the designer sends a changed version.</small>' if d["status"] == "rejected" and d["delete_after"] else "")
+                  + ('<input name="reason" maxlength="300" placeholder="Reason for the designer (if you reject)"><button class="sec" name="act" value="reject">Reject</button>' if d["status"] not in ("rejected", "withdrawn") else "") + "</form></td></tr>" for d in rows)
     owed = q_all("SELECT designer, SUM(amount-fee) AS due, SUM(fee) AS fee FROM design_sales GROUP BY designer")
     owed_html = "".join(f'<tr><td>{e((q1("SELECT username FROM customers WHERE id=?", (o["designer"],)) or {"username": "?"})["username"])}</td><td>{e(eur(o["due"] or 0))} to pay out</td><td>{e(eur(o["fee"] or 0))} our fee</td></tr>' for o in owed)
     c1, c2 = review_cfg(1), review_cfg(2)

@@ -294,3 +294,23 @@ def test_gemini_eigene_schnittstelle_mit_aq_schluessel(monkeypatch):
     monkeypatch.setattr(DR.requests, "get", lambda url, **kw: got.update(url=url, **kw) or _R(data))
     names, _ = DR.list_models({"models_url": "https://x/openai/models", "native": "gemini"}, "AQ.Ab8key")
     assert names == ["gemini-flash-latest"] and got["headers"] == {"x-goog-api-key": "AQ.Ab8key"} and "/v1beta/models" in got["url"]
+
+
+def test_langsame_ki_bekommt_einen_zweiten_versuch(monkeypatch):
+    """ABI 2026-12-13: ReadTimeout bei Gemini. Ein Zeitlimit fuehrt zu genau einem zweiten Versuch, nicht mehr."""
+    import requests
+    calls = []
+
+    def slow(url, **kw):
+        calls.append(kw.get("timeout"))
+        raise requests.ReadTimeout("slow")
+    monkeypatch.setattr(DR.requests, "post", slow)
+    monkeypatch.setattr(DR, "RETRY_WAIT", 0)
+    with pytest.raises(requests.ReadTimeout):
+        DR._post("https://ai.example.com/v1/x", json={}, timeout=5)
+    assert calls == [5, 5]
+    ok = []
+    monkeypatch.setattr(DR.requests, "post", lambda url, **kw: ok.append(1) or (_ for _ in ()).throw(requests.ReadTimeout()) if len(ok) < 1 else "fine")
+    assert DR._post("https://ai.example.com/v1/x", timeout=5) == "fine"
+    import inspect
+    assert inspect.signature(DR.review_chain).parameters["timeout"].default >= 180

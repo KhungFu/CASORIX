@@ -513,6 +513,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Gruen-Mail an den Betreiber verlinkt `/admin`. Designer bekommen ihren Stand (Wunsch ABI: per Mail und im Kundenbereich): `CUSTOMER_STATUS` (nie KI-Bericht),
   `notify_designer` bei ai_pass/ai_fail (nur beim Wechsel)/approved/rejected (+ Grund), nur bestaetigte Konten mit Mailserver; `/account` zeigt „News about your uploads“
   + „My designs (n new)“ (`design_news`, `designs.cust_seen` wird beim Oeffnen von /account/designs gesetzt). Tests `tests/test_admin_dashboard.py`.
+- Dashboard Ja/Nein fuer ALLE Einreichungen (ABI 2026-12-13, #5 hing mit ReadTimeout unsichtbar): „Waiting for your decision“ = `ai_pass` + `OVERRIDE_FROM`
+  (review/needs_ai/ai_unknown/ai_fail) via `dash_card`; `approve_anyway` nur mit Haken `confirm` + Warnung `OVERRIDE_HTML` (Audit `design_approved_without_ai`,
+  Serverregeln `DS.validate` laufen trotzdem), `recheck` startet `run_review` im Hintergrund. „Latest submissions“ (`dash_recent`, auch zurueckgezogene).
+  `DR._post` versucht bei Timeout/Verbindungsfehler genau einmal neu (`RETRY_WAIT`), Kette 180 s je Aufruf. PAGE-CSS: `.box` ohne Ueberlauf, Tabellen scrollen (Handy).
+  Ablehnen = `REJECT_DAYS` 14 Tage (`designs.delete_after`), Kunde sieht Frist + „Send a changed version“ (`/account/designs/<id>/resubmit`, gleiche Zeile, Kette neu;
+  auch nach `ai_fail`) und `/account/designs/<id>/download`. `design_cleanup` (bei /admin, /account, /account/designs, max. alle 10 min) erinnert einmal ab
+  `REMIND_DAYS` 7 vor Ablauf (Mail) und loescht danach, ausser es gibt Lizenzen/Verkaeufe (Audit `design_deleted_after_reject`).
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

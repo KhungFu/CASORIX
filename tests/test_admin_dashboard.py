@@ -24,9 +24,9 @@ def test_dashboard_zeigt_wartende_freigabe_und_uebersicht(P):
     des, op = kunde(P, "dora"), operator(P)
     upload(P, des)
     h = op.get("/admin").get_data(as_text=True)
-    assert "Operator dashboard" in h and "Waiting for your approval (1)" in h and "Forest Calm" in h
+    assert "Operator dashboard" in h and "Waiting for your decision (1)" in h and "Forest Calm" in h
     assert 'action="/admin/decide"' in h and 'value="approve"' in h and 'value="reject"' in h
-    for x in ("waiting for your approval", "review AIs ready", "Needs your attention", 'href="/admin/payments"', 'href="/admin/ratings"',
+    for x in ("waiting for your decision", "Latest submissions", "review AIs ready", "Needs your attention", 'href="/admin/payments"', 'href="/admin/ratings"',
               'href="/admin/site"', 'href="/admin/social"', "Customers (1)", "Change address", "Sign out"):
         assert x in h, x
     assert "2 of 2" in h
@@ -113,3 +113,99 @@ def test_dashboard_meldet_fehlende_ki(P):
     P.put("review2_provider", "")
     h = operator(P).get("/admin").get_data(as_text=True)
     assert "1 of 2" in h and "Set up both review AIs" in h
+
+
+def test_haengende_pruefung_erscheint_und_ja_nur_mit_haken(P, monkeypatch):
+    """ABI 2026-12-13: #5 hing mit ReadTimeout auf 'Waiting for the review AI' und tauchte im Dashboard nicht auf."""
+    des, op = kunde(P, "dora"), operator(P)
+    monkeypatch.setattr(P.DR, "review_chain", lambda d, a, b: (_ for _ in ()).throw(P.DR.ReviewError("The review AI is not reachable (ReadTimeout).")))
+    upload(P, des)
+    d = P.q1("SELECT * FROM designs")
+    assert d["status"] == "needs_ai"
+    h = op.get("/admin").get_data(as_text=True)
+    assert "Waiting for your decision (1)" in h and "AI check not finished" in h and "ReadTimeout" in h
+    assert 'value="approve_anyway"' in h and 'name="confirm"' in h and 'value="recheck"' in h
+    t = tok(op, "/admin")
+    r = op.post("/admin/decide", data={"_csrf": t, "id": d["id"], "act": "approve_anyway"})
+    assert r.headers["Location"].endswith("done=confirm#approve") and P.q1("SELECT status FROM designs")["status"] == "needs_ai"
+    assert op.post("/admin/decide", data={"_csrf": t, "id": d["id"], "act": "approve"}).headers["Location"].endswith("done=error#approve")
+    op.post("/admin/decide", data={"_csrf": t, "id": d["id"], "act": "approve_anyway", "confirm": "1"})
+    assert P.q1("SELECT status FROM designs")["status"] == "approved"
+    assert P.q1("SELECT 1 FROM audit WHERE event='design_approved_without_ai'")
+
+
+def test_nochmal_pruefen_im_hintergrund(P, monkeypatch):
+    des, op = kunde(P, "dora"), operator(P)
+    P.verdict["v"] = "unknown"
+    upload(P, des)
+    did = P.q1("SELECT id FROM designs")["id"]
+    P.verdict["v"] = "pass"
+    r = op.post("/admin/decide", data={"_csrf": tok(op, "/admin"), "id": did, "act": "recheck"})
+    assert r.headers["Location"].endswith("done=recheck#approve")
+    for _ in range(60):
+        if P.q1("SELECT status FROM designs")["status"] == "ai_pass":
+            break
+        time.sleep(0.05)
+    assert P.q1("SELECT status FROM designs")["status"] == "ai_pass"
+
+
+def test_ablehnen_gibt_14_tage_dann_geloescht(P, monkeypatch):
+    des, op = kunde(P, "dora"), operator(P)
+    upload(P, des)
+    did = P.q1("SELECT id FROM designs")["id"]
+    op.post("/admin/decide", data={"_csrf": tok(op, "/admin"), "id": did, "act": "reject", "reason": "Too dark"})
+    d = P.q1("SELECT * FROM designs")
+    assert 13.9 * 86400 < d["delete_after"] - time.time() <= 14 * 86400
+    h = des.get("/account/designs").get_data(as_text=True)
+    assert "Change it until " + P.day(d["delete_after"]) in h and "Send a changed version" in h and f"/account/designs/{did}/download" in h
+    P.design_cleanup(now=time.time() + 8 * 86400, force=True)  # vor Ablauf: bleibt
+    assert P.q1("SELECT 1 FROM designs WHERE id=?", (did,))
+    P.design_cleanup(now=time.time() + 15 * 86400, force=True)
+    assert not P.q1("SELECT 1 FROM designs WHERE id=?", (did,)) and P.q1("SELECT 1 FROM audit WHERE event='design_deleted_after_reject'")
+
+
+def test_erinnerung_nach_7_tagen_einmal(P, monkeypatch):
+    des, op = kunde(P, "dora"), operator(P)
+    upload(P, des)
+    did = P.q1("SELECT id FROM designs")["id"]
+    op.post("/admin/decide", data={"_csrf": tok(op, "/admin"), "id": did, "act": "reject"})
+    P.ex("UPDATE customers SET verified=1")
+    sent = _mails(P, monkeypatch)
+    P.design_cleanup(now=time.time() + 3 * 86400, force=True)
+    assert not sent
+    P.design_cleanup(now=time.time() + 8 * 86400, force=True)
+    P.design_cleanup(now=time.time() + 9 * 86400, force=True)
+    assert len(sent) == 1 and "Reminder" in sent[0][1] and "is deleted on" in sent[0][1]
+
+
+def test_geaenderte_fassung_neu_einreichen(P):
+    des, op = kunde(P, "dora"), operator(P)
+    upload(P, des)
+    did = P.q1("SELECT id FROM designs")["id"]
+    op.post("/admin/decide", data={"_csrf": tok(op, "/admin"), "id": did, "act": "reject", "reason": "x"})
+    r = des.get(f"/account/designs/{did}/download")
+    assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"]
+    assert kunde(P, "emil").get(f"/account/designs/{did}/download").status_code == 404  # nur der Besitzer
+    new = dict(GOOD, name="Forest Calm 2")
+    import io
+    r = des.post(f"/account/designs/{did}/resubmit", data={"_csrf": tok(des, "/account/designs"), "file": (io.BytesIO(json.dumps(new).encode()), "w.json")},
+                 content_type="multipart/form-data")
+    assert r.status_code == 200 and "Received" in r.get_data(as_text=True)
+    for _ in range(60):
+        if P.q1("SELECT status FROM designs")["status"] == "ai_pass":
+            break
+        time.sleep(0.05)
+    d = P.q1("SELECT * FROM designs")
+    assert d["id"] == did and d["name"] == "Forest Calm 2" and d["status"] == "ai_pass" and d["delete_after"] == 0 and d["reason"] == ""
+    # live/geprueft: kein weiteres Neueinreichen ueber diesen Weg
+    assert des.post(f"/account/designs/{did}/resubmit", data={"_csrf": tok(des, "/account/designs")}).status_code == 404
+
+
+def test_zurueckgezogen_bleibt_sichtbar(P):
+    des, op = kunde(P, "dora"), operator(P)
+    upload(P, des)
+    did = P.q1("SELECT id FROM designs")["id"]
+    des.post(f"/account/designs/{did}/withdraw", data={"_csrf": tok(des, "/account/designs")})
+    h = op.get("/admin").get_data(as_text=True)
+    assert "Latest submissions" in h and "Withdrawn" in h
+    assert "Withdrawn" in op.get("/admin/designs").get_data(as_text=True)

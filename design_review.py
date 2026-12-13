@@ -5,6 +5,7 @@ import json
 
 import designs as DS
 import re
+import time
 
 import requests
 
@@ -52,6 +53,7 @@ def parse(text):
 
 GEMINI_NATIVE = "https://generativelanguage.googleapis.com/v1beta"
 REVIEW_KINDS = ("openai", "anthropic", "responses", "gemini")  # Schnittstellen, die die Pruef-KI sprechen kann (ohne Bedrock/Vertex/Azure)
+RETRY_WAIT = 3  # Sekunden vor dem zweiten Versuch
 MODEL_RE = re.compile(r"^[@A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
 
 
@@ -59,7 +61,11 @@ def _post(url, **kw):
     """Nur https, keine Weiterleitungen (Schluessel geht nie an einen anderen Host)."""
     if not str(url).startswith("https://"):
         raise ReviewError("The review AI address must start with https://.")
-    return requests.post(url, allow_redirects=False, **kw)
+    try:
+        return requests.post(url, allow_redirects=False, **kw)
+    except (requests.Timeout, requests.ConnectionError):  # langsame Anbieter (ReadTimeout bei ABI 2026-12-13): genau ein zweiter Versuch
+        time.sleep(RETRY_WAIT)
+        return requests.post(url, allow_redirects=False, **kw)
 
 
 def review(design, cfg, timeout=90, system=SYSTEM, user=None):
@@ -217,7 +223,7 @@ def _named(n, cfg, fn):
         raise ReviewError(f"AI {n} ({str(cfg.get('model', ''))[:60]}): {err}") from None
 
 
-def review_chain(design, cfg_a, cfg_b, timeout=120):
+def review_chain(design, cfg_a, cfg_b, timeout=180):
     """Pruefkette (Wunsch ABI 2026-12-13): KI A (Waechter) prueft die Sicherheit; nur wenn A klar 'pass' sagt, bestaetigt eine ZWEITE, ANDERE KI B
     dieselbe Sicherheitspruefung unabhaengig und prueft zusaetzlich Falschaussagen. 'pass' nur, wenn alle drei Urteile pass sind; ein fail -> fail;
     sonst unknown. Danach entscheidet allein der Betreiber (Freigabe von Hand). Gleiche KI fuer A und B -> ReviewError."""
