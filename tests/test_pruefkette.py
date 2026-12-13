@@ -210,3 +210,31 @@ def test_modelle_laden_knopf(P, monkeypatch):
     assert P.get("review_model") == "grok-4-fast"
     _save(P, op, provider="xai", model="grok-5", pick="grok-4-fast")
     assert P.get("review_model") == "grok-5"  # neu getippt gilt, wenn die Auswahl nur das alte Modell zeigt
+
+
+# --- Rueckmeldung auf /admin/designs (Wunsch ABI 2026-12-13: Werte bleiben sichtbar, Schluessel maskiert, Pruefung sagt, was geschah) ---
+
+def test_gespeichertes_bleibt_sichtbar_schluessel_maskiert(P):
+    op = operator(P)
+    secret = "AIzaSyVERYSECRETKEY1234567890"
+    h = _save(P, op, provider="gemini", model="gemini-3-flash", key=secret, provider2="xai", model2="grok-4", key2="xai-ANOTHERSECRET987654")
+    assert secret not in h and "ANOTHERSECRET" not in h
+    assert "AIzaSy•••" in h and "xai-AN•••" in h
+    assert "AI 1: Gemini, model gemini-3-flash" in h and "ready" in h
+    assert h.index('class="ok" role="status"') < h.index('name="provider"')  # Meldung oben, nicht unter dem Formular
+    h = op.get("/admin/designs").get_data(as_text=True)  # nach dem Neuladen weiter da
+    assert 'value="gemini-3-flash"' in h and 'value="gemini" selected' in h and "AIzaSy•" in h and secret not in h
+    assert P.masked("short") == "•" * 8 and P.masked("") == ""
+
+
+def test_pruefung_meldet_ergebnis(P):
+    c = kunde(P, "anna")
+    upload(P, c)
+    did = P.q1("SELECT id FROM designs")["id"]
+    op = operator(P)
+    P.verdict["v"] = "fail"
+    r = op.post("/admin/designs", data={"_csrf": tok(op, "/admin/designs"), "act": "review", "id": str(did)}).get_data(as_text=True)
+    assert f"AI check of #{did}" in r and "Did not pass the AI check" in r and f'id="d{did}" style=' in r
+    P.verdict["v"] = "pass"
+    r = op.post("/admin/designs", data={"_csrf": tok(op, "/admin/designs"), "act": "review", "id": str(did)}).get_data(as_text=True)
+    assert "All green" in r and "Press “Approve”" in r

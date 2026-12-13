@@ -316,6 +316,21 @@ def e(s):
     return html.escape(str(s or ""), quote=True)
 
 
+def masked(secret):
+    """Gespeicherten Schluessel nur angedeutet zeigen (Wunsch ABI 2026-12-13): die ersten 6 Zeichen, Rest als Punkte. Kurze Werte ganz verdeckt,
+    damit nie ein grosser Teil sichtbar wird. Nie den ganzen Wert in HTML, Log oder Meldung."""
+    s = str(secret or "")
+    if not s:
+        return ""
+    return (s[:6] if len(s) >= 16 else "") + "\u2022" * 8
+
+
+def stored_hint(secret):
+    """Zeile unter einem Schluesselfeld: zeigt, DASS etwas gespeichert ist."""
+    m = masked(secret)
+    return f'<small class="ok">Stored: <code>{e(m)}</code> (leave empty to keep it)</small>' if m else '<small>Nothing stored yet.</small>'
+
+
 STEPS = [("operator", "1 Account"), ("address", "2 Address"), ("send", "3 Send mail"), ("recv", "4 Receive mail"), ("done", "5 Done")]
 
 
@@ -887,7 +902,7 @@ def admin_social():
         blocks += (f'<h2>{pr["name"]} ({on})</h2>{why}<p><small>Create an app at <a href="{pr["console"]}" target="_blank" rel="noopener">{pr["name"]}</a> and enter this redirect URI: '
                    f'<code>{e(social_redirect(k))}</code></small></p>'
                    f'<label>Client ID</label><input name="{k}_id" value="{e(get(f"social_{k}_id"))}" autocomplete="off">'
-                   f'<label>Client secret (leave empty to keep)</label><input type="password" name="{k}_secret" autocomplete="new-password">')
+                   f'<label>Client secret</label><input type="password" name="{k}_secret" autocomplete="new-password">{stored_hint(dec(get(f"social_{k}_secret")))}')
     links = ""
     if https_ok:
         for k in SO.ORDER:
@@ -1690,8 +1705,8 @@ def admin_payments():
 2. Add a webhook endpoint with the address <code>{hook}</code> and the events <code>checkout.session.completed</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, then enter its signing secret.<br>
 3. Use test mode first. Leave a field empty to keep the stored value.</p>
 <form method="post" action="/admin/payments"><input type="hidden" name="_csrf" value="{csrf()}">
-<label>Secret key {"(stored)" if key else ""}</label><input type="password" name="key" autocomplete="new-password" placeholder="sk_test_...">
-<label>Webhook signing secret {"(stored)" if get("stripe_whsec") else ""}</label><input type="password" name="whsec" autocomplete="new-password" placeholder="whsec_...">
+<label>Secret key</label><input type="password" name="key" autocomplete="new-password" placeholder="{e(masked(key) or "sk_test_...")}">{stored_hint(key)}
+<label>Webhook signing secret</label><input type="password" name="whsec" autocomplete="new-password" placeholder="{e(masked(dec(get("stripe_whsec"))) or "whsec_...")}">{stored_hint(dec(get("stripe_whsec")))}
 {prices}<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div><button>Save</button> <a class="btn sec" style="padding:10px 16px;border-radius:8px;text-decoration:none;color:#fff" href="/admin">Back</a></form>''')
 
 
@@ -1748,6 +1763,18 @@ def review_cfg(n=1):
     return {"provider": prov, "kind": ent.get("kind", "openai"), "url": ent["url"], "key": key, "model": model, "auth": ent.get("auth")}
 
 
+def review_summary(n):
+    """Kurzzeile fuer die Meldung nach dem Speichern: Anbieter, Modell, Schluessel nur maskiert."""
+    pre = "review_" if n == 1 else "review2_"
+    prov = review_choice(n)
+    if not prov:
+        return f"AI {n}: off."
+    label = "own address" if prov == REVIEW_CUSTOM else (REVIEW_PROVIDERS.get(prov) or {}).get("label", prov)
+    key = masked(dec(get(pre + "key")))
+    state_ = "ready" if review_cfg(n) else "not complete (" + ", ".join(x for x, v in (("model", get(pre + "model")), ("API key", key)) if not v) + " missing)"
+    return f"AI {n}: {label}, model {get(pre + 'model') or '-'}, key {key or '-'}, {state_}."
+
+
 def design_report(rep):
     """Pruefbericht je KI als eigene Zeile (Verwaltungsseite)."""
     parts = [x.strip() for x in re.split(r";\s*(?=AI [12] \()", rep or "") if x.strip()]
@@ -1775,12 +1802,15 @@ def eur(c):
 def run_review(did):
     """Prueft ein eingereichtes Design mit der Pruef-KI. Nur 'pass' erlaubt dem Betreiber die Freigabe; alles andere nicht."""
     d = q1("SELECT * FROM designs WHERE id=?", (did,))
-    if not d or d["status"] not in ("review", "needs_ai", "ai_fail", "ai_unknown", "ai_pass"):
-        return
+    if not d:
+        return "No such design."
+    if d["status"] not in ("review", "needs_ai", "ai_fail", "ai_unknown", "ai_pass"):
+        return f"Not checked again: the design is already “{STATUS_TXT.get(d['status'], d['status'])}”."
     cfg, cfg2 = review_cfg(1), review_cfg(2)
     if not cfg or not cfg2:
-        ex("UPDATE designs SET status='needs_ai', report=? WHERE id=?", ("The review AIs are not set up yet (two different AIs are needed). The operator has to set them up first.", did))
-        return
+        rep = "The review AIs are not set up yet (two different AIs are needed). The operator has to set them up first."
+        ex("UPDATE designs SET status='needs_ai', report=? WHERE id=?", (rep, did))
+        return rep
     try:
         res = DR.review_chain(DS.validate(d["data"]), cfg, cfg2)
         st = "ai_" + res["verdict"]
@@ -1790,6 +1820,7 @@ def run_review(did):
     n = ex_n("UPDATE designs SET status=?, report=?, updated=? WHERE id=? AND status IN ('review','needs_ai','ai_fail','ai_unknown','ai_pass')", (st, rep[:1500], time.time(), did))
     if n and st == "ai_pass" and d["status"] != "ai_pass":  # nur beim Wechsel auf gruen, nicht bei jeder erneuten Pruefung
         notify_design_green(d)
+    return rep
 
 
 STATUS_TXT = {"review": "In review", "needs_ai": "Waiting for the review AI", "ai_pass": "All green: both AIs passed it, waiting for the operator's OK", "ai_fail": "Did not pass the AI check",
@@ -4321,7 +4352,7 @@ def admin_designs():
                     if not pct.isdigit() or not 0 <= int(pct) <= 100:
                         raise ValueError("The fee is a whole number from 0 to 100.")
                     put("design_fee_pct", pct)
-                ok = "Saved."
+                ok = "Saved. " + " ".join(review_summary(n) for n in (1, 2))
                 if f.get("load") in ("1", "2"):  # Modellliste beim Anbieter holen, wie im Agentenfenster
                     n = int(f["load"])
                     pre = "review_" if n == 1 else "review2_"
@@ -4330,7 +4361,7 @@ def admin_designs():
                         raise ValueError("Choose a provider from the list first (an own address has no model list).")
                     names, hint = DR.list_models(ent, dec(get(pre + "key")))
                     g.review_models = {n: names}
-                    ok = f"Saved. {len(names)} models of {ent['label']} for AI {n}." + (f" {hint}" if hint else "")
+                    ok += f" Loaded {len(names)} models of {ent['label']} for AI {n}: choose one and save." + (f" {hint}" if hint else "")
             elif act == "add":  # Betreiber stellt selbst eine Welt/ein Design ein: JSON (Feld oder Datei) oder Bilder/ZIP wie "Nur hochladen"
                 if any(x and x.filename for x in request.files.getlist("q_files")):
                     raw, probs = studio_quick(f)
@@ -4353,9 +4384,15 @@ def admin_designs():
                 d = q1("SELECT * FROM designs WHERE id=?", (did,))
                 if not d:
                     raise ValueError("No such design.")
-                if act == "review":
-                    run_review(did)
-                    ok = "Review done."
+                if act == "review":  # Rueckmeldung, was geschehen ist (Wunsch ABI 2026-12-13)
+                    rep = run_review(did) or ""
+                    now = q1("SELECT status FROM designs WHERE id=?", (did,))["status"]
+                    line = f"AI check of #{did} “{d['name']}” finished: {STATUS_TXT.get(now, now)}. " + rep[:600]
+                    g.checked = did
+                    if now == "ai_pass":
+                        ok = line + " Press “Approve” to put it into the shop."
+                    else:
+                        msg = line
                 elif act == "approve":
                     if d["status"] != "ai_pass":
                         raise ValueError("Only designs that passed the AI check can be approved.")
@@ -4369,9 +4406,10 @@ def admin_designs():
             msg = str(err)
     rows = q_all("SELECT * FROM designs WHERE status NOT IN ('withdrawn') ORDER BY (status='ai_pass') DESC, id DESC LIMIT 100")
     tok = f'<input type="hidden" name="_csrf" value="{csrf()}">'
-    trs = "".join(f'<tr><td>#{d["id"]} {e(d["name"])}<br><small>by {e(design_owner(d))} · {e(eur(d["price"]))}</small>{design_preview(d)}{design_rasters(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br>{design_report(d["report"])}</td>'
+    hit = getattr(g, "checked", None)
+    trs = "".join(f'<tr id="d{d["id"]}"{" style=\"outline:2px solid #3b82f6\"" if d["id"] == hit else ""}><td>#{d["id"]} {e(d["name"])}<br><small>by {e(design_owner(d))} · {e(eur(d["price"]))}</small>{design_preview(d)}{design_rasters(d)}</td><td>{e(STATUS_TXT.get(d["status"], d["status"]))}<br>{design_report(d["report"])}</td>'
                   f'<td><form method="post" style="margin:0">{tok}<input type="hidden" name="id" value="{d["id"]}">'
-                  '<button class="sec" name="act" value="review">Run AI check</button> '
+                  '<button class="sec" name="act" value="review" title="Runs AI 1, then AI 2. Takes up to a minute, the page answers when it is done.">Run AI check</button> '
                   + ('<button name="act" value="approve">Approve</button> ' if d["status"] == "ai_pass" else "")
                   + ('<button class="sec" name="act" value="reject">Reject</button>' if d["status"] != "rejected" else "") + "</form></td></tr>" for d in rows)
     owed = q_all("SELECT designer, SUM(amount-fee) AS due, SUM(fee) AS fee FROM design_sales GROUP BY designer")
@@ -4398,7 +4436,8 @@ def admin_designs():
                 + "".join(f'<option value="{e(m)}">' for m in known[:1000]) + '</datalist>'
                 f'<button name="load" value="{n}" class="sec" style="margin:6px 0">Save and load the models of this provider</button>'
                 f'<label>Own address (only for “Other”, https://…/v1)</label><input name="base{sfx}" value="{e(get(pre + "base") if cur == REVIEW_CUSTOM else "")}">'
-                f'<label>API key of this provider {"(stored)" if get(pre + "key") else ""}</label><input type="password" name="key{sfx}" autocomplete="new-password"></fieldset>')
+                f'<label>API key of this provider</label><input type="password" name="key{sfx}" autocomplete="new-password" placeholder="{e(masked(dec(get(pre + "key"))) or "paste the key")}">'
+                f'{stored_hint(dec(get(pre + "key")))}</fieldset>')
     chain = ('<ol><li>Rule check by the server (only allowed fields, SVG allow list, pictures re-drawn without metadata, size limits). Anything else is refused at once.</li>'
              '<li>AI 1 checks the safety.</li><li>Only if AI 1 says pass: AI 2, a <b>different</b> model, checks the safety again on its own and looks for false statements.</li>'
              f'<li>All green: you get an e-mail{"" if mail_ok else " (<b>no mail server set up</b>: you only see it here)"}.</li>'
@@ -4410,13 +4449,14 @@ The file names and the JSON format are explained in the <a href="/designs/guide"
 <label>Name of the world (for pictures/ZIP)</label><input name="q_name" maxlength="50"><input type="hidden" name="q_motion" value="1">
 <label>Or a JSON file</label><input type="file" name="file" accept=".json,application/json">
 <label>Or paste the JSON</label><textarea name="json" rows="5" style="width:100%;background:inherit;color:inherit;border:1px solid #555;border-radius:8px;padding:8px;font-family:monospace"></textarea><button>Add and start the check</button></form>'''
-    return page("Designs", f'''<h1>Design shop</h1><p>Fee: {fee_pct()} %. Payouts to designers are made by you by hand for now (Stripe Connect is not built).</p>
+    note = (f'<div class="err" role="status">{e(msg)}</div>' if msg else "") + (f'<div class="ok" role="status">{e(ok)}</div>' if ok else "")
+    return page("Designs", f'''<h1>Design shop</h1>{note}<p>Fee: {fee_pct()} %. Payouts to designers are made by you by hand for now (Stripe Connect is not built).</p>
 <h2>How a world gets into the shop</h2>{chain}{'<p class="err"><b>AI 1 and AI 2 are the same model.</b> Choose a different model for AI 2.</p>' if same else ""}
 <form method="post">{tok}<input type="hidden" name="act" value="config">
 {ai_box(1, "AI 1 (guard)", "Checks every design and world first. Also used for customer reviews.")}
 {ai_box(2, "AI 2 (confirms, must be a different model)", "Confirms the result of AI 1 on its own and checks for false statements. Without AI 2 nothing can pass.")}
 <label>Fee on paid sales in percent</label><input name="fee" value="{fee_pct()}"><button>Save</button></form>
-<div class="err">{e(msg)}</div><div class="ok">{e(ok)}</div>{add}<h1 style="margin-top:22px">Submissions</h1><table>{trs or "<tr><td>None yet.</td></tr>"}</table>
+{note}{add}<h1 style="margin-top:22px">Submissions</h1><table>{trs or "<tr><td>None yet.</td></tr>"}</table>
 <h1 style="margin-top:22px">Owed to designers</h1><table>{owed_html or "<tr><td>No sales yet.</td></tr>"}</table><p><a href="/admin">Back</a></p>''')
 
 

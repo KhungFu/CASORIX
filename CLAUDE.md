@@ -500,6 +500,9 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   dazu `custom` (eigene OpenAI-kompatible Adresse; alte Einstellung openai+base wird so gelesen). `DR.review` nutzt `kind`/`url`/`auth`, `DR._post` nur https ohne Redirects,
   `DR.list_models` = Modellliste wie im Agentenfenster (Knopf `load`, Auswahl `pick`). `DR.same_ai` vergleicht `model_core` (ohne Anbieter-Vorsatz/Datum), auch ueber
   Anbieter hinweg. Anbieterwechsel ohne neuen Schluessel loescht den alten. Tests in `tests/test_pruefkette.py`.
+  Rueckmeldung (Wunsch ABI 2026-12-13): Meldungen stehen OBEN (`note`), Speichern meldet je KI `review_summary` (Anbieter, Modell, Schluessel maskiert, ready/fehlt).
+  Gespeicherte Schluessel nur per `masked` (erste 6 Zeichen + Punkte, unter 16 Zeichen ganz verdeckt) als Platzhalter + `stored_hint`, nie als `value`; auch Stripe/Social.
+  `run_review` liefert den Berichtstext, „Run AI check“ meldet Status + Bericht und markiert die Zeile (`g.checked`).
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 
