@@ -520,6 +520,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Ablehnen = `REJECT_DAYS` 14 Tage (`designs.delete_after`), Kunde sieht Frist + „Send a changed version“ (`/account/designs/<id>/resubmit`, gleiche Zeile, Kette neu;
   auch nach `ai_fail`) und `/account/designs/<id>/download`. `design_cleanup` (bei /admin, /account, /account/designs, max. alle 10 min) erinnert einmal ab
   `REMIND_DAYS` 7 vor Ablauf (Mail) und loescht danach, ausser es gibt Lizenzen/Verkaeufe (Audit `design_deleted_after_reject`).
+- Welt aussuchen (ABI 2026-12-13 „Ich kann es nicht aussuchen“): `showDesigns` + `#btnDesign` waren seit #40 weg (Profilmenue „Choose design“ lief ins Leere), wieder da,
+  `#btnDesign` sichtbar mit `cloud_mode`. Liste zeigt Welten (`world` = Name im Menue, `mine`), „Use this world“ schaltet um und oeffnet die Welt. `may_use_design`: eigene
+  freigegebene Designs immer (auch Starter), sonst Lizenz/Tarif wie bisher. Shop `/designs/<id>`: „Use this world“ + `WORLD_HOWTO` (MODERN → ✨ Name), `/use` fuehrt zurueck
+  auf die Seite. Instanz holt das Design alle 120 s (Cache 60 s) und beim Zurueckkehren in den Tab; neue Welt im Menue -> Toast. Kein refresh-instances noetig. Tests `tests/test_welt_aussuchen.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

@@ -2162,6 +2162,16 @@ def has_license(cu, did):
     return bool(q1("SELECT 1 FROM licenses WHERE customer=? AND design=?", (cu["id"], did)))
 
 
+def may_use_design(cu, d):
+    """Darf der Kunde das freigegebene Design aktivieren? Eigene Designs immer (Wunsch ABI 2026-12-13: eigene Welt aussuchen),
+    sonst Lizenz oder Gratis-Design im passenden Tarif."""
+    return bool(d["owner"] == cu["id"] or has_license(cu, d["id"]) or (not d["price"] and plan_allows_design(cu, d)))
+
+
+WORLD_HOWTO = ("Open your Hyperstead, click the view menu at the top (the button left of the zoom) and choose "
+               "MODERN → ✨ {name} (all companies). It shows up within about two minutes, or at once after reloading the page.")
+
+
 @app.after_request
 def design_csp(resp):
     if request.path.startswith(("/designs", "/account/designs", "/admin/designs")) and resp.mimetype == "text/html":
@@ -2177,6 +2187,15 @@ def design_is_world(d):
         return bool(DS.validate(d["data"]).get("world"))
     except DS.DesignError:
         return False
+
+
+def world_name(d):
+    """Name der Welt, wie er im App-Menue steht (words.world), sonst leer."""
+    try:
+        w = DS.validate(d["data"]).get("world") or {}
+        return str((w.get("words") or {}).get("world") or "")[:24]
+    except DS.DesignError:
+        return ""
 
 
 @app.get("/designs")
@@ -2422,11 +2441,15 @@ def design_detail(did):
     act = ""
     if cu:
         tok_ = f'<input type="hidden" name="_csrf" value="{csrf()}">'
-        can = has_license(cu, did) or (not d["price"] and plan_allows_design(cu, d))
+        can = may_use_design(cu, d)
+        world = design_is_world(d)
+        wname = (world_name(d) or d["name"]) if world else ""
         if cu["design"] == did:
-            act = '<p class="ok">This is your active design.</p>'
+            act = (f'<p class="ok">This is your active {"world" if world else "design"}.</p>'
+                   + (f'<p class="note">{e(WORLD_HOWTO.format(name=wname))}</p>' if world else ""))
         elif can:
-            act = f'<form method="post" action="/designs/{did}/use">{tok_}<button>Use this design</button></form>'
+            act = (f'<form method="post" action="/designs/{did}/use">{tok_}<button>{"Use this world" if world else "Use this design"}</button></form>'
+                   + ('<p class="note">Only one design or world is active at a time. Using this one replaces your current design.</p>' if world else ""))
         elif d["price"]:
             act = (f'<form method="post" action="/designs/{did}/buy">{tok_}<button>Buy for {e(eur(d["price"]))}</button></form>' if stripe_cfg()
                    else '<p class="note">Online payment is not switched on yet.</p>')
@@ -2446,11 +2469,11 @@ def design_use(did):
     if not csrf_ok():
         abort(403)
     d = q1("SELECT * FROM designs WHERE id=? AND status='approved'", (did,))
-    if not d or not (has_license(cu, did) or (not d["price"] and plan_allows_design(cu, d))):
+    if not d or not may_use_design(cu, d):
         abort(403)
     ex("UPDATE customers SET design=? WHERE id=?", (did, cu["id"]))
     ex("INSERT OR IGNORE INTO licenses(customer,design,source,ts) VALUES(?,?,?,?)", (cu["id"], did, "paid" if d["price"] else "free", time.time()))
-    return redirect("/account")
+    return redirect(f"/designs/{did}")
 
 
 @app.post("/designs/default")
@@ -2576,7 +2599,7 @@ def customer_status_html(d):
                 f'<input type="hidden" name="q_name" value="{e(d["name"])}"><input type="hidden" name="q_motion" value="1">'
                 '<label>Or a JSON file</label><input type="file" name="file" accept=".json,application/json"><button>Submit the changed version</button></form></details>')
     if d["status"] == "approved":
-        out += f'<br><small><a href="/designs/{d["id"]}">Open it in the shop</a></small>'
+        out += f'<br><small><a href="/designs/{d["id"]}">Open it in the shop and use it</a></small>'
     if d["status"] in ("ai_fail", "rejected"):
         out += '<br><small><a href="/designs/guide">How to make it pass</a></small>'
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(d["updated"])) if d["updated"] else ""
@@ -4653,7 +4676,8 @@ def instance_designs(label):
             continue
         out.append({"id": d["id"], "name": d["name"], "descr": d["descr"], "price": d["price"], "price_label": eur(d["price"]),
                     "colors": [cols[k] for k in ("bg", "panel", "accent", "accent2", "text") if k in cols],
-                    "allowed": bool(has_license(cu, d["id"]) or (not d["price"] and plan_allows_design(cu, d))), "active": cu["design"] == d["id"]})
+                    "allowed": may_use_design(cu, d), "active": cu["design"] == d["id"],
+                    "world": (world_name(d) or d["name"]) if design_is_world(d) else "", "mine": d["owner"] == cu["id"]})
     return jsonify({"designs": out, "default_active": not cu["design"], "shop": base_url() + "/designs"})
 
 
@@ -4670,7 +4694,7 @@ def instance_design_select(label):
     d = q1("SELECT * FROM designs WHERE id=? AND status='approved' AND live!=''", (did,))
     if not d:
         abort(404)
-    if not (has_license(cu, did) or (not d["price"] and plan_allows_design(cu, d))):
+    if not may_use_design(cu, d):
         return jsonify({"error": "This design needs a purchase or a higher plan.", "shop": f"{base_url()}/designs/{did}"}), 403
     ex("UPDATE customers SET design=? WHERE id=?", (did, cu["id"]))
     ex("INSERT OR IGNORE INTO licenses(customer,design,source,ts) VALUES(?,?,?,?)", (cu["id"], did, "paid" if d["price"] else "free", time.time()))

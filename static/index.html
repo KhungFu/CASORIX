@@ -2078,6 +2078,30 @@ async function showAccount(){
     else if(k==='billing') showBilling(); else if(k==='design') showDesigns();
     else if(k==='shop'||k==='plan') openPortal(k==='shop'?'shop_url':'portal_url'); });
 })();
+// Design-/Weltauswahl in der Instanz (war mit #40 versehentlich weggefallen, Wunsch ABI 2026-12-13 „Ich kann es nicht aussuchen“)
+async function showDesigns(){
+  openOv('🎨 Design and world'); const body=$('#ovbody'); body.innerHTML='<p>Loading …</p>';
+  let d; try{ const r=await fetch('/api/designs',{headers:{'X-PCL':'1'}}); d=await r.json(); if(!r.ok) throw new Error(d.error||('Error '+r.status)); }
+  catch(e){ body.innerHTML='<p>'+esc(e.message||'Designs are not available right now.')+'</p>'; return; }
+  const list=Array.isArray(d.designs)?d.designs:[], shop=String(d.shop||'');
+  const sw=c=>(c||[]).map(x=>`<span style="display:inline-block;width:22px;height:22px;border-radius:6px;margin-right:4px;border:1px solid #8884;background:${esc(x)}"></span>`).join('');
+  const card=(x,act)=>`<div class="task" style="padding:10px;margin-bottom:10px"><b>${x.world?'✨ ':''}${esc(x.name)}</b>${x.world?' <small>(world)</small>':''}${x.mine?' <small>· yours</small>':''}<div style="margin:6px 0">${sw(x.colors)}</div><small>${esc(x.descr||'')}</small>${x.world&&x.active?`<div style="margin-top:6px"><small>Find it in the view menu: MODERN → ✨ ${esc(x.world)} (all companies).</small></div>`:''}<div class="row" style="margin-top:8px">${act}</div></div>`;
+  body.innerHTML='<p><small>Only one design or world is active at a time. A world adds its own entry to the view menu under MODERN.</small></p>'
+    +card({name:'Standard',descr:'The original look.'},d.default_active?'<span>✅ Active</span>':'<button class="btn pri" data-d="0" title="Go back to the original look">Use</button>')
+    +list.map(x=>card(x,x.active?(x.world?`<button class="btn" data-open="1" title="Show this world now">Show the world</button>`:'<span>✅ Active</span>')
+      :x.allowed?`<button class="btn pri" data-d="${+x.id}" data-w="${x.world?1:0}" title="${x.world?'Use this world now':'Use this design now'}">${x.world?'Use this world':'Use'}</button>`
+      :`<a class="btn" target="_blank" rel="noopener" href="${esc(shop)}/${+x.id}" title="Buy or unlock this design in the shop">${x.price?'Buy · '+esc(x.price_label):'Needs a higher plan'}</a>`)).join('')
+    +(list.length?'':'<p>No designs in the shop yet.</p>')+(shop?`<p><a href="${esc(shop)}" target="_blank" rel="noopener">Open the design shop</a></p>`:'');
+  const showWorld=()=>{ closeOv(); const m=$('#gViewMenu').querySelector('[data-hubworld="eigen"]'); if(m) m.click(); else toast('The world appears in the view menu within two minutes.'); };
+  body.querySelectorAll('[data-open]').forEach(b=>b.onclick=showWorld);
+  body.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
+    const r=await fetch('/api/designs/select',{method:'POST',headers:{'Content-Type':'application/json','X-PCL':'1'},body:JSON.stringify({id:+b.dataset.d})}); const j=await r.json().catch(()=>({}));
+    if(!r.ok){ toast(j.error||'Could not change the design'); return; }
+    await applyDesign();
+    if(b.dataset.w==='1'){ toast('World switched on'); showWorld(); } else { toast('Design changed'); showDesigns(); }
+  });
+}
+$('#btnDesign').onclick=showDesigns;
 $('#btnAccount').onclick=showAccount;
 /* Portal-Seiten (Shop, Plan): Adresse kommt vom Server; die Anmeldung im Portal ist getrennt, darum ?next= (Rueckkehr auf genau diese Seite) */
 function portalUrl(u,path){ if(!u) return ''; const b=u.replace(/\/(designs|account)\/?$/,''); return path==='/designs'? b+'/designs' : b+'/login?next='+encodeURIComponent(path); }
@@ -2544,7 +2568,7 @@ const HELP=[
 <li><b>🌓</b> switches light/dark. Under ⓘ you can turn off motion and celebration effects.</li></ul>`},
  {id:'konto',t:'👤 Account and trial',h:`<p>In the cloud version you sign in with your user name and password. Registration sends a confirmation link to your e-mail address (when the service has a mail server).</p>
 <ul><li><b>Trial:</b> 30 days from registration. A bar at the bottom warns you in the last 7 days. After the trial your data is kept, but you cannot work until the plan is active.</li>
-<li><b>🎨 Design:</b> choose the look of your Hyperstead right here. Free designs apply at once; paid ones link to the shop. After sign-in from the website you land in your Hyperstead directly.</li>
+<li><b>🎨 Design:</b> choose the look or a world for your Hyperstead right here (profile menu → Choose design). Free designs and your own approved worlds apply at once; paid ones link to the shop. A world then appears in the view menu under MODERN as ✨ &lt;name&gt; (all companies). After sign-in from the website you land in your Hyperstead directly.</li>
 <li><b>👤 Account:</b> shows the remaining days and changes your password. Changing it signs out all other devices.</li>
 <li><b>Too many wrong passwords:</b> sign-in is blocked for 10 minutes.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
@@ -3551,11 +3575,12 @@ function ownSet(w){
   let b=$('#gViewMenu').querySelector('[data-hubworld="eigen"]');
   if(OWN){
     if(!b){ b=document.createElement('button'); b.setAttribute('role','menuitemradio'); b.className='vsub'; b.dataset.view='hub'; b.dataset.hubworld='eigen';
-      $('#gViewMenu').appendChild(b); }
+      $('#gViewMenu').appendChild(b);
+      if(ownSet.done) toast('New world in the view menu: MODERN → ✨ '+short(OWN.words.world||'My world',24)); }
     b.textContent='✨ '+short(OWN.words.world||'My world',24)+' (all companies)';
     b.title='All companies in the world from your design: '+(OWN.words.world||'your own world');
   } else if(b){ b.remove(); if(HUB.world==='eigen'){ HUB.world='stadt'; if(VIEW==='hub'){ HUB.sig=''; drawHub(); } } }
-  markView();
+  markView(); ownSet.done=true;
   if(VIEW==='hub' && HUB.world==='eigen'){ HUB.sig=''; drawHub(); }
 }
 function ownWord(k, d){ return (OWN && OWN.words[k]) || d; }
@@ -4286,7 +4311,9 @@ async function applyDesign(){
 (async function init(){
   applyView();
   applyDesign(); setInterval(applyDesign, 120000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyDesign(); });  // zurueck im Tab: neu gewaehlte Welt gleich holen
   S.info = await api('/info');
+  if(S.info.cloud_mode && $('#btnDesign')) $('#btnDesign').style.display='';
   if(!S.info.telegram_available){ const ti=HELP.findIndex(c=>c.id==='telegram'); if(ti>=0) HELP.splice(ti,1); }
   $('#btnLogout').style.display = S.info.auth ? '' : 'none';
   trialBar();
