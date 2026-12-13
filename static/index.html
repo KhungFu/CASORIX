@@ -3539,7 +3539,8 @@ function ownSet(w){
     OWN.levels=(Array.isArray(w.levels)?w.levels:[]).filter(l=>l&&typeof l.name==='string'&&Number.isFinite(+l.points)).map(l=>({name:l.name, points:+l.points, url:typeof l.figure==='string'&&l.figure?svgUrl(l.figure):''})).sort((a,b)=>a.points-b.points).slice(0,6);
     OWN.build=(Array.isArray(w.buildings)?w.buildings:[]).filter(b=>b&&typeof b.figure==='string'&&b.figure&&Number.isFinite(+b.points)).slice(0,32).map(b=>({
       name:String(b.name||''), points:+b.points, place:OWN_PLACES.includes(b.place)?b.place:'front', size:OWN_SIZE[b.size]||44,
-      count:Math.max(1,Math.min(8,+b.count||1)), sectors:Array.isArray(b.sectors)?b.sectors.slice(0,10).map(String):[], url:svgUrl(b.figure)}));
+      count:Math.max(1,Math.min(8,+b.count||1)), sectors:Array.isArray(b.sectors)?b.sectors.slice(0,10).map(String):[], url:svgUrl(b.figure),
+      anim:['spin','pulse','sway'].includes(b.motion)?'own-'+b.motion:''}));  // Bewegung je Gebaeude (world.json, Wunsch ABI 2026-12-13)
     OWN.seenKey='hs-ownbuilt:'+(w.words&&w.words.world||'')+':'+w.layout;
     try{ OWN.seen=JSON.parse(localStorage.getItem(OWN.seenKey)||'{}')||{}; }catch(e){ OWN.seen={}; }
   }
@@ -3571,7 +3572,7 @@ function ownBuildings(f, E, extra){  // Gebaeude an feste Plaetze um die Stadt; 
   const by={}; OWN_PLACES.forEach(p=>by[p]=[]);
   list.forEach(({b,i})=>{ for(let k=0;k<b.count;k++){ by[b.place].push({b, key:i+':'+k}); now.push(i+':'+k); } });
   const put=(it,x,y)=>{ const isNew=prev && !prev.includes(it.key);
-    out.push(`<g class="own-bld" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><title>${esc(it.b.name)} · from ${it.b.points} points</title><g class="${isNew?'own-build':''}"><image href="${it.b.url}" x="${-it.b.size/2}" y="${-it.b.size/2}" width="${it.b.size}" height="${it.b.size}" preserveAspectRatio="xMidYMid meet"/></g></g>`); };
+    out.push(`<g class="own-bld" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><title>${esc(it.b.name)} · from ${it.b.points} points</title><g class="${isNew?'own-build':''}"><g class="${it.b.anim||''}"><image href="${it.b.url}" x="${-it.b.size/2}" y="${-it.b.size/2}" width="${it.b.size}" height="${it.b.size}" preserveAspectRatio="xMidYMid meet"/></g></g></g>`); };
   const row=(items,y)=>{ const w=items.reduce((s,it)=>s+it.b.size+8,0)-8; let x=-w/2; items.forEach(it=>{ put(it,x+it.b.size/2,y); x+=it.b.size+8; }); return Math.max(0,...items.map(it=>it.b.size)); };
   if(by.back.length){ const m=Math.max(...by.back.map(it=>it.b.size)); row(by.back, -E.U-m/2-6); E.U+=m+10; }
   ['left','right'].forEach((side,sgn)=>{ const items=by[side]; if(!items.length) return; const m=Math.max(...items.map(it=>it.b.size));

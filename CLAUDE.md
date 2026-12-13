@@ -472,6 +472,12 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   „Add a world or design yourself“ (JSON/Datei/Bilder-ZIP, owner 0 = „Hyperstead“, `design_owner`, gleiche Kette), Bericht je KI (`design_report`).
   Musteranleitung `/designs/guide` (+ `example.json` = `GUIDE_EXAMPLE`, aus den Listen in designs.py gebaut): keine JSON noetig, Dateinamen, Text fuer ChatGPT/Canva, JSON fuer Programmierer, haeufige Fehler.
   Studio sagt nach Bauen/Vorschau „Not submitted yet“. Tests `tests/test_pruefkette.py`, `tests/test_welt_png.py`.
+- Einstelldatei `world.json` im Bilder-ZIP (Wunsch ABI 2026-12-13, Karte „Ja, mit Bewegung je Gebaeude“): `DS.PLAN_NAMES`, `parse_plan` (streng: `PLAN_TOP`,
+  `pictures` {Dateiname: {role aus `PLAN_ROLES`, Felder je Rolle `PLAN_PIC`}}, nur Dateinamen ohne Pfad, max. `PLAN_MAX`), `auto_world(..., plan=)`: genannte Bilder
+  nach Datei, Rest nach Dateinamen; nennt die Datei Stufen/Gebaeude, kein automatisches Wachstum (kein „Capital“/Quarter/Edge). Neues optionales Gebaeudefeld
+  `motion` (`BUILD_MOTIONS` none/spin/pulse/sway, nur gespeichert wenn gesetzt), App `OWN.build[].anim` -> `.own-<m>` in `ownBuildings`, Studio `b_motion_<i>`.
+  `_quick_files` liefert (bilder, probleme, plan). Anleitung `/designs/guide` (#settings, #alive mit Beispielen je Welt, `GUIDE_PLAN` + `/designs/guide/world.json`),
+  Shop-Karte „For designers“. Tests `tests/test_world_json.py` (ganzer Weg bis `/api/instance-design`).
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

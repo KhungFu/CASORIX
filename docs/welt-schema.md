@@ -47,7 +47,7 @@ Erlaubt sind nur `layout`, `figures`, `motion`, `words`, `levels`, `buildings`.
 | `levels` | Wachstumsstufen, max. 6, Punkte streng aufsteigend: `{"name", "points", "figure"?}`; `figure` ersetzt ab dieser Stufe das Leitungsbild |
 | `buildings` | Gebäude, die ab einer Punktzahl dazukommen, max. 32: `{"name", "points", "place", "size", "count", "sectors", "figure"}` |
 
-Gebäude: `figure` ist Pflicht. `place` = `back`, `left`, `right`, `front`, `water`, `ring`. `size` = `s`, `m`, `l`.
+Gebäude: `figure` ist Pflicht. `motion` ist freiwillig: `none` (Standard), `spin`, `pulse`, `sway`. `place` = `back`, `left`, `right`, `front`, `water`, `ring`. `size` = `s`, `m`, `l`.
 `count` = 1 bis 8. `sectors` = leer (alle Firmen) oder aus `software`, `web`, `marketing`, `writing`, `media`, `consulting`,
 `service`, `education`, `engineering`, `other`.
 
@@ -103,3 +103,9 @@ Am einfachsten bittet man die KI nur um **Bilder mit passenden Dateinamen in ein
 
 Dieses ZIP im Studio hochladen, fertig. Wer trotzdem eine JSON-Datei von der KI will, gibt ihr diese Datei (`docs/welt-schema.md`)
 mit und verlangt: „Nur die Felder aus dem Schema, Bilder als data-URL in der Datei, kein Feld, das dort nicht steht.“
+
+## Einstelldatei `world.json` im ZIP (seit 2026-12-13)
+
+Wer Bilder hochlädt, kann eine kleine Datei `world.json` dazulegen und darin je Bild Rolle, Bewegung, Stufe und Gebäude festlegen.
+Bilder werden nur mit ihrem Dateinamen im selben ZIP genannt. Muster und alle Felder: `/designs/guide#settings` im Shop
+(Beispiel `/designs/guide/world.json`), Code `designs.parse_plan` und `designs.auto_world(..., plan=)`.

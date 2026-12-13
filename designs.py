@@ -65,6 +65,7 @@ LEVELS_MAX = 6
 BUILDINGS_MAX = 32
 POINTS_MAX = 10_000_000
 BUILD_COUNT_MAX = 8
+BUILD_MOTIONS = ("none", "spin", "pulse", "sway")  # Bewegung je Gebaeude (optional, Wunsch ABI 2026-12-13); fehlt = steht still wie bisher
 SECTORS = ("software", "web", "marketing", "writing", "media", "consulting", "service", "education", "engineering", "other")  # = rangliste.SECTORS
 
 
@@ -390,9 +391,9 @@ def _clean_buildings(bl, bad):
         if not isinstance(b, dict):
             bad.append(f"{w}: must be an object like {{\"name\": \"Warehouse\", \"points\": 200, \"place\": \"front\", \"figure\": \"<svg ...>\"}}.")
             continue
-        extra = set(b) - {"name", "points", "place", "size", "count", "sectors", "figure"}
+        extra = set(b) - {"name", "points", "place", "size", "count", "sectors", "figure", "motion"}
         if extra:
-            bad.append(f"{w}: unknown field '{sorted(extra)[0]}'. Allowed: name, points, place, size, count, sectors, figure.")
+            bad.append(f"{w}: unknown field '{sorted(extra)[0]}'. Allowed: name, points, place, size, count, sectors, figure, motion.")
             continue
         n0 = len(bad)
         name, pts = _word(b.get("name")), _points(b.get("points", 0))
@@ -412,13 +413,19 @@ def _clean_buildings(bl, bad):
         if not isinstance(sec, list) or len(sec) > len(SECTORS) or any(x not in SECTORS for x in sec):
             bad.append(f"{w}.sectors: any of {', '.join(SECTORS)} (empty = every company).")
             sec = []
+        mot = b.get("motion", "none")
+        if mot not in BUILD_MOTIONS:
+            bad.append(f"{w}.motion: one of {', '.join(BUILD_MOTIONS)}.")
         try:
             fig = clean_picture(b.get("figure"), f"{w}.figure")
         except DesignError as e:
             bad += e.problems
             fig = None
         if len(bad) == n0:
-            out.append({"name": name, "points": pts, "place": place, "size": size, "count": cnt, "sectors": list(dict.fromkeys(sec)), "figure": fig})
+            nb = {"name": name, "points": pts, "place": place, "size": size, "count": cnt, "sectors": list(dict.fromkeys(sec)), "figure": fig}
+            if mot != "none":
+                nb["motion"] = mot  # nur wenn gesetzt: alte Welten bleiben Byte fuer Byte gleich
+            out.append(nb)
     return out
 
 
@@ -548,28 +555,123 @@ def _auto_label(name, drop=()):
     return label if WORD_RE.match(label) and not WORD_BLOCK.search(label) else "Picture"
 
 
-def auto_world(files, motion=True, layout="", name=""):
+PLAN_NAMES = ("world.json", "hyperstead.json", "hyperstead-world.json")  # Einstelldatei im ZIP (Wunsch ABI 2026-12-13)
+PLAN_ROLES = ("lead", "team", "member", "messenger", "scenery", "ground", "stage", "building", "skip")
+PLAN_TOP = ("name", "description", "layout", "words", "motion", "pictures")
+PLAN_PIC = {"lead": ("motion",), "team": ("motion",), "member": ("motion",), "messenger": ("motion",), "scenery": (), "ground": (), "skip": (),
+            "stage": ("name", "points"), "building": ("name", "points", "place", "size", "count", "sectors", "motion")}
+PLAN_MAX = 100_000
+
+
+def parse_plan(text):
+    """Einstelldatei world.json -> geprueftes dict. Nur bekannte Felder, Bilder nur per Dateiname aus demselben Upload. Wirft DesignError mit ALLEN Problemen.
+    Inhalt ist Daten eines Fremden: nichts wird ausgefuehrt, Werte gehen danach noch durch clean_world/validate."""
+    if isinstance(text, (bytes, bytearray)):
+        if len(text) > PLAN_MAX:
+            raise DesignError(f"world.json: at most {PLAN_MAX // 1000} KB.")
+        try:
+            text = bytes(text).decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise DesignError("world.json: must be UTF-8 text.")
+    try:
+        j = json.loads(text)
+    except ValueError as e:
+        raise DesignError(f"world.json: not valid JSON ({str(e)[:80]}).")
+    if not isinstance(j, dict):
+        raise DesignError("world.json: must be an object like {\"layout\": \"grid\", \"pictures\": {...}}.")
+    bad = [f"world.json: unknown field '{k}'. Allowed: {', '.join(PLAN_TOP)}." for k in j if k not in PLAN_TOP]
+    if "layout" in j and j["layout"] not in LAYOUTS:
+        bad.append(f"world.json layout: one of {', '.join(LAYOUTS)}.")
+    for key in ("words", "motion"):
+        if key in j and not isinstance(j[key], dict):
+            bad.append(f"world.json {key}: must be an object.")
+    for k, v in (j.get("motion") if isinstance(j.get("motion"), dict) else {}).items():
+        if k not in MOTIONS or v not in MOTIONS[k]:
+            bad.append(f"world.json motion.{k}: " + (f"one of {', '.join(MOTIONS[k])}." if k in MOTIONS else f"unknown. Allowed: {', '.join(MOTIONS)}."))
+    pics = j.get("pictures", {})
+    if not isinstance(pics, dict):
+        bad.append("world.json pictures: an object {\"file name\": {\"role\": ...}}.")
+        pics = {}
+    if len(pics) > AUTO_MAX_FILES:
+        bad.append(f"world.json pictures: at most {AUTO_MAX_FILES}.")
+    for fn, c in pics.items():
+        w = f"world.json pictures.{str(fn)[:60]}"
+        if "/" in str(fn) or "\\" in str(fn) or not str(fn).lower().endswith((".svg", ".png", ".webp", ".jpg", ".jpeg")):
+            bad.append(f"{w}: only the plain file name of a picture in the same ZIP (no folders, no paths).")
+            continue
+        if not isinstance(c, dict) or c.get("role") not in PLAN_ROLES:
+            bad.append(f"{w}.role: one of {', '.join(PLAN_ROLES)}.")
+            continue
+        r = c["role"]
+        for k in c:
+            if k != "role" and k not in PLAN_PIC[r]:
+                bad.append(f"{w}: field '{k}' does not fit role {r}. Allowed: {', '.join(PLAN_PIC[r]) or 'only role'}.")
+        if "motion" in c:
+            ok = BUILD_MOTIONS if r == "building" else MOTIONS.get(r, ())
+            if c["motion"] not in ok:
+                bad.append(f"{w}.motion: one of {', '.join(ok)}.")
+    if bad:
+        raise DesignError(bad)
+    return j
+
+
+def _apply_plan(files, plan):
+    """Einstelldatei -> (rollen {datei: rolle}, stufen [(punkte, datei, name)], gebaeude [(datei, einstellungen)]). Fehlende Dateien = Fehler."""
+    pics = plan.get("pictures") or {}
+    names = {f.replace("\\", "/").rsplit("/", 1)[-1]: f for f in files}
+    missing = [fn for fn in pics if fn not in names]
+    if missing:
+        raise DesignError([f"world.json pictures.{fn}: there is no picture with this name in the upload." for fn in missing[:6]])
+    return {names[fn]: c for fn, c in pics.items()}
+
+
+def auto_world(files, motion=True, layout="", name="", plan=None):
     """{dateiname: svg} -> fertiges Welt-Paket. Fehlende Pflichtbilder werden aus vorhandenen ergaenzt, Wachstum (Stufen + Gebaeude)
-    entsteht aus den Stufenbildern und den uebrigen Bildern. Wirft DesignError mit verstaendlicher Meldung."""
+    entsteht aus den Stufenbildern und den uebrigen Bildern. Wirft DesignError mit verstaendlicher Meldung.
+    plan = gepruefte Einstelldatei (parse_plan): legt Rolle, Stufen, Gebaeude und Bewegung je Bild fest; was sie nicht nennt, laeuft wie bisher ueber den Dateinamen."""
+    planned = _apply_plan(files, plan) if plan else {}
     if not files or all(any(t in AUTO_SKIP for t in _auto_tokens(f)[1]) for f in files):
         raise DesignError("Please upload at least one picture (SVG, PNG, WebP or JPEG) or a ZIP with pictures.")
     if len(files) > AUTO_MAX_FILES:
         raise DesignError(f"At most {AUTO_MAX_FILES} pictures at once.")
-    roles, stages, extra = {}, [], []
+    roles, stages, extra, fixed = {}, [], [], []
     for fn in sorted(files, key=lambda x: _auto_tokens(x)[0]):
         base, toks = _auto_tokens(fn)
-        if any(t in AUTO_SKIP for t in toks):
+        pc = planned.get(fn)
+        if (pc or {}).get("role") == "skip" or (not pc and any(t in AUTO_SKIP for t in toks)):
             continue
-        role = next((r for r, keys in AUTO_ROLES if any(t.startswith(k) or k in base for t in toks for k in keys if len(k) > 3 or t == k)), None)
-        if role is None and "team" not in roles and any(k in base for k in AUTO_TEAM_EXTRA):
-            role = "team"
+        if pc:
+            role = pc["role"]
+        else:
+            role = next((r for r, keys in AUTO_ROLES if any(t.startswith(k) or k in base for t in toks for k in keys if len(k) > 3 or t == k)), None)
+            if role is None and "team" not in roles and any(k in base for k in AUTO_TEAM_EXTRA):
+                role = "team"
         data = files[fn]
         if role not in ("scenery", "ground") and isinstance(data, (bytes, bytearray)) and raster_kind(bytes(data)):
             data = cut_plain_background(bytes(data))  # Gebaeude auf weissem/grauem Grund -> freigestellt
         svg = clean_picture(data, fn.rsplit("/", 1)[-1], big=True)  # SVG oder PNG/WebP/JPEG; clean_world verkleinert Figuren danach
+        if pc and role == "building":  # Gebaeude genau wie in der Einstelldatei, nicht automatisch verteilt
+            b = {"name": pc.get("name") or _auto_label(fn), "points": pc.get("points", 0), "place": pc.get("place", "front"), "size": pc.get("size", "m"),
+                 "count": pc.get("count", 1), "sectors": pc.get("sectors", []), "figure": svg}
+            if pc.get("motion", "none") != "none":
+                b["motion"] = pc["motion"]
+            fixed.append(b)
+            continue
+        if pc and role == "stage":
+            stages.append((pc.get("points", 0), fn, svg, pc.get("name")))
+            continue
+        if pc and role in roles:  # in der Datei ausdruecklich genannt: gewinnt gegen ein per Namen erkanntes Bild
+            if roles[role][0] not in planned:
+                extra.append(roles[role])
+            else:
+                extra.append((fn, svg))
+                continue
+        if pc:
+            roles[role] = (fn, svg)
+            continue
         if role == "stage":
             num = next((int(t) for t in toks if t.isdigit()), len(stages) + 1)
-            stages.append((num, fn, svg))
+            stages.append((num, fn, svg, None))
         elif role and role not in roles:
             roles[role] = (fn, svg)
         elif role == "messenger" and any(k in base for k in ("vogel", "bird", "ship", "schiff")):
@@ -577,42 +679,55 @@ def auto_world(files, motion=True, layout="", name=""):
             roles["messenger"] = (fn, svg)
         else:
             extra.append((fn, svg))
-    stages.sort(key=lambda x: (x[0], x[1]))
-    stages = stages[:LEVELS_MAX]
-    pics = [s for _, _, s in stages] + [s for _, s in extra]
+    # Stufen: aus der Einstelldatei mit ihren Punkten, sonst nach Nummer im Dateinamen mit den festen Punkten AUTO_POINTS
+    auto_st = sorted((x for x in stages if x[3] is None), key=lambda x: (x[0], x[1]))
+    eff = [(AUTO_POINTS[min(i, len(AUTO_POINTS) - 1)], fn, sv, None) for i, (_, fn, sv, _n) in enumerate(auto_st)] + [x for x in stages if x[3] is not None]
+    stages = sorted(eff, key=lambda x: (x[0], x[1]))[:LEVELS_MAX]
+    own_growth = any(c.get("role") in ("stage", "building") for c in planned.values())  # Einstelldatei bestimmt das Wachstum selbst
+    pics = [x[2] for x in stages] + [sv for _, sv in extra]
     fig = {r: v[1] for r, v in roles.items()}
     # Pflichtbilder ergaenzen: Leitung <- hoechste Stufe <- irgendein Bild; Team <- Leitung; Mitglied <- erste Stufe <- Team
+    if not fig and not pics and fixed:
+        pics = [fixed[0]["figure"]]
     fig.setdefault("lead", stages[-1][2] if stages else (pics[0] if pics else next(iter(fig.values()))))
     fig.setdefault("team", fig["lead"])
     fig.setdefault("member", stages[0][2] if stages else fig["team"])
-    lay = layout if layout in LAYOUTS else ""
+    plan = plan or {}
+    lay = plan.get("layout") if plan.get("layout") in LAYOUTS else (layout if layout in LAYOUTS else "")
     if not lay:
         names = " ".join(_auto_tokens(f)[0] for f in files) + " " + str(name).lower()
         toks = set(re.split(r"[^a-z0-9]+", names))
         lay = next((l for l, keys in AUTO_LAYOUT_HINTS if any((k in names) if len(k) > 3 else (k in toks) for k in keys)), "tree")
-    levels = [{"name": _auto_label(fn, ("growth", "wachstum", "stage", "stufe", "level", "asama", "seviye", "phase")), "points": AUTO_POINTS[i], "figure": s}
-              for i, (_, fn, s) in enumerate(stages)]
-    if stages and "lead" in roles and len(levels) < LEVELS_MAX:  # eigenes Leitungsbild = groesste Stufe nach allen Stufenbildern
+    drop = ("growth", "wachstum", "stage", "stufe", "level", "asama", "seviye", "phase")
+    levels = [{"name": pn or _auto_label(fn, drop), "points": pts, "figure": sv} for pts, fn, sv, pn in stages]
+    if stages and "lead" in roles and len(levels) < LEVELS_MAX and not own_growth:  # eigenes Leitungsbild = groesste Stufe nach allen Stufenbildern
         levels.append({"name": "Full grown" if lay == "tree" else "Capital", "points": AUTO_POINTS[len(levels)]})
-    # Gebaeude: der Ort fuellt sich mit den Bildern, die es gibt (gleiche Reihenfolge = gleiches Bild)
-    top = AUTO_POINTS[max(1, len(stages)) - 1] if stages else 300
+    # Gebaeude: aus der Einstelldatei genau so; sonst fuellt sich der Ort mit den Bildern, die es gibt (gleiche Reihenfolge = gleiches Bild)
+    top = stages[-1][0] if stages else 300
     ladder = sorted({p for p in AUTO_POINTS if p > 0})
-    bl = []
-    for i, (_, fn, s) in enumerate(stages[:-1] if len(stages) > 1 else []):
-        at = AUTO_POINTS[min(i + 2, len(AUTO_POINTS) - 1)]
-        for side in ("left", "right"):
-            bl.append({"name": _auto_label(fn, ("growth", "wachstum", "stage", "stufe", "level")), "points": at, "place": side, "size": "m", "count": 1, "sectors": [], "figure": s})
-    for i, (fn, s) in enumerate(extra[:8]):
+    bl = list(fixed)
+    if not own_growth:
+        for i, (_, fn, sv, _n) in enumerate(stages[:-1] if len(stages) > 1 else []):
+            at = AUTO_POINTS[min(i + 2, len(AUTO_POINTS) - 1)]
+            for side in ("left", "right"):
+                bl.append({"name": _auto_label(fn, drop), "points": at, "place": side, "size": "m", "count": 1, "sectors": [], "figure": sv})
+    for i, (fn, sv) in enumerate(extra[:8]):
         bl.append({"name": _auto_label(fn, ("bote", "messenger")), "points": ladder[min(i + 1, len(ladder) - 1)], "place": ("front", "back", "front", "back")[i % 4],
-                   "size": "s" if i % 2 == 0 else "m", "count": 1, "sectors": [], "figure": s})
-    if "team" in roles:
+                   "size": "s" if i % 2 == 0 else "m", "count": 1, "sectors": [], "figure": sv})
+    if not own_growth and "team" in roles:
         bl.append({"name": "Grove" if lay == "tree" else "Quarter", "points": max(700, top), "place": "back", "size": "l", "count": 3, "sectors": [], "figure": fig["team"]})
-    if stages:
+    if not own_growth and stages:
         ring = stages[min(1, len(stages) - 1)][2]
         bl.append({"name": "Edge", "points": max(1500, top), "place": "ring", "size": "m", "count": 8, "sectors": [], "figure": ring})
-    w = {"layout": lay, "figures": fig, "words": {"world": _auto_label(name) if name else "My world"},
-         "motion": ({"lead": "pulse" if lay == "harbour" else "none", "team": "orbit" if lay == "orbits" else "sway", "member": "orbit" if lay == "orbits" else "sway",
-                     "messenger": "dock" if lay == "harbour" else "travel"} if motion else {"lead": "none", "team": "none", "member": "none", "messenger": "none"})}
+    mot = ({"lead": "pulse" if lay == "harbour" else "none", "team": "orbit" if lay == "orbits" else "sway", "member": "orbit" if lay == "orbits" else "sway",
+            "messenger": "dock" if lay == "harbour" else "travel"} if motion else {"lead": "none", "team": "none", "member": "none", "messenger": "none"})
+    mot.update(plan.get("motion") or {})  # Bewegung je Rolle aus der Einstelldatei ...
+    for fn, c in planned.items():  # ... und je Bild (gilt fuer die Rolle, die das Bild hat)
+        if c.get("role") in MOTIONS and "motion" in c and roles.get(c["role"], ("",))[0] == fn:
+            mot[c["role"]] = c["motion"]
+    words = {"world": _auto_label(name) if name else "My world"}
+    words.update({k: v for k, v in (plan.get("words") or {}).items()})
+    w = {"layout": lay, "figures": fig, "words": words, "motion": mot}
     if levels:
         w["levels"] = levels
     if bl:
