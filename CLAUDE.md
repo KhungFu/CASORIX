@@ -105,9 +105,9 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   tencent_tokenplan, opencode_go) stehen in `CLOUD_EXCLUDED`: Bedingungen erlauben die Plaene nur in Programmierwerkzeugen (ABI 2026-12-13: keine
   Abmahnung riskieren), Alibaba Token Plan/Coding Plan China darum gar nicht gebaut. StepFun Step Plan und CommandCode-API erlauben laut Doku jeden Client. Nicht gebaut: OAuth-Abos (Nous/Codex/xAI/MiniMax/Anthropic/Google AI Ultra/Ollama Cloud; offen laut ABI bis Pruefung der
   Anbieterbedingungen), Qwen OAuth (eingestellt), Copilot (nur Labs-Plugin), Entra-ID fuer Azure. Tests `tests/test_cloud_plattformen.py`, nur Mocks.
-- Claude-/Codex-CLI in der Cloud VORLAEUFIG zum Testen (Wunsch ABI 2026-12-12, am 2026-12-13 bestaetigt, spaeter nur auf ABIs Zeichen wieder entfernen; Label „temporary test“): angeboten, laufen nur
-  mit `PCL_CLOUD_CLI=1` (setzt `PCL_ALLOW_CLI=1` nach `CLOUD_LOCKED`, `CODEX_HOME` = `<tokens>/codex`), immer feste Startzeile (`PCL_CLI_*` ignoriert,
-  Codex `--sandbox read-only`). Image mit Build-Arg `HS_AI_CLI=1`, Verwalter reicht `PCL_CLOUD_CLI` an Instanzen weiter, Claude-Token per KS
+- Claude-CLI in der Cloud VORLAEUFIG zum Testen (Wunsch ABI 2026-12-12, am 2026-12-13 bestaetigt, spaeter nur auf ABIs Zeichen wieder entfernen; Label „temporary test“): angeboten, laeuft nur
+  mit `PCL_CLOUD_CLI=1` (setzt `PCL_ALLOW_CLI=1` nach `CLOUD_LOCKED`), immer feste Startzeile (`PCL_CLI_*` ignoriert). Codex-CLI seit 2026-12-13 in
+  `CLOUD_EXCLUDED` (Wunsch ABI: nur Claude zum Testen), nicht mehr im Image. Image mit Build-Arg `HS_AI_CLI=1`, Verwalter reicht `PCL_CLOUD_CLI` an Instanzen weiter, Claude-Token per KS
   `CLAUDE_CODE_OAUTH_TOKEN` (Gruppe „AI subscriptions (test)“).
 - Weitere Bildanbieter (Wunsch ABI 2026-12-12): `IMAGE_MORE` (Schluessel + Standardmodell) / `IMAGE_MORE_GEN` in agent_tools: xai, together, deepinfra,
   fireworks, recraft, seedream, minimax, bfl (Abfrage nur *.bfl.ai), ideogram, stability, runway, luma, dashscope, fal (`fal_run(prefer=)`), replicate

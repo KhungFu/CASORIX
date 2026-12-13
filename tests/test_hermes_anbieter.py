@@ -31,8 +31,8 @@ def test_alle_online_anbieter_mit_https_und_schluessel():
 def test_cloud_bietet_keine_lokalen_und_keinen_freien_cli_befehl(client, monkeypatch):
     monkeypatch.setattr(A, "CLOUD", True)
     ids = {p["id"] for p in client.get("/api/providers").json}
-    assert not ids & {"ollama", "cli", "cloudflare"}
-    assert {"claude_cli", "codex_cli"} <= ids  # vorlaeufig zum Testen (Wunsch ABI 2026-12-12)
+    assert not ids & {"ollama", "cli", "cloudflare", "codex_cli"}  # Codex-CLI seit 2026-12-13 raus (Wunsch ABI)
+    assert "claude_cli" in ids  # vorlaeufig zum Testen (Wunsch ABI 2026-12-12)
     assert set(HERMES) - set(A.CLOUD_PLAN_ONLY_TOOLS) <= ids
     assert not A.provider_configured("ollama")
     pid = A.ex("INSERT INTO projects(name,goal,created) VALUES('P','',0)")
@@ -129,10 +129,11 @@ def test_openai_kompatibel_xai(monkeypatch):
 
 
 def test_cloud_cli_zum_testen_nur_feste_startzeile(monkeypatch):
-    """Claude-/Codex-CLI in der Cloud (Wunsch ABI 2026-12-12): nur mit PCL_CLOUD_CLI=1, immer ohne eigene Werkzeuge."""
+    """Claude-CLI in der Cloud (Wunsch ABI 2026-12-12): nur mit PCL_CLOUD_CLI=1, immer ohne eigene Werkzeuge.
+    Codex-CLI ist seit 2026-12-13 in der Cloud gesperrt (Wunsch ABI: nur Claude zum Testen)."""
     monkeypatch.setattr(A, "CLOUD", True)
     monkeypatch.setattr(A, "ALLOW_CLI", False)
-    agent = {"provider": "codex_cli", "model": "", "id": 1, "name": "A", "perms": "{}", "project_id": 1}
+    agent = {"provider": "claude_cli", "model": "", "id": 1, "name": "A", "perms": "{}", "project_id": 1}
     msgs = [{"role": "user", "content": "hallo"}]
     try:
         A._call_llm(agent, msgs)
@@ -146,8 +147,14 @@ def test_cloud_cli_zum_testen_nur_feste_startzeile(monkeypatch):
     seen = []
     monkeypatch.setattr(A, "_run_cli", lambda argv, prompt, **kw: seen.append(argv) or "ok")
     assert A._call_llm(agent, msgs)[0] == "ok"
-    assert seen[-1][:4] == ["codex", "exec", "--sandbox", "read-only"] and "--dangerously-bypass-approvals-and-sandbox" not in seen[-1]
-    A._call_llm(dict(agent, provider="claude_cli"), msgs)
     assert seen[-1][seen[-1].index("--tools") + 1] == "" and "Bash" not in seen[-1]
+    assert not A.provider_offered("codex_cli")
+    n = len(seen)
+    try:
+        A._call_llm(dict(agent, provider="codex_cli"), msgs)
+        assert False
+    except RuntimeError:
+        pass
+    assert len(seen) == n  # Codex startet in der Cloud nie
     assert not A.provider_offered("cli")
     assert "CLAUDE_CODE_OAUTH_TOKEN" in KS.NAMES  # Abo-Token traegt der Kunde unter 🔑 API keys ein

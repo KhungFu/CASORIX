@@ -16,7 +16,7 @@ services:
     build:
       context: ../..
       args:
-        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-/Codex-CLI ins Image (dazu PCL_CLOUD_CLI=1)
+        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-CLI ins Image (dazu PCL_CLOUD_CLI=1)
     image: hyperstead:latest
     container_name: hyperstead-portal
     command: ["python", "portal.py"]
@@ -45,7 +45,7 @@ services:
     build:
       context: ../..
       args:
-        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-/Codex-CLI ins Image (dazu PCL_CLOUD_CLI=1)
+        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-CLI ins Image (dazu PCL_CLOUD_CLI=1)
     image: hyperstead:latest
     command: ["python", "verwalter.py"]
     env_file: ../../.env
@@ -97,7 +97,7 @@ services:
     build:
       context: ../..
       args:
-        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-/Codex-CLI ins Image (dazu PCL_CLOUD_CLI=1)
+        HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-CLI ins Image (dazu PCL_CLOUD_CLI=1)
     image: hyperstead:latest
     env_file: ../../.env
     ports:
