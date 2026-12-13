@@ -161,18 +161,26 @@ def same_ai(a, b):
     return bool(model_core(a.get("model"))) and model_core(a.get("model")) == model_core(b.get("model"))
 
 
-def review_chain(design, cfg_a, cfg_b, timeout=90):
+def _named(n, cfg, fn):
+    """Fehler mit Namen der KI melden (Wunsch ABI 2026-12-13: welche KI hat nicht geantwortet?)."""
+    try:
+        return fn()
+    except ReviewError as err:
+        raise ReviewError(f"AI {n} ({str(cfg.get('model', ''))[:60]}): {err}") from None
+
+
+def review_chain(design, cfg_a, cfg_b, timeout=120):
     """Pruefkette (Wunsch ABI 2026-12-13): KI A (Waechter) prueft die Sicherheit; nur wenn A klar 'pass' sagt, bestaetigt eine ZWEITE, ANDERE KI B
     dieselbe Sicherheitspruefung unabhaengig und prueft zusaetzlich Falschaussagen. 'pass' nur, wenn alle drei Urteile pass sind; ein fail -> fail;
     sonst unknown. Danach entscheidet allein der Betreiber (Freigabe von Hand). Gleiche KI fuer A und B -> ReviewError."""
     if same_ai(cfg_a, cfg_b):
         raise ReviewError("The second review AI must be a different model than the first one.")
-    a = review(design, cfg_a, timeout)
+    a = _named(1, cfg_a, lambda: review(design, cfg_a, timeout))
     f = ["AI 1 (" + str(cfg_a.get("model", ""))[:40] + ", safety): " + x for x in a["findings"]]
     if a["verdict"] != "pass":
         return {"verdict": a["verdict"], "findings": (f + ["AI 2 was not asked because AI 1 did not pass it."])[:12]}
-    b1 = review(design, cfg_b, timeout)
-    b2 = review(design, cfg_b, timeout, system=SYSTEM2)
+    b1 = _named(2, cfg_b, lambda: review(design, cfg_b, timeout))
+    b2 = _named(2, cfg_b, lambda: review(design, cfg_b, timeout, system=SYSTEM2))
     tag = "AI 2 (" + str(cfg_b.get("model", ""))[:40]
     f += [tag + ", confirms safety): " + x for x in b1["findings"]] + [tag + ", false statements): " + x for x in b2["findings"]]
     vs = (a["verdict"], b1["verdict"], b2["verdict"])

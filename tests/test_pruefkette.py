@@ -238,3 +238,16 @@ def test_pruefung_meldet_ergebnis(P):
     P.verdict["v"] = "pass"
     r = op.post("/admin/designs", data={"_csrf": tok(op, "/admin/designs"), "act": "review", "id": str(did)}).get_data(as_text=True)
     assert "All green" in r and "Press “Approve”" in r
+
+
+def test_zeitueberschreitung_nennt_die_ki(monkeypatch):
+    def post(url, **kw):
+        if "slow" in url:
+            raise DR.requests.exceptions.ReadTimeout()
+        return _R({"choices": [{"message": {"content": '{"verdict":"pass","findings":[]}'}}]})
+    monkeypatch.setattr(DR.requests, "post", post)
+    a = {"provider": "gemini", "kind": "openai", "url": "https://fast.example/c", "key": "k", "model": "gemini-x"}
+    b = {"provider": "nvidia", "kind": "openai", "url": "https://slow.example/c", "key": "k", "model": "nemotron-big"}
+    with pytest.raises(DR.ReviewError) as e:
+        DR.review_chain({}, a, b)
+    assert "AI 2 (nemotron-big)" in str(e.value) and "ReadTimeout" in str(e.value)
