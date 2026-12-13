@@ -102,7 +102,7 @@ def test_nur_hochladen_mit_png():
 def test_ottoman_city_stadt_am_wasser():
     v = DS.validate((ROOT / "design-shop" / "catalog" / "ottoman-city.json").read_text(encoding="utf-8"))
     w = v["world"]
-    assert w["layout"] == "harbour" and w["motion"]["messenger"] == "dock"
+    assert w["layout"] == "row" and w["motion"]["messenger"] == "pause"
     assert len(w["levels"]) == 4 and len(w["buildings"]) >= 12
     assert w["words"]["lead"] == "Palace"
 
@@ -225,7 +225,7 @@ def test_nur_hochladen_ki_stadtpaket(P):
     h = form(k, act="quick", q_files=(buf, "ottoman_city.zip")).get_data(as_text=True)
     assert "Please fix this" not in h
     w = code_of(h)["world"]
-    assert w["layout"] == "harbour"
+    assert w["layout"] == "row"
     assert all(b["name"] != "Preview" for b in w.get("buildings", []))
     lead = base64.b64decode(w["figures"]["lead"].split(",", 1)[1])
     with Image.open(io.BytesIO(lead)) as im:
@@ -293,7 +293,7 @@ def test_anleitung_im_shop(P):
     r = c.get("/designs/guide/example.json")
     assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"]
     v = DS.validate(r.get_data())
-    assert v["world"]["layout"] == "harbour" and len(v["world"]["levels"]) == 3
+    assert v["world"]["layout"] == "row" and len(v["world"]["levels"]) == 3
     k = kunde(P, "anna")
     assert 'href="/designs/guide"' in k.get("/account/designs/studio").get_data(as_text=True)
     assert 'href="/designs/guide"' in k.get("/account/designs").get_data(as_text=True)

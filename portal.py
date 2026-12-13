@@ -15,7 +15,7 @@ import threading
 import time
 from urllib.parse import urlparse
 
-from flask import Flask, Response, abort, jsonify, redirect, request
+from flask import Flask, Response, abort, jsonify, redirect, request, g
 from werkzeug.exceptions import HTTPException
 
 import design_review as DR
@@ -1894,26 +1894,43 @@ _G_SVG = {"lead": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"
 GUIDE_EXAMPLE = {
     "name": "Harbour Town", "description": "Every company is a small town on the coast that grows into a big port.", "price_cents": 0, "version": 1, "font": "serif",
     "colors": {"bg": "#17243a", "text": "#e9d5b2", "accent": "#d9a441", "accent2": "#2f9c9a"},
-    "world": {"layout": "harbour", "figures": dict(_G_SVG),
-              "motion": {"lead": "pulse", "team": "sway", "member": "sway", "messenger": "dock"},
+    "world": {"layout": "row", "figures": dict(_G_SVG),
+              "motion": {"lead": "pulse", "team": "sway", "member": "sway", "messenger": "pause"},
               "words": {"world": "Harbour Town", "company": "Town", "lead": "Town hall", "team": "Quarter", "member": "House"},
               "levels": [{"name": "Village", "points": 0}, {"name": "Market town", "points": 100}, {"name": "Port city", "points": 300}],
-              "buildings": [{"name": "Warehouse", "points": 300, "place": "back", "size": "m", "count": 2, "sectors": [], "figure": _G_SVG["team"]}]}}
+              "buildings": [{"name": "Warehouse", "points": 300, "place": "back", "size": "medium", "count": 2, "sectors": [], "figure": _G_SVG["team"]}]}}
 GUIDE_PLAN = {  # Muster der Einstelldatei world.json (Wunsch ABI 2026-12-13), besteht DS.parse_plan (Test)
-    "name": "Desert Caravan", "description": "Every company is an oasis town. Caravans travel between partners.", "layout": "grid",
+    "name": "Desert Caravan", "description": "Every company is an oasis town. Caravans travel between partners.", "layout": "row",
     "words": {"world": "Desert", "company": "Oasis town", "lead": "Well", "team": "Tent camp", "member": "Camel", "messenger": "Caravan"},
     "pictures": {"well.png": {"role": "lead", "motion": "pulse"}, "tent.png": {"role": "team", "motion": "sway"},
-                 "camel.png": {"role": "member", "motion": "orbit"}, "caravan.png": {"role": "messenger", "motion": "dock"},
+                 "camel.png": {"role": "member", "motion": "circle"}, "caravan.png": {"role": "messenger", "motion": "pause"},
                  "dunes.png": {"role": "scenery"}, "sand-island.png": {"role": "ground"},
                  "spring.png": {"role": "stage", "name": "Spring", "points": 0}, "pond.png": {"role": "stage", "name": "Pond", "points": 100},
                  "oasis.png": {"role": "stage", "name": "Oasis", "points": 300},
-                 "palm.png": {"role": "building", "name": "Palm", "points": 100, "place": "left", "size": "s", "count": 3, "motion": "sway"},
-                 "market.png": {"role": "building", "name": "Market", "points": 700, "place": "back", "size": "l", "count": 1},
+                 "palm.png": {"role": "building", "name": "Palm", "points": 100, "place": "left", "size": "small", "count": 3, "motion": "sway"},
+                 "market.png": {"role": "building", "name": "Market", "points": 700, "place": "back", "size": "large", "count": 1},
                  "preview.png": {"role": "skip"}}}
-GUIDE_ROLE_TXT = {"lead": "the main building or figure of a company (the boss)", "team": "a department (a quarter, a planet, a branch)",
-                  "member": "one AI employee (a house, a moon, a leaf)", "messenger": "travels between partner companies (a ship, a bird, a rocket)",
-                  "scenery": "the wide picture behind everything (16:9, may be fully painted)", "ground": "the ground under each company (an island, a meadow)",
-                  "stage": "growth stages of the lead, numbered from small to big"}
+GUIDE_ROLE_TXT = DS.ROLE_TXT  # eine Begriffsliste in designs.py
+
+
+def guide_terms():
+    """Die EINE Begriffsliste (Wunsch ABI 2026-12-13) als Tabelle, direkt aus designs.py gebaut, dazu Beispiele fuer zugeordnete Woerter."""
+    def other(kind, canon):
+        xs = [k for k, v in DS.SYNONYMS[kind].items() if v == canon][:7]
+        return e(", ".join(xs)) if xs else "–"
+    who = {m: ", ".join(r for r, ms in DS.MOTIONS.items() if m in ms) + (", building" if m in DS.BUILD_MOTIONS else "") for m in DS.MOTION_TXT}
+    rows = [("Layout", "where the pictures stand", [(k, t.split(": ", 1)[-1], other("layout", k)) for k, t in DS.LAYOUTS.items()]),
+            ("Role", "what a picture is", [(k, DS.ROLE_TXT[k], other("role", k)) for k in DS.ROLES]),
+            ("Motion", "how a picture moves", [(k, f"{t} (for {who[k].strip(', ')})", other("motion", k)) for k, t in DS.MOTION_TXT.items()]),
+            ("Place", "where a building stands", [(k, t, other("place", k)) for k, t in DS.PLACES.items()]),
+            ("Size", "how big a building is", [(k, f"{v} px", other("size", k)) for k, v in DS.SIZES.items()]),
+            ("Word", "your own name shown in the app", [(k, f"what you call the {k}", other("word", k)) for k in DS.WORDS])]
+    body = "".join(f'<tr><th colspan="3" style="text-align:left;padding-top:12px">{e(h)} <span class="sub">({e(sub)})</span></th></tr>'
+                   + "".join(f"<tr><td><code>{e(k)}</code></td><td>{e(t)}</td><td class=\"sub\">{o}</td></tr>" for k, t, o in items) for h, sub, items in rows)
+    return (f'<h2 id="terms" style="margin-top:26px">The terms: one list for every world</h2>'
+            f'<p>Every world, every file and every message in Hyperstead uses only these words. They are neutral, so they fit a harbour as well as a forest or the cosmos: '
+            f'your own names (Town, Oasis, Planet …) go into <code>words</code>. Common other words in the right column are understood and translated to the term; Hyperstead tells you when it did that.</p>'
+            f'<table><tr><th>Term</th><th>Meaning</th><th>Also understood</th></tr>{body}</table>')
 
 
 @app.get("/designs/guide")
@@ -1934,13 +1951,15 @@ def designs_guide():
               "(the same main building from small to big) and further buildings with any name such as harbor.png or warehouse.png. "
               "No preview pictures, no JSON file. Put everything into one ZIP file.")
     lay_rows = "".join(f"<tr><td><code>{k}</code></td><td>{e(t)}</td></tr>" for k, t in DS.LAYOUTS.items())
+    terms_html = guide_terms()
     mot = "; ".join(f'<code>{k}</code>: {", ".join(v)}' for k, v in DS.MOTIONS.items())
     example = e(json.dumps(GUIDE_EXAMPLE, ensure_ascii=False, indent=1))
     return site("Designer guide: how to make a world", f'''<div class="w"><section><h2>Designer guide: how to make a world</h2>
-<nav class="actions" aria-label="Contents" style="margin-bottom:12px"><a class="btn sec" href="#way-a">Just pictures</a><a class="btn sec" href="#settings">world.json</a><a class="btn sec" href="#alive">Make it alive</a><a class="btn sec" href="#way-b">JSON for programmers</a></nav>
+<nav class="actions" aria-label="Contents" style="margin-bottom:12px"><a class="btn sec" href="#terms">The terms</a><a class="btn sec" href="#way-a">Just pictures</a><a class="btn sec" href="#settings">world.json</a><a class="btn sec" href="#alive">Make it alive</a><a class="btn sec" href="#way-b">JSON for programmers</a></nav>
 <p class="sub">A guide for designers, programmers and AI image tools such as ChatGPT or Canva. Good pictures from any program can be used, and the world grows with the reward points of each company.</p>
 <div class="card"><h3>Do I need a JSON file?</h3><p><b>No.</b> The easy way needs only pictures with the right file names (way A). Hyperstead builds the JSON file itself.
-A JSON file is only for programmers who want to set every detail by hand (way B). A JSON file made by a chatbot without this guide is almost always rejected, because it uses file paths or fields that do not exist.</p></div>
+A JSON file is only for programmers who want to set every detail by hand (way B). A settings file made by a chatbot often uses other words: Hyperstead translates them to the terms below and tells you how it read them.</p></div>
+{terms_html}
 <h2 id="way-a" style="margin-top:26px">Way A: just pictures (recommended)</h2>
 <ol><li>Make the pictures (SVG, PNG, WebP or JPEG). PNG pictures on a plain white or grey ground are cut out by themselves. No text inside the pictures.</li>
 <li>Name the files by their role. A file name only has to <i>contain</i> one of these words (English, German or Turkish); a number or a second word may follow, e.g. <code>lead-palace.png</code>.</li>
@@ -1949,7 +1968,7 @@ A JSON file is only for programmers who want to set every detail by hand (way B)
 <li>Open the <a href="/designs/upload">design studio</a>, choose the ZIP under “⚡ The easy way”, press “Build my world”, look at the preview and press <b>“Submit to the shop”</b>. Only then it goes to the check.</li></ol>
 <table><tr><th>Role</th><th>What it is</th><th>Words that work in the file name</th></tr>{role_rows}</table>
 <p class="note">Growth: stage pictures are sorted by their number and reached at {e(pts)} points. All other pictures become buildings that appear one after the other as the points grow. The same points always give the same picture, buildings never disappear again.
-Missing required pictures are filled in from the others. The layout is chosen from the file names (ship/harbour → harbour, sun/planet → orbits, atom/cell → network, house/city → grid, otherwise tree), or you pick it in the studio.</p>
+Missing required pictures are filled in from the others. The layout is chosen from the file names (ship/harbour → row, sun/planet → circle, atom/cell → network, house/city → grid, otherwise tree), or you pick it in the studio.</p>
 <h3>Text for ChatGPT, Canva or another image AI</h3><p>Copy this and change the things in it (palace, bazaar …) to your theme:</p>
 <textarea readonly rows="7" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit">{e(prompt)}</textarea>
 <h2 id="settings" style="margin-top:26px">The settings file world.json (optional)</h2>
@@ -1966,37 +1985,38 @@ Without this file everything works as before.</p>
 <tr><td>stage</td><td><code>name</code>, <code>points</code> (give every stage its points; they must rise)</td></tr>
 <tr><td>building</td><td><code>name</code>, <code>points</code>, <code>place</code>, <code>size</code>, <code>count</code>, <code>sectors</code>, <code>motion</code> ({e(", ".join(DS.BUILD_MOTIONS))})</td></tr></table>
 <p>As soon as the file names a stage or a building, Hyperstead adds no automatic growth of its own: the world grows exactly as the file says.
-Unknown fields, wrong values or file names that are not in the ZIP are refused with a clear message, and the finished world goes through the same check as every other.</p>
+Use the <a href="#terms">terms</a>. Other words are translated to them (for example <code>city</code> → <code>grid</code>, <code>dock</code> → <code>pause</code>, <code>assets</code> → <code>pictures</code>, a path like <code>assets/palm.png</code> → <code>palm.png</code>).
+Things Hyperstead does not know (for example <code>palette</code>) and file names that are not in the ZIP are left out. After “Build my world” the studio lists exactly how it read your file. The finished world goes through the same check as every other.</p>
 <p><a class="btn sec" href="/designs/guide/world.json">Download this example</a></p>
 <pre style="white-space:pre-wrap;overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px">{e(json.dumps(GUIDE_PLAN, ensure_ascii=False, indent=1))}</pre>
 <h2 style="margin-top:26px">How a world moves and grows</h2>
 <p>A world is not a film: it shows each company, and it changes with what the company really does. These are the things Hyperstead can do today. You choose them in the studio (or in the JSON under <code>motion</code>, <code>levels</code> and <code>buildings</code>).</p>
 <table><tr><th>What</th><th>How it works</th><th>Options</th></tr>
-<tr><td><b>Motion of the pictures</b></td><td>Lead, teams and members can move all the time (off when the viewer has switched motion off).</td><td>lead: {e(", ".join(DS.MOTIONS["lead"]))}; team and member: {e(", ".join(DS.MOTIONS["team"]))} (orbit = circles its lead or team)</td></tr>
-<tr><td><b>Messenger</b></td><td>Travels on a route between two companies that are partners. More work between them = more and faster messengers; quiet partners = one slow one. No partners = no messenger.</td><td>{e(", ".join(DS.MOTIONS["messenger"]))} (dock = stops at both ends, like a ship in a port)</td></tr>
+<tr><td><b>Motion of the pictures</b></td><td>Lead, teams and members can move all the time (off when the viewer has switched motion off).</td><td>lead: {e(", ".join(DS.MOTIONS["lead"]))}; team and member: {e(", ".join(DS.MOTIONS["team"]))} (circle = circles its lead or team)</td></tr>
+<tr><td><b>Messenger</b></td><td>Travels on a route between two companies that are partners. More work between them = more and faster messengers; quiet partners = one slow one. No partners = no messenger.</td><td>{e(", ".join(DS.MOTIONS["messenger"]))} (pause = stops at both ends, like a ship in a port or a caravan at an oasis)</td></tr>
 <tr><td><b>Growth stages</b></td><td>The picture of the lead changes when the company reaches more reward points (from small to big). Points come from good work, never from money.</td><td>up to {DS.LEVELS_MAX} stages, each with a name and points; with a picture or without</td></tr>
-<tr><td><b>Buildings that appear</b></td><td>From a number of points a building appears at a fixed place and stays for good. It is built up with a short animation the first time someone sees it. Each building can move on its own (e.g. palms sway, a lighthouse pulses).</td><td>up to {DS.BUILDINGS_MAX}; place: {e(", ".join(DS.PLACES))}; size s/m/l; count 1 to {DS.BUILD_COUNT_MAX}; only for some sectors if you like; motion: {e(", ".join(DS.BUILD_MOTIONS))}</td></tr>
+<tr><td><b>Buildings that appear</b></td><td>From a number of points a building appears at a fixed place and stays for good. It is built up with a short animation the first time someone sees it. Each building can move on its own (e.g. palms sway, a lighthouse pulses).</td><td>up to {DS.BUILDINGS_MAX}; place: {e(", ".join(DS.PLACES))}; size: {e(", ".join(DS.SIZES))}; count 1 to {DS.BUILD_COUNT_MAX}; only for some sectors if you like; motion: {e(", ".join(DS.BUILD_MOTIONS))}</td></tr>
 <tr><td><b>Busy or calm</b></td><td>Routes between partners glow while they work together right now.</td><td>automatic</td></tr>
 <tr><td><b>Scenery and ground</b></td><td>The background and the ground under each company stand still.</td><td>one picture each</td></tr></table>
 <h2 id="alive" style="margin-top:26px">Make it feel alive: a checklist for designers</h2>
 <p>A world looks like a living landscape when something moves at every level and the place keeps changing as the company works. Give it these layers:</p>
 <ol><li><b>A wide scenery</b> (16:9) and a <b>ground</b> under each company, so every company stands in its own piece of landscape.</li>
-<li><b>Something that always moves</b>: lead with <code>pulse</code> or <code>spin</code>, teams and members with <code>sway</code> or <code>orbit</code>. Calm worlds need only one moving layer.</li>
+<li><b>Something that always moves</b>: lead with <code>pulse</code> or <code>spin</code>, teams and members with <code>sway</code> or <code>circle</code>. Calm worlds need only one moving layer.</li>
 <li><b>Small life between the houses</b>: buildings with their own motion, e.g. palms or flags that <code>sway</code>, a lighthouse or a fire that <code>pulses</code>, a windmill that <code>spins</code>. Use <code>count</code> for several of them.</li>
-<li><b>Traffic between partners</b>: a messenger picture (caravan, ship, bird, comet) with <code>travel</code> or <code>dock</code>. It appears as soon as two companies are partners and gets busier when they work together.</li>
+<li><b>Traffic between partners</b>: a messenger picture (caravan, ship, bird, comet) with <code>travel</code> or <code>pause</code>. It appears as soon as two companies are partners and gets busier when they work together.</li>
 <li><b>Growth</b>: 3 to 6 stages of the lead from small to big, and buildings from 100, 300, 700, 1500 points, so the place changes for months and every new building gets a short build animation.</li>
 <li><b>Sectors</b>: a few buildings only for some sectors (e.g. a lab for software, a stage for media), so two companies in the same world still look different.</li></ol>
 <table><tr><th>World</th><th>Scenery and ground</th><th>Moves all the time</th><th>Grows with points</th><th>Messenger</th></tr>
-<tr><td>Desert oasis</td><td>dunes; island of sand</td><td>well pulses, tents and palms sway</td><td>spring → pond → oasis; palms 100, market 700, caravanserai 1500</td><td>caravan, dock</td></tr>
-<tr><td>Cosmos</td><td>starfield; none</td><td>sun spins, planets and moons orbit</td><td>dust cloud → star → galaxy; space station 300 (spin), nebula 1500 (pulse)</td><td>comet or rocket, travel</td></tr>
+<tr><td>Desert oasis</td><td>dunes; island of sand</td><td>well pulses, tents and palms sway</td><td>spring → pond → oasis; palms 100, market 700, caravanserai 1500</td><td>caravan, pause</td></tr>
+<tr><td>Cosmos</td><td>starfield; none</td><td>sun spins, planets and moons circle</td><td>dust cloud → star → galaxy; space station 300 (spin), nebula 1500 (pulse)</td><td>comet or rocket, travel</td></tr>
 <tr><td>Forest of birds</td><td>sky and hills; meadow</td><td>tree sways, leaves sway</td><td>twigs → small nest → big nest; eggs 100 (pulse), more nests 300</td><td>bird, travel</td></tr>
-<tr><td>Harbour town</td><td>sea and coast; island</td><td>lighthouse pulses, flags sway</td><td>village → market town → port city; piers 300 on the water, walls 1500 around the town</td><td>ship, dock</td></tr></table>
+<tr><td>Harbour town</td><td>sea and coast; island</td><td>lighthouse pulses, flags sway</td><td>village → market town → port city; piers 300 at the edge, walls 1500 in a ring</td><td>ship, pause</td></tr></table>
 <p>Tip for image AIs (ChatGPT, Canva and others): ask for every picture in the same style and light, on a transparent or plain white background, without text, and give the files the names from your world.json.</p>
 <h3>Ideas and how to build them</h3>
 <table><tr><th>Idea</th><th>How to build it today</th></tr>
-<tr><td>Caravans cross the desert</td><td>Layout <code>grid</code> or <code>harbour</code>, a camel caravan as <b>messenger</b> with motion <code>travel</code> (or <code>dock</code> so it rests at each oasis town). It walks between partner companies.</td></tr>
+<tr><td>Caravans cross the desert</td><td>Layout <code>row</code> or <code>grid</code>, a camel caravan as <b>messenger</b> with motion <code>travel</code> (or <code>pause</code> so it rests at each oasis town). It walks between partner companies.</td></tr>
 <tr><td>An oasis rises</td><td><b>Stages</b>: <code>stage-01-spring.png</code>, <code>stage-02-pond.png</code>, <code>stage-03-oasis.png</code>; <b>buildings</b> such as palms (motion <code>sway</code>) and tents that appear with more points; sand as <b>scenery</b>, an island of sand as <b>ground</b>. The example world.json above builds exactly this.</td></tr>
-<tr><td>Galaxies form</td><td>Layout <code>orbits</code>; stages from a dust cloud to a spiral galaxy as the lead; teams and members as stars with motion <code>orbit</code>; a comet as messenger.</td></tr>
+<tr><td>Galaxies form</td><td>Layout <code>circle</code>; stages from a dust cloud to a spiral galaxy as the lead; teams and members as stars with motion <code>circle</code>; a comet as messenger.</td></tr>
 <tr><td>Birds build their nests</td><td>Layout <code>tree</code>; stages from a few twigs to a big nest; buildings such as more nests or eggs from more points; a bird as messenger flying to partner trees; leaves with motion <code>sway</code>.</td></tr></table>
 <h3>Not possible yet (wishes we have noted)</h3>
 <ul><li>Moving parts <i>inside</i> a picture (animated GIF, SVG animation, several frames): every picture is one still image; it can only move as a whole.</li>
@@ -2021,14 +2041,14 @@ PNG/WebP/JPEG only inside <code>world</code>; logo and app background stay SVG.<
 <tr><td><code>world.motion</code></td><td>{mot}</td></tr>
 <tr><td><code>world.words</code></td><td>{e(", ".join(DS.WORDS))}, up to 24 characters each, no links</td></tr>
 <tr><td><code>world.levels</code></td><td>up to {DS.LEVELS_MAX}: <code>{{"name", "points", "figure"}}</code>, points rising; figure (optional) replaces the lead from this stage</td></tr>
-<tr><td><code>world.buildings</code></td><td>up to {DS.BUILDINGS_MAX}: <code>{{"name", "points", "place", "size", "count", "sectors", "figure", "motion"}}</code>; motion (optional): {e(", ".join(DS.BUILD_MOTIONS))}; place: {e(", ".join(DS.PLACES))}; size: s, m, l; count 1 to {DS.BUILD_COUNT_MAX}; sectors: empty = all, or {e(", ".join(DS.SECTORS))}</td></tr></table>
+<tr><td><code>world.buildings</code></td><td>up to {DS.BUILDINGS_MAX}: <code>{{"name", "points", "place", "size", "count", "sectors", "figure", "motion"}}</code>; motion (optional): {e(", ".join(DS.BUILD_MOTIONS))}; place: {e(", ".join(DS.PLACES))}; size: {e(", ".join(DS.SIZES))}; count 1 to {DS.BUILD_COUNT_MAX}; sectors: empty = all, or {e(", ".join(DS.SECTORS))}</td></tr></table>
 <h3>Layouts</h3><table>{lay_rows}</table>
 <h3>A complete example that passes the check</h3><p><a class="btn sec" href="/designs/guide/example.json">Download the example</a></p>
 <pre style="white-space:pre-wrap;overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px">{example}</pre>
 <h3>Common mistakes (seen in files made by chatbots)</h3>
-<ul><li><code>"layout": "city"</code> does not exist: use <code>grid</code> or <code>harbour</code>.</li>
+<ul><li>Other words than the <a href="#terms">terms</a> (<code>city</code>, <code>harbour</code>, <code>dock</code> …) are translated, but write the terms themselves to be sure.</li>
 <li>File paths such as <code>"lead": "assets/palace.png"</code> or a field <code>assets</code>: the pictures must be inside the file.</li>
-<li>Invented fields such as <code>theme_id</code>, <code>palette</code>, <code>rendering</code>, <code>mapping</code>: remove them.</li>
+<li>Invented fields such as <code>theme_id</code>, <code>palette</code>, <code>rendering</code>, <code>mapping</code>: remove them (colours are set with <code>colors</code>).</li>
 <li>Several JSON files: a design is always one file.</li></ul>
 <p style="margin-top:18px"><a class="btn" href="/designs/upload">Upload your world</a> <a class="btn sec" href="/designs">Back to the shop</a></p></section></div>''')
 
@@ -2363,10 +2383,11 @@ def _quick_files():
 def studio_quick(form):
     """"Nur hochladen": Bilder/ZIP -> fertiges Design mit Welt. Name aus dem Feld oder dem ZIP, Farben vom Studio, Kulisse auch als App-Hintergrund."""
     files, probs, plan_raw = _quick_files()
-    plan = None
+    plan, notes = None, []
+    g.term_notes = notes  # wie Hyperstead andere Woerter zugeordnet hat (Hinweise, kein Fehler), Anzeige im Studio
     if plan_raw is not None:
         try:
-            plan = DS.parse_plan(plan_raw)
+            plan = DS.parse_plan(plan_raw, notes)
         except DS.DesignError as e:
             return {"name": "My world", "price_cents": 0, "colors": dict(STUDIO_BASE["dark"])}, probs + e.problems
     zipname = next((re.sub(r"\.zip$", "", f.filename, flags=re.I) for f in request.files.getlist("q_files") if f and f.filename and f.filename.lower().endswith(".zip")), "")
@@ -2377,7 +2398,7 @@ def studio_quick(form):
            or f"{name}: a world that grows with the reward points of each company.",
            "price_cents": 0, "version": 1, "colors": dict(STUDIO_BASE["dark"])}
     try:
-        raw["world"] = DS.auto_world(files, motion=bool(form.get("q_motion")), layout=form.get("q_layout", ""), name=name, plan=plan)
+        raw["world"] = DS.auto_world(files, motion=bool(form.get("q_motion")), layout=form.get("q_layout", ""), name=name, plan=plan, notes=notes)
     except DS.DesignError as e:
         return raw, probs + e.problems
     if raw["world"]["figures"].get("scenery") and not DS.is_raster(raw["world"]["figures"]["scenery"]):  # App-Hintergrund bleibt SVG
@@ -2500,7 +2521,7 @@ def _studio_growth(form, w):
         if not fig and not name:
             continue
         nb = {"name": name, "points": _num(form.get(f"b_pts_{i}") or "0"), "place": form.get(f"b_place_{i}", "front"),
-              "size": form.get(f"b_size_{i}", "m"), "count": _num(form.get(f"b_count_{i}") or "1"),
+              "size": form.get(f"b_size_{i}", "medium"), "count": _num(form.get(f"b_count_{i}") or "1"),
               "sectors": [x for x in form.getlist(f"b_sec_{i}") if x], "figure": fig or ""}
         mot = form.get(f"b_motion_{i}", old.get("motion", "none"))
         if mot and mot != "none":
@@ -2565,7 +2586,7 @@ def studio_world(v):
         lines.append(f'<line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" stroke="{c["edge"]}" stroke-width="2" opacity=".7"/>')
     import math
     lead, team, mem = words.get("lead", "Lead"), words.get("team", "Team"), words.get("member", "Member")
-    if lay == "orbits":
+    if lay == "circle":
         put("lead", 260, 160, 70, lead)
         for i in range(3):
             r, a0 = 80 + i * 38, 0.6 + i * 2.2
@@ -2590,7 +2611,7 @@ def studio_world(v):
             for k in range(2):
                 line(x, 205, x - 25 + k * 50, 252)
                 put("member", x - 25 + k * 50, 262, 22)
-    elif lay == "harbour":
+    elif lay == "row":
         if figs.get("ground"):
             items.append(_img(figs["ground"], "position:absolute;left:60px;top:40px;width:400px;height:230px;object-fit:fill"))
         put("lead", 260, 215, 70, lead)
@@ -2698,6 +2719,9 @@ def design_studio():
     has_logo, has_bg = bool(raw.get("logo_svg")), bool(raw.get("background_svg"))
     err_html = ('<div class="err"><b>Please fix this:</b><ul>' + "".join(f"<li>{e(p)}</li>" for p in probs[:12]) + "</ul></div>") if probs else ""
     ok_html = f'<div class="ok">{e(ok)} <a href="/account/designs">See your submissions</a></div>' if ok else ""
+    tn = getattr(g, "term_notes", None) or []
+    note_html = ('<div class="ok"><b>How Hyperstead read your settings file</b> (see <a href="/designs/guide#terms">the terms</a>):<ul>'
+                 + "".join(f"<li>{e(n)}</li>" for n in tn[:20]) + "</ul></div>") if tn else ""
     if not ok and v and request.method == "POST" and request.form.get("act") in ("quick", "start", "code", "preview"):  # noch nicht eingereicht: klar sagen
         ok_html = ('<div class="ok"><b>Not submitted yet.</b> Check the preview, change what you like, then press <b>“Submit to the shop”</b> at the bottom of the form. '
                    'Only then it goes to the check and appears under <a href="/account/designs">My designs</a>.</div>')
@@ -2711,15 +2735,15 @@ def design_studio():
     wm = W.get("motion") if isinstance(W.get("motion"), dict) else {}
     ww = W.get("words") if isinstance(W.get("words"), dict) else {}
     SEL = 'style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"'
-    lay_opts = "".join(f'<option value="{k}"{" selected" if W.get("layout", "orbits") == k else ""}>{e(t)}</option>' for k, t in DS.LAYOUTS.items())
+    lay_opts = "".join(f'<option value="{k}"{" selected" if DS.term("layout", W.get("layout", "circle")) == k else ""}>{e(k)}: {e(t.split(": ", 1)[-1])}</option>' for k, t in DS.LAYOUTS.items())
     FIG_TXT = {"lead": "Lead (the boss, e.g. a sun or a trunk), required", "team": "Team (a department, e.g. a planet or a branch), required",
                "member": "Member (one AI agent, e.g. a moon or a leaf), required", "messenger": "Messenger between partner companies (e.g. a spaceship or a bird), optional",
                "scenery": "Scenery behind everything (wide, like 16:10), optional",
                "ground": "Ground under each company (e.g. an island or a meadow, stretched to the size of the company), optional"}
     fig_rows = "".join(f'<label>{e(FIG_TXT[k])}{" · you have one" if wf.get(k) else ""}</label><input type="file" name="wf_{k}" accept=".svg,.png,.webp,.jpg,.jpeg,image/svg+xml,image/png,image/webp,image/jpeg">'
                        + (f'<label><input type="checkbox" name="wdrop_{k}" value="1" style="width:auto"> Remove this picture</label>' if wf.get(k) else "") for k in DS.FIGURES)
-    MOT_TXT = {"none": "stands still", "spin": "turns", "pulse": "pulses", "orbit": "circles", "sway": "sways", "travel": "travels between partners", "dock": "travels and docks at both ends (ships)"}
-    mot_rows = "".join(f'<label>Motion: {k}</label><select name="wm_{k}" {SEL}>' + "".join(f'<option value="{m}"{" selected" if wm.get(k, DS.MOTIONS[k][0]) == m else ""}>{e(MOT_TXT[m])}</option>' for m in DS.MOTIONS[k]) + "</select>" for k in DS.MOTIONS)
+    MOT_TXT = {m: f"{m}: {t}" for m, t in DS.MOTION_TXT.items()}  # eine Begriffsliste (designs.py), Wunsch ABI 2026-12-13
+    mot_rows = "".join(f'<label>Motion: {k}</label><select name="wm_{k}" {SEL}>' + "".join(f'<option value="{m}"{" selected" if (DS.term("motion", wm.get(k)) or DS.MOTIONS[k][0]) == m else ""}>{e(MOT_TXT[m])}</option>' for m in DS.MOTIONS[k]) + "</select>" for k in DS.MOTIONS)
     WORD_TXT = {"world": "Name of the world (e.g. Forest)", "company": "Word for a company (e.g. Tree)", "lead": "Word for the lead (e.g. Trunk)",
                 "team": "Word for a team (e.g. Branch)", "member": "Word for a member (e.g. Leaf)", "messenger": "Word for the messenger (e.g. Bird)"}
     word_rows = "".join(f'<label>{e(WORD_TXT[k])}</label><input name="ww_{k}" maxlength="24" value="{e(ww.get(k, ""))}">' for k in DS.WORDS)
@@ -2734,10 +2758,10 @@ def design_studio():
     n_rows = min(DS.BUILDINGS_MAX, len(bls) + 3)
 
     def b_row(i, b):
-        place = "".join(f'<option value="{k}"{" selected" if b.get("place", "front") == k else ""}>{e(t)}</option>' for k, t in DS.PLACES.items())
-        size = "".join(f'<option value="{k}"{" selected" if b.get("size", "m") == k else ""}>{t}</option>' for k, t in (("s", "small"), ("m", "medium"), ("l", "large")))
+        place = "".join(f'<option value="{k}"{" selected" if DS.term("place", b.get("place", "front")) == k else ""}>{e(k)}: {e(t)}</option>' for k, t in DS.PLACES.items())
+        size = "".join(f'<option value="{k}"{" selected" if DS.term("size", b.get("size", "medium")) == k else ""}>{k}</option>' for k in DS.SIZES)
         secs = b.get("sectors") or []
-        bmot = "".join(f'<option value="{m}"{" selected" if b.get("motion", "none") == m else ""}>{e(MOT_TXT[m])}</option>' for m in DS.BUILD_MOTIONS)
+        bmot = "".join(f'<option value="{m}"{" selected" if DS.term("motion", b.get("motion", "none")) == m else ""}>{e(MOT_TXT[m])}</option>' for m in DS.BUILD_MOTIONS)
         sec = "".join(f'<option value="{k}"{" selected" if k in secs else ""}>{e(k)}</option>' for k in DS.SECTORS)
         return (f'<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
                 f'<input name="b_name_{i}" maxlength="24" placeholder="Name (e.g. Warehouse)" value="{e(b.get("name", ""))}" style="flex:2;min-width:140px">'
@@ -2771,7 +2795,7 @@ Every design is checked by two AIs and approved by us before it appears in the <
 <form method="post" action="/account/designs/studio" style="margin-bottom:18px">{tok_}<label>1. Or start from an example</label>
 <div style="display:flex;gap:8px"><select name="tpl" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0">{tpl_opts}</select><button name="act" value="start" class="sec">Start</button></div>
 <small class="note">Starting again replaces what you have now. Download your work first if you want to keep it.</small></form>
-{err_html}{ok_html}
+{err_html}{note_html}{ok_html}
 <form method="post" action="/account/designs/studio" enctype="multipart/form-data">{tok_}
 <div style="display:flex;flex-wrap:wrap;gap:22px" class="studio">
 <div style="flex:1 1 340px;min-width:0">
@@ -4275,6 +4299,8 @@ def admin_designs():
                 err_, ok = submit_design(None, raw)
                 if err_:
                     raise ValueError(err_)
+                if getattr(g, "term_notes", None):
+                    ok += " How the settings file was read: " + " | ".join(g.term_notes[:8])
             else:
                 did = int(f.get("id", ""))
                 d = q1("SELECT * FROM designs WHERE id=?", (did,))

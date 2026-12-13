@@ -100,7 +100,7 @@
         "name": "Grass",
         "points": 0,
         "place": "front",
-        "size": "s",
+        "size": "small",
         "count": 2,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M22 92 Q24 74 28 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M30 92 Q32 74 36 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M38 92 Q40 74 44 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M46 92 Q48 74 52 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M54 92 Q56 74 60 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M62 92 Q64 74 68 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M70 92 Q72 74 76 64\" stroke=\"#7cc45a\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></svg>"
       },
@@ -108,7 +108,7 @@
         "name": "Bush",
         "points": 100,
         "place": "left",
-        "size": "s",
+        "size": "small",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><circle cx=\"36\" cy=\"76\" r=\"16\" fill=\"#3f8a50\"/><circle cx=\"58\" cy=\"72\" r=\"20\" fill=\"#4c9a5a\"/><circle cx=\"70\" cy=\"82\" r=\"12\" fill=\"#357a46\"/></svg>"
       },
@@ -116,7 +116,7 @@
         "name": "Bush",
         "points": 100,
         "place": "right",
-        "size": "s",
+        "size": "small",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><circle cx=\"36\" cy=\"76\" r=\"16\" fill=\"#3f8a50\"/><circle cx=\"58\" cy=\"72\" r=\"20\" fill=\"#4c9a5a\"/><circle cx=\"70\" cy=\"82\" r=\"12\" fill=\"#357a46\"/></svg>"
       },
@@ -124,7 +124,7 @@
         "name": "Young trees",
         "points": 300,
         "place": "left",
-        "size": "m",
+        "size": "medium",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#5fae4e\"/><stop offset=\"100%\" stop-color=\"#2f6f3c\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M46.0 94 L47.333333333333336 50 L52.666666666666664 50 L54.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"40\" r=\"22\" fill=\"url(#t)\"/><circle cx=\"36\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/><circle cx=\"64\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/></svg>"
       },
@@ -132,7 +132,7 @@
         "name": "Young trees",
         "points": 300,
         "place": "right",
-        "size": "m",
+        "size": "medium",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#5fae4e\"/><stop offset=\"100%\" stop-color=\"#2f6f3c\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M46.0 94 L47.333333333333336 50 L52.666666666666664 50 L54.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"40\" r=\"22\" fill=\"url(#t)\"/><circle cx=\"36\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/><circle cx=\"64\" cy=\"54\" r=\"12\" fill=\"url(#t)\"/></svg>"
       },
@@ -140,7 +140,7 @@
         "name": "Mushrooms",
         "points": 300,
         "place": "front",
-        "size": "s",
+        "size": "small",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"26\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><rect x=\"34\" y=\"70\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#f3efd6\"/><path d=\"M22 72 Q38 46 54 72 Z\" fill=\"#e0503a\"/><circle cx=\"32\" cy=\"64\" r=\"3\" fill=\"#fff\"/><circle cx=\"42\" cy=\"60\" r=\"3\" fill=\"#fff\"/><rect x=\"60\" y=\"78\" width=\"6\" height=\"14\" rx=\"3\" fill=\"#f3efd6\"/><path d=\"M52 80 Q63 62 74 80 Z\" fill=\"#c89a62\"/></svg>"
       },
@@ -148,7 +148,7 @@
         "name": "Fruit trees",
         "points": 500,
         "place": "back",
-        "size": "m",
+        "size": "medium",
         "count": 2,
         "sectors": [
           "marketing",
@@ -163,7 +163,7 @@
         "name": "Pines",
         "points": 500,
         "place": "back",
-        "size": "m",
+        "size": "medium",
         "count": 2,
         "sectors": [
           "software",
@@ -175,7 +175,7 @@
         "name": "Birches",
         "points": 500,
         "place": "back",
-        "size": "m",
+        "size": "medium",
         "count": 2,
         "sectors": [
           "writing",
@@ -188,7 +188,7 @@
         "name": "Big trees",
         "points": 700,
         "place": "back",
-        "size": "l",
+        "size": "large",
         "count": 3,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#6fbf5a\"/><stop offset=\"100%\" stop-color=\"#26603a\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M44.0 94 L46.0 44 L54.0 44 L56.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"34\" r=\"28\" fill=\"url(#t)\"/><circle cx=\"28\" cy=\"50\" r=\"17\" fill=\"url(#t)\"/><circle cx=\"72\" cy=\"50\" r=\"17\" fill=\"url(#t)\"/><circle cx=\"42\" cy=\"24\" r=\"7\" fill=\"#c8eda3\" opacity=\".5\"/></svg>"
       },
@@ -196,7 +196,7 @@
         "name": "Flowers",
         "points": 700,
         "place": "front",
-        "size": "s",
+        "size": "small",
         "count": 2,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M26 92 L26 70\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"26\" cy=\"70\" r=\"5\" fill=\"#f07c6c\"/><circle cx=\"26\" cy=\"70\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M40 92 L40 62\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"40\" cy=\"62\" r=\"5\" fill=\"#e8cf6a\"/><circle cx=\"40\" cy=\"62\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M54 92 L54 72\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"54\" cy=\"72\" r=\"5\" fill=\"#b88ae0\"/><circle cx=\"54\" cy=\"72\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M68 92 L68 64\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"68\" cy=\"64\" r=\"5\" fill=\"#f07c6c\"/><circle cx=\"68\" cy=\"64\" r=\"2\" fill=\"#f6d77a\"/><path d=\"M78 92 L78 74\" stroke=\"#4c9a5a\" stroke-width=\"2\"/><circle cx=\"78\" cy=\"74\" r=\"5\" fill=\"#7fb6e6\"/><circle cx=\"78\" cy=\"74\" r=\"2\" fill=\"#f6d77a\"/></svg>"
       },
@@ -204,7 +204,7 @@
         "name": "Pines",
         "points": 700,
         "place": "left",
-        "size": "m",
+        "size": "medium",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"94\" rx=\"18\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><rect x=\"46\" y=\"78\" width=\"8\" height=\"16\" fill=\"#6a4224\"/><path d=\"M50 8 L72 40 L60 40 L78 62 L62 62 L82 82 L18 82 L38 62 L22 62 L40 40 L28 40 Z\" fill=\"#2f6f4c\"/><path d=\"M50 8 L60 22 L44 34 Z\" fill=\"#4c9a6a\" opacity=\".6\"/></svg>"
       },
@@ -212,7 +212,7 @@
         "name": "Old oak",
         "points": 1500,
         "place": "left",
-        "size": "l",
+        "size": "large",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#8fbf4a\"/><stop offset=\"100%\" stop-color=\"#3f6a2a\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M42.0 94 L44.666666666666664 46 L55.333333333333336 46 L58.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"32\" r=\"30\" fill=\"url(#t)\"/><circle cx=\"24\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"76\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"50\" cy=\"56\" r=\"18\" fill=\"url(#t)\"/></svg>"
       },
@@ -220,7 +220,7 @@
         "name": "Old oak",
         "points": 1500,
         "place": "right",
-        "size": "l",
+        "size": "large",
         "count": 1,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><defs><radialGradient id=\"t\" cx=\"40%\" cy=\"35%\" r=\"70%\"><stop offset=\"0%\" stop-color=\"#8fbf4a\"/><stop offset=\"100%\" stop-color=\"#3f6a2a\"/></radialGradient></defs><ellipse cx=\"50\" cy=\"94\" rx=\"22\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><path d=\"M42.0 94 L44.666666666666664 46 L55.333333333333336 46 L58.0 94 Z\" fill=\"#7a5532\"/><circle cx=\"50\" cy=\"32\" r=\"30\" fill=\"url(#t)\"/><circle cx=\"24\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"76\" cy=\"46\" r=\"20\" fill=\"url(#t)\"/><circle cx=\"50\" cy=\"56\" r=\"18\" fill=\"url(#t)\"/></svg>"
       },
@@ -228,7 +228,7 @@
         "name": "Forest edge",
         "points": 1500,
         "place": "ring",
-        "size": "m",
+        "size": "medium",
         "count": 8,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"94\" rx=\"18\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><rect x=\"46\" y=\"78\" width=\"8\" height=\"16\" fill=\"#6a4224\"/><path d=\"M50 8 L72 40 L60 40 L78 62 L62 62 L82 82 L18 82 L38 62 L22 62 L40 40 L28 40 Z\" fill=\"#2f6f4c\"/><path d=\"M50 8 L60 22 L44 34 Z\" fill=\"#4c9a6a\" opacity=\".6\"/></svg>"
       },
@@ -236,7 +236,7 @@
         "name": "Bushes",
         "points": 1500,
         "place": "front",
-        "size": "s",
+        "size": "small",
         "count": 2,
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><ellipse cx=\"50\" cy=\"92\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".2\"/><circle cx=\"36\" cy=\"76\" r=\"16\" fill=\"#3f8a50\"/><circle cx=\"58\" cy=\"72\" r=\"20\" fill=\"#4c9a5a\"/><circle cx=\"70\" cy=\"82\" r=\"12\" fill=\"#357a46\"/></svg>"
       }

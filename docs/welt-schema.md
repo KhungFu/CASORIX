@@ -34,20 +34,37 @@ Erlaubte Farbnamen: `bg`, `panel`, `panel2`, `line`, `text`, `mute`, `accent`, `
 `orange`, `chip`, `dotgrid`, `edge`, `hover`, `toastbg`, `ground`. Andere Felder (z. B. `theme_id`, `palette`, `assets`,
 `rendering`, `mapping`) gibt es nicht.
 
+## Die eine Begriffsliste (Wunsch ABI 2026-12-13)
+
+Alle Welten, Dateien, Anleitungen und Meldungen benutzen nur diese neutralen Begriffe (Quelle: `designs.py`, `LAYOUTS`, `ROLES`, `MOTION_TXT`/`MOTIONS`, `PLACES`, `SIZES`, `WORDS`).
+Eigene Namen (Stadt, Oase, Planet …) gehören in `words`. Andere Wörter ordnet `designs.SYNONYMS` genau einem Begriff zu (`designs.term`), die Liste steht auch in `/designs/guide#terms`.
+
+| Art | Begriffe |
+|---|---|
+| Anordnung (`layout`) | `circle`, `grid`, `tree`, `network`, `row` |
+| Rolle eines Bildes | `lead`, `team`, `member`, `messenger`, `scenery`, `ground`, `stage`, `building`, `skip` |
+| Bewegung | `none`, `spin`, `pulse`, `sway`, `circle`, `travel`, `pause` |
+| Platz eines Gebäudes | `back`, `left`, `right`, `front`, `edge`, `ring` |
+| Größe eines Gebäudes | `small`, `medium`, `large` |
+| Wörter (`words`) | `world`, `company`, `lead`, `team`, `member`, `messenger` |
+
+Alte Namen bleiben gültig und werden beim Prüfen umgestellt: `orbits` → `circle`, `harbour` → `row`, `orbit` → `circle`, `dock` → `pause`, `water` → `edge`, `s`/`m`/`l` → `small`/`medium`/`large`.
+In der Design-JSON (Weg B) bleiben unbekannte Felder ein Fehler. In `world.json` werden andere Wörter zugeordnet und Unbekanntes weggelassen, das Studio zeigt dazu einen Hinweis.
+
 ## `world`
 
 Erlaubt sind nur `layout`, `figures`, `motion`, `words`, `levels`, `buildings`.
 
 | Feld | Wert |
 |---|---|
-| `layout` | `orbits` (wie der Kosmos), `grid` (Raster, wie eine Stadt), `tree` (Baum), `network` (Molekül), `harbour` (Stadt an der Küste). **Ein Layout `city` gibt es nicht**; für eine Stadt `grid` oder `harbour` nehmen. |
+| `layout` | `circle` (Kreis, z. B. Kosmos), `grid` (Raster, z. B. Stadt), `tree` (Baum), `network` (Netz, z. B. Molekül), `row` (Reihe mit Vorderseite, z. B. Hafen, Oase). Andere Wörter werden zugeordnet (`city` → `grid`, `harbour`/`orbits` → `row`/`circle`). |
 | `figures` | Bilder je Rolle: `lead` (Leitung, Pflicht), `team` (Abteilung, Pflicht), `member` (Mitarbeiter, Pflicht), `messenger` (Bote zwischen Partnerfirmen), `scenery` (Kulisse), `ground` (Boden unter jeder Firma) |
-| `motion` | `lead`: `none`/`spin`/`pulse`; `team` und `member`: `none`/`orbit`/`spin`/`pulse`/`sway`; `messenger`: `travel`/`dock`/`none` |
+| `motion` | `lead`: `none`/`spin`/`pulse`; `team` und `member`: `none`/`circle`/`spin`/`pulse`/`sway`; `messenger`: `travel`/`pause`/`none` |
 | `words` | eigene Wörter, je max. 24 Zeichen ohne Links: `world`, `company`, `lead`, `team`, `member`, `messenger` |
 | `levels` | Wachstumsstufen, max. 6, Punkte streng aufsteigend: `{"name", "points", "figure"?}`; `figure` ersetzt ab dieser Stufe das Leitungsbild |
 | `buildings` | Gebäude, die ab einer Punktzahl dazukommen, max. 32: `{"name", "points", "place", "size", "count", "sectors", "figure"}` |
 
-Gebäude: `figure` ist Pflicht. `motion` ist freiwillig: `none` (Standard), `spin`, `pulse`, `sway`. `place` = `back`, `left`, `right`, `front`, `water`, `ring`. `size` = `s`, `m`, `l`.
+Gebäude: `figure` ist Pflicht. `motion` ist freiwillig: `none` (Standard), `spin`, `pulse`, `sway`. `place` = `back`, `left`, `right`, `front`, `edge`, `ring`. `size` = `small`, `medium`, `large`.
 `count` = 1 bis 8. `sectors` = leer (alle Firmen) oder aus `software`, `web`, `marketing`, `writing`, `media`, `consulting`,
 `service`, `education`, `engineering`, `other`.
 
@@ -67,14 +84,14 @@ Ganze Datei max. 15 MB, ohne die PNG-Bilder max. 500 KB.
   "font": "serif",
   "colors": {"bg": "#17243A", "text": "#E9D5B2", "accent": "#D9A441", "accent2": "#2F9C9A"},
   "world": {
-    "layout": "harbour",
+    "layout": "row",
     "figures": {
       "lead":   "data:image/png;base64,…Palast…",
       "team":   "data:image/png;base64,…Basar…",
       "member": "data:image/png;base64,…Karawanserei…",
       "scenery": "data:image/png;base64,…Stadtpanorama…"
     },
-    "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "dock"},
+    "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "pause"},
     "words": {"world": "Ottoman City", "company": "City", "lead": "Palace", "team": "Bazaar", "member": "Caravanserai"},
     "levels": [
       {"name": "Settlement", "points": 0},
@@ -83,7 +100,7 @@ Ganze Datei max. 15 MB, ohne die PNG-Bilder max. 500 KB.
       {"name": "Imperial city", "points": 1500}
     ],
     "buildings": [
-      {"name": "Harbor", "points": 300, "place": "water", "size": "l", "count": 1, "figure": "data:image/png;base64,…Hafen…"}
+      {"name": "Harbor", "points": 300, "place": "edge", "size": "large", "count": 1, "figure": "data:image/png;base64,…Hafen…"}
     ]
   }
 }

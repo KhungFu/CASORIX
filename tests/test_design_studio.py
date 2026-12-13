@@ -131,7 +131,7 @@ def welt(**kw):
 
 def test_welt_gut_und_in_css_for():
     v = DS.validate(welt())
-    assert v["world"]["layout"] == "orbits" and v["world"]["words"]["world"] == "Forest"
+    assert v["world"]["layout"] == "circle" and v["world"]["words"]["world"] == "Forest"
     assert DS.css_for(v)["world"]["figures"]["lead"] == SVG
     assert DS.css_for(DS.validate({"name": "Plain", "colors": {"bg": "#000"}}))["world"] is None
 
@@ -189,7 +189,7 @@ def test_studio_welt_ohne_bilder_meldet_was_fehlt(P):
 
 def test_instanz_liefert_welt_aus(monkeypatch):
     v = DS.validate(welt())
-    assert DS.revalidate_for_use(json.dumps(v))["world"]["layout"] == "orbits"
+    assert DS.revalidate_for_use(json.dumps(v))["world"]["layout"] == "circle"  # alte Namen werden zum einen Begriff
 
 
 def test_oberflaeche_zeichnet_eigene_welt_sicher():
@@ -212,7 +212,7 @@ def test_stufen_und_gebaeude_gut():
     v = DS.validate(welt(layout="harbour", levels=[{"name": "Small harbour", "points": 0, "figure": SVG}, {"name": "Trading town", "points": "300"}],
                          buildings=[bau(), bau(name="Shipyard", place="left", size="l", count=1, sectors=["software", "software"])]))
     w = v["world"]
-    assert w["layout"] == "harbour" and w["levels"][1] == {"name": "Trading town", "points": 300} and w["levels"][0]["figure"] == SVG
+    assert w["layout"] == "row" and w["levels"][1] == {"name": "Trading town", "points": 300} and w["levels"][0]["figure"] == SVG
     assert w["buildings"][0]["count"] == 2 and w["buildings"][1]["sectors"] == ["software"] and w["buildings"][0]["sectors"] == []
     assert DS.css_for(v)["world"]["buildings"][1]["place"] == "left"
     assert "levels" not in DS.validate(welt())["world"] and "buildings" not in DS.validate(welt())["world"]
@@ -232,7 +232,7 @@ def test_stufen_und_gebaeude_gut():
     ({"buildings": [bau(name="see www.evil.com")]}, "name"),
     ({"buildings": [bau(figure="")]}, "figure"),
     ({"buildings": [bau() for _ in range(33)]}, "at most 32"),
-    ({"motion": {"messenger": "fly"}}, "messenger"),
+    ({"motion": {"messenger": "explode"}}, "messenger"),
 ])
 def test_wachstum_regeln(patch, word):
     with pytest.raises(DS.DesignError) as e:
@@ -242,9 +242,9 @@ def test_wachstum_regeln(patch, word):
 
 def test_hafen_und_baum_wachsen_mit_punkten():
     h = DS.validate((ROOT / "design-shop" / "catalog" / "harbour.json").read_text(encoding="utf-8"))["world"]
-    assert h["layout"] == "harbour" and h["motion"]["messenger"] == "dock" and "ground" in h["figures"]
+    assert h["layout"] == "row" and h["motion"]["messenger"] == "pause" and "ground" in h["figures"]
     assert [x["name"] for x in h["levels"]] == ["Small harbour", "Trading town", "Large harbour", "Sea metropolis"]
-    assert any(b["sectors"] for b in h["buildings"]) and {b["place"] for b in h["buildings"]} >= {"water", "front", "back", "ring"}
+    assert any(b["sectors"] for b in h["buildings"]) and {b["place"] for b in h["buildings"]} >= {"edge", "front", "back", "ring"}
     t = DS.validate((ROOT / "design-shop" / "catalog" / "tree.json").read_text(encoding="utf-8"))["world"]
     assert t["levels"][0]["name"] == "Seedling" and t["levels"][0]["figure"] and t["levels"][-1]["name"] == "Forest"
     assert len(t["buildings"]) >= 10
@@ -253,12 +253,12 @@ def test_hafen_und_baum_wachsen_mit_punkten():
 def test_studio_stufen_und_gebaeude(P):
     k = kunde(P, "anna")
     base = code_of(form(k, act="start", tpl="harbour").get_data(as_text=True))
-    assert base["world"]["layout"] == "harbour"
+    assert base["world"]["layout"] == "row"
     n = len(base["world"]["buildings"])
-    d = {"code": json.dumps(base), "name": base["name"], "price": "0", "world_shown": "1", "world_on": "1", "w_layout": "harbour",
-         "wm_messenger": "dock", "growth_shown": "1", "b_rows": str(n + 1),
+    d = {"code": json.dumps(base), "name": base["name"], "price": "0", "world_shown": "1", "world_on": "1", "w_layout": "row",
+         "wm_messenger": "pause", "growth_shown": "1", "b_rows": str(n + 1),
          "lv_name_0": "Fishing village", "lv_pts_0": "0", "lv_name_1": "Port", "lv_pts_1": "500",
-         "b_del_0": "1", f"b_name_{n}": "Tavern", f"b_pts_{n}": "50", f"b_place_{n}": "back", f"b_size_{n}": "s", f"b_count_{n}": "1",
+         "b_del_0": "1", f"b_name_{n}": "Tavern", f"b_pts_{n}": "50", f"b_place_{n}": "back", f"b_size_{n}": "small", f"b_count_{n}": "1",
          f"b_sec_{n}": "media", f"b_fig_{n}": (io.BytesIO(SVG.encode()), "t.svg")}
     for i, b in enumerate(base["world"]["buildings"]):  # bestehende Zeilen wie im Formular
         d.update({f"b_name_{i}": b["name"], f"b_pts_{i}": str(b["points"]), f"b_place_{i}": b["place"], f"b_size_{i}": b["size"], f"b_count_{i}": str(b["count"])})
@@ -267,7 +267,7 @@ def test_studio_stufen_und_gebaeude(P):
     assert "Please fix this" not in h and "Growth with points" in h
     assert [x["name"] for x in w["levels"]] == ["Fishing village", "Port"]
     assert len(w["buildings"]) == n and w["buildings"][0]["name"] != "Wooden pier"  # erste Zeile entfernt, neue dazu
-    assert w["buildings"][-1] == {"name": "Tavern", "points": 50, "place": "back", "size": "s", "count": 1, "sectors": ["media"], "figure": SVG}
+    assert w["buildings"][-1] == {"name": "Tavern", "points": 50, "place": "back", "size": "small", "count": 1, "sectors": ["media"], "figure": SVG}
 
 
 def test_oberflaeche_waechst_nach_punkten():
@@ -310,7 +310,7 @@ def test_auto_welt_ein_bild_reicht_und_hafen_erkannt():
     w = DS.auto_world({"irgendwas.svg": SVG}, motion=True)
     assert w["figures"]["lead"] == w["figures"]["team"] == w["figures"]["member"] == SVG
     h = DS.auto_world({"lighthouse.svg": SVG, "ship.svg": SVG}, motion=True)
-    assert h["layout"] == "harbour" and h["motion"]["messenger"] == "dock"
+    assert h["layout"] == "row" and h["motion"]["messenger"] == "pause"
     with pytest.raises(DS.DesignError):
         DS.auto_world({})
     with pytest.raises(DS.DesignError):

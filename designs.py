@@ -44,13 +44,18 @@ NUM_OK = re.compile(r"^[-+0-9eE.,\s%a-zA-Z()#]{0,2000}$")
 
 # Welt-Paket (Wunsch ABI 2026-12-04, Karte "Welt-Paket nur aus Daten"): eigene Welten wie der Kosmos, aber KEIN Code. Anordnung und Bewegung kommen
 # aus festen Listen (gebaut von uns), der Kunde liefert nur Bilder (SVG, strenge Positivliste) und Woerter. Die App zeichnet daraus alle Firmen.
-LAYOUTS = {"orbits": "Orbits: the lead in the middle, teams circle around it, members circle their team (like the cosmos)",
-           "grid": "Grid: every company on its own plot, teams in a row, members below (like a city)",
-           "tree": "Tree: the lead at the top, teams branch out below, members hang under their team",
-           "network": "Network: the lead in the middle, teams around it, members around their team, joined by lines (like a molecule)",
-           "harbour": "Harbour: every company is a town on the coast, the lead stands at the water, teams are quarters behind it, members are houses around their quarter, ships dock at the front"}
-MOTIONS = {"lead": ("none", "spin", "pulse"), "team": ("none", "orbit", "spin", "pulse", "sway"), "member": ("none", "orbit", "spin", "pulse", "sway"),
-           "messenger": ("travel", "dock", "none")}
+# EINE Begriffsliste (Wunsch ABI 2026-12-13: "einheitliche und eindeutige Begriffe, die immer zugeordnet werden koennen, keine spezifischen,
+# leichter fuer Laien"). Diese Namen gelten ueberall: Anleitung, Studio, world.json, Design-JSON, Meldungen und gespeicherte Designs.
+# Sie sind neutral (passen zu jeder Welt). Andere Woerter (alte Namen, Woerter von ChatGPT & Co.) ordnet SYNONYMS genau EINEM Begriff zu.
+LAYOUTS = {"circle": "Circle: the lead in the middle, teams circle around it, members circle their team (cosmos, solar system)",
+           "grid": "Grid: every company on its own plot, teams in a row, members below (city, village)",
+           "tree": "Tree: the lead at the top, teams branch out below, members hang under their team (tree, family)",
+           "network": "Network: the lead in the middle, teams around it, members around their team, joined by lines (molecule, cells)",
+           "row": "Row: the companies stand side by side, the lead at the front, teams behind it, messengers stop at the front (harbour, oasis, station)"}
+MOTION_TXT = {"none": "stands still", "spin": "turns around itself", "pulse": "grows and shrinks a little", "sway": "sways to and fro",
+              "circle": "circles its lead or team", "travel": "travels between partner companies", "pause": "travels and pauses at both ends"}
+MOTIONS = {"lead": ("none", "spin", "pulse"), "team": ("none", "circle", "spin", "pulse", "sway"), "member": ("none", "circle", "spin", "pulse", "sway"),
+           "messenger": ("travel", "pause", "none")}
 FIGURES = ("lead", "team", "member", "messenger", "scenery", "ground")
 FIGURES_NEEDED = ("lead", "team", "member")
 WORDS = ("world", "company", "lead", "team", "member", "messenger")
@@ -58,14 +63,65 @@ WORD_RE = re.compile(r"^[^\x00-\x1f\x7f<>{}\[\]\\`|]{1,24}$")
 WORD_BLOCK = re.compile(r"https?:|www\.|\.(com|net|org|io|de)\b|@", re.I)
 # Wachstum nach Punkten (Wunsch ABI 2026-12-04, Hafenwelt): die App stellt Gebaeude auf, sobald die Firma genug Belohnungspunkte hat.
 # Gleiche Punkte = gleiche Stadt (kein Zufall), freigeschaltete Gebaeude bleiben. Plaetze sind feste Namen, keine Koordinaten vom Kunden.
-PLACES = {"back": "behind the town", "left": "left side", "right": "right side", "front": "in front of the town (the shore)",
-          "water": "on the water in front (piers, ships)", "ring": "around the whole town (walls, towers)"}
-SIZES = {"s": 28, "m": 44, "l": 64}
+PLACES = {"back": "behind the company", "left": "left side", "right": "right side", "front": "in front of the company",
+          "edge": "at the very front edge, where messengers arrive (piers, wells, platforms)", "ring": "around the whole company (walls, towers, trees)"}
+SIZES = {"small": 28, "medium": 44, "large": 64}
 LEVELS_MAX = 6
 BUILDINGS_MAX = 32
 POINTS_MAX = 10_000_000
 BUILD_COUNT_MAX = 8
 BUILD_MOTIONS = ("none", "spin", "pulse", "sway")  # Bewegung je Gebaeude (optional, Wunsch ABI 2026-12-13); fehlt = steht still wie bisher
+ROLES = ("lead", "team", "member", "messenger", "scenery", "ground", "stage", "building", "skip")  # Rolle eines Bildes
+ROLE_TXT = {"lead": "the main building or figure of a company (the boss)", "team": "a department (a quarter, a planet, a branch)",
+            "member": "one AI employee (a house, a moon, a leaf)", "messenger": "travels between partner companies (a ship, a bird, a caravan)",
+            "scenery": "the wide picture behind everything (16:9, may be fully painted)", "ground": "the ground under each company (an island, a meadow)",
+            "stage": "a growth stage of the lead, from small to big", "building": "appears from a number of points and stays",
+            "skip": "leave this picture out (preview, cover)"}
+# Andere Woerter -> genau ein Begriff (Kleinbuchstaben, Leer-/Bindestriche als _). Jedes Wort steht nur EINMAL je Art (Test).
+SYNONYMS = {
+    "layout": {**dict.fromkeys(("orbits", "orbit", "cosmos", "kosmos", "space", "galaxy", "solar", "solar_system", "planets", "sun", "rings", "round", "radial"), "circle"),
+               **dict.fromkeys(("city", "town", "village", "blocks", "plots", "squares", "stadt", "dorf", "sehir", "kasaba", "map", "board", "tiles"), "grid"),
+               **dict.fromkeys(("forest", "wald", "hierarchy", "family", "branches", "roots", "pyramid", "org_chart", "orgchart", "agac"), "tree"),
+               **dict.fromkeys(("molecule", "molekuel", "atom", "net", "web", "graph", "cells", "neurons", "nodes", "mesh", "molekul"), "network"),
+               **dict.fromkeys(("harbour", "harbor", "port", "hafen", "liman", "coast", "shore", "waterfront", "oasis", "river", "station", "street",
+                                "line", "side_by_side", "caravan_route", "row_of_towns"), "row")},
+    "motion": {**dict.fromkeys(("still", "static", "off", "no", "false", "stand", "calm", "idle", "nothing"), "none"),
+               **dict.fromkeys(("rotate", "turn", "turning", "spinning", "twirl", "rotation", "wheel"), "spin"),
+               **dict.fromkeys(("breathe", "breathing", "beat", "heartbeat", "glow", "pulsing", "throb", "blink", "shine"), "pulse"),
+               **dict.fromkeys(("swing", "wave", "waving", "wobble", "rock", "bob", "swaying", "wind", "flutter", "float"), "sway"),
+               **dict.fromkeys(("orbit", "orbiting", "around", "revolve", "circling", "go_around"), "circle"),
+               **dict.fromkeys(("move", "moving", "go", "walk", "fly", "sail", "drive", "ride", "caravan", "route", "travelling", "traveling", "commute"), "travel"),
+               **dict.fromkeys(("dock", "docking", "wait", "rest", "stop_and_go", "shuttle", "berth", "land", "landing"), "pause")},
+    "place": {**dict.fromkeys(("behind", "rear", "top", "hinten", "arka"), "back"), **dict.fromkeys(("links", "sol", "west"), "left"),
+              **dict.fromkeys(("rechts", "sag", "east"), "right"), **dict.fromkeys(("before", "bottom", "vorne", "on", "center", "centre", "middle"), "front"),
+              **dict.fromkeys(("water", "shore", "pier", "coast", "dock", "harbour", "harbor", "foreground", "frontier"), "edge"),
+              **dict.fromkeys(("around", "circle", "wall", "walls", "border", "all_around", "surrounding"), "ring")},
+    "size": {**dict.fromkeys(("s", "tiny", "little", "klein", "kucuk", "sm"), "small"), **dict.fromkeys(("m", "normal", "mid", "middle", "mittel", "orta", "md", "regular"), "medium"),
+             **dict.fromkeys(("l", "big", "huge", "gross", "buyuk", "lg", "xl"), "large")},
+    "role": {**dict.fromkeys(("leader", "boss", "chef", "ceo", "main", "head", "hq", "headquarters", "palace", "castle", "king", "center", "centre", "core",
+                              "leitung", "lider", "yonetici", "capital", "sun", "trunk"), "lead"),
+             **dict.fromkeys(("department", "group", "quarter", "district", "squad", "division", "abteilung", "gruppe", "ekip", "branch", "planet", "bazaar", "market"), "team"),
+             **dict.fromkeys(("employee", "worker", "agent", "staff", "person", "house", "home", "mitarbeiter", "calisan", "uye", "moon", "leaf", "unit"), "member"),
+             **dict.fromkeys(("courier", "vehicle", "traffic", "carrier", "transport", "bote", "kurye", "ship", "boat", "bird", "caravan", "rocket", "train", "car"), "messenger"),
+             **dict.fromkeys(("background", "backdrop", "landscape", "sky", "horizon", "hintergrund", "kulisse", "arkaplan", "panorama", "environment"), "scenery"),
+             **dict.fromkeys(("base", "floor", "island", "plot", "terrain", "boden", "zemin", "tile", "platform"), "ground"),
+             **dict.fromkeys(("level", "growth", "phase", "step", "stufe", "asama", "seviye", "evolution", "growth_stage"), "stage"),
+             **dict.fromkeys(("decoration", "object", "item", "prop", "extra", "structure", "gebaeude", "bina", "unlock", "addon"), "building"),
+             **dict.fromkeys(("ignore", "none", "preview", "cover", "thumbnail", "screenshot", "unused", "hidden"), "skip")},
+    "word": {**dict.fromkeys(("theme", "universe", "name", "title", "welt"), "world"), **dict.fromkeys(("firm", "business", "organisation", "organization", "town", "firma"), "company")},
+}
+SYNONYMS["word"].update({k: v for k, v in SYNONYMS["role"].items() if v in WORDS})  # Woerter heissen wie die Rollen
+CANON = {"layout": tuple(LAYOUTS), "motion": tuple(MOTION_TXT), "place": tuple(PLACES), "size": tuple(SIZES), "role": ROLES, "word": WORDS}
+
+
+def term(kind, value):
+    """Wort -> der eine gueltige Begriff dieser Art, sonst None. Gross/klein, Leerzeichen und Bindestriche sind egal."""
+    if not isinstance(value, str):
+        return None
+    v = re.sub(r"[\s\-]+", "_", value.strip().lower())
+    return v if v in CANON[kind] else SYNONYMS[kind].get(v)
+
+
 SECTORS = ("software", "web", "marketing", "writing", "media", "consulting", "service", "education", "engineering", "other")  # = rangliste.SECTORS
 
 
@@ -268,12 +324,12 @@ def strip_rasters(obj):
 def clean_world(w):
     """Welt-Paket -> bereinigtes dict. Nur bekannte Felder, Anordnung/Bewegung aus festen Listen, Bilder per clean_svg, Woerter kurz und ohne Links."""
     if not isinstance(w, dict):
-        raise DesignError("world: must be an object like {\"layout\": \"orbits\", \"figures\": {...}}.")
+        raise DesignError("world: must be an object like {\"layout\": \"circle\", \"figures\": {...}}.")
     bad, out = [], {}
     for k in w:
         if k not in ("layout", "figures", "motion", "words", "levels", "buildings"):
             bad.append(f"world: unknown field '{k}'. Allowed: layout, figures, motion, words, levels, buildings.")
-    lay = w.get("layout")
+    lay = term("layout", w.get("layout"))  # alte Namen (orbits, harbour) und andere Woerter -> ein Begriff
     if lay not in LAYOUTS:
         bad.append(f"world.layout: one of {', '.join(LAYOUTS)}.")
     out["layout"] = lay
@@ -282,6 +338,14 @@ def clean_world(w):
     if figs is None:
         bad.append("world.figures: an object with one SVG picture for lead, team and member (messenger and scenery are optional).")
         figs = {}
+    mapped = {}
+    for k0, v in figs.items():
+        k = term("role", k0) if term("role", k0) in FIGURES else k0
+        if k in mapped:
+            bad.append(f"world.figures.{k0}: means '{k}', which is already there.")
+        else:
+            mapped[k] = v
+    figs = mapped
     for k, v in figs.items():
         if k not in FIGURES:
             bad.append(f"world.figures.{k}: unknown. Allowed: {', '.join(FIGURES)}.")
@@ -298,9 +362,10 @@ def clean_world(w):
         bad.append("world.motion: must be an object.")
         mot = {}
     out["motion"] = {}
-    for k, v in mot.items():
+    for k0, v0 in mot.items():
+        k, v = (term("role", k0) or k0), (term("motion", v0) or v0)
         if k not in MOTIONS:
-            bad.append(f"world.motion.{k}: unknown. Allowed: {', '.join(MOTIONS)}.")
+            bad.append(f"world.motion.{k0}: unknown. Allowed: {', '.join(MOTIONS)}.")
         elif v not in MOTIONS[k]:
             bad.append(f"world.motion.{k}: one of {', '.join(MOTIONS[k])}.")
         else:
@@ -311,6 +376,7 @@ def clean_world(w):
         words = {}
     out["words"] = {}
     for k, v in words.items():
+        k = term("word", k) or k
         v = re.sub(r"\s+", " ", str(v or "")).strip()
         if k not in WORDS:
             bad.append(f"world.words.{k}: unknown. Allowed: {', '.join(WORDS)}.")
@@ -401,7 +467,7 @@ def _clean_buildings(bl, bad):
             bad.append(f"{w}.name: 1 to 24 characters, no links, no < > {{ }} [ ] | or backslash.")
         if pts is None:
             bad.append(f"{w}.points: a whole number from 0 to {POINTS_MAX}.")
-        place, size = b.get("place", "front"), b.get("size", "m")
+        place, size = term("place", b.get("place", "front")) or b.get("place"), term("size", b.get("size", "medium")) or b.get("size")
         if place not in PLACES:
             bad.append(f"{w}.place: one of {', '.join(PLACES)}.")
         if size not in SIZES:
@@ -413,7 +479,7 @@ def _clean_buildings(bl, bad):
         if not isinstance(sec, list) or len(sec) > len(SECTORS) or any(x not in SECTORS for x in sec):
             bad.append(f"{w}.sectors: any of {', '.join(SECTORS)} (empty = every company).")
             sec = []
-        mot = b.get("motion", "none")
+        mot = term("motion", b.get("motion", "none")) or b.get("motion")
         if mot not in BUILD_MOTIONS:
             bad.append(f"{w}.motion: one of {', '.join(BUILD_MOTIONS)}.")
         try:
@@ -532,8 +598,8 @@ AUTO_ROLES = (
 )
 AUTO_TEAM_EXTRA = ("bazaar", "bazar", "market", "markt", "pazar", "carsi")  # Stadtviertel = Team (nur wenn noch kein Teambild da ist)
 AUTO_SKIP = ("preview", "vorschau", "onizleme", "thumbnail", "screenshot", "cover")  # Vorschaubilder gehoeren nicht in die Welt
-AUTO_LAYOUT_HINTS = (("harbour", ("ship", "schiff", "hafen", "harbour", "harbor", "lighthouse", "leuchtturm", "liman", "gemi", "boat", "pier")),
-                     ("orbits", ("sun", "sonne", "planet", "moon", "mond", "star", "stern", "gunes", "gezegen", "space", "kosmos", "cosmos")),
+AUTO_LAYOUT_HINTS = (("row", ("ship", "schiff", "hafen", "harbour", "harbor", "lighthouse", "leuchtturm", "liman", "gemi", "boat", "pier")),
+                     ("circle", ("sun", "sonne", "planet", "moon", "mond", "star", "stern", "gunes", "gezegen", "space", "kosmos", "cosmos")),
                      ("network", ("atom", "molek", "molec", "cell", "zelle", "neuron", "node", "knoten")),
                      ("grid", ("house", "haus", "city", "stadt", "town", "ev", "sehir", "building", "gebaeude")))
 AUTO_POINTS = (0, 100, 300, 700, 1500, 3000)
@@ -556,16 +622,42 @@ def _auto_label(name, drop=()):
 
 
 PLAN_NAMES = ("world.json", "hyperstead.json", "hyperstead-world.json")  # Einstelldatei im ZIP (Wunsch ABI 2026-12-13)
-PLAN_ROLES = ("lead", "team", "member", "messenger", "scenery", "ground", "stage", "building", "skip")
+PLAN_ROLES = ROLES
 PLAN_TOP = ("name", "description", "layout", "words", "motion", "pictures")
 PLAN_PIC = {"lead": ("motion",), "team": ("motion",), "member": ("motion",), "messenger": ("motion",), "scenery": (), "ground": (), "skip": (),
             "stage": ("name", "points"), "building": ("name", "points", "place", "size", "count", "sectors", "motion")}
 PLAN_MAX = 100_000
+PIC_EXT = (".svg", ".png", ".webp", ".jpg", ".jpeg")
+# Feldnamen gehoeren zur selben Begriffsliste: andere Namen -> genau ein Feld
+SYNONYMS["field"] = {**dict.fromkeys(("title", "world_name", "worldname"), "name"), **dict.fromkeys(("text", "summary", "about", "desc", "shop_text"), "description"),
+                     **dict.fromkeys(("arrangement", "style", "structure", "type", "map", "layout_type"), "layout"),
+                     **dict.fromkeys(("labels", "terms", "vocabulary", "names", "wording", "glossary"), "words"),
+                     **dict.fromkeys(("animation", "animations", "movement", "movements", "motions", "moves"), "motion"),
+                     **dict.fromkeys(("assets", "images", "files", "pics", "picture", "graphics", "sprites", "artwork", "art", "bilder", "gorseller"), "pictures")}
+SYNONYMS["pic_field"] = {**dict.fromkeys(("type", "kind", "category", "use", "as"), "role"), **dict.fromkeys(("animation", "movement", "move", "anim"), "motion"),
+                         **dict.fromkeys(("title", "label", "caption"), "name"),
+                         **dict.fromkeys(("score", "min_points", "unlock", "unlock_at", "from_points", "threshold", "from", "at", "point"), "points"),
+                         **dict.fromkeys(("position", "where", "location", "spot"), "place"), **dict.fromkeys(("scale",), "size"),
+                         **dict.fromkeys(("amount", "number", "copies", "quantity", "times"), "count"),
+                         **dict.fromkeys(("sector", "industries", "industry", "branches"), "sectors")}
+CANON["field"] = PLAN_TOP
+CANON["pic_field"] = ("role", "motion", "name", "points", "place", "size", "count", "sectors")
+PLAN_LEFT_OUT = {**dict.fromkeys(("palette", "colors", "colours", "color", "colour", "theme_colors", "font", "fonts"), "colours and font are chosen in the studio"),
+                 **dict.fromkeys(("growth", "levels", "stages", "buildings", "city_growth", "evolution"), "growth is set per picture with role stage or building"),
+                 **dict.fromkeys(("version", "schema", "$schema", "format", "generator", "author"), "not needed")}
+PIC_FILE_KEYS = ("file", "filename", "file_name", "src", "path", "image", "picture", "asset")
 
 
-def parse_plan(text):
-    """Einstelldatei world.json -> geprueftes dict. Nur bekannte Felder, Bilder nur per Dateiname aus demselben Upload. Wirft DesignError mit ALLEN Problemen.
-    Inhalt ist Daten eines Fremden: nichts wird ausgefuehrt, Werte gehen danach noch durch clean_world/validate."""
+def _plan_note(notes, text):
+    if notes is not None and text not in notes and len(notes) < 40:
+        notes.append(text)
+
+
+def parse_plan(text, notes=None):
+    """Einstelldatei world.json -> bereinigtes dict nur mit den Begriffen aus der einen Liste. Fuer Laien nachsichtig (Wunsch ABI 2026-12-13):
+    andere Woerter werden ueber SYNONYMS zugeordnet, Unbekanntes wird weggelassen, beides als Hinweis in `notes` (kein Fehler).
+    Fehler (DesignError) nur, wenn die Datei gar nicht lesbar ist. Inhalt ist Daten eines Fremden: nichts wird ausgefuehrt,
+    Bilder nur per Dateiname aus demselben Upload, alle Werte gehen danach noch durch clean_world/validate."""
     if isinstance(text, (bytes, bytearray)):
         if len(text) > PLAN_MAX:
             raise DesignError(f"world.json: at most {PLAN_MAX // 1000} KB.")
@@ -579,57 +671,169 @@ def parse_plan(text):
         raise DesignError(f"world.json: not valid JSON ({str(e)[:80]}).")
     if not isinstance(j, dict):
         raise DesignError("world.json: must be an object like {\"layout\": \"grid\", \"pictures\": {...}}.")
-    bad = [f"world.json: unknown field '{k}'. Allowed: {', '.join(PLAN_TOP)}." for k in j if k not in PLAN_TOP]
-    if "layout" in j and j["layout"] not in LAYOUTS:
-        bad.append(f"world.json layout: one of {', '.join(LAYOUTS)}.")
-    for key in ("words", "motion"):
-        if key in j and not isinstance(j[key], dict):
-            bad.append(f"world.json {key}: must be an object.")
-    for k, v in (j.get("motion") if isinstance(j.get("motion"), dict) else {}).items():
-        if k not in MOTIONS or v not in MOTIONS[k]:
-            bad.append(f"world.json motion.{k}: " + (f"one of {', '.join(MOTIONS[k])}." if k in MOTIONS else f"unknown. Allowed: {', '.join(MOTIONS)}."))
-    pics = j.get("pictures", {})
-    if not isinstance(pics, dict):
-        bad.append("world.json pictures: an object {\"file name\": {\"role\": ...}}.")
+    say = lambda t: _plan_note(notes, "world.json: " + t)  # noqa: E731
+    out = {}
+    for k0, v in j.items():
+        k = term("field", str(k0))
+        if k is None:
+            why = PLAN_LEFT_OUT.get(re.sub(r"[\s\-]+", "_", str(k0).strip().lower()), f"not a field (fields: {', '.join(PLAN_TOP)})")
+            say(f"'{str(k0)[:40]}' was left out: {why}.")
+            continue
+        if k != k0:
+            say(f"read '{str(k0)[:40]}' as '{k}'.")
+        if k in out:
+            say(f"'{str(k0)[:40]}' came twice, the first one counts.")
+            continue
+        out[k] = v
+    res = {}
+    for k in ("name", "description"):
+        if isinstance(out.get(k), str) and out[k].strip():
+            res[k] = out[k].strip()[:400]
+    if "layout" in out:
+        lay = term("layout", out["layout"])
+        if lay:
+            res["layout"] = lay
+            if lay != out["layout"]:
+                say(f"layout '{str(out['layout'])[:30]}' means '{lay}'.")
+        else:
+            say(f"layout '{str(out['layout'])[:30]}' is unknown, Hyperstead chooses one. Layouts: {', '.join(LAYOUTS)}.")
+    if "words" in out:
+        res["words"] = {}
+        for k0, v in (out["words"].items() if isinstance(out["words"], dict) else ()):
+            k = term("word", str(k0))
+            if k is None:
+                say(f"words.{str(k0)[:30]} was left out. Words: {', '.join(WORDS)}.")
+            elif _word(v) is None:
+                say(f"words.{k}: 1 to 24 characters, no links; left out.")
+            else:
+                res["words"].setdefault(k, _word(v))
+        if not isinstance(out["words"], dict):
+            say("words must be like {\"company\": \"Town\"}; left out.")
+    if "motion" in out:
+        res["motion"] = {}
+        for k0, v in (out["motion"].items() if isinstance(out["motion"], dict) else ()):
+            k = term("role", str(k0))
+            if k not in MOTIONS:
+                say(f"motion.{str(k0)[:30]} was left out: motion is set for {', '.join(MOTIONS)}; growth comes from pictures with role stage or building.")
+                continue
+            m = term("motion", v)
+            if m not in MOTIONS[k]:
+                say(f"motion.{k}: '{str(v)[:30]}' is not possible here and was left out. Choices: {', '.join(MOTIONS[k])}.")
+                continue
+            if m != v:
+                say(f"motion.{k}: read '{str(v)[:30]}' as '{m}'.")
+            res["motion"][k] = m
+        if not isinstance(out["motion"], dict):
+            say("motion must be like {\"team\": \"sway\"}; left out.")
+    pics = out.get("pictures", {})
+    if isinstance(pics, list):  # Liste [{"file": "a.png", "role": ...}] (so schreiben es viele Chatbots) -> {Dateiname: {...}}
+        conv = {}
+        for c in pics:
+            if isinstance(c, dict):
+                fk = next((x for x in PIC_FILE_KEYS if isinstance(c.get(x), str)), None) or \
+                     ("name" if isinstance(c.get("name"), str) and c["name"].lower().endswith(PIC_EXT) else None)
+                if fk:
+                    conv.setdefault(c[fk], {x: y for x, y in c.items() if x != fk})
+                    continue
+            say("an entry in pictures has no file name and was left out.")
+        pics = conv
+    elif not isinstance(pics, dict):
+        say("pictures must be like {\"file.png\": {\"role\": \"lead\"}}; left out.")
         pics = {}
-    if len(pics) > AUTO_MAX_FILES:
-        bad.append(f"world.json pictures: at most {AUTO_MAX_FILES}.")
-    for fn, c in pics.items():
-        w = f"world.json pictures.{str(fn)[:60]}"
-        if "/" in str(fn) or "\\" in str(fn) or not str(fn).lower().endswith((".svg", ".png", ".webp", ".jpg", ".jpeg")):
-            bad.append(f"{w}: only the plain file name of a picture in the same ZIP (no folders, no paths).")
+    res["pictures"] = {}
+    for fn0, c in list(pics.items())[:AUTO_MAX_FILES * 2]:
+        fn = str(fn0).replace("\\", "/").rsplit("/", 1)[-1].strip()
+        if fn != str(fn0):
+            say(f"'{str(fn0)[:60]}': only the file name counts, read as '{fn}'.")
+        if not fn.lower().endswith(PIC_EXT) or not 0 < len(fn) <= 120:
+            say(f"pictures.{fn[:60]}: not a picture file (svg, png, webp, jpg); left out.")
             continue
-        if not isinstance(c, dict) or c.get("role") not in PLAN_ROLES:
-            bad.append(f"{w}.role: one of {', '.join(PLAN_ROLES)}.")
+        if isinstance(c, str):  # "file.png": "lead"
+            c = {"role": c}
+        if not isinstance(c, dict):
+            say(f"pictures.{fn}: must be like {{\"role\": \"lead\"}}; left out.")
             continue
-        r = c["role"]
-        for k in c:
-            if k != "role" and k not in PLAN_PIC[r]:
-                bad.append(f"{w}: field '{k}' does not fit role {r}. Allowed: {', '.join(PLAN_PIC[r]) or 'only role'}.")
-        if "motion" in c:
-            ok = BUILD_MOTIONS if r == "building" else MOTIONS.get(r, ())
-            if c["motion"] not in ok:
-                bad.append(f"{w}.motion: one of {', '.join(ok)}.")
-    if bad:
-        raise DesignError(bad)
-    return j
+        c2 = {}
+        for k0, v in c.items():
+            k = term("pic_field", str(k0))
+            if k is None:
+                say(f"pictures.{fn}: '{str(k0)[:30]}' was left out (fields: role, motion, name, points, place, size, count, sectors).")
+            elif k not in c2:
+                c2[k] = v
+        role = term("role", c2.get("role"))
+        if role is None:
+            say(f"pictures.{fn}: role '{str(c2.get('role'))[:30]}' is unknown, the file name decides. Roles: {', '.join(ROLES)}.")
+            continue
+        if role != c2.get("role"):
+            say(f"pictures.{fn}: read role '{str(c2.get('role'))[:30]}' as '{role}'.")
+        e = {"role": role}
+        for k, v in c2.items():
+            if k == "role":
+                continue
+            if k not in PLAN_PIC[role]:
+                say(f"pictures.{fn}: '{k}' does not fit role {role} and was left out.")
+                continue
+            if k == "motion":
+                m = term("motion", v)
+                ok = BUILD_MOTIONS if role == "building" else MOTIONS.get(role, ())
+                if m not in ok:
+                    say(f"pictures.{fn}.motion: '{str(v)[:30]}' is not possible for {role}; choices: {', '.join(ok)}.")
+                    continue
+                if m != v:
+                    say(f"pictures.{fn}.motion: read '{str(v)[:30]}' as '{m}'.")
+                e[k] = m
+            elif k in ("place", "size"):
+                t = term(k, v)
+                if t is None:
+                    say(f"pictures.{fn}.{k}: '{str(v)[:30]}' is unknown; choices: {', '.join(CANON[k])}.")
+                    continue
+                if t != v:
+                    say(f"pictures.{fn}.{k}: read '{str(v)[:30]}' as '{t}'.")
+                e[k] = t
+            elif k == "name":
+                if _word(v) is None:
+                    say(f"pictures.{fn}.name: 1 to 24 characters, no links; the file name is used.")
+                    continue
+                e[k] = _word(v)
+            elif k in ("points", "count"):
+                n = _points(v)
+                if n is None or (k == "count" and not 1 <= n <= BUILD_COUNT_MAX):
+                    say(f"pictures.{fn}.{k}: " + ("a whole number from 0." if k == "points" else f"1 to {BUILD_COUNT_MAX}.") + " Left out.")
+                    continue
+                e[k] = n
+            elif k == "sectors":
+                vs = v if isinstance(v, list) else [v]
+                good = [x for x in vs if x in SECTORS]
+                if len(good) != len(vs):
+                    say(f"pictures.{fn}.sectors: only {', '.join(SECTORS)} count.")
+                e[k] = list(dict.fromkeys(good))
+        res["pictures"][fn] = e
+    if not res["pictures"]:
+        res.pop("pictures")
+    return res
 
 
-def _apply_plan(files, plan):
-    """Einstelldatei -> (rollen {datei: rolle}, stufen [(punkte, datei, name)], gebaeude [(datei, einstellungen)]). Fehlende Dateien = Fehler."""
+def _apply_plan(files, plan, notes=None):
+    """Einstelldatei -> {datei im Upload: einstellungen}. Dateinamen ohne Ordner, gross/klein egal. Nicht vorhandene Dateien -> Hinweis."""
     pics = plan.get("pictures") or {}
-    names = {f.replace("\\", "/").rsplit("/", 1)[-1]: f for f in files}
-    missing = [fn for fn in pics if fn not in names]
-    if missing:
-        raise DesignError([f"world.json pictures.{fn}: there is no picture with this name in the upload." for fn in missing[:6]])
-    return {names[fn]: c for fn, c in pics.items()}
+    names = {}
+    for f in files:
+        names.setdefault(f.replace("\\", "/").rsplit("/", 1)[-1].lower(), f)
+    out = {}
+    for fn, c in pics.items():
+        f = names.get(fn.lower())
+        if f is None:
+            _plan_note(notes, f"world.json pictures.{fn}: there is no picture with this name in the upload; left out.")
+        else:
+            out[f] = c
+    return out
 
 
-def auto_world(files, motion=True, layout="", name="", plan=None):
+def auto_world(files, motion=True, layout="", name="", plan=None, notes=None):
     """{dateiname: svg} -> fertiges Welt-Paket. Fehlende Pflichtbilder werden aus vorhandenen ergaenzt, Wachstum (Stufen + Gebaeude)
     entsteht aus den Stufenbildern und den uebrigen Bildern. Wirft DesignError mit verstaendlicher Meldung.
     plan = gepruefte Einstelldatei (parse_plan): legt Rolle, Stufen, Gebaeude und Bewegung je Bild fest; was sie nicht nennt, laeuft wie bisher ueber den Dateinamen."""
-    planned = _apply_plan(files, plan) if plan else {}
+    planned = _apply_plan(files, plan, notes) if plan else {}
     if not files or all(any(t in AUTO_SKIP for t in _auto_tokens(f)[1]) for f in files):
         raise DesignError("Please upload at least one picture (SVG, PNG, WebP or JPEG) or a ZIP with pictures.")
     if len(files) > AUTO_MAX_FILES:
@@ -651,7 +855,7 @@ def auto_world(files, motion=True, layout="", name="", plan=None):
             data = cut_plain_background(bytes(data))  # Gebaeude auf weissem/grauem Grund -> freigestellt
         svg = clean_picture(data, fn.rsplit("/", 1)[-1], big=True)  # SVG oder PNG/WebP/JPEG; clean_world verkleinert Figuren danach
         if pc and role == "building":  # Gebaeude genau wie in der Einstelldatei, nicht automatisch verteilt
-            b = {"name": pc.get("name") or _auto_label(fn), "points": pc.get("points", 0), "place": pc.get("place", "front"), "size": pc.get("size", "m"),
+            b = {"name": pc.get("name") or _auto_label(fn), "points": pc.get("points", 0), "place": pc.get("place", "front"), "size": pc.get("size", "medium"),
                  "count": pc.get("count", 1), "sectors": pc.get("sectors", []), "figure": svg}
             if pc.get("motion", "none") != "none":
                 b["motion"] = pc["motion"]
@@ -693,7 +897,7 @@ def auto_world(files, motion=True, layout="", name="", plan=None):
     fig.setdefault("team", fig["lead"])
     fig.setdefault("member", stages[0][2] if stages else fig["team"])
     plan = plan or {}
-    lay = plan.get("layout") if plan.get("layout") in LAYOUTS else (layout if layout in LAYOUTS else "")
+    lay = plan.get("layout") if plan.get("layout") in LAYOUTS else (term("layout", layout) or "")
     if not lay:
         names = " ".join(_auto_tokens(f)[0] for f in files) + " " + str(name).lower()
         toks = set(re.split(r"[^a-z0-9]+", names))
@@ -710,17 +914,17 @@ def auto_world(files, motion=True, layout="", name="", plan=None):
         for i, (_, fn, sv, _n) in enumerate(stages[:-1] if len(stages) > 1 else []):
             at = AUTO_POINTS[min(i + 2, len(AUTO_POINTS) - 1)]
             for side in ("left", "right"):
-                bl.append({"name": _auto_label(fn, drop), "points": at, "place": side, "size": "m", "count": 1, "sectors": [], "figure": sv})
+                bl.append({"name": _auto_label(fn, drop), "points": at, "place": side, "size": "medium", "count": 1, "sectors": [], "figure": sv})
     for i, (fn, sv) in enumerate(extra[:8]):
         bl.append({"name": _auto_label(fn, ("bote", "messenger")), "points": ladder[min(i + 1, len(ladder) - 1)], "place": ("front", "back", "front", "back")[i % 4],
-                   "size": "s" if i % 2 == 0 else "m", "count": 1, "sectors": [], "figure": sv})
+                   "size": "small" if i % 2 == 0 else "medium", "count": 1, "sectors": [], "figure": sv})
     if not own_growth and "team" in roles:
-        bl.append({"name": "Grove" if lay == "tree" else "Quarter", "points": max(700, top), "place": "back", "size": "l", "count": 3, "sectors": [], "figure": fig["team"]})
+        bl.append({"name": "Grove" if lay == "tree" else "Quarter", "points": max(700, top), "place": "back", "size": "large", "count": 3, "sectors": [], "figure": fig["team"]})
     if not own_growth and stages:
         ring = stages[min(1, len(stages) - 1)][2]
-        bl.append({"name": "Edge", "points": max(1500, top), "place": "ring", "size": "m", "count": 8, "sectors": [], "figure": ring})
-    mot = ({"lead": "pulse" if lay == "harbour" else "none", "team": "orbit" if lay == "orbits" else "sway", "member": "orbit" if lay == "orbits" else "sway",
-            "messenger": "dock" if lay == "harbour" else "travel"} if motion else {"lead": "none", "team": "none", "member": "none", "messenger": "none"})
+        bl.append({"name": "Edge", "points": max(1500, top), "place": "ring", "size": "medium", "count": 8, "sectors": [], "figure": ring})
+    mot = ({"lead": "pulse" if lay == "row" else "none", "team": "circle" if lay == "circle" else "sway", "member": "circle" if lay == "circle" else "sway",
+            "messenger": "pause" if lay == "row" else "travel"} if motion else {"lead": "none", "team": "none", "member": "none", "messenger": "none"})
     mot.update(plan.get("motion") or {})  # Bewegung je Rolle aus der Einstelldatei ...
     for fn, c in planned.items():  # ... und je Bild (gilt fuer die Rolle, die das Bild hat)
         if c.get("role") in MOTIONS and "motion" in c and roles.get(c["role"], ("",))[0] == fn:

@@ -488,6 +488,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `motion` (`BUILD_MOTIONS` none/spin/pulse/sway, nur gespeichert wenn gesetzt), App `OWN.build[].anim` -> `.own-<m>` in `ownBuildings`, Studio `b_motion_<i>`.
   `_quick_files` liefert (bilder, probleme, plan). Anleitung `/designs/guide` (#settings, #alive mit Beispielen je Welt, `GUIDE_PLAN` + `/designs/guide/world.json`),
   Shop-Karte „For designers“. Tests `tests/test_world_json.py` (ganzer Weg bis `/api/instance-design`).
+- EINE Begriffsliste (Wunsch ABI 2026-12-13: „einheitliche, eindeutige Begriffe, keine spezifischen, leichter fuer Laien“): `designs.py` `LAYOUTS` circle/grid/tree/network/row,
+  `ROLES`, `MOTION_TXT` none/spin/pulse/sway/circle/travel/pause (`MOTIONS` je Rolle), `PLACES` back/left/right/front/edge/ring, `SIZES` small/medium/large, `WORDS`.
+  Gespeichert wird nur noch in diesen Begriffen; `SYNONYMS[art]` ordnet andere Woerter (alte Namen orbits/harbour/orbit/dock/water/s/m/l, Chatbot-Woerter wie city/assets/caravan)
+  genau EINEM Begriff zu, `term(art, wort)`. `clean_world` (Design-JSON) ordnet zu, bleibt aber streng bei Unbekanntem; `parse_plan(text, notes)` (world.json) ist nachsichtig:
+  zuordnen oder weglassen, Hinweise in `notes` (Studio-Kasten „How Hyperstead read your settings file“ ueber `g.term_notes`), Fehler nur bei unlesbarer Datei. Listen als `assets`
+  [{file, type}], Pfade -> Dateiname, Dateinamen gross/klein egal. App `ownSet` uebersetzt per `OWN_TERM`/`ownMot` auf die internen Zeichen-Namen. Anleitung `/designs/guide#terms`
+  (`guide_terms`, aus designs.py gebaut). Tests `test_begriffe_eindeutig`, `test_andere_woerter_eindeutig_zugeordnet` in `tests/test_world_json.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

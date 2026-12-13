@@ -839,7 +839,7 @@ def build():
     B = []
 
     def bld(name, points, place, size, fig, count=1, sectors=None):
-        b = {"name": name, "points": points, "place": place, "size": size, "count": count, "figure": fig}
+        b = {"name": name, "points": points, "place": place, "size": {"s": "small", "m": "medium", "l": "large"}[size], "count": count, "figure": fig}
         if sectors:
             b["sectors"] = sectors
         B.append(b)
@@ -854,20 +854,20 @@ def build():
     bld("Grand bazaar", 500, "back", "m", b_grand_bazaar(), sectors=["marketing", "consulting", "service", "web", "other"])
     bld("Workshops", 500, "left", "m", b_workshops(), sectors=["software", "engineering"])
     bld("Library", 500, "right", "m", b_library(), sectors=["writing", "media", "education"])
-    bld("Pier with boats", 700, "water", "m", b_pier())
+    bld("Pier with boats", 700, "edge", "m", b_pier())
     bld("Clock tower", 700, "front", "m", b_clock_tower())
     bld("Tulip garden", 700, "left", "m", b_tulip_garden())
     bld("Galata tower", 700, "right", "l", b_galata())
     bld("Great mosque", 1500, "back", "l", b_mosque(great=True))
     bld("Water kiosk", 1500, "front", "m", b_kiosk())
-    bld("Sea gate", 1500, "water", "l", b_sea_gate())
-    bld("Galleons", 1500, "water", "m", b_galleon(), 2)
+    bld("Sea gate", 1500, "edge", "l", b_sea_gate())
+    bld("Galleons", 1500, "edge", "m", b_galleon(), 2)
 
     world = {
-        "layout": "harbour",
+        "layout": "row",
         "figures": {"lead": palace(stage=3), "team": team_mosque(), "member": member_house(), "messenger": messenger(),
                     "scenery": scenery(), "ground": ground()},
-        "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "dock"},
+        "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "pause"},
         "words": {"world": "Ottoman City", "company": "City", "lead": "Palace", "team": "Quarter", "member": "House",
                   "messenger": "Merchant boat"},
         "levels": [{"name": "Konak", "points": 0, "figure": palace(stage=0)},

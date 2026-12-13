@@ -3527,21 +3527,25 @@ function hubCosmos(){
    Auslieferung erneut (revalidate_for_use); sie kommen nur als <image> mit data-URL ins Bild, Skripte laufen darin nie. Texte immer per esc(). */
 let OWN=null;  // {layout, figures:{lead,...}, motion, words, url:{lead:'data:...'}}
 const OWN_LAYOUTS=['orbits','grid','tree','network','harbour'];
-const OWN_SIZE={s:40,m:62,l:90}, OWN_PLACES=['back','left','right','front','water','ring'];
+const OWN_SIZE={s:40,m:62,l:90,small:40,medium:62,large:90}, OWN_PLACES=['back','left','right','front','water','ring'];
+// Einheitliche Begriffe (designs.py, Wunsch ABI 2026-12-13) -> Namen, mit denen diese Datei intern zeichnet; alte Werte gelten weiter
+const OWN_TERM={circle:'orbits',row:'harbour',edge:'water',pause:'dock'}, ownTerm=v=>OWN_TERM[v]||v;
+const ownMot=m=>{ const o={}; Object.keys(m||{}).forEach(k=>{ const v=m[k]; o[k]=v==='circle'?'orbit':ownTerm(v); }); return o; };
 // SVG-Text -> data-URL; PNG kommt schon als vom Server neu gerechnete data:image/png-URL (designs.clean_raster, Wunsch ABI 2026-12-07)
 const svgUrl=s=>/^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test(s)?s:'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(s)));
 function ownSet(w){
-  const ok = w && typeof w==='object' && OWN_LAYOUTS.includes(w.layout) && w.figures && w.figures.lead && w.figures.team && w.figures.member;
-  OWN = ok ? {layout:w.layout, motion:w.motion||{}, words:w.words||{}, url:{}} : null;
+  const lay = w && typeof w==='object' ? ownTerm(w.layout) : '';
+  const ok = w && typeof w==='object' && OWN_LAYOUTS.includes(lay) && w.figures && w.figures.lead && w.figures.team && w.figures.member;
+  OWN = ok ? {layout:lay, motion:ownMot(w.motion), words:w.words||{}, url:{}} : null;
   if(OWN){
     ['lead','team','member','messenger','scenery','ground'].forEach(k=>{ const s=w.figures[k]; if(typeof s==='string' && s) OWN.url[k]=svgUrl(s); });
     // Wachstum nach Punkten: Stufen + Gebaeude (vom Portal geprueft, hier nur noch Typen/Grenzen absichern)
     OWN.levels=(Array.isArray(w.levels)?w.levels:[]).filter(l=>l&&typeof l.name==='string'&&Number.isFinite(+l.points)).map(l=>({name:l.name, points:+l.points, url:typeof l.figure==='string'&&l.figure?svgUrl(l.figure):''})).sort((a,b)=>a.points-b.points).slice(0,6);
     OWN.build=(Array.isArray(w.buildings)?w.buildings:[]).filter(b=>b&&typeof b.figure==='string'&&b.figure&&Number.isFinite(+b.points)).slice(0,32).map(b=>({
-      name:String(b.name||''), points:+b.points, place:OWN_PLACES.includes(b.place)?b.place:'front', size:OWN_SIZE[b.size]||44,
+      name:String(b.name||''), points:+b.points, place:OWN_PLACES.includes(ownTerm(b.place))?ownTerm(b.place):'front', size:OWN_SIZE[b.size]||44,
       count:Math.max(1,Math.min(8,+b.count||1)), sectors:Array.isArray(b.sectors)?b.sectors.slice(0,10).map(String):[], url:svgUrl(b.figure),
       anim:['spin','pulse','sway'].includes(b.motion)?'own-'+b.motion:''}));  // Bewegung je Gebaeude (world.json, Wunsch ABI 2026-12-13)
-    OWN.seenKey='hs-ownbuilt:'+(w.words&&w.words.world||'')+':'+w.layout;
+    OWN.seenKey='hs-ownbuilt:'+(w.words&&w.words.world||'')+':'+lay;
     try{ OWN.seen=JSON.parse(localStorage.getItem(OWN.seenKey)||'{}')||{}; }catch(e){ OWN.seen={}; }
   }
   let b=$('#gViewMenu').querySelector('[data-hubworld="eigen"]');
