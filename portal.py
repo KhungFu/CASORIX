@@ -19,6 +19,7 @@ from flask import Flask, Response, abort, jsonify, redirect, request, g
 from werkzeug.exceptions import HTTPException
 
 import design_review as DR
+import anbieter as AN  # dieselbe Anbieterliste wie im Agentenfenster der Instanzen
 import bewertung as BW
 import google_oauth as GO
 import designs as DS
@@ -1706,14 +1707,45 @@ def fee_pct():
         return FEE_DEFAULT
 
 
+REVIEW_CUSTOM = "custom"  # eigene OpenAI-kompatible Adresse
+
+
+def _review_providers():
+    """Pruef-KIs: dieselben Online-Anbieter wie fuer die Agenten der Kunden (Wunsch ABI 2026-12-13: Gemini, Grok usw.), ohne lokale Modelle,
+    CLI-Abos und Plaene nur fuer Programmierwerkzeuge (CLOUD_EXCLUDED), ohne Bedrock/Vertex/Azure (eigene Anmeldung je Region/Projekt)."""
+    out = {}
+    for pid, c in AN.PROVIDERS.items():
+        if pid in AN.CLOUD_EXCLUDED or pid == "mock" or c.get("kind", "openai") not in DR.REVIEW_KINDS or c.get("auth") in ("vertex", "azure") \
+                or not str(c.get("url") or "").startswith("https://"):
+            continue
+        out[pid] = c
+    return dict(sorted(out.items(), key=lambda kv: kv[1]["label"].lower()))
+
+
+REVIEW_PROVIDERS = _review_providers()
+
+
+def review_choice(n=1):
+    """Gespeicherter Anbieter der Pruef-KI n; alte Einstellung 'openai' MIT eigener Adresse = eigene Adresse."""
+    pre = "review_" if n == 1 else "review2_"
+    prov = get(pre + "provider")
+    return REVIEW_CUSTOM if prov == "openai" and get(pre + "base") else prov
+
+
 def review_cfg(n=1):
     """n=1: Pruef-KI A (Waechter, auch fuer Bewertungen), n=2: zweite, andere KI B (Kurator) nur fuer Designs/Welten (Wunsch ABI 2026-12-13)."""
     pre = "review_" if n == 1 else "review2_"
-    prov = get(pre + "provider")
-    key = dec(get(pre + "key"))
-    if prov not in ("anthropic", "openai") or not key or not get(pre + "model") or (prov == "openai" and not get(pre + "base")):
+    prov, key, model, base = review_choice(n), dec(get(pre + "key")), get(pre + "model"), (get(pre + "base") or "").rstrip("/")
+    if not key or not model:
         return None
-    return {"provider": prov, "key": key, "model": get(pre + "model"), "base_url": get(pre + "base")}
+    if prov == REVIEW_CUSTOM:
+        if not base.startswith("https://"):
+            return None
+        return {"provider": REVIEW_CUSTOM, "kind": "openai", "url": base + "/chat/completions", "key": key, "model": model, "base_url": base}
+    ent = REVIEW_PROVIDERS.get(prov)
+    if not ent:
+        return None
+    return {"provider": prov, "kind": ent.get("kind", "openai"), "url": ent["url"], "key": key, "model": model, "auth": ent.get("auth")}
 
 
 def design_report(rep):
@@ -4265,13 +4297,19 @@ def admin_designs():
                 for n, pre in ((1, "review_"), (2, "review2_")):  # KI 1 = Waechter, KI 2 = andere KI, die bestaetigt
                     sfx = "" if n == 1 else "2"
                     prov = f.get("provider" + sfx, "")
-                    if prov not in ("", "anthropic", "openai"):
+                    if prov not in ("", REVIEW_CUSTOM) and prov not in REVIEW_PROVIDERS:
                         raise ValueError("Unknown provider.")
-                    base = (f.get("base" + sfx) or "").strip()
-                    if base and not base.startswith("https://"):
-                        raise ValueError("The address must start with https://.")
+                    base = (f.get("base" + sfx) or "").strip() if prov == REVIEW_CUSTOM else ""
+                    if prov == REVIEW_CUSTOM and not base.startswith("https://"):
+                        raise ValueError("Own address: it must start with https://.")
+                    typed, pick = (f.get("model" + sfx) or "").strip(), (f.get("pick" + sfx) or "").strip()
+                    model = (pick if pick and pick != get(pre + "model") else typed or pick)[:200]  # neu Gewaehltes oder neu Getipptes gilt
+                    if model and not DR.MODEL_RE.match(model):
+                        raise ValueError("The model name has characters that are not allowed.")
+                    if prov != review_choice(n) and not (f.get("key" + sfx) or "").strip():
+                        put(pre + "key", "")  # anderer Anbieter: alter Schluessel gehoert nicht dorthin
                     put(pre + "provider", prov)
-                    put(pre + "model", (f.get("model" + sfx) or "").strip()[:100])
+                    put(pre + "model", model)
                     put(pre + "base", base[:200])
                     if (f.get("key" + sfx) or "").strip():
                         put(pre + "key", enc(f["key" + sfx].strip()))
@@ -4284,6 +4322,15 @@ def admin_designs():
                         raise ValueError("The fee is a whole number from 0 to 100.")
                     put("design_fee_pct", pct)
                 ok = "Saved."
+                if f.get("load") in ("1", "2"):  # Modellliste beim Anbieter holen, wie im Agentenfenster
+                    n = int(f["load"])
+                    pre = "review_" if n == 1 else "review2_"
+                    ent = REVIEW_PROVIDERS.get(review_choice(n))
+                    if not ent:
+                        raise ValueError("Choose a provider from the list first (an own address has no model list).")
+                    names, hint = DR.list_models(ent, dec(get(pre + "key")))
+                    g.review_models = {n: names}
+                    ok = f"Saved. {len(names)} models of {ent['label']} for AI {n}." + (f" {hint}" if hint else "")
             elif act == "add":  # Betreiber stellt selbst eine Welt/ein Design ein: JSON (Feld oder Datei) oder Bilder/ZIP wie "Nur hochladen"
                 if any(x and x.filename for x in request.files.getlist("q_files")):
                     raw, probs = studio_quick(f)
@@ -4336,12 +4383,22 @@ def admin_designs():
     def ai_box(n, title, hint):
         pre, sfx = ("review_", "") if n == 1 else ("review2_", "2")
         on = (c1 if n == 1 else c2) is not None
+        cur, model = review_choice(n), get(pre + "model")
+        opts = "".join(f'<option value="{e(k)}"{" selected" if cur == k else ""}>{e(c["label"])}</option>' for k, c in REVIEW_PROVIDERS.items())
+        ent = REVIEW_PROVIDERS.get(cur) or {}
+        loaded = (getattr(g, "review_models", None) or {}).get(n)
+        known = loaded or list(dict.fromkeys([m for m in [ent.get("model")] + list(ent.get("models") or []) if m]))
+        pick = (f'<label>Choose a model ({len(loaded)} from {e(ent.get("label", ""))})</label><select name="pick{sfx}"><option value="">keep the model below</option>'
+                + "".join(f'<option value="{e(m)}"{" selected" if m == model else ""}>{e(m)}</option>' for m in loaded) + "</select>") if loaded else ""
         return (f'<fieldset style="border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0"><legend><b>{title}</b>: {"ON" if on else "OFF"}</legend><p style="margin:0 0 6px">{hint}</p>'
-                f'<label>Provider</label><select name="provider{sfx}"><option value="">off</option><option value="anthropic" {"selected" if get(pre + "provider") == "anthropic" else ""}>Anthropic</option>'
-                f'<option value="openai" {"selected" if get(pre + "provider") == "openai" else ""}>OpenAI-compatible</option></select>'
-                f'<label>Model</label><input name="model{sfx}" value="{e(get(pre + "model"))}" placeholder="model name">'
-                f'<label>Address (OpenAI-compatible only, https://…/v1)</label><input name="base{sfx}" value="{e(get(pre + "base"))}">'
-                f'<label>API key {"(stored)" if get(pre + "key") else ""}</label><input type="password" name="key{sfx}" autocomplete="new-password"></fieldset>')
+                f'<label>Provider (the same online AIs your customers can choose)</label><select name="provider{sfx}"><option value="">off</option>{opts}'
+                f'<option value="{REVIEW_CUSTOM}"{" selected" if cur == REVIEW_CUSTOM else ""}>Other: own OpenAI-compatible address</option></select>{pick}'
+                f'<label>Model{" (default of this provider: " + e(ent["model"]) + ")" if ent.get("model") else ""}</label>'
+                f'<input name="model{sfx}" value="{e(model)}" placeholder="model name" list="models{sfx}"><datalist id="models{sfx}">'
+                + "".join(f'<option value="{e(m)}">' for m in known[:1000]) + '</datalist>'
+                f'<button name="load" value="{n}" class="sec" style="margin:6px 0">Save and load the models of this provider</button>'
+                f'<label>Own address (only for “Other”, https://…/v1)</label><input name="base{sfx}" value="{e(get(pre + "base") if cur == REVIEW_CUSTOM else "")}">'
+                f'<label>API key of this provider {"(stored)" if get(pre + "key") else ""}</label><input type="password" name="key{sfx}" autocomplete="new-password"></fieldset>')
     chain = ('<ol><li>Rule check by the server (only allowed fields, SVG allow list, pictures re-drawn without metadata, size limits). Anything else is refused at once.</li>'
              '<li>AI 1 checks the safety.</li><li>Only if AI 1 says pass: AI 2, a <b>different</b> model, checks the safety again on its own and looks for false statements.</li>'
              f'<li>All green: you get an e-mail{"" if mail_ok else " (<b>no mail server set up</b>: you only see it here)"}.</li>'

@@ -50,36 +50,87 @@ def parse(text):
     return {"verdict": v, "findings": f}
 
 
+REVIEW_KINDS = ("openai", "anthropic", "responses")  # Schnittstellen, die die Pruef-KI sprechen kann (ohne Bedrock/Vertex/Azure)
+MODEL_RE = re.compile(r"^[@A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
+
+
+def _post(url, **kw):
+    """Nur https, keine Weiterleitungen (Schluessel geht nie an einen anderen Host)."""
+    if not str(url).startswith("https://"):
+        raise ReviewError("The review AI address must start with https://.")
+    return requests.post(url, allow_redirects=False, **kw)
+
+
 def review(design, cfg, timeout=90, system=SYSTEM, user=None):
-    """cfg: {provider: anthropic|openai, key, model, base_url (nur openai)}. -> Urteil (dict) oder ReviewError bei Verbindungsproblemen.
-    user = fertiger Nutzertext (z. B. Bewertung), sonst das Design als JSON."""
-    prov = cfg.get("provider")
+    """cfg: {provider, kind (openai|anthropic|responses), url (fertige Adresse), key, model, auth?}; alte Form {provider: anthropic|openai, base_url} geht weiter.
+    -> Urteil (dict) oder ReviewError bei Verbindungsproblemen. user = fertiger Nutzertext (z. B. Bewertung), sonst das Design als JSON."""
+    prov, kind = cfg.get("provider"), cfg.get("kind")
+    if not kind:  # alte Einstellung (vor 2026-12-13): anthropic oder OpenAI-kompatibel mit eigener Adresse
+        kind = {"anthropic": "anthropic", "openai": "openai"}.get(prov)
+    url = cfg.get("url") or (ANTHROPIC_URL if kind == "anthropic" else str(cfg.get("base_url") or "").rstrip("/") + "/chat/completions" if kind == "openai" else "")
     content = user if user is not None else _prompt(design)
     try:
-        if prov == "anthropic":
-            r = requests.post(ANTHROPIC_URL, headers={"x-api-key": cfg["key"], "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                              json={"model": cfg["model"], "max_tokens": 800, "temperature": 0, "system": system,
-                                    "messages": [{"role": "user", "content": content}]}, timeout=timeout)
+        if not prov or kind not in REVIEW_KINDS or not url:
+            raise ReviewError("No review AI is set up.")
+        if kind == "anthropic":
+            h = {"anthropic-version": "2023-06-01", "content-type": "application/json"}
+            h.update({"Authorization": "Bearer " + cfg["key"]} if cfg.get("auth") == "bearer" else {"x-api-key": cfg["key"]})
+            r = _post(url, headers=h, json={"model": cfg["model"], "max_tokens": 800, "temperature": 0, "system": system,
+                                             "messages": [{"role": "user", "content": content}]}, timeout=timeout)
             r.raise_for_status()
             text = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
-        elif prov == "openai":
-            base = cfg["base_url"].rstrip("/")
-            if not base.startswith("https://"):
-                raise ReviewError("The review AI address must start with https://.")
-            r = requests.post(base + "/chat/completions", headers={"Authorization": "Bearer " + cfg["key"]},
-                              json={"model": cfg["model"], "temperature": 0, "max_tokens": 800,
-                                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}, timeout=timeout)
+        elif kind == "responses":
+            r = _post(url, headers={"Authorization": "Bearer " + cfg["key"]},
+                      json={"model": cfg["model"], "instructions": system, "input": content, "max_output_tokens": 800}, timeout=timeout)
+            r.raise_for_status()
+            d = r.json()
+            text = d.get("output_text") or "".join(c.get("text", "") for o in d.get("output", []) if isinstance(o, dict)
+                                                   for c in (o.get("content") or []) if isinstance(c, dict))
+        else:
+            r = _post(url, headers={"Authorization": "Bearer " + cfg["key"]},
+                      json={"model": cfg["model"], "temperature": 0, "max_tokens": 800,
+                            "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}, timeout=timeout)
             r.raise_for_status()
             text = r.json()["choices"][0]["message"]["content"]
-        else:
-            raise ReviewError("No review AI is set up.")
     except ReviewError:
         raise
     except requests.RequestException as e:
         raise ReviewError(f"The review AI is not reachable ({e.__class__.__name__}).")
-    except (KeyError, IndexError, ValueError):
+    except (KeyError, IndexError, ValueError, TypeError, AttributeError):
         raise ReviewError("The review AI answered in an unexpected format.")
-    return parse(text)
+    return parse(text or "")
+
+
+def list_models(entry, key, timeout=15):
+    """Modellliste beim Anbieter wie im Agentenfenster (models_url), nur https, ohne Weiterleitungen, max. 2 MB. Ohne Liste: feste `models`.
+    -> (namen, hinweis). Fehler werden nie geworfen, damit die Verwaltungsseite immer laedt."""
+    fixed = [m for m in (entry.get("models") or []) if isinstance(m, str)]
+    url = entry.get("models_url")
+    if not url or not key:
+        return fixed, "" if fixed or not url else "Save an API key first, then load the models."
+    if not str(url).startswith("https://"):
+        return fixed, "The model list address must use https."
+    kind = entry.get("kind", "openai")
+    h = {"Authorization": "Bearer " + key} if kind != "anthropic" or entry.get("models_auth") == "bearer" or entry.get("auth") == "bearer" \
+        else {"x-api-key": key, "anthropic-version": "2023-06-01"}
+    try:
+        r = requests.get(url, headers=h, timeout=timeout, allow_redirects=False, stream=True)
+        raw = r.raw.read(2_000_001, decode_content=True)
+        if r.status_code != 200 or len(raw) > 2_000_000:
+            return fixed, f"The provider did not give a model list (HTTP {r.status_code})."
+        d = json.loads(raw)
+    except (requests.RequestException, ValueError):
+        return fixed, "The model list could not be loaded."
+    items = d if isinstance(d, list) else (d.get("data") or d.get("models") or []) if isinstance(d, dict) else []
+    names = []
+    for it in items:
+        n = it.get("id") or it.get("name") if isinstance(it, dict) else it
+        if isinstance(n, str):
+            n = n.removeprefix("models/")  # Gemini liefert "models/<name>"
+            if MODEL_RE.match(n) and not any(x in n.lower() for x in entry.get("not_chat", ())) and n.startswith(entry.get("models_prefix", "")):
+                names.append(n)
+    names = sorted(dict.fromkeys(names))[:1000]
+    return (names or fixed), "" if names else "The provider sent an empty model list."
 
 
 def review_twice(design, cfg, timeout=90):
@@ -93,10 +144,21 @@ def review_twice(design, cfg, timeout=90):
     return {"verdict": v, "findings": f[:12]}
 
 
+def model_core(model):
+    """Kern eines Modellnamens ohne Anbieter-Vorsatz und Datum: 'openai/gpt-4o' == 'gpt-4o', 'models/gemini-3-flash' == 'gemini-3-flash',
+    'us.anthropic.claude-sonnet-5' == 'claude-sonnet-5', 'claude-haiku-4-5-20251001' == 'claude-haiku-4-5'."""
+    m = str(model or "").strip().lower().rsplit("/", 1)[-1]
+    m = re.sub(r"^(us|eu|apac|global)\.", "", m)
+    m = re.sub(r"^[a-z0-9-]+\.(?=[a-z])", "", m) if "." in m.split("-")[0] else m  # anthropic.claude-... -> claude-...
+    m = re.sub(r"[:@].*$", "", m)
+    m = re.sub(r"-(\d{8}|latest|v\d+)$", "", m)
+    return m
+
+
 def same_ai(a, b):
-    """Gleiche KI = gleicher Anbieter, gleiches Modell und gleiche Adresse. Die Bestaetigung muss von einem ANDEREN Modell kommen."""
-    norm = lambda c: (str(c.get("provider", "")), str(c.get("model", "")).strip().lower(), str(c.get("base_url") or "").rstrip("/").lower())
-    return norm(a) == norm(b)
+    """Gleiche KI = gleiches Modell, auch ueber verschiedene Anbieter (OpenRouter 'openai/gpt-4o' = OpenAI 'gpt-4o'). Die Bestaetigung muss
+    von einem ANDEREN Modell kommen (Wunsch ABI 2026-12-13)."""
+    return bool(model_core(a.get("model"))) and model_core(a.get("model")) == model_core(b.get("model"))
 
 
 def review_chain(design, cfg_a, cfg_b, timeout=90):

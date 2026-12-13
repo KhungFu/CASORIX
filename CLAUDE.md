@@ -495,6 +495,11 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   zuordnen oder weglassen, Hinweise in `notes` (Studio-Kasten „How Hyperstead read your settings file“ ueber `g.term_notes`), Fehler nur bei unlesbarer Datei. Listen als `assets`
   [{file, type}], Pfade -> Dateiname, Dateinamen gross/klein egal. App `ownSet` uebersetzt per `OWN_TERM`/`ownMot` auf die internen Zeichen-Namen. Anleitung `/designs/guide#terms`
   (`guide_terms`, aus designs.py gebaut). Tests `test_begriffe_eindeutig`, `test_andere_woerter_eindeutig_zugeordnet` in `tests/test_world_json.py`.
+- Pruef-KIs aus der Anbieterliste (Wunsch ABI 2026-12-13: „Gemini oder Grok oder was anderes“): `PROVIDERS`/`CLOUD_EXCLUDED` liegen in `anbieter.py` (reine Daten, app.py
+  importiert nach `load_env()`), Portal `REVIEW_PROVIDERS` = alle mit https-`url` und kind openai/anthropic/responses, ohne `CLOUD_EXCLUDED`/mock/Vertex/Azure/Bedrock,
+  dazu `custom` (eigene OpenAI-kompatible Adresse; alte Einstellung openai+base wird so gelesen). `DR.review` nutzt `kind`/`url`/`auth`, `DR._post` nur https ohne Redirects,
+  `DR.list_models` = Modellliste wie im Agentenfenster (Knopf `load`, Auswahl `pick`). `DR.same_ai` vergleicht `model_core` (ohne Anbieter-Vorsatz/Datum), auch ueber
+  Anbieter hinweg. Anbieterwechsel ohne neuen Schluessel loescht den alten. Tests in `tests/test_pruefkette.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

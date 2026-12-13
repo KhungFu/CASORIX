@@ -114,3 +114,99 @@ def test_betreiber_stellt_welt_selbst_ein(P):
 def test_bericht_je_ki_eigene_zeile(P):
     h = P.design_report("PASS: AI 1 (m, safety): ok; AI 2 (m2, confirms safety): ok; AI 2 (m2, false statements): none")
     assert h.count("<small>") == 3
+
+
+# --- Pruef-KIs aus derselben Anbieterliste wie die Agenten (Wunsch ABI 2026-12-13: Gemini, Grok usw.) ---
+
+def test_pruef_kis_alle_online_anbieter_ohne_lokale(P):
+    ids = set(P.REVIEW_PROVIDERS)
+    assert {"gemini", "xai", "mistral", "deepseek", "openrouter", "anthropic", "openai"} <= ids
+    for bad in ("ollama", "claude_cli", "codex_cli", "cloudflare", "bedrock", "vertex", "azure", "mock", "alibaba_coding"):
+        assert bad not in ids
+    h = operator(P).get("/admin/designs").get_data(as_text=True)
+    assert ">xAI (Grok)<" in h and ">Gemini<" in h and "Other: own OpenAI-compatible address" in h
+
+
+def _save(P, op, **kw):
+    d = {"_csrf": tok(op, "/admin/designs"), "act": "config", "fee": "20"}
+    d.update(kw)
+    return op.post("/admin/designs", data=d).get_data(as_text=True)
+
+
+def test_gemini_und_grok_speichern(P):
+    op = operator(P)
+    _save(P, op, provider="gemini", model="gemini-3-flash", key="g", provider2="xai", model2="grok-4", key2="x")
+    c1, c2 = P.review_cfg(1), P.review_cfg(2)
+    assert c1["url"] == P.AN.PROVIDERS["gemini"]["url"] and c1["kind"] == "openai" and c1["key"] == "g"
+    assert c2["url"] == "https://api.x.ai/v1/chat/completions" and c2["model"] == "grok-4"
+    _save(P, op, provider="minimax", model="MiniMax-M2", key="mm", provider2="xai", model2="grok-4")
+    assert P.review_cfg(1)["kind"] == "anthropic" and P.review_cfg(2)["key"] == "x"  # KI 2 behaelt ihren Schluessel
+    _save(P, op, provider="mistral", model="mistral-large", provider2="xai", model2="grok-4")
+    assert P.review_cfg(1) is None  # anderer Anbieter ohne neuen Schluessel: alter Schluessel ist weg
+    assert "Unknown provider" in _save(P, op, provider="ollama", model="x", key="k")
+
+
+def test_alte_openai_adresse_wird_eigene_adresse(P):
+    P.put("review_provider", "openai")
+    P.put("review_base", "https://ai.example.com/v1")
+    P.put("review_model", "m")
+    P.put("review_key", P.enc("k"))
+    c = P.review_cfg(1)
+    assert c["provider"] == "custom" and c["url"] == "https://ai.example.com/v1/chat/completions"
+
+
+def test_gleiches_modell_ueber_anbieter_abgelehnt(P):
+    op = operator(P)
+    h = _save(P, op, provider="openrouter", model="openai/gpt-4o", key="a", provider2="openai", model2="gpt-4o", key2="b")
+    assert "same model as AI 1" in h
+    assert DR.same_ai({"model": "claude-haiku-4-5-20251001"}, {"model": "us.anthropic.claude-haiku-4-5"})
+    assert not DR.same_ai({"model": "gpt-4o"}, {"model": "gpt-4o-mini"}) and not DR.same_ai({"model": ""}, {"model": ""})
+
+
+class _R:
+    def __init__(self, data, code=200):
+        self.data, self.status_code = data, code
+        self.raw = io.BytesIO(json.dumps(data).encode())
+        self.raw.read = (lambda f: lambda n, decode_content=True: f(n))(self.raw.read)
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.data
+
+
+def test_review_je_art(monkeypatch):
+    seen = []
+    answers = {"a": {"content": [{"type": "text", "text": '{"verdict":"pass","findings":[]}'}]},
+               "r": {"output": [{"content": [{"text": '{"verdict":"fail","findings":["x"]}'}]}]},
+               "o": {"choices": [{"message": {"content": '{"verdict":"pass","findings":[]}'}}]}}
+    monkeypatch.setattr(DR.requests, "post", lambda url, **kw: seen.append((url, kw)) or _R(answers[kw["json"].get("max_tokens") and ("a" if "system" in kw["json"] else "o") or "r"]))
+    v = DR.review({}, {"provider": "minimax", "kind": "anthropic", "url": "https://api.minimax.io/anthropic/v1/messages", "key": "k", "model": "m", "auth": "bearer"})
+    assert v["verdict"] == "pass" and seen[-1][1]["headers"]["Authorization"] == "Bearer k" and seen[-1][1]["allow_redirects"] is False
+    assert DR.review({}, {"provider": "x", "kind": "responses", "url": "https://r.example/v1/responses", "key": "k", "model": "m"})["verdict"] == "fail"
+    assert DR.review({}, {"provider": "gemini", "kind": "openai", "url": "https://g.example/chat/completions", "key": "k", "model": "m"})["verdict"] == "pass"
+    with pytest.raises(DR.ReviewError):
+        DR.review({}, {"provider": "x", "kind": "openai", "url": "http://plain.example/chat", "key": "k", "model": "m"})
+
+
+def test_modellliste_wie_im_agentenfenster(monkeypatch):
+    seen = {}
+    data = {"data": [{"id": "models/gemini-3-flash"}, {"id": "imagen-4"}, {"id": "gemini-3-pro"}, {"id": "bad name!"}]}
+    monkeypatch.setattr(DR.requests, "get", lambda url, **kw: seen.update(url=url, **kw) or _R(data))
+    names, hint = DR.list_models({"models_url": "https://g.example/models", "not_chat": ("imagen",)}, "k")
+    assert names == ["gemini-3-flash", "gemini-3-pro"] and not hint and seen["allow_redirects"] is False
+    monkeypatch.setattr(DR.requests, "get", lambda url, **kw: _R({}, 500))
+    assert DR.list_models({"models_url": "https://g.example/models", "models": ["fix-1"]}, "k")[0] == ["fix-1"]
+    assert DR.list_models({"models_url": "http://g.example/models"}, "k")[0] == []
+
+
+def test_modelle_laden_knopf(P, monkeypatch):
+    monkeypatch.setattr(P.DR, "list_models", lambda ent, key: (["grok-4", "grok-4-fast"], ""))
+    op = operator(P)
+    h = _save(P, op, provider="xai", model="grok-4", key="x", load="1")
+    assert "2 models of xAI (Grok) for AI 1" in h and 'name="pick"' in h and ">grok-4-fast<" in h
+    _save(P, op, provider="xai", model="grok-4", pick="grok-4-fast")
+    assert P.get("review_model") == "grok-4-fast"
+    _save(P, op, provider="xai", model="grok-5", pick="grok-4-fast")
+    assert P.get("review_model") == "grok-5"  # neu getippt gilt, wenn die Auswahl nur das alte Modell zeigt
