@@ -1092,6 +1092,9 @@ function fit(){
       const W2=Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a)), H2=(Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a)))*Math.cos(c.tilt*Math.PI/180);
       b={x0:cx-W2,x1:cx+W2,y0:cy-H2,y1:cy+H2}; }
     const wide=vp.width>820, L=wide&&HUB.inside?226:0, Rt=wide&&$('#hubcard').classList.contains('on')?346:0, aw=vp.width-L-Rt;
+    if(HUB.world==='eigen' && typeof OWN!=='undefined' && OWN.layout==='scene'){  // Gemaelde-Welt: Bild fuellt die Flaeche (Wunsch ABI 2026-12-14 „Bild etwas groesser“)
+      const fw=aw/(b.x1-b.x0), fh=vp.height/(b.y1-b.y0), s=Math.min(Math.max(fw,fh), Math.min(fw,fh)*1.35);
+      V.s=s; V.x=L+(aw-(b.x1-b.x0)*s)/2-b.x0*s; V.y=(vp.height-(b.y1-b.y0)*s)/2-b.y0*s; return applyView(); }
     const s=Math.min(1.2,Math.max(.1,Math.min((aw-30)/(b.x1-b.x0),(vp.height-top-20)/(b.y1-b.y0))));
     V.s=s; V.x=L+(aw-(b.x1-b.x0)*s)/2-b.x0*s; V.y=top+(vp.height-top-(b.y1-b.y0)*s)/2-b.y0*s; return applyView(); }
   if(VIEW==='org' && ORG.box){ const vp=$('#vp').getBoundingClientRect(), b=ORG.box, top=50;
