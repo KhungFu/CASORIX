@@ -481,6 +481,8 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   (`ownTagFit` misst, `ownTagDeclutter` blendet Ueberlappende aus: Firma > Abteilung > Haus), Groesse `--lzt`, Zoomklassen `zoom-far/mid/near` an `#world` (applyView).
   Kulisse aller eigenen Welten gedaempft (`.own-scenery` + `.own-veil`). Boten fliegen bei `row` im Bogen ueber die Daecher (`.own-fly`). Klick auf ein Gebaeude aussen =
   `hubEnter(firma, abteilung)`. Hub-Zoom bis 0,1. Ottoman City: Bote = Brieftaube, Kulisse ruhiger (Generator).
+  Gemeinsame Landschaft (Wunsch ABI 2026-12-14 „Staedte als Teil der Landschaft“): `ownLand(box, plates, paare)` statt Kulissenbild bei `row` (aussen und innen):
+  Wiesen, Huegel, Felder, Baeume (feste Saat, nie auf Staedten), Fluss zwischen zwei Spalten mit Bruecken, Kueste unten, Landstrassen zu Nachbarn rechts/unten. `ownIso` liefert `plate`.
 - Welten einreichen/Pruefkette (Fehler + Wunsch ABI 2026-12-13): Werkzeug >= 3.1 begrenzt Formular-Textfelder auf 500 KB -> Welten mit PNGs gingen mit 413 verloren.
   `_body_limit` setzt `request.max_form_memory_size = DESIGN_FIELD_MAX` NUR fuer `DESIGN_FORM_PATHS` (/account/designs[/studio], /admin/designs).
   Pruefkette `DR.review_chain(design, KI1, KI2)`: KI 1 (`review_*`) Sicherheit, nur bei pass KI 2 (`review2_*`, `same_ai` = anderes Modell Pflicht) Sicherheit + Falschaussagen;

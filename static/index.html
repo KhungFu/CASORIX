@@ -399,8 +399,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 @keyframes hubPulse{50%{filter:brightness(1.25)}}
 #hubsvg .own-ln{stroke:var(--edge);stroke-width:2;opacity:.65}
 #hubsvg .own-scenery{opacity:.6}#hubsvg .own-veil{fill:#0d1322;opacity:.4;pointer-events:none}
-#hubsvg .own-side{stroke:#5e4a30;stroke-width:1}#hubsvg .own-sideL{fill:#a48a62}#hubsvg .own-sideR{fill:#7d6646}
-#hubsvg .own-plot{fill:#cdb991;stroke:none}#hubsvg .own-plotedge{fill:none;stroke:var(--hc,#c9a24a);stroke-width:4;stroke-opacity:.75;stroke-linejoin:round}
+
+#hubsvg .own-landscape{pointer-events:none}#hubsvg.has-cur .firm.own:not(.cur):not(:hover){opacity:.85}#hubsvg .own-land{fill:#9fae6c}#hubsvg .own-mead{opacity:.45}#hubsvg .own-mead.m0{fill:#8fa35e}#hubsvg .own-mead.m1{fill:#b4b878}#hubsvg .own-mead.m2{fill:#c8b98a}#hubsvg .own-mead.m3{fill:#7f9658}
+#hubsvg .own-hill{fill:#7d8f52;opacity:.55}#hubsvg .own-field{stroke:#8a7a4e;stroke-width:1;opacity:.85}#hubsvg .own-field.f0{fill:#d9c27a}#hubsvg .own-field.f1{fill:#a9b864}#hubsvg .own-field.f2{fill:#c7a96a}#hubsvg .own-furrow{stroke:#7d6a3e;stroke-width:1;opacity:.35}
+#hubsvg .own-shore{fill:#e2d3a4}#hubsvg .own-sea{fill:#3f7f9a}#hubsvg .own-wave{fill:none;stroke:#a9d2e0;stroke-width:2;opacity:.5}
+#hubsvg .own-riverbank{fill:none;stroke:#d9c99a;stroke-width:110;stroke-linecap:round;stroke-linejoin:round}#hubsvg .own-river{fill:none;stroke:#4f90aa;stroke-width:78;stroke-linecap:round;stroke-linejoin:round}
+#hubsvg .own-lane-edge{fill:none;stroke:#9c8456;stroke-width:20;stroke-linecap:round}#hubsvg .own-lane{fill:none;stroke:#d8c38f;stroke-width:13;stroke-linecap:round;stroke-dasharray:1 0}
+#hubsvg .own-bridge{fill:#8a5a32;stroke:#5a3a1e;stroke-width:2}#hubsvg .own-tsh{fill:#1a2a0f;opacity:.25}#hubsvg .own-cyp{fill:#2f5a34;stroke:#1d3a20;stroke-width:1}#hubsvg .own-trunk{fill:#6e4a2a}
+#hubsvg .own-crown{fill:#5c8a3e;stroke:#3a5f26;stroke-width:1}#hubsvg .own-crown2{fill:#7fae58;opacity:.8}
+#hubsvg .own-plot{fill:#d9c9a0;opacity:.92;stroke:none}#hubsvg .own-plotedge{fill:none;stroke:var(--hc,#c9a24a);stroke-width:3;stroke-opacity:.6;stroke-dasharray:14 8;stroke-linejoin:round}
 #hubsvg .own-lot{fill:#b7c48f;opacity:.55}#hubsvg .own-lot0{fill:#e3d3b5;opacity:.8}#hubsvg .own-road{fill:#a08a66;stroke:#8a7452;stroke-width:.6}
 #hubsvg .own-shadow{fill:#1a0f05;opacity:.22}#hubsvg .own-hit{cursor:pointer}#hubsvg .own-hit:hover image,#hubsvg .own-hit.sel image{filter:drop-shadow(0 0 6px var(--hc,#ffd36b))}
 #hubsvg .own-tag{transform:rotate(calc(var(--hrot) * -1deg)) scale(var(--lzt,1))}#hubsvg .own-tag text{transform:none;text-anchor:middle;dominant-baseline:hanging;pointer-events:none}
@@ -2663,7 +2670,7 @@ const HELP=[
 <li><b>🤝 Collaboration:</b> at the top (or 🤝 in a company's info panel) you link two companies as partners, “Separate” splits them again. Only partners get a road with delivery vans in the city, and spaceships fly between their suns in the cosmos. If both companies are resting, only one slow vehicle is on the way and the road stays dark. When they work, the road lights up and there is more traffic. Companies without a partnership stay unconnected. The agents notice nothing of this.</li>
 <li><b>✨ Your own world:</b> a design from the design shop can bring its own world, made of pictures only (for example a forest: the lead is a trunk, teams are branches, agents are leaves, birds fly between partners). Once you use such a design, it appears in the graphic menu under “Modern” with its own name. Tapping a company zooms in like in the city, cosmos or molecule. Designers build worlds in the design studio of the portal, without code; every world is checked before it reaches the shop.</li>
 <li><b>Growing with points:</b> a world can grow with the reward points of each company, for example from a seedling to a forest or from a small harbour to a sea metropolis. The same points always give the same picture, buildings stay once they are built, and new ones appear with a short build animation. Tap a company to see its stage, its points and what comes next. Points only change the picture, never your team.</li>
-<li><b>City worlds in a row (for example Ottoman City):</b> every company is its own isometric district with streets. The palace in the middle is the management, the medium buildings are the departments, the small houses around them are the members. The sign above the palace shows the name, the level and the points. Zoom in to see department and member names; names never cover each other. Tap any building to go inside, tap a department building to open its team. Carrier pigeons fly between partner companies.</li>
+<li><b>City worlds in a row (for example Ottoman City):</b> every company is its own isometric district with streets. The palace in the middle is the management, the medium buildings are the departments, the small houses around them are the members. The sign above the palace shows the name, the level and the points. Zoom in to see department and member names; names never cover each other. Tap any building to go inside, tap a department building to open its team. All cities stand in one shared landscape with fields, forests, a river and country roads between neighbouring cities. Carrier pigeons fly between partner companies.</li>
 <li><b>🔍 Search:</b> type a company or agent at the top (name or role). A hit zooms into the company and shows the agent in their department.</li></ul>`},
  {id:'hilfe',t:'❓ Help mode and hints',h:`<p>Almost every button has a short explanation. On a PC it appears when you point at it with the mouse.</p>
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
@@ -3687,9 +3694,8 @@ function ownIso(f, inside){
   // Platte des Stadtbereichs + Strassen (Rand jedes Blocks)
   let bx0=0,bx1=0,by0=0,by1=0; slots.forEach(([x,y])=>{ bx0=Math.min(bx0,x); bx1=Math.max(bx1,x); by0=Math.min(by0,y); by1=Math.max(by1,y); });
   const P0=[bx0*B-B/2-.6, by0*B-B/2-.6], P1=[bx1*B+B/2+.6, by1*B+B/2+.6];
-  const th=14, cL=isoP(P0[0],P1[1]), cF=isoP(P1[0],P1[1]), cR=isoP(P1[0],P0[1]), xy=p=>p[0].toFixed(1)+','+p[1].toFixed(1), dn=p=>[p[0],p[1]+th];
-  const base=[`<polygon class="own-side own-sideL" points="${[cL,cF,dn(cF),dn(cL)].map(xy).join(' ')}"/>`, `<polygon class="own-side own-sideR" points="${[cF,cR,dn(cR),dn(cF)].map(xy).join(' ')}"/>`,
-    `<polygon class="own-plot" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`, `<polygon class="own-plotedge" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`];
+  const th=0;
+  const base=[`<polygon class="own-plot" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`, `<polygon class="own-plotedge" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`];
   const roads=[], lots=[];
   slots.forEach(([sx,sy],k)=>{ const cx=sx*B, cy=sy*B, h=B/2, w=.9;
     lots.push(`<polygon class="own-lot${k===0?' own-lot0':''}" points="${isoPts(cx-h+w,cy-h+w,cx+h-w,cy+h-w)}"/>`);
@@ -3720,7 +3726,7 @@ function ownIso(f, inside){
   items.sort((a,b)=>a.d-b.d);
   const xL=isoP(P0[0],P1[1])[0], xR=isoP(P1[0],P0[1])[0], yT=isoP(P0[0],P0[1])[1], yB=isoP(P1[0],P1[1])[1];
   const R=Math.max(-xL,xR)+10, U=Math.max(-yT, PS*1.05-py+90), H=yB+th+20;
-  return {R, U, H, dock:[px, py-PS*.42], iso:true,
+  return {R, U, H, dock:[px, py-PS*.42], iso:true, plate:{cx:(xL+xR)/2, cy:(yT+yB)/2, hw:(xR-xL)/2, hh:(yB-yT)/2},
     svg:`<g class="own-iso">${base.join('')}${lots.join('')}${roads.join('')}${items.map(i=>i.svg).join('')}<g class="own-tags">${tags.join('')}</g></g>`};
 }
 function ownFirm(f, inside){  // eine Firma in der gewaehlten Anordnung, Mittelpunkt 0,0 -> {svg, R (Halbbreite), H (Hoehe unten)}
@@ -3786,6 +3792,51 @@ function ownFirm(f, inside){  // eine Firma in der gewaehlten Anordnung, Mittelp
   const dock = L==='harbour' ? [-E.R*.5, (E.wy||E.H-8)] : [0,0];
   return {R:E.R, H:E.H, U:E.U, dock, svg: ground+ln.join('')+blds+lead+im.join('')};
 }
+/* Gemeinsame Landschaft der Iso-Stadt (Wunsch ABI 2026-12-14: "die Staedte integrieren sich komplett und zeigen sich als Teil der Landschaft").
+   Ein durchgehender Boden mit Wiesen, Feldern, Baeumen und Huegeln, ein Fluss zwischen den Spalten, die Kueste unten und Landstrassen
+   zwischen benachbarten Staedten. Alles aus der Lage der Staedte berechnet (feste Saat, kein Zufall je Aufruf), Staedte stehen frei. */
+function ownLand(b, C, roadPairs){
+  const M=900, X0=b.x0-M, X1=b.x1+M, Y0=b.y0-M, Y1=b.y1+M, R=rnd(7919+C.length*31), out=[];
+  const near=(x,y,pad)=>C.some(c=>Math.abs(x-c.cx)/(c.hw+pad)+Math.abs(y-c.cy)/(c.hh+pad*.5)<=1);
+  // Fluss: zwischen zwei Spalten (bei einer Spalte rechts daneben), sanft geschwungen, muendet unten ins Meer
+  const xs=[...new Set(C.map(c=>Math.round(c.cx)))].sort((a,b)=>a-b);
+  let rx; if(xs.length>1){ const i=Math.floor((xs.length-1)/2), A=C.filter(c=>Math.round(c.cx)===xs[i]), B=C.filter(c=>Math.round(c.cx)===xs[i+1]);
+    rx=((xs[i]+Math.max(...A.map(c=>c.hw)))+(xs[i+1]-Math.max(...B.map(c=>c.hw))))/2; } else rx=xs[0]+Math.max(...C.map(c=>c.hw))+260;
+  const seaY=Math.max(...C.map(c=>c.cy+c.hh))+230, riverX=y=>rx+Math.sin(y/260)*26+Math.sin(y/97)*9;
+  const riv=[]; for(let y=Y0;y<=seaY+40;y+=40) riv.push([riverX(y),y]);
+  const wet=(x,y,pad)=>y>seaY-30-pad || Math.abs(x-riverX(y))<46+pad;
+  const P=p=>p.map(q=>q[0].toFixed(0)+','+q[1].toFixed(0)).join(' L');
+  out.push(`<rect class="own-land" x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}"/>`);
+  for(let i=0;i<70;i++){ const x=X0+R()*(X1-X0), y=Y0+R()*(seaY-Y0), r=90+R()*260;  // Wiesen und trockene Flecken
+    out.push(`<ellipse class="own-mead m${i%4}" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${r.toFixed(0)}" ry="${(r*.5).toFixed(0)}"/>`); }
+  for(let i=0;i<9;i++){ const x=X0+R()*(X1-X0), y=Y0+R()*(b.y0-Y0+200), r=260+R()*320;  // Huegel im Hintergrund
+    if(!near(x,y,r*.5)) out.push(`<ellipse class="own-hill" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${r.toFixed(0)}" ry="${(r*.32).toFixed(0)}"/>`); }
+  let n=0; for(let t=0;t<400 && n<34;t++){ const x=X0+R()*(X1-X0), y=Y0+R()*(seaY-Y0), w=40+R()*70, h=30+R()*55;  // Felder (Rauten mit Furchen)
+    if(near(x,y,w+40) || wet(x,y,w)) continue; n++;
+    const pt=(a,c)=>[x+(a-c)*1, y+(a+c)*.5], q=[pt(-w,-h),pt(w,-h),pt(w,h),pt(-w,h)];
+    out.push(`<polygon class="own-field f${n%3}" points="${q.map(p=>p[0].toFixed(0)+','+p[1].toFixed(0)).join(' ')}"/>`);
+    for(let k=-w+12;k<w;k+=14){ const a=pt(k,-h), c=pt(k,h); out.push(`<line class="own-furrow" x1="${a[0].toFixed(0)}" y1="${a[1].toFixed(0)}" x2="${c[0].toFixed(0)}" y2="${c[1].toFixed(0)}"/>`); } }
+  // Meer, Ufer und Fluss
+  const coast=[]; for(let x=X0;x<=X1;x+=60) coast.push([x, seaY+Math.sin(x/180)*18+Math.sin(x/61)*6]);
+  out.push(`<path class="own-shore" d="M${P(coast)} L${X1},${Y1} L${X0},${Y1} Z"/>`);
+  out.push(`<path class="own-sea" d="M${P(coast.map(p=>[p[0],p[1]+16]))} L${X1},${Y1} L${X0},${Y1} Z"/>`);
+  out.push(`<path class="own-riverbank" d="M${P(riv)}"/><path class="own-river" d="M${P(riv)}"/>`);
+  for(let i=0;i<26;i++){ const x=X0+R()*(X1-X0), y=seaY+40+R()*(Y1-seaY-60);
+    out.push(`<path class="own-wave" d="M${x.toFixed(0)},${y.toFixed(0)} q12,-5 24,0 q12,5 24,0"/>`); }
+  // Landstrassen zwischen benachbarten Staedten (Bruecke, wo sie den Fluss kreuzen)
+  roadPairs.forEach(([a,c])=>{ const ax=a.cx+(c.cx>a.cx?a.hw*.92:c.cx<a.cx?-a.hw*.92:0), ay=a.cy+(c.cy>a.cy?a.hh*.92:0), bx=c.cx+(a.cx>c.cx?c.hw*.92:a.cx<c.cx?-c.hw*.92:0), by=c.cy-(c.cy>a.cy?c.hh*.92:0);
+    const mx=(ax+bx)/2+(by-ay)*.12, my=(ay+by)/2-(bx-ax)*.06, d=`M${ax.toFixed(0)},${ay.toFixed(0)} Q${mx.toFixed(0)},${my.toFixed(0)} ${bx.toFixed(0)},${by.toFixed(0)}`;
+    out.push(`<path class="own-lane-edge" d="${d}"/><path class="own-lane" d="${d}"/>`);
+    if((ax-rx)*(bx-rx)<0){ const t=Math.max(0,Math.min(1,(rx-ax)/((bx-ax)||1))), y=(1-t)*(1-t)*ay+2*(1-t)*t*my+t*t*by;
+      out.push(`<rect class="own-bridge" x="${(riverX(y)-40).toFixed(0)}" y="${(y-9).toFixed(0)}" width="80" height="18" rx="4"/>`); } });
+  // Baeume nach Tiefe (hinten zuerst), nie auf Staedten, Strassen-Rand egal
+  const trees=[]; for(let t=0;t<5000 && trees.length<420;t++){ const x=X0+R()*(X1-X0), y=Y0+R()*(seaY-Y0);
+    if(near(x,y,60) || wet(x,y,12)) continue; trees.push([x,y,R()]); }
+  trees.sort((a,b)=>a[1]-b[1]).forEach(([x,y,k])=>{ const s=.8+k*.7;
+    out.push(k<.4 ? `<g class="own-tree" transform="translate(${x.toFixed(0)},${y.toFixed(0)}) scale(${s.toFixed(2)})"><ellipse class="own-tsh" cx="4" rx="9" ry="3.5"/><path class="own-cyp" d="M0,0 C-6,-8 -5,-26 0,-38 C5,-26 6,-8 0,0 Z"/></g>`
+      : `<g class="own-tree" transform="translate(${x.toFixed(0)},${y.toFixed(0)}) scale(${s.toFixed(2)})"><ellipse class="own-tsh" cx="5" rx="13" ry="4.5"/><rect class="own-trunk" x="-1.5" y="-9" width="3" height="9"/><circle class="own-crown" cy="-17" r="11"/><circle class="own-crown2" cx="-3" cy="-20" r="5"/></g>`); });
+  return out.join('');
+}
 function hubInsideOwn(f){  // Innenansicht der eigenen Welt: die eigene Stadt gross, ohne Organigramm (Wunsch ABI 2026-12-07)
   HUB.mv=[]; HUB.moons=[];
   const p=ownFirm(f, true), lv=ownLevel(f.points), nb=ownBuilt(f).length;
@@ -3793,7 +3844,7 @@ function hubInsideOwn(f){  // Innenansicht der eigenen Welt: die eigene Stadt gr
   if(OWN.seenDirty){ OWN.seenDirty=false; try{ localStorage.setItem(OWN.seenKey, JSON.stringify(OWN.seen)); }catch(e){} }
   const sc=OWN.url.scenery ? `<image href="${OWN.url.scenery}" x="${b.x0-800}" y="${b.y0-500}" width="${b.x1-b.x0+1600}" height="${b.y1-b.y0+1000}" preserveAspectRatio="xMidYMid slice" class="own-scenery"/><rect class="own-veil" x="${b.x0-800}" y="${b.y0-500}" width="${b.x1-b.x0+1600}" height="${b.y1-b.y0+1000}"/>` : '';
   const next=lv.next?` · next: ${esc(short(lv.next.name,20))} at ${lv.next.points} points`:'';
-  if(p.iso) return HUB_DEFS+sc+`<g class="own own-inside" style="--hc:${hubColor(f)}">${p.svg}</g>`;  // Name, Stufe und Punkte stehen auf dem Schild
+  if(p.iso) return HUB_DEFS+`<g class="own-landscape">${ownLand(b, [p.plate], [])}</g><g class="own own-inside" style="--hc:${hubColor(f)}">${p.svg}</g>`;  // Name, Stufe und Punkte stehen auf dem Schild
   return HUB_DEFS+sc+`<g class="own own-inside" style="--hc:${hubColor(f)}">${p.svg}</g>`
     +`<text class="sign" y="${b.y0+20}">${esc(short(f.name,30))}</text>`
     +`<text class="hlbl2" y="${b.y0+20}" dy="1.6em">${esc(lv.cur?short(lv.cur.name,24):(f.stage_name||''))} · ${+f.points||0} points · ${nb} buildings${next}</text>`;
@@ -3817,6 +3868,10 @@ function hubOwn(){
   if(OWN.seenDirty){ OWN.seenDirty=false; try{ localStorage.setItem(OWN.seenKey, JSON.stringify(OWN.seen)); }catch(e){} }
   const xs=F.map((f,k)=>(k%C)*cell), ys=F.map((f,k)=>Math.floor(k/C)*rowH), b={x0:Math.min(...xs)-cell/2, x1:Math.max(...xs)+cell/2, y0:Math.min(...ys)-rowH*.5, y1:Math.max(...ys)+rowH*.6};
   HUB.box=b;
+  if(iso){  // Staedte stehen in einer gemeinsamen Landschaft (Landstrassen zu den Nachbarn rechts und unten)
+    const Cs=parts.map((p,k)=>({cx:(k%C)*cell+p.plate.cx, cy:Math.floor(k/C)*rowH+p.plate.cy, hw:p.plate.hw, hh:p.plate.hh})), pairs=[];
+    Cs.forEach((c,k)=>{ if(k%C<C-1 && Cs[k+1]) pairs.push([c,Cs[k+1]]); if(Cs[k+C]) pairs.push([c,Cs[k+C]]); });
+    return HUB_DEFS+`<g class="own-landscape">${ownLand(b, Cs, pairs)}</g>`+out.join(''); }
   const sc=OWN.url.scenery ? `<image href="${OWN.url.scenery}" x="${b.x0-1600}" y="${b.y0-1000}" width="${b.x1-b.x0+3200}" height="${b.y1-b.y0+2000}" preserveAspectRatio="xMidYMid slice" class="own-scenery"/><rect class="own-veil" x="${b.x0-1600}" y="${b.y0-1000}" width="${b.x1-b.x0+3200}" height="${b.y1-b.y0+2000}"/>` : '';
   return HUB_DEFS+sc+out.join('');
 }
