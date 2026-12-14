@@ -405,10 +405,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 #hubsvg .own-shore{fill:#e2d3a4}#hubsvg .own-sea{fill:#3f7f9a}#hubsvg .own-wave{fill:none;stroke:#a9d2e0;stroke-width:2;opacity:.5}
 #hubsvg .own-riverbank{fill:none;stroke:#d9c99a;stroke-width:110;stroke-linecap:round;stroke-linejoin:round}#hubsvg .own-river{fill:none;stroke:#4f90aa;stroke-width:78;stroke-linecap:round;stroke-linejoin:round}
 #hubsvg .own-lane-edge{fill:none;stroke:#9c8456;stroke-width:20;stroke-linecap:round}#hubsvg .own-lane{fill:none;stroke:#d8c38f;stroke-width:13;stroke-linecap:round;stroke-dasharray:1 0}
-#hubsvg .own-bridge{fill:#8a5a32;stroke:#5a3a1e;stroke-width:2}#hubsvg .own-tsh{fill:#1a2a0f;opacity:.25}#hubsvg .own-cyp{fill:#2f5a34;stroke:#1d3a20;stroke-width:1}#hubsvg .own-trunk{fill:#6e4a2a}
+#hubsvg .own-bridge{fill:#8a5a32;stroke:#5a3a1e;stroke-width:2}#hubsvg .own-bridge-deck{fill:#b9ad94}#hubsvg .own-rail{stroke:#5a3a1e;stroke-width:3;stroke-linecap:round}
+#hubsvg .own-cob-edge{fill:none;stroke:#6f6656;stroke-width:34;stroke-linecap:round;opacity:.9}#hubsvg .own-cob{fill:none;stroke:url(#ownCobbleL);stroke-width:28;stroke-linecap:round}
+#hubsvg .own-cob-st{fill:none;stroke:#fff3d6;stroke-width:8;opacity:.12;stroke-linecap:round}#hubsvg .own-cob-st2{display:none}
+#hubsvg .own-horse{fill:#7a4b2a;stroke:#3e2412;stroke-width:1}#hubsvg .own-mane{fill:none;stroke:#2a1a0c;stroke-width:2.2;stroke-linecap:round}#hubsvg .own-cart-leg{stroke:#3e2412;stroke-width:2.2;stroke-linecap:round}
+#hubsvg .own-cart-pole{stroke:#4a2f18;stroke-width:2}#hubsvg .own-cart-box{fill:#8a5a32;stroke:#4a2f18;stroke-width:1.2}#hubsvg .own-cart-tarp{stroke:#5a4630;stroke-width:1.2}#hubsvg .own-cart-rib{fill:none;stroke:#5a4630;stroke-width:.8;opacity:.6}
+#hubsvg .own-cart-wheel{fill:none;stroke:#3a2410;stroke-width:2.4}#hubsvg .own-cart-spoke{stroke:#3a2410;stroke-width:1}#hubsvg .own-cart{pointer-events:auto}#hubsvg .own-cart .own-cargo{cy:-30px}#hubsvg .own-tsh{fill:#1a2a0f;opacity:.25}#hubsvg .own-cyp{fill:#2f5a34;stroke:#1d3a20;stroke-width:1}#hubsvg .own-trunk{fill:#6e4a2a}
 #hubsvg .own-crown{fill:#5c8a3e;stroke:#3a5f26;stroke-width:1}#hubsvg .own-crown2{fill:#7fae58;opacity:.8}
-#hubsvg .own-plot{fill:#d9c9a0;opacity:.92;stroke:none}#hubsvg .own-plotedge{fill:none;stroke:var(--hc,#c9a24a);stroke-width:3;stroke-opacity:.6;stroke-dasharray:14 8;stroke-linejoin:round}
-#hubsvg .own-lot{fill:#b7c48f;opacity:.55}#hubsvg .own-lot0{fill:#e3d3b5;opacity:.8}#hubsvg .own-road{fill:#a08a66;stroke:#8a7452;stroke-width:.6}
+#hubsvg .own-plot{fill:#d4c497;opacity:.88;stroke:none}#hubsvg .own-plotfade{fill:#c9bd8a;stroke:none}#hubsvg .own-plotedge{fill:none;stroke:var(--hc,#c9a24a);stroke-width:2;stroke-opacity:.35;stroke-linejoin:round}
+#hubsvg .own-lot{fill:#b7c48f;opacity:.55}#hubsvg .own-lot0{fill:#e3d3b5;opacity:.8}#hubsvg .own-road{fill:url(#ownCobble);stroke:#7d7262;stroke-width:.8}
 #hubsvg .own-shadow{fill:#1a0f05;opacity:.22}#hubsvg .own-hit{cursor:pointer}#hubsvg .own-hit:hover image,#hubsvg .own-hit.sel image{filter:drop-shadow(0 0 6px var(--hc,#ffd36b))}
 #hubsvg .own-tag{transform:rotate(calc(var(--hrot) * -1deg)) scale(var(--lzt,1))}#hubsvg .own-tag text{transform:none;text-anchor:middle;dominant-baseline:hanging;pointer-events:none}
 #hubsvg .own-tagbg{fill:#14100b;fill-opacity:.86;stroke:var(--hc,#c9a24a);stroke-width:1.5}
@@ -2670,7 +2675,7 @@ const HELP=[
 <li><b>🤝 Collaboration:</b> at the top (or 🤝 in a company's info panel) you link two companies as partners, “Separate” splits them again. Only partners get a road with delivery vans in the city, and spaceships fly between their suns in the cosmos. If both companies are resting, only one slow vehicle is on the way and the road stays dark. When they work, the road lights up and there is more traffic. Companies without a partnership stay unconnected. The agents notice nothing of this.</li>
 <li><b>✨ Your own world:</b> a design from the design shop can bring its own world, made of pictures only (for example a forest: the lead is a trunk, teams are branches, agents are leaves, birds fly between partners). Once you use such a design, it appears in the graphic menu under “Modern” with its own name. Tapping a company zooms in like in the city, cosmos or molecule. Designers build worlds in the design studio of the portal, without code; every world is checked before it reaches the shop.</li>
 <li><b>Growing with points:</b> a world can grow with the reward points of each company, for example from a seedling to a forest or from a small harbour to a sea metropolis. The same points always give the same picture, buildings stay once they are built, and new ones appear with a short build animation. Tap a company to see its stage, its points and what comes next. Points only change the picture, never your team.</li>
-<li><b>City worlds in a row (for example Ottoman City):</b> every company is its own isometric district with streets. The palace in the middle is the management, the medium buildings are the departments, the small houses around them are the members. The sign above the palace shows the name, the level and the points. Zoom in to see department and member names; names never cover each other. Tap any building to go inside, tap a department building to open its team. All cities stand in one shared landscape with fields, forests, a river and country roads between neighbouring cities. Carrier pigeons fly between partner companies.</li>
+<li><b>City worlds in a row (for example Ottoman City):</b> every company is its own isometric district with streets. The palace in the middle is the management, the medium buildings are the departments, the small houses around them are the members. The sign above the palace shows the name, the level and the points. Zoom in to see department and member names; names never cover each other. Tap any building to go inside, tap a department building to open its team. All cities stand in one shared landscape with fields, forests, a river and country roads between neighbouring cities. Gardens and orchards let each city fade softly into the land. Partner companies are joined by a cobblestone road with bridges, where horse carts drive between the city gates (more carts when both companies are working), and carrier pigeons fly over the roofs.</li>
 <li><b>🔍 Search:</b> type a company or agent at the top (name or role). A hit zooms into the company and shows the agent in their department.</li></ul>`},
  {id:'hilfe',t:'❓ Help mode and hints',h:`<p>Almost every button has a short explanation. On a PC it appears when you point at it with the mouse.</p>
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
@@ -3427,7 +3432,9 @@ function hubStars(b, seed){
 }
 const HUB_DEFS=`<defs><filter id="hubBlur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="12"/></filter>
   <filter id="hubGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <radialGradient id="hubPl" cx="35%" cy="32%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>`;
+  <radialGradient id="hubPl" cx="35%" cy="32%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  <pattern id="ownCobble" width="9" height="6" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)"><rect width="9" height="6" fill="#8f8574"/><rect x=".6" y=".6" width="3.6" height="2.2" rx="1" fill="#c7bca3"/><rect x="5" y=".6" width="3.4" height="2.2" rx="1" fill="#b6ab92"/><rect x="-1.6" y="3.4" width="3.6" height="2.2" rx="1" fill="#bcb197"/><rect x="2.8" y="3.4" width="3.8" height="2.2" rx="1" fill="#cdc3ab"/><rect x="7.3" y="3.4" width="3.6" height="2.2" rx="1" fill="#b3a88f"/></pattern>
+  <pattern id="ownCobbleL" width="16" height="11" patternUnits="userSpaceOnUse"><rect width="16" height="11" fill="#867c6b"/><rect x="1" y="1" width="6.4" height="4" rx="1.8" fill="#c9bfa6"/><rect x="8.6" y="1" width="6.2" height="4" rx="1.8" fill="#b4a990"/><rect x="-3" y="6.2" width="6.4" height="4" rx="1.8" fill="#bfb49a"/><rect x="4.7" y="6.2" width="6.6" height="4" rx="1.8" fill="#d1c7af"/><rect x="12.6" y="6.2" width="6.4" height="4" rx="1.8" fill="#bfb49a"/></pattern></defs>`;
 
 /* Stadt: isometrisch wie ein Aufbauspiel. Jede Firma hat ein eigenes Gebäude mit eigenem Baustil (Turm, Zwillingstürme,
    Bürohaus, Campus), Farbe je Firma, Höhe nach Wachstumsstufe, Fenster leuchten nach echter Arbeit. Straßen nur zwischen Partnern. */
@@ -3695,7 +3702,9 @@ function ownIso(f, inside){
   let bx0=0,bx1=0,by0=0,by1=0; slots.forEach(([x,y])=>{ bx0=Math.min(bx0,x); bx1=Math.max(bx1,x); by0=Math.min(by0,y); by1=Math.max(by1,y); });
   const P0=[bx0*B-B/2-.6, by0*B-B/2-.6], P1=[bx1*B+B/2+.6, by1*B+B/2+.6];
   const th=0;
-  const base=[`<polygon class="own-plot" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`, `<polygon class="own-plotedge" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`];
+  // Platte laeuft in mehreren Stufen weich in die Wiese aus (Wunsch ABI 2026-12-14 "mehr Verschmelzung")
+  const fade=[2.6,1.7,.9].map((e,k)=>`<polygon class="own-plotfade" opacity="${[.18,.28,.42][k]}" points="${isoPts(P0[0]-e,P0[1]-e,P1[0]+e,P1[1]+e)}"/>`).join('');
+  const base=[fade, `<polygon class="own-plot" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`, `<polygon class="own-plotedge" points="${isoPts(P0[0],P0[1],P1[0],P1[1])}"/>`];
   const roads=[], lots=[];
   slots.forEach(([sx,sy],k)=>{ const cx=sx*B, cy=sy*B, h=B/2, w=.9;
     lots.push(`<polygon class="own-lot${k===0?' own-lot0':''}" points="${isoPts(cx-h+w,cy-h+w,cx+h-w,cy+h-w)}"/>`);
@@ -3795,7 +3804,13 @@ function ownFirm(f, inside){  // eine Firma in der gewaehlten Anordnung, Mittelp
 /* Gemeinsame Landschaft der Iso-Stadt (Wunsch ABI 2026-12-14: "die Staedte integrieren sich komplett und zeigen sich als Teil der Landschaft").
    Ein durchgehender Boden mit Wiesen, Feldern, Baeumen und Huegeln, ein Fluss zwischen den Spalten, die Kueste unten und Landstrassen
    zwischen benachbarten Staedten. Alles aus der Lage der Staedte berechnet (feste Saat, kein Zufall je Aufruf), Staedte stehen frei. */
-function ownLand(b, C, roadPairs){
+function ownGate(a,c){  // Stadttor: Punkt auf dem Rand der Rautenplatte von a in Richtung c
+  const ux=c.cx-a.cx, uy=c.cy-a.cy, t=1/((Math.abs(ux)/a.hw+Math.abs(uy)/a.hh)||1); return [a.cx+ux*t, a.cy+uy*t]; }
+function ownRoadPts(a,c,n){  // Strasse als leicht geschwungene Kurve von Tor zu Tor (33 Punkte, fuer Zeichnen und Fahrzeuge)
+  const [ax,ay]=ownGate(a,c), [bx,by]=ownGate(c,a), L=Math.hypot(bx-ax,by-ay)||1, bend=(n%2?1:-1)*(.08+.03*(n%3))*L;
+  const mx=(ax+bx)/2-(by-ay)/L*bend, my=(ay+by)/2+(bx-ax)/L*bend, P=[];
+  for(let k=0;k<=32;k++){ const t=k/32, u=1-t; P.push([u*u*ax+2*u*t*mx+t*t*bx, u*u*ay+2*u*t*my+t*t*by]); } return P; }
+function ownLand(b, C, lanes, cobbles){
   const M=900, X0=b.x0-M, X1=b.x1+M, Y0=b.y0-M, Y1=b.y1+M, R=rnd(7919+C.length*31), out=[];
   const near=(x,y,pad)=>C.some(c=>Math.abs(x-c.cx)/(c.hw+pad)+Math.abs(y-c.cy)/(c.hh+pad*.5)<=1);
   // Fluss: zwischen zwei Spalten (bei einer Spalte rechts daneben), sanft geschwungen, muendet unten ins Meer
@@ -3823,15 +3838,20 @@ function ownLand(b, C, roadPairs){
   out.push(`<path class="own-riverbank" d="M${P(riv)}"/><path class="own-river" d="M${P(riv)}"/>`);
   for(let i=0;i<26;i++){ const x=X0+R()*(X1-X0), y=seaY+40+R()*(Y1-seaY-60);
     out.push(`<path class="own-wave" d="M${x.toFixed(0)},${y.toFixed(0)} q12,-5 24,0 q12,5 24,0"/>`); }
-  // Landstrassen zwischen benachbarten Staedten (Bruecke, wo sie den Fluss kreuzen)
-  roadPairs.forEach(([a,c])=>{ const ax=a.cx+(c.cx>a.cx?a.hw*.92:c.cx<a.cx?-a.hw*.92:0), ay=a.cy+(c.cy>a.cy?a.hh*.92:0), bx=c.cx+(a.cx>c.cx?c.hw*.92:a.cx<c.cx?-c.hw*.92:0), by=c.cy-(c.cy>a.cy?c.hh*.92:0);
-    const mx=(ax+bx)/2+(by-ay)*.12, my=(ay+by)/2-(bx-ax)*.06, d=`M${ax.toFixed(0)},${ay.toFixed(0)} Q${mx.toFixed(0)},${my.toFixed(0)} ${bx.toFixed(0)},${by.toFixed(0)}`;
-    out.push(`<path class="own-lane-edge" d="${d}"/><path class="own-lane" d="${d}"/>`);
-    if((ax-rx)*(bx-rx)<0){ const t=Math.max(0,Math.min(1,(rx-ax)/((bx-ax)||1))), y=(1-t)*(1-t)*ay+2*(1-t)*t*my+t*t*by;
-      out.push(`<rect class="own-bridge" x="${(riverX(y)-40).toFixed(0)}" y="${(y-9).toFixed(0)}" width="80" height="18" rx="4"/>`); } });
+  // Feldwege zu Nachbarn ohne Partnerschaft, Kopfsteinpflaster zu Partnern (Bruecke, wo eine Strasse den Fluss kreuzt)
+  const bridge=(Q,w)=>{ for(let k=1;k<Q.length;k++){ const [x0,y0]=Q[k-1], [x1,y1]=Q[k]; if((x0-riverX(y0))*(x1-riverX(y1))>0) continue;
+      const y=(y0+y1)/2, x=riverX(y), ang=Math.atan2(y1-y0,x1-x0)*180/Math.PI;
+      out.push(`<g transform="translate(${x.toFixed(0)},${y.toFixed(0)}) rotate(${ang.toFixed(0)})"><rect class="own-bridge" x="-62" y="${-w/2-4}" width="124" height="${w+8}" rx="5"/><rect class="own-bridge-deck" x="-58" y="${-w/2}" width="116" height="${w}" rx="3"/><line class="own-rail" x1="-60" y1="${-w/2-3}" x2="60" y2="${-w/2-3}"/><line class="own-rail" x1="-60" y1="${w/2+3}" x2="60" y2="${w/2+3}"/></g>`); return; } };
+  (lanes||[]).forEach(Q=>{ const d='M'+P(Q); out.push(`<path class="own-lane-edge" d="${d}"/><path class="own-lane" d="${d}"/>`); bridge(Q,14); });
+  (cobbles||[]).forEach(Q=>{ const d='M'+P(Q);
+    out.push(`<path class="own-cob-edge" d="${d}"/><path class="own-cob" d="${d}"/><path class="own-cob-st" d="${d}"/><path class="own-cob-st2" d="${d}"/>`); bridge(Q,22); });
   // Baeume nach Tiefe (hinten zuerst), nie auf Staedten, Strassen-Rand egal
+  const RP=[...(lanes||[]), ...(cobbles||[])].flatMap(Q=>Q.filter((q,k)=>k%2===0)), onRoad=(x,y)=>RP.some(q=>Math.abs(q[0]-x)<26&&Math.abs(q[1]-y)<20);
   const trees=[]; for(let t=0;t<5000 && trees.length<420;t++){ const x=X0+R()*(X1-X0), y=Y0+R()*(seaY-Y0);
-    if(near(x,y,60) || wet(x,y,12)) continue; trees.push([x,y,R()]); }
+    if(near(x,y,60) || wet(x,y,12) || onRoad(x,y)) continue; trees.push([x,y,R()]); }
+  // Uebergang Stadt -> Land: Gaerten, Obstbaeume und Hecken direkt am Stadtrand, damit die Platte nicht hart endet
+  C.forEach(c=>{ for(let t=0;t<150;t++){ const a=R()*Math.PI*2, k=1.03+R()*R()*.5, x=c.cx+Math.cos(a)*c.hw*k, y=c.cy+Math.sin(a)*c.hh*k;
+    if(!near(x,y,4) && !wet(x,y,8) && !onRoad(x,y)) trees.push([x,y,.4+R()*.6]); } });
   trees.sort((a,b)=>a[1]-b[1]).forEach(([x,y,k])=>{ const s=.8+k*.7;
     out.push(k<.4 ? `<g class="own-tree" transform="translate(${x.toFixed(0)},${y.toFixed(0)}) scale(${s.toFixed(2)})"><ellipse class="own-tsh" cx="4" rx="9" ry="3.5"/><path class="own-cyp" d="M0,0 C-6,-8 -5,-26 0,-38 C5,-26 6,-8 0,0 Z"/></g>`
       : `<g class="own-tree" transform="translate(${x.toFixed(0)},${y.toFixed(0)}) scale(${s.toFixed(2)})"><ellipse class="own-tsh" cx="5" rx="13" ry="4.5"/><rect class="own-trunk" x="-1.5" y="-9" width="3" height="9"/><circle class="own-crown" cy="-17" r="11"/><circle class="own-crown2" cx="-3" cy="-20" r="5"/></g>`); });
@@ -3864,21 +3884,27 @@ function hubOwn(){
       ${p.svg}${f.logo?hubLogo(f, p.iso?p.dock[0]:0, p.iso?p.dock[1]-150:-p.U+(OWN.layout==='tree'||OWN.layout==='grid'?-8:10), p.iso?40:26, true):''}
       ${p.iso?'':`<text class="hlbl" y="${(p.H+18).toFixed(0)}">${esc(short(f.name,26))}</text>
       <text class="hlbl2" y="${(p.H+18).toFixed(0)}" dy="1.45em">${esc(lv.cur?short(lv.cur.name,24):(f.stage_name||''))} · ${deps} ${esc(short(ownWord('team','teams'),14))} · ${f.agents.length} ${esc(short(ownWord('member','members'),14))}${busy?' · ⚙ '+f.busy:''}</text>`}</g>`); });
-  out.push(ownRoutes(pos));
+  // Iso-Stadt: Partner sind ueber Kopfsteinpflasterstrassen verbunden (von Stadttor zu Stadttor), darauf fahren Pferdewagen
+  const Cs=iso?parts.map((p,k)=>({id:p.f.id, cx:(k%C)*cell+p.plate.cx, cy:Math.floor(k/C)*rowH+p.plate.cy, hw:p.plate.hw, hh:p.plate.hh})):[], roads={};
+  if(iso) HUB.d.links.forEach((l,n)=>{ const a=Cs.find(c=>c.id===l.a), c=Cs.find(c=>c.id===l.b); if(a&&c) roads[l.a+'-'+l.b]=ownRoadPts(a,c,n); });
+  out.push(ownRoutes(pos, roads));
   if(OWN.seenDirty){ OWN.seenDirty=false; try{ localStorage.setItem(OWN.seenKey, JSON.stringify(OWN.seen)); }catch(e){} }
   const xs=F.map((f,k)=>(k%C)*cell), ys=F.map((f,k)=>Math.floor(k/C)*rowH), b={x0:Math.min(...xs)-cell/2, x1:Math.max(...xs)+cell/2, y0:Math.min(...ys)-rowH*.5, y1:Math.max(...ys)+rowH*.6};
   HUB.box=b;
-  if(iso){  // Staedte stehen in einer gemeinsamen Landschaft (Landstrassen zu den Nachbarn rechts und unten)
-    const Cs=parts.map((p,k)=>({cx:(k%C)*cell+p.plate.cx, cy:Math.floor(k/C)*rowH+p.plate.cy, hw:p.plate.hw, hh:p.plate.hh})), pairs=[];
-    Cs.forEach((c,k)=>{ if(k%C<C-1 && Cs[k+1]) pairs.push([c,Cs[k+1]]); if(Cs[k+C]) pairs.push([c,Cs[k+C]]); });
-    return HUB_DEFS+`<g class="own-landscape">${ownLand(b, Cs, pairs)}</g>`+out.join(''); }
+  if(iso){  // Staedte stehen in einer gemeinsamen Landschaft (Feldwege zu Nachbarn ohne Partnerschaft, Pflaster zu Partnern)
+    const linked=(a,c)=>roads[a.id+'-'+c.id]||roads[c.id+'-'+a.id], lanes=[];
+    Cs.forEach((c,k)=>{ [k%C<C-1?Cs[k+1]:null, Cs[k+C]].forEach(o=>{ if(o && !linked(c,o)) lanes.push(ownRoadPts(c,o,0)); }); });
+    return HUB_DEFS+`<g class="own-landscape">${ownLand(b, Cs, lanes, Object.values(roads))}</g>`+out.join(''); }
   const sc=OWN.url.scenery ? `<image href="${OWN.url.scenery}" x="${b.x0-1600}" y="${b.y0-1000}" width="${b.x1-b.x0+3200}" height="${b.y1-b.y0+2000}" preserveAspectRatio="xMidYMid slice" class="own-scenery"/><rect class="own-veil" x="${b.x0-1600}" y="${b.y0-1000}" width="${b.x1-b.x0+3200}" height="${b.y1-b.y0+2000}"/>` : '';
   return HUB_DEFS+sc+out.join('');
 }
-function ownRoutes(pos){  // Bote zwischen Partnerfirmen; ohne Boten-Bild oder mit "none" nur eine zarte Linie
+function ownRoutes(pos, roads){  // Bote zwischen Partnerfirmen; ohne Boten-Bild oder mit "none" nur eine zarte Linie
   const mm=OWN.motion.messenger||'travel', veh=[], travel=OWN.url.messenger && (mm==='travel'||mm==='dock'); HUB.tr=[];
   HUB.d.links.forEach((l,n)=>{
     const T=hubTraffic(l), A=pos[l.a], B=pos[l.b]; if(!T||!A||!B) return;
+    // Iso-Stadt: Pferdewagen auf der Pflasterstrasse, halten an beiden Stadttoren (mehr Wagen, wenn beide Firmen arbeiten)
+    const R=roads&&roads[l.a+'-'+l.b]; if(R) for(let k=0;k<T.n;k++){ HUB.tr.push({p:R, len:hubPolyLen(R), sp:T.sp*.9*(1+.12*(k%3)), o:k/T.n+n*.17, dock:.35});
+      veh.push(`<g class="veh own-veh own-cart${T.live?' live':''}"><title>Horse cart: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · carrying work':' · quiet right now'}</title>${ownCartSvg(k+n)}</g>`); }
     const mx=(A[0]+B[0])/2, my=(A[1]+B[1])/2, dx=B[0]-A[0], dy=B[1]-A[1], Ln=Math.hypot(dx,dy)||1, bend=Ln*.15*(n%2?1:-1), iso=OWN.layout==='harbour', P=[];
     // Iso-Stadt: Flugbahn als Bogen nach oben (Tauben fliegen ueber die Daecher), versetzt je Verbindung, damit sich Bahnen nicht decken
     const cx=iso?mx+(n%3-1)*Ln*.08:mx-dy/Ln*bend, cy=iso?Math.min(A[1],B[1])-Ln*(.28+.06*(n%3)):my+dx/Ln*bend;
@@ -3889,6 +3915,19 @@ function ownRoutes(pos){  // Bote zwischen Partnerfirmen; ohne Boten-Bild oder m
       veh.push(`<g class="veh own-veh${T.live?' live':''}"><title>${esc(ownWord('messenger','Messenger'))}: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · carrying work':''}</title><g class="${mm==='dock'||iso?'own-bob':''}"><image href="${OWN.url.messenger}" x="${iso?-32:-40}" y="${iso?-32:-40}" width="${iso?64:80}" height="${iso?64:80}"/><circle class="own-cargo" cy="10" r="8"/></g></g>`); }
   });
   return veh.join('');
+}
+function ownCartSvg(v){  // Pferdewagen (schaut nach rechts, hubPlaceTraffic spiegelt ihn auf dem Rueckweg); Planenfarbe wechselt je Wagen
+  const tarp=['#e8dcc0','#c9a06a','#b8564a','#6f8fb0'][v%4];
+  return `<g class="own-bob" transform="scale(1.9)"><ellipse class="own-shadow" cx="2" cy="1" rx="30" ry="6"/>
+    <path class="own-cart-leg" d="M14,-2 L13,-10 M17,-2 L18,-10 M25,-2 L25,-10 M28,-2 L30,-10"/>
+    <path class="own-horse" d="M11,-11 C11,-17 16,-19 22,-18 L29,-18 C31,-23 33,-27 36,-27 L39,-25 L38,-22 L35,-21 C34,-17 32,-12 30,-10 L13,-9 Z"/>
+    <path class="own-mane" d="M29,-18 C31,-23 33,-26 35,-27"/><circle cx="36" cy="-24.5" r=".9" fill="#1a1208"/>
+    <path class="own-cart-pole" d="M4,-9 L16,-13"/>
+    <rect class="own-cart-box" x="-24" y="-16" width="30" height="9" rx="1.5"/>
+    <path class="own-cart-tarp" fill="${tarp}" d="M-23,-16 C-23,-30 5,-30 5,-16 Z"/><path class="own-cart-rib" d="M-14,-16 C-14,-27 -4,-27 -4,-16"/>
+    <circle class="own-cart-wheel" cx="-16" cy="-5" r="6"/><circle class="own-cart-wheel" cx="0" cy="-5" r="6"/>
+    <path class="own-cart-spoke" d="M-22,-5 L-10,-5 M-16,-11 L-16,1 M-6,-5 L6,-5 M0,-11 L0,1"/>
+    <circle class="own-cargo" cx="-9" cy="-30" r="5"/></g>`;
 }
 /* Molekül-Welt: jede Firma ein eigenes Molekül (Form und Farben aus der Projekt-ID, große Kugel in Firmenfarbe). Partner-Firmen sind über
    einen leuchtenden Stab zwischen ihren Leitungen verbunden, auf dem Energie-Funken wandern (mehr, wenn beide arbeiten). Moleküle stehen still. */
@@ -4196,7 +4235,7 @@ async function showFirmLinks(pre){
   const D=VIEW==='hub'?HUB.d:await api('/firms').catch(()=>null);
   const F=D?D.firms:[], name=id=>(F.find(f=>f.id===id)||{name:'#'+id}).name;
   const opts=F.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
-  $('#ovbody').innerHTML = `<p style="color:var(--mute);margin-top:0">When two companies work together, a road with delivery vans connects them in the city and spaceships fly back and forth in the cosmos. The more both are working, the more traffic. Companies without a partnership stay unconnected.</p>
+  $('#ovbody').innerHTML = `<p style="color:var(--mute);margin-top:0">When two companies work together, a road with delivery vans connects them in the city (a cobblestone road with horse carts in city worlds like Ottoman City) and spaceships fly back and forth in the cosmos. The more both are working, the more traffic. Companies without a partnership stay unconnected.</p>
     <p style="color:var(--mute)">Outsourcing: the top boss of a company can hand part of an assignment to another company when their own team cannot do it or is stuck. The other company's boss gets it as a task, files go along, and the report and files come back (folder partner/). A road appears automatically. Here you decide per company:</p>
     <div id="flCoop">${F.map(f=>`<div class="wcard" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:120px">${esc(f.name)}</b>
       <label class="chk" style="margin:0"><input type="checkbox" data-coop="${f.id}" data-k="accept" ${(!f.coop||f.coop.accept)?'checked':''}> accepts assignments</label>
