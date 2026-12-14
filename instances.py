@@ -118,3 +118,8 @@ def backups():
 
 def backup_run():
     return _req("POST", "/backups/run", {})
+
+
+def capacity():
+    """Ueberwachung: Speicher des Servers, Update-Stand, haengende Instanzen, Sicherungen (Verwalter /capacity)."""
+    return _req("GET", "/capacity")

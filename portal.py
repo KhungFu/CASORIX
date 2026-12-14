@@ -1438,9 +1438,89 @@ def backup_box():
     bad = {k: v for k, v in (b.get("results") or {}).items() if v != "ok"}
     state_ = "running now" if b.get("running") else (f"{len(b.get('results') or {})} instance(s), {len(bad)} failed" if b.get("time") else "")
     errs = "".join(f"<li>{e(k)}: {e(v)}</li>" for k, v in bad.items())
-    return (f'<h2 style="margin-top:22px">Backups</h2><p>Last run: <b>{e(when)}</b> {e(state_)}. Every night each customer volume is saved and the last 7 copies are kept.</p>'
+    return (f'<h2 style="margin-top:22px">Backups</h2><p>Last run: <b>{e(when)}</b> {e(state_)}. Every night each customer volume and the portal database are saved and the last 7 copies are kept. For a copy outside this server see deploy/cloud/backup-offsite.sh.</p>'
             + (f"<ul>{errs}</ul>" if errs else "")
             + f'<form method="post" action="/admin/backup" style="margin:0"><input type="hidden" name="_csrf" value="{csrf()}"><button class="sec">Back up now</button></form>')
+
+
+# ---------- Ueberwachung mit Alarm (Stufe-1-Paket, Wunsch ABI 2026-12-14) ----------
+WATCH_MINUTES = max(1, int(os.environ.get("PCL_WATCH_MINUTES", "5") or 5))
+WATCH_REPEAT_H = 6  # dieselbe Stoerung hoechstens alle 6 Stunden erneut melden
+BACKUP_STALE_H = 26  # so alt darf die letzte Sicherung hoechstens sein
+
+
+def watch_problems(cap, now=None):
+    """Feste Texte (nie Kundendaten) fuer alles, was der Betreiber wissen muss. cap = Antwort von /capacity oder None (Verwalter weg). -> {schluessel: text}."""
+    now = now or time.time()
+    if cap is None:
+        return {"verwalter": "The instance manager does not answer. New customers cannot get an instance and there are no backups."}
+    p = {}
+    if cap.get("full"):
+        p["memory_full"] = f"The server is full ({cap.get('used_pct')}% memory in use, limit {cap.get('max_pct')}%). New customers get no instance until a second server is added."
+    elif cap.get("warn"):
+        p["memory_warn"] = f"The server is almost full ({cap.get('used_pct')}% memory in use, limit {cap.get('max_pct')}%). Plan a second server."
+    ro = cap.get("rollout") or {}
+    if ro.get("blocked"):
+        p["rollout"] = f"An update stopped: instance {ro.get('failed') or '?'} did not start correctly with the new program version. The other customers keep the old version. Look at its log."
+    bad = cap.get("unhealthy")
+    if bad:
+        p["unhealthy"] = f"{len(bad)} instance(s) do not work: {', '.join(str(x) for x in bad[:10])}."
+    bk = cap.get("backups") or {}
+    if cap.get("instances", 0) > 0 and not bk.get("running"):
+        if not bk.get("time") or now - bk["time"] > BACKUP_STALE_H * 3600:
+            p["backup_old"] = "The last backup is older than a day (or there was none yet)."
+        errs = [k for k, v in (bk.get("results") or {}).items() if v != "ok"]
+        if errs:
+            p["backup_err"] = f"Backup failed for: {', '.join(errs[:10])}."
+    return p
+
+
+def watch_tick(now=None):
+    """Ein Rundgang: Probleme feststellen, in settings watch_now merken (Dashboard), neue per Mail an den Betreiber. -> gesendete Schluessel."""
+    now = now or time.time()
+    if not IN.enabled():
+        return []
+    try:
+        cap = IN.capacity()
+    except Exception:
+        cap = None
+    probs = watch_problems(cap, now)
+    put("watch_now", json.dumps(probs))
+    try:
+        sent = json.loads(get("watch_sent") or "{}")
+    except ValueError:
+        sent = {}
+    new = [k for k in probs if now - float(sent.get(k, 0)) > WATCH_REPEAT_H * 3600]
+    op, cfg = operator(), cfg_send()
+    if new and op and op["email"] and cfg:
+        try:
+            PM.send(cfg, op["email"], "Hyperstead: " + probs[new[0]][:80],
+                    "\n\n".join(probs[k] for k in new) + f"\n\nDashboard: {(get('base_url') or '').rstrip('/')}/admin")
+            for k in new:
+                sent[k] = now
+        except Exception:  # Mailstoerung: beim naechsten Rundgang erneut versuchen
+            new = []
+    else:
+        new = []
+    sent = {k: v for k, v in sent.items() if k in probs}  # behobene Stoerungen vergessen: tritt sie wieder auf, kommt wieder eine Mail
+    put("watch_sent", json.dumps(sent))
+    return new
+
+
+def _watch_loop():
+    while True:
+        try:
+            watch_tick()
+        except Exception as err:  # die Ueberwachung darf das Portal nie stoppen
+            print(f"WARNING: watch failed: {err.__class__.__name__}", flush=True)
+        time.sleep(WATCH_MINUTES * 60)
+
+
+def watch_now():
+    try:
+        return json.loads(get("watch_now") or "{}")
+    except ValueError:
+        return {}
 
 
 def audit(who, event, detail=""):
@@ -1679,6 +1759,8 @@ def admin():
         todo.append(f'Sign-in button hidden: {e(", ".join(bad))}. <a href="/admin/social">Social sign-in</a> says why.')
     elif any(social_cfg(k) for k in SO.ORDER) and not base_url().startswith("https://"):
         todo.append("Sign-in buttons hidden: the public address is not https.")
+    for txt in watch_now().values():
+        todo.append(e(txt))
     for u in broken[:5]:
         todo.append(f'Instance of {e(u["username"])}: {e(u["inst_note"])} (<a href="#customers">Customers</a>)')
     if wants:
@@ -4997,13 +5079,15 @@ def main():
     init_db()
     for n in seed_from_env():
         print("NOTE:", n, flush=True)
+    threading.Thread(target=_watch_loop, daemon=True).start()
     tok = start_setup_token()
     if tok:
         print("=" * 60, flush=True)
         print(f"SETUP CODE for the first start: {tok}", flush=True)
         print("Open the portal in your browser and enter it in step 1.", flush=True)
         print("=" * 60, flush=True)
-    app.run(host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "8787")), threaded=True)
+    import server
+    server.serve(app, os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORT", "8787")))
 
 
 if __name__ == "__main__":

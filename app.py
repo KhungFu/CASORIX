@@ -3663,8 +3663,11 @@ _notify_limit = KO.Limiter()
 
 
 def notify_mail(text):
-    """Cloud ohne Telegram: dieselbe Meldung als E-Mail an den Besitzer (Adresse des Kontos, Mailkonto der Plattform). Hoechstens 20 je Stunde, nie mit Fehler nach aussen."""
-    if not (ACCOUNTS and KO.mail_available()) or get_setting("notify_email") == "0":
+    """Cloud ohne Telegram: dieselbe Meldung als E-Mail an den Besitzer (Adresse des Kontos). Hoechstens 20 je Stunde, nie mit Fehler nach aussen.
+    Hat der Kunde sein eigenes Postfach eingetragen (MAIL_SMTP_* unter API keys, wie in einer Mail-App), geht die Mail darueber
+    (Wunsch ABI 2026-12-14: Hyperstead stellt nur die Schnittstelle); sonst und bei Fehler ueber das Mailkonto der Plattform."""
+    own = FM.can_send()
+    if not (ACCOUNTS and (own or KO.mail_available())) or get_setting("notify_email") == "0":
         return
     acc = acc_first()
     if not acc or not acc["verified"] or not _notify_limit.hit("n", 20, 3600):
@@ -3674,6 +3677,14 @@ def notify_mail(text):
     body = clip("\n".join(lines), 3000) + "\n\n—\nYou receive this because notifications by e-mail are on. Turn them off in Hyperstead under Account."
 
     def go():
+        if own:
+            try:
+                FM.send(acc["email"], subject, body, public=tools.check_public)
+                return
+            except Exception as e:
+                log("notify_mail_own_failed", type(e).__name__)
+                if not KO.mail_available():
+                    return
         try:
             KO.send_mail(acc["email"], subject, body)
         except Exception as e:
@@ -7936,4 +7947,5 @@ if __name__ == "__main__":
         print("WARNING: PCL_ALLOW_SHELL=1 with a reachable app - whoever has the password can approve commands.")
     print(f"Hyperstead is running on http://{host}:{port}  (login: {'on' if TOKEN else 'off'}, "
           f"shell: {'on' if ALLOW_SHELL else 'off'}, Telegram: {'on' if TG_TOKEN and TG_CHATS else 'off'})")
-    app.run(host=host, port=port, threaded=True)
+    import server
+    server.serve(app, host, port)

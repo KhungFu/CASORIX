@@ -127,6 +127,16 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: a
   ufw status | grep -q "8800" || bad "Firewall ufw ist aktiv und Port 8800 ist nicht erlaubt: sudo ufw allow 8800/tcp"
 fi
 
+# Platz fuer Kunden-Netze (Stufe-1-Paket): ab Werk nur ca. 31 Docker-Netze
+NETS="$(docker network ls --format '{{.Name}}' 2>/dev/null | grep -c '^hs-net-c' || true)"
+if [ -f /etc/docker/daemon.json ] && grep -q default-address-pools /etc/docker/daemon.json; then
+  ok "Docker-Adressbereiche fuer Kunden-Netze eingerichtet ($NETS Kunden-Netze)"
+elif [ "${NETS:-0}" -ge 20 ]; then
+  bad "Nur ca. 31 Docker-Netze moeglich, schon $NETS Kunden-Netze: sudo bash deploy/cloud/docker-netze.sh"
+else
+  echo "  [Hinweis] Ab ca. 30 Kunden braucht Docker mehr Adressen: sudo bash deploy/cloud/docker-netze.sh ($NETS Kunden-Netze)"
+fi
+
 CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
 [ -n "$CODE" ] && { echo; echo "Einrichtungscode fuer den Assistenten im Browser: $CODE"; }
 

@@ -528,6 +528,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Jetzt: Verwalter `auto_refresh` (im 5-min-Takt vor `reconnect_peers`, `D.image_id`, `PCL_AUTO_REFRESH` Std. 1) setzt Instanzen mit altem Image per `refresh_image` neu auf.
   Instanz `/api/design`: prueft nur bei neuer Portal-Antwort (sha256), ETag + `no-cache` (Browser laedt 8-MB-Welten nicht alle 2 min neu), `name` = Shop-Name fuers Menue
   (`ownSet(w, title)`, Portal `world_name` = Designname), Fehler in `_design_cache["err"]` -> `/api/design/state` -> Warnkasten im Design-Fenster. Tests in `tests/test_welt_aussuchen.py`.
+- Stufe-1-Paket (Wunsch ABI 2026-12-14, Stufenplan bis 10 Mio Kunden, Doku `docs/cloud-modus.md`): Verwalter nimmt neue Kunden bis `PCL_HOST_MEM_MAX` (80 % Speicher aus `/proc/meminfo`, 507 sonst),
+  `VERWALTER_MAX` Std. 0; Docker-Netze voll -> 507 mit Hinweis auf `deploy/cloud/docker-netze.sh` (daemon.json default-address-pools /24). `auto_refresh` in Stufen (`_batches`, `healthy`,
+  `ROLLOUT`, `PCL_CANARY_WAIT`), `backup_all` sichert auch das Portal-Volumen (`portal_volume`, `PCL_PORTAL_BACKUP`), `GET /capacity`. Portal `watch_tick`/`_watch_loop` (`PCL_WATCH_MINUTES`) -> Dashboard + Mail.
+  `server.py` = waitress fuer app.py/portal.py (`PCL_WSGI`, `PCL_HTTP_THREADS`). `notify_mail` ueber das eigene SMTP des Kunden (`FM.can_send`). Kopie ausser Haus `deploy/cloud/backup-offsite.sh` (restic, `OFFSITE_*`). Tests `tests/test_stufe1.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 
