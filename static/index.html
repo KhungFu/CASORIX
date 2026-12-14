@@ -424,7 +424,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 #hubsvg .own-tag-house .own-t1{font:600 11.5px system-ui,sans-serif}#hubsvg .own-tag-house .own-tagbg{stroke:none;fill-opacity:.72}
 #hubsvg .own-tagw{pointer-events:none}#hubsvg .own-tagw.own-hid{display:none!important}#hubsvg .own-tag-dep{pointer-events:auto;cursor:pointer}
 #world.zoom-far #hubsvg .own-tag-dep,#hubsvg .own-tag-house,#world:not(.zoom-mid) #hubsvg .firm .own-tag-dep{display:none}#world.zoom-near #hubsvg .own-tag-house{display:inline}
+#hubsvg .own-tag-scene .own-tag text{dominant-baseline:auto}#hubsvg .own-tag-scene .own-tagbg{fill:#061e2b;fill-opacity:.88;stroke:#e9b949;stroke-width:2}
+#hubsvg .own-tag-scene .own-t1{font:700 17px system-ui,sans-serif}#hubsvg .own-tag-scene .own-t2{font:600 15px system-ui,sans-serif;fill:#ffd36b}#hubsvg .own-tag-scene.own-tag-firm .own-t1{font-size:21px}
+#hubsvg .own-tag-scene{pointer-events:auto;cursor:pointer}#hubsvg .own-hit:hover .own-tagbg,#hubsvg .firm.own:hover .own-tagbg,#hubsvg .own-hit.sel .own-tagbg{stroke:#fff3c4;stroke-width:3}
+#hubsvg.has-cur .firm.own.own-sfirm{opacity:1}#hubsvg .firm.own-sfirm.cur .own-tagbg{stroke:#fff3c4;stroke-width:3.5}
+#hubsvg .own-pinring{fill:#ffd36b;fill-opacity:.12;stroke:#ffd36b;stroke-width:3;stroke-opacity:.7}#hubsvg .own-scene{pointer-events:none}
+#world.zoom-far #hubsvg .own-tag-scene.own-tag-dep{display:inline}
 #hubsvg .own-route.own-fly{stroke-width:1.5;opacity:.16}#hubsvg .own-route.own-fly.live{opacity:.45}
+#hubsvg .own-route.own-sroute{stroke:#fff6dc;stroke-width:4;stroke-dasharray:14 12;opacity:.7}#hubsvg .own-route.own-sroute.live{stroke:#ffd36b;opacity:.95}
 #hubsvg .own-orb{fill:none;stroke:var(--edge);stroke-width:1.2;opacity:.45}
 #hubsvg .own-route{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 8;opacity:.35}#hubsvg .own-route.live{opacity:.8}
 #hubsvg .own-spin,#hubsvg .own-pulse,#hubsvg .own-sway{transform-box:fill-box;transform-origin:center}
@@ -1068,7 +1075,7 @@ async function uploadFile(f,dir){
 function applyView(){
   $('#world').style.transform = `translate(${V.x}px,${V.y}px) scale(${V.s})`;
   $('#world').style.setProperty('--lz', Math.min(HUB.inside?1.25:2, Math.max(1, .9/V.s)).toFixed(2));  // lesbar beim Herauszoomen, im Innern höchstens 1,25
-  $('#world').style.setProperty('--lzt', Math.min(HUB.inside?1.6:2, Math.max(1, .7/V.s)).toFixed(2));  // Schilder der Iso-Stadt
+  $('#world').style.setProperty('--lzt', Math.min(HUB.inside?(typeof OWN!=='undefined'&&OWN.layout==='scene'?2.6:1.6):2, Math.max(1, .7/V.s)).toFixed(2));  // Schilder der Iso-Stadt
   if(VIEW==='hub' && HUB.world==='eigen') ownDeclLater();
   $('#world').classList.toggle('zoom-far', V.s<.3); $('#world').classList.toggle('zoom-mid', V.s>=.6); $('#world').classList.toggle('zoom-near', V.s>=1);  // Iso-Stadt: Abteilungs-/Hausnamen je nach Zoom
   const vp=$('#vp'); vp.style.backgroundSize=`${24*V.s}px ${24*V.s}px`; vp.style.backgroundPosition=`${V.x}px ${V.y}px`;
@@ -2677,7 +2684,8 @@ const HELP=[
 <li><b>🤝 Collaboration:</b> at the top (or 🤝 in a company's info panel) you link two companies as partners, “Separate” splits them again. Only partners get a road with delivery vans in the city, and spaceships fly between their suns in the cosmos. If both companies are resting, only one slow vehicle is on the way and the road stays dark. When they work, the road lights up and there is more traffic. Companies without a partnership stay unconnected. The agents notice nothing of this.</li>
 <li><b>✨ Your own world:</b> a design from the design shop can bring its own world, made of pictures only (for example a forest: the lead is a trunk, teams are branches, agents are leaves, birds fly between partners). Once you use such a design, it appears in the graphic menu under “Modern” with its own name. Tapping a company zooms in like in the city, cosmos or molecule. Designers build worlds in the design studio of the portal, without code; every world is checked before it reaches the shop.</li>
 <li><b>Growing with points:</b> a world can grow with the reward points of each company, for example from a seedling to a forest or from a small harbour to a sea metropolis. The same points always give the same picture, buildings stay once they are built, and new ones appear with a short build animation. Tap a company to see its stage, its points and what comes next. Points only change the picture, never your team.</li>
-<li><b>City worlds in a row (for example Ottoman City):</b> every company is its own isometric district with streets. The palace in the middle is the management, the medium buildings are the departments, the small houses around them are the members. The sign above the palace shows the name, the level and the points. Zoom in to see department and member names; names never cover each other. Tap any building to go inside, tap a department building to open its team. All cities stand in one shared landscape with fields, forests, a river and country roads between neighbouring cities. Each city has a natural, rounded outline and fades softly into the land with gardens and orchards; cities near the coast have a harbour with a pier and boats. Partner companies are joined by a cobblestone road with bridges, where horse carts drive between the city gates (more carts when both companies are working), and carrier pigeons fly over the roofs.</li>
+<li><b>Painted worlds (for example Ottoman City):</b> one large painting is the whole world. Every company stands at its own landmark with a sign that shows its name, level, points and team size; the first company gets the main landmark. Carrier pigeons fly along dashed arcs between partner companies. Tap a sign to go inside: the management sits at the palace and every department at another place in the same painting. Designers mark the places in their world as <code>spots</code> (x and y in percent of the picture).</li>
+<li><b>City worlds in a row (for example Ottoman City - isometric):</b> every company is its own isometric district with streets. The palace in the middle is the management, the medium buildings are the departments, the small houses around them are the members. The sign above the palace shows the name, the level and the points. Zoom in to see department and member names; names never cover each other. Tap any building to go inside, tap a department building to open its team. All cities stand in one shared landscape with fields, forests, a river and country roads between neighbouring cities. Each city has a natural, rounded outline and fades softly into the land with gardens and orchards; cities near the coast have a harbour with a pier and boats. Partner companies are joined by a cobblestone road with bridges, where horse carts drive between the city gates (more carts when both companies are working), and carrier pigeons fly over the roofs.</li>
 <li><b>🔍 Search:</b> type a company or agent at the top (name or role). A hit zooms into the company and shows the agent in their department.</li></ul>`},
  {id:'hilfe',t:'❓ Help mode and hints',h:`<p>Almost every button has a short explanation. On a PC it appears when you point at it with the mouse.</p>
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
@@ -3585,13 +3593,13 @@ function hubCosmos(){
    Bewegung aus festen Listen, Woerter statt Firma/Team/Mitglied. Bilder hat das Portal streng geprueft (designs.clean_svg) und die Instanz vor der
    Auslieferung erneut (revalidate_for_use); sie kommen nur als <image> mit data-URL ins Bild, Skripte laufen darin nie. Texte immer per esc(). */
 let OWN=null;  // {layout, figures:{lead,...}, motion, words, url:{lead:'data:...'}}
-const OWN_LAYOUTS=['orbits','grid','tree','network','harbour'];
+const OWN_LAYOUTS=['orbits','grid','tree','network','harbour','scene'];
 const OWN_SIZE={s:40,m:62,l:90,small:40,medium:62,large:90}, OWN_PLACES=['back','left','right','front','water','ring'];
 // Einheitliche Begriffe (designs.py, Wunsch ABI 2026-12-13) -> Namen, mit denen diese Datei intern zeichnet; alte Werte gelten weiter
 const OWN_TERM={circle:'orbits',row:'harbour',edge:'water',pause:'dock'}, ownTerm=v=>OWN_TERM[v]||v;
 const ownMot=m=>{ const o={}; Object.keys(m||{}).forEach(k=>{ const v=m[k]; o[k]=v==='circle'?'orbit':ownTerm(v); }); return o; };
 // SVG-Text -> data-URL; PNG kommt schon als vom Server neu gerechnete data:image/png-URL (designs.clean_raster, Wunsch ABI 2026-12-07)
-const svgUrl=s=>/^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test(s)?s:'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(s)));
+const svgUrl=s=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/]+=*$/.test(s)?s:'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(s)));
 function ownSet(w, title){
   const lay = w && typeof w==='object' ? ownTerm(w.layout) : '';
   const ok = w && typeof w==='object' && OWN_LAYOUTS.includes(lay) && w.figures && w.figures.lead && w.figures.team && w.figures.member;
@@ -3604,6 +3612,8 @@ function ownSet(w, title){
       name:String(b.name||''), points:+b.points, place:OWN_PLACES.includes(ownTerm(b.place))?ownTerm(b.place):'front', size:OWN_SIZE[b.size]||44,
       count:Math.max(1,Math.min(8,+b.count||1)), sectors:Array.isArray(b.sectors)?b.sectors.slice(0,10).map(String):[], url:svgUrl(b.figure),
       anim:['spin','pulse','sway'].includes(b.motion)?'own-'+b.motion:''}));  // Bewegung je Gebaeude (world.json, Wunsch ABI 2026-12-13)
+    OWN.spots=(Array.isArray(w.spots)?w.spots:[]).filter(p=>p&&Number.isFinite(+p.x)&&Number.isFinite(+p.y)).slice(0,40).map(p=>({x:Math.max(0,Math.min(100,+p.x)), y:Math.max(0,Math.min(100,+p.y))}));
+    if(lay==='scene' && (!OWN.url.scenery || OWN.spots.length<2)) OWN.layout='grid';  // ohne Bild/Plaetze wie bisher zeichnen
     OWN.seenKey='hs-ownbuilt:'+(w.words&&w.words.world||'')+':'+lay;
     try{ OWN.seen=JSON.parse(localStorage.getItem(OWN.seenKey)||'{}')||{}; }catch(e){ OWN.seen={}; }
   }
@@ -3874,6 +3884,7 @@ function ownLand(b, C, lanes, cobbles){
 }
 function hubInsideOwn(f){  // Innenansicht der eigenen Welt: die eigene Stadt gross, ohne Organigramm (Wunsch ABI 2026-12-07)
   HUB.mv=[]; HUB.moons=[];
+  if(OWN.layout==='scene') return ownScene(f);
   const p=ownFirm(f, true), lv=ownLevel(f.points), nb=ownBuilt(f).length;
   const b={x0:-p.R-40, x1:p.R+40, y0:-p.U-80, y1:p.H+60}; HUB.box=b;
   if(OWN.seenDirty){ OWN.seenDirty=false; try{ localStorage.setItem(OWN.seenKey, JSON.stringify(OWN.seen)); }catch(e){} }
@@ -3886,6 +3897,7 @@ function hubInsideOwn(f){  // Innenansicht der eigenen Welt: die eigene Stadt gr
 }
 function hubOwn(){
   if(!OWN) return hubCity();
+  if(OWN.layout==='scene') return ownScene(null);
   const F=HUB.d.firms; HUB.mv=[]; HUB.moons=[];
   const parts=F.map(f=>({f, ...ownFirm(f)}));
   const iso=OWN.layout==='harbour', cell=Math.max(300, ...parts.map(p=>p.R*2+(iso?260:60))), vr=$('#vp').getBoundingClientRect(), C=Math.max(1,Math.min(F.length,Math.ceil(Math.sqrt(F.length*Math.max(.4,vr.width/Math.max(1,vr.height)))))), out=[], pos={};
@@ -3913,21 +3925,64 @@ function hubOwn(){
   const sc=OWN.url.scenery ? `<image href="${OWN.url.scenery}" x="${b.x0-1600}" y="${b.y0-1000}" width="${b.x1-b.x0+3200}" height="${b.y1-b.y0+2000}" preserveAspectRatio="xMidYMid slice" class="own-scenery"/><rect class="own-veil" x="${b.x0-1600}" y="${b.y0-1000}" width="${b.x1-b.x0+3200}" height="${b.y1-b.y0+2000}"/>` : '';
   return HUB_DEFS+sc+out.join('');
 }
-function ownRoutes(pos, roads){  // Bote zwischen Partnerfirmen; ohne Boten-Bild oder mit "none" nur eine zarte Linie
+/* Gemalte Welt (Anordnung scene, Wunsch ABI 2026-12-14 "meine Welt soll genauso aussehen wie hier"): EIN gemaltes Bild ist die ganze Welt.
+   Aussen sitzt jede Firma an einem festen Platz (world.spots, Prozent des Bildes, erster = wichtigster), innen sitzt die Leitung am ersten Platz
+   und jede Abteilung an den naechsten. Schilder mit Symbol, Name, Stufe und Punkten wie im Referenzbild, Boten fliegen im Bogen zwischen Partnern. */
+const SCENE_W=3000;
+function sceneTag(x, y, icon, name, sub, cls, extra){  // Schild steht UEBER dem Platz (waechst beim Herauszoomen nach oben)
+  return `<g class="own-tagw own-tag-scene ${cls||''}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra||''}><g class="own-tag"><rect class="own-tagbg" rx="10"/>`
+    +`<text class="own-t1" y="-2.05em">${icon?`<tspan class="own-ico">${icon}</tspan> `:''}${name}</text><text class="own-t2" y="-.55em">${sub}</text></g></g>`;
+}
+function ownScene(f){
+  const I=new Image(); I.src=OWN.url.scenery; const ar=(I.naturalWidth&&I.naturalHeight)?I.naturalHeight/I.naturalWidth:9/16;
+  if(!I.naturalWidth && !ownScene.wait){ ownScene.wait=1; I.onload=()=>{ ownScene.wait=0; HUB.sig=''; if(VIEW==='hub') { drawHub(); fit(); } }; }
+  const W=SCENE_W, H=Math.round(W*ar), S=OWN.spots, P=k=>[S[k].x/100*W, S[k].y/100*H], tags=[], hits=[], pos={};
+  HUB.box={x0:0, x1:W, y0:0, y1:H};
+  const pin=(x,y,busy)=>`<g class="own-pin"><ellipse class="own-pinring" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="70" ry="26"/>${busy?`<ellipse class="hrun" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="70" ry="26"/>`:''}</g>`;
+  const nL=(OWN.levels||[]).length;
+  if(!f){  // alle Firmen: jede Firma an einem Wahrzeichen
+    const F=HUB.d.firms.slice(0,S.length);
+    F.forEach((g,k)=>{ const [x,y]=P(k), lv=ownLevel(g.points), busy=g.busy>0; pos[g.id]=[x,y-40];
+      const lvl=lv.cur?`Lv. ${lv.i+1}${nL?'/'+nL:''}`:esc(short(g.stage_name||'',14));
+      hits.push(`<g class="firm own own-sfirm${HUB.sel===g.id?' sel':''}" data-firm="${g.id}" tabindex="0" role="button" style="--hc:${hubColor(g)}" aria-label="${esc(g.name)}: ${g.agents.length} ${esc(ownWord('member','members'))}${busy?', working right now':''}">`
+        +`<title>${esc(ownWord('company','Company'))}: ${esc(g.name)} · ${g.agents.length} ${esc(ownWord('member','members'))} · ${busy?g.busy+' tasks running':'quiet right now'}\nTap: go inside</title>`
+        +`<ellipse class="hhit" cx="${x.toFixed(0)}" cy="${(y-60).toFixed(0)}" rx="150" ry="120"/>${pin(x,y,busy)}`
+        +sceneTag(x, y-80, k===0?'👑':'🏛', esc(short(g.name,28)), `${lvl} · ★ ${+g.points||0} · 👥 ${g.agents.length}${busy?' · ⚙ '+g.busy:''}`, 'own-tag-firm')+`</g>`); });
+    const more=HUB.d.firms.length-F.length;
+    if(more>0) tags.push(sceneTag(W/2, H-30, '', `+${more} more`, 'companies (search above)', 'own-tag-dep'));
+    if(OWN.seenDirty){ OWN.seenDirty=false; try{ localStorage.setItem(OWN.seenKey, JSON.stringify(OWN.seen)); }catch(e){} }
+    return HUB_DEFS+`<image class="own-scene" href="${OWN.url.scenery}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`+ownRoutes(pos, null, true)+hits.join('')+tags.join('');
+  }
+  // Innenansicht: Leitung am ersten Platz, Abteilungen an den naechsten
+  const T=hubTeams(f), deps=T.deps.slice(0,S.length-1), lv=ownLevel(f.points), busy=f.busy>0;
+  const [x0,y0]=P(0), lvl=lv.cur?`${esc(short(lv.cur.name,20))} · Lv. ${lv.i+1}${nL?'/'+nL:''}`:esc(f.stage_name||'');
+  hits.push(`<g class="own-hit own-in" data-dep="-1" tabindex="0" role="button"><title>${esc(ownWord('lead','Lead'))}: ${esc(T.roots.map(r=>r.name).join(', '))}</title><ellipse class="hhit" cx="${x0.toFixed(0)}" cy="${(y0-60).toFixed(0)}" rx="150" ry="120"/>${pin(x0,y0,busy)}`
+    +sceneTag(x0, y0-80, '👑', esc(short(f.name,28)), `${lvl} · ★ ${+f.points||0} points${busy?' · ⚙ '+f.busy:''}`, 'own-tag-firm')+`</g>`);
+  deps.forEach((d,i)=>{ const [x,y]=P(i+1), n=d.members.filter(a=>a!==d.lead).length, sel=HUB.dep===i&&HUB.agent==null;
+    hits.push(`<g class="own-hit own-in${sel?' sel':''}" data-dep="${i}" tabindex="0" role="button"><title>${esc(ownWord('team','Team'))}: ${esc(d.lead.name)} · ${n} ${esc(ownWord('member','members'))}${d.busy?' · '+d.busy+' tasks running':''}</title>`
+      +`<ellipse class="hhit" cx="${x.toFixed(0)}" cy="${(y-50).toFixed(0)}" rx="130" ry="100"/>${pin(x,y,d.busy>0)}`
+      +sceneTag(x, y-70, hubDepIcon(d.lead), esc(short(d.lead.name,24)), `👤 ${n} ${esc(short(ownWord('member','members'),12))}${d.busy?' · ⚙ '+d.busy:''}`, 'own-tag-dep'+(sel?' sel':''))+`</g>`); });
+  const more=T.deps.length-deps.length;
+  if(more>0) tags.push(sceneTag(W/2, H-30, '', `+${more} more teams`, 'in the list on the left', 'own-tag-dep'));
+  return HUB_DEFS+`<image class="own-scene" href="${OWN.url.scenery}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`+hits.join('')+tags.join('');
+}
+function ownRoutes(pos, roads, arc){  // Bote zwischen Partnerfirmen; ohne Boten-Bild oder mit "none" nur eine zarte Linie
   const mm=OWN.motion.messenger||'travel', veh=[], travel=OWN.url.messenger && (mm==='travel'||mm==='dock'); HUB.tr=[];
   HUB.d.links.forEach((l,n)=>{
     const T=hubTraffic(l), A=pos[l.a], B=pos[l.b]; if(!T||!A||!B) return;
     // Iso-Stadt: Pferdewagen auf der Pflasterstrasse, halten an beiden Stadttoren (mehr Wagen, wenn beide Firmen arbeiten)
     const R=roads&&roads[l.a+'-'+l.b]; if(R) for(let k=0;k<T.n;k++){ HUB.tr.push({p:R, len:hubPolyLen(R), sp:T.sp*.9*(1+.12*(k%3)), o:k/T.n+n*.17, dock:.35});
       veh.push(`<g class="veh own-veh own-cart${T.live?' live':''}"><title>Horse cart: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · carrying work':' · quiet right now'}</title>${ownCartSvg(k+n)}</g>`); }
-    const mx=(A[0]+B[0])/2, my=(A[1]+B[1])/2, dx=B[0]-A[0], dy=B[1]-A[1], Ln=Math.hypot(dx,dy)||1, bend=Ln*.15*(n%2?1:-1), iso=OWN.layout==='harbour', P=[];
+    const mx=(A[0]+B[0])/2, my=(A[1]+B[1])/2, dx=B[0]-A[0], dy=B[1]-A[1], Ln=Math.hypot(dx,dy)||1, bend=Ln*.15*(n%2?1:-1), iso=OWN.layout==='harbour'||!!arc, P=[];
     // Iso-Stadt: Flugbahn als Bogen nach oben (Tauben fliegen ueber die Daecher), versetzt je Verbindung, damit sich Bahnen nicht decken
     const cx=iso?mx+(n%3-1)*Ln*.08:mx-dy/Ln*bend, cy=iso?Math.min(A[1],B[1])-Ln*(.28+.06*(n%3)):my+dx/Ln*bend;
     for(let k=0;k<=32;k++){ const t=k/32, u=1-t; P.push([u*u*A[0]+2*u*t*cx+t*t*B[0], u*u*A[1]+2*u*t*cy+t*t*B[1]]); }
-    veh.unshift(`<path class="own-route${iso?' own-fly':''}${T.live?' live':''}" d="M${P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')}"><title>${esc(ownWord('messenger','Collaboration'))}: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · active':' · quiet right now'}</title></path>`);
+    const scn=OWN.layout==='scene';
+    veh.unshift(`<path class="own-route${iso?' own-fly':''}${scn?' own-sroute':''}${T.live?' live':''}" d="M${P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')}"><title>${esc(ownWord('messenger','Collaboration'))}: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · active':' · quiet right now'}</title></path>`);
     // "dock": Schiff legt an beiden Haefen an (Pause, langsam an- und ablegen); bei aktiver Zusammenarbeit leuchtet die Ladung
-    if(travel) for(let k=0;k<T.n;k++){ HUB.tr.push({p:P, len:hubPolyLen(P), sp:T.sp*1.4*(1+.15*(k%3)), o:k/T.n+n*.21, dock:mm==='dock'?.4:0});
-      veh.push(`<g class="veh own-veh${T.live?' live':''}"><title>${esc(ownWord('messenger','Messenger'))}: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · carrying work':''}</title><g class="${mm==='dock'||iso?'own-bob':''}"><image href="${OWN.url.messenger}" x="${iso?-32:-40}" y="${iso?-32:-40}" width="${iso?64:80}" height="${iso?64:80}"/><circle class="own-cargo" cy="10" r="8"/></g></g>`); }
+    const ms=scn?150:arc?110:iso?64:80;  // Gemaelde-Welt: Tauben gross genug, um sie in der Uebersicht zu sehen
+    if(travel) for(let k=0;k<T.n;k++){ HUB.tr.push({p:P, len:hubPolyLen(P), sp:T.sp*1.4*(1+.15*(k%3)), o:k/T.n+n*.21, dock:mm==='dock'?(scn?.12:.4):0});
+      veh.push(`<g class="veh own-veh${T.live?' live':''}"><title>${esc(ownWord('messenger','Messenger'))}: ${esc(T.fa.name)} ↔ ${esc(T.fb.name)}${T.live?' · carrying work':''}</title><g class="${mm==='dock'||iso?'own-bob':''}"><image href="${OWN.url.messenger}" x="${-ms/2}" y="${-ms/2}" width="${ms}" height="${ms}"/><circle class="own-cargo" cy="10" r="8"/></g></g>`); }
   });
   return veh.join('');
 }

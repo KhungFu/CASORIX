@@ -414,6 +414,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 3. Agenten können Dateien lesen; optional Web-Zugriff.
 4. **Zuletzt:** Anbindung an `swarm.py` (DEXTER) als Agent, z. B. über Anbieter `webhook`/`cli`.
 
+## Gemaelde-Welt `scene` (Wunsch ABI 2026-12-14 „meine Welt soll genauso aussehen wie hier“)
+- Anordnung `scene` (designs.py `LAYOUTS`, Synonyme painting/illustration/resim ...): `figures.scenery` = EIN gemaltes Bild ist die ganze Welt, `world.spots`
+  [{x,y} in Prozent, max. `SPOTS_MAX`, Pflicht >= 2, erstes = wichtigstes]. App `ownScene`: aussen Firma k an Platz k (Schild `sceneTag`, Pins), innen Leitung an
+  Platz 0, Abteilung i an Platz i+1, Tauben per `ownRoutes(pos,null,true)` auf gestrichelten Boegen `.own-sroute`. Ohne Bild/Plaetze faellt `ownSet` auf grid zurueck.
+  Deckende grosse Bilder speichert `_raster_png` als JPEG (`JPEG_QUALITY`), wenn PNG zu gross waere; `clean_raster` liefert dann `data:image/jpeg`.
+  `ottoman-city.json` = scene mit `generators/assets/ottoman-panorama.jpg` (aus ABIs ZIP), die Iso-Stadt liegt in `ottoman-city-iso.json`. Gebaeude wachsen im Bild nicht sichtbar.
+
 ## Visuelles Grundprinzip aller Welten (verbindlich, ABI 2026-12-14)
 - `docs/visuelles-grundprinzip.md`: jede Hyperstead-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,
   Bildkarten im Raster oder schwebende Gebaeude; klare Groessenstufen, lesbar auf jeder Zoomstufe, Kooperationen als bewegte, zum Thema passende Boten.

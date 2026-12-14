@@ -895,7 +895,34 @@ def build():
     }
 
 
-if __name__ == "__main__":
+# Gemalte Stadt (Wunsch ABI 2026-12-14: "meine Welt soll genauso aussehen wie hier", Referenzbild aus hyperstead_ottoman_city_endprodukt.zip):
+# Anordnung scene = das Bild IST die Welt, Firmen und Abteilungen sitzen an festen Plaetzen (Prozent des Bildes). Erster Platz = grosse Moschee.
+PANORAMA = Path(__file__).resolve().parent / "assets" / "ottoman-panorama.jpg"
+SPOTS = [(54.5, 33), (18, 30), (83.5, 35), (25, 50), (78, 53), (35.5, 60), (64, 50), (58, 72), (7, 60), (93, 51), (52, 90),
+         (28, 18), (15, 8), (88, 10), (8, 22)]
+OUT_ISO = OUT.with_name("ottoman-city-iso.json")
+
+
+def build_scene():
+    import base64
     data = build()
-    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"wrote {OUT} ({OUT.stat().st_size // 1000} KB)")
+    w = data["world"]
+    w["layout"] = "scene"
+    w["figures"]["scenery"] = "data:image/jpeg;base64," + base64.b64encode(PANORAMA.read_bytes()).decode()
+    w["spots"] = [{"x": x, "y": y} for x, y in SPOTS]
+    data["description"] = ("A painted Ottoman harbour city on the Bosporus: domes, minarets, the bazaar, the city wall, gardens, the harbour and the bridge. "
+                           "Every company sits at a landmark of the city, the great mosque is the first; inside a company the palace is the headquarters "
+                           "and the other landmarks are its teams. Carrier pigeons fly the work between partner companies.")
+    return data
+
+
+def build_iso():
+    data = build()
+    data["name"] = "Ottoman City - isometric"
+    return data
+
+
+if __name__ == "__main__":
+    for out, data in ((OUT, build_scene()), (OUT_ISO, build_iso())):
+        out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {out} ({out.stat().st_size // 1000} KB)")
