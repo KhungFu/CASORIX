@@ -414,6 +414,19 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 3. Agenten können Dateien lesen; optional Web-Zugriff.
 4. **Zuletzt:** Anbindung an `swarm.py` (DEXTER) als Agent, z. B. über Anbieter `webhook`/`cli`.
 
+## Gemaelde-Welt `scene` (Wunsch ABI 2026-12-14 „meine Welt soll genauso aussehen wie hier“)
+- Anordnung `scene` (designs.py `LAYOUTS`, Synonyme painting/illustration/resim ...): `figures.scenery` = EIN gemaltes Bild ist die ganze Welt, `world.spots`
+  [{x,y} in Prozent, max. `SPOTS_MAX`, Pflicht >= 2, erstes = wichtigstes]. App `ownScene`: aussen Firma k an Platz k (Schild `sceneTag`, Pins), innen Leitung an
+  Platz 0, Abteilung i an Platz i+1, Tauben per `ownRoutes(pos,null,true)` auf gestrichelten Boegen `.own-sroute`. Ohne Bild/Plaetze faellt `ownSet` auf grid zurueck.
+  Deckende grosse Bilder speichert `_raster_png` als JPEG (`JPEG_QUALITY`), wenn PNG zu gross waere; `clean_raster` liefert dann `data:image/jpeg`.
+  `ottoman-city.json` = scene mit `generators/assets/ottoman-panorama.jpg` (aus ABIs ZIP), die Iso-Stadt liegt in `ottoman-city-iso.json`. Gebaeude wachsen im Bild nicht sichtbar.
+
+## Visuelles Grundprinzip aller Welten (verbindlich, ABI 2026-12-14)
+- `docs/visuelles-grundprinzip.md`: jede Hyperstead-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,
+  Bildkarten im Raster oder schwebende Gebaeude; klare Groessenstufen, lesbar auf jeder Zoomstufe, Kooperationen als bewegte, zum Thema passende Boten.
+  Gilt themenunabhaengig fuer alle kuenftigen Welten. Umgesetzt bisher nur fuer Anordnung `row` (`ownIso` + `ownLand`, organischer Umriss `ownBlob`,
+  Hafen an der Kueste); circle/grid/tree/network zeichnen noch Bilder auf einer Kulisse.
+
 ## Pflicht bei jedem Merge
 - Nach jedem Update die README aktualisieren: Die Tabelle „Was passiert, wenn etwas fehlt“ im Abschnitt Betrieb bekommt eine Zeile für jede neue oder geänderte Datei, jeden Schlüssel oder jede Abhängigkeit. Der Besitzer verlangt das ausdrücklich.
 - Jede neue oder umbenannte Umgebungsvariable kommt mit Kommentar und sicherem Platzhalter (nie echte Werte) in `.env.example` (Cloud-Betreiber: `deploy/cloud/env.example`). `tests/test_env_example.py` vergleicht alle `os.environ.get`/`_env`-Namen im Code damit; rein interne Namen stehen dort in `INTERN` (Wunsch ABI 2026-11-22).
@@ -475,6 +488,17 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `hubInsideOwn(f)` zeigt dieselbe Firma per `ownFirm(f,true)` gross (Namen, Klick ueber data-agent/data-dep, Leitung data-dep=-1), Zeile Stufe/Punkte/Gebaeude, KEIN `hubOrgChart`.
   Haeuser eines Viertels ohne die Teamleitung selbst (sonst doppelter Name).
 - Vorlage `design-shop/catalog/ottoman-city.json` (Wunsch ABI 2026-12-07: osmanische Hafenstadt, Layout `harbour`, Bote = Kayik mit Brieftauben, Bewegung `dock`) wird von `design-shop/generators/ottoman_city.py` erzeugt (reines SVG, Licht von links oben, Kulisse nur grosse Formen, weil die App sie stark vergroessert).
+- Iso-Stadt fuer Anordnung `row` (Wunsch ABI 2026-12-14 „Uebersichtlichkeit, wie ein historisches Aufbauspiel“): `ownFirm` -> `ownIso` (Kacheln `ISO` 2:1, `isoP`,
+  Bloecke `ISO_SLOTS` je `ISO.B` Kacheln: Mitte Palast = Leitung, dann je Abteilung ein Block (Gebaeude hinten, Haeuser auf `ISO_HOUSE_CELLS`), dann Wachstum 9 je Block,
+  Strassen = Rand jedes Blocks, Platte mit Rand in Firmenfarbe = eigener Stadtbereich, Zeichnen nach Tiefe gx+gy). Beschriftung nur als Schilder `ownTag` in eigener Ebene
+  (`ownTagFit` misst, `ownTagDeclutter` blendet Ueberlappende aus: Firma > Abteilung > Haus), Groesse `--lzt`, Zoomklassen `zoom-far/mid/near` an `#world` (applyView).
+  Kulisse aller eigenen Welten gedaempft (`.own-scenery` + `.own-veil`). Boten fliegen bei `row` im Bogen ueber die Daecher (`.own-fly`). Klick auf ein Gebaeude aussen =
+  `hubEnter(firma, abteilung)`. Hub-Zoom bis 0,1. Ottoman City: Bote = Brieftaube, Kulisse ruhiger (Generator).
+  Gemeinsame Landschaft (Wunsch ABI 2026-12-14 „Staedte als Teil der Landschaft“): `ownLand(box, plates, paare)` statt Kulissenbild bei `row` (aussen und innen):
+  Wiesen, Huegel, Felder, Baeume (feste Saat, nie auf Staedten), Fluss zwischen zwei Spalten mit Bruecken, Kueste unten, Feldwege zu Nachbarn rechts/unten ohne Partnerschaft. `ownIso` liefert `plate`.
+  Kopfsteinpflaster und Pferdewagen (Wunsch ABI 2026-12-14): Partner (`links`) verbindet `ownRoadPts` (Tor `ownGate` auf dem Plattenrand -> Kurve, 33 Punkte) als Pflasterstrasse
+  (`.own-cob`, Muster `#ownCobbleL` in `HUB_DEFS`, Bruecken mit Gelaender), darauf `ownCartSvg` (App-eigenes SVG, Halt an beiden Toren per `dock`) vor den Tauben in `HUB.tr`.
+  Stadtstrassen innen mit Muster `#ownCobble`, Platte laeuft per `.own-plotfade` aus, Gaerten/Baeume am Stadtrand, keine Baeume auf Strassen.
 - Welten einreichen/Pruefkette (Fehler + Wunsch ABI 2026-12-13): Werkzeug >= 3.1 begrenzt Formular-Textfelder auf 500 KB -> Welten mit PNGs gingen mit 413 verloren.
   `_body_limit` setzt `request.max_form_memory_size = DESIGN_FIELD_MAX` NUR fuer `DESIGN_FORM_PATHS` (/account/designs[/studio], /admin/designs).
   Pruefkette `DR.review_chain(design, KI1, KI2)`: KI 1 (`review_*`) Sicherheit, nur bei pass KI 2 (`review2_*`, `same_ai` = anderes Modell Pflicht) Sicherheit + Falschaussagen;

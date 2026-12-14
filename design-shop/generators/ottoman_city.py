@@ -489,23 +489,26 @@ def member_house():
 
 
 def messenger():
-    """Bote = Haendler-Kayik mit Ladung und Haendler, darueber zwei Brieftauben mit Brief (legt an beiden Haefen an)."""
+    """Bote = Brieftaube mit versiegeltem Brief (Wunsch ABI 2026-12-14: Verbindungen zwischen Firmen als bewegliche Brieftauben).
+    Blickt nach rechts, die App spiegelt sie in Flugrichtung. Grosse, klare Formen, damit sie auch klein ueber den Daechern lesbar ist."""
     s = S(120, 120)
-    s.add(f'<ellipse cx="60" cy="98" rx="48" ry="6" fill="{WATER[0]}" opacity=".45"/>')
-    path(s, "M10,84 L110,84 Q104,100 84,102 L34,102 Q16,100 10,84 Z", s.lin([(0, WOOD[0]), (.6, WOOD[1]), (1, WOOD[2])], 0, 0, 0, 1), sw=.9)
-    path(s, "M10,84 L110,84 L108,88 L12,88 Z", RED[1], sw=.5)
-    for k in range(6):
-        s.add(f'<line x1="{20 + k * 15}" y1="90" x2="{22 + k * 15}" y2="100" stroke="{WOOD[2]}" stroke-width=".5" opacity=".6"/>')
-    s.add(f'<line x1="56" y1="84" x2="56" y2="20" stroke="{WOOD[2]}" stroke-width="2" stroke-linecap="round"/>')
-    path(s, "M57,22 Q84,40 90,78 L58,78 Z", s.lin([(0, PLASTER[0]), (1, PLASTER[2])]), sw=.7)
-    path(s, "M55,26 Q36,46 30,78 L54,78 Z", s.lin([(0, PLASTER[1]), (1, STONE[2])]), sw=.7)
-    for k, c in enumerate((RED[1], IZNIK[1], "#d9c08a", TURQ[1])):  # Ladung
-        s.add(f'<rect x="{18 + k * 8}" y="{76 - (k % 2) * 3}" width="7" height="{8 + (k % 2) * 3}" rx="1" fill="{c}" stroke="{INK}" stroke-width=".4"/>')
-    person(s, 94, 84, 14, RED[1], hat="fez")
-    flag(s, 56, 22, 10)
-    pigeon(s, 22, 18, 1.0)
-    pigeon(s, 86, 8, .8)
-    path(s, "M29,22 l5,-1 l.8,3.6 l-5,1 Z", PLASTER[0], sw=.4)
+    body = s.lin([(0, "#f4f6f9"), (.55, "#c9d1da"), (1, "#8d99a6")], 0, 0, 0, 1)
+    wing = s.lin([(0, "#ffffff"), (.6, "#b8c2cd"), (1, "#6f7c8a")], 0, 0, 1, 1)
+    s.add('<ellipse cx="60" cy="104" rx="26" ry="4" fill="#1a0f05" opacity=".18"/>')
+    path(s, "M14,62 L30,56 L34,68 L16,74 Z", "#7d8896", sw=.9)                       # Schwanzfedern
+    path(s, "M26,62 Q44,44 74,50 Q92,54 96,66 Q88,80 64,80 Q38,80 26,62 Z", body, sw=1.1)  # Koerper
+    path(s, "M48,58 Q50,18 86,8 Q80,34 70,54 Z", wing, sw=1)                            # Fluegel oben
+    for k in range(4):  # Schwungfedern
+        s.add(f'<path d="M{f(56.0 + k * 6)},{f(50.0 - k * 9)} l{f(6.0 + k)},{f(-3.0 - k)}" stroke="#6f7c8a" stroke-width="1" stroke-linecap="round"/>')
+    path(s, "M86,54 Q96,44 104,52 Q104,62 94,64 Z", "#d5dde4", sw=1)                    # Kopf
+    s.add('<path d="M89,60 Q92,66 97,64" fill="none" stroke="#3f8a6e" stroke-width="2.2" opacity=".8"/>')  # schillernder Hals
+    s.add(f'<circle cx="98" cy="54" r="2" fill="{INK}"/><circle cx="98.6" cy="53.4" r=".6" fill="#fff"/>')
+    path(s, "M103,55 L111,57 L103,59 Z", GOLD[1], sw=.6)                                 # Schnabel
+    path(s, "M54,80 l-4,10 M64,80 l2,10", "none", stroke="#b0703a", sw=1.6)             # Beine
+    # Brief mit rotem Siegel an den Beinen
+    path(s, "M40,88 L72,88 L72,104 L40,104 Z", s.lin([(0, PLASTER[0]), (1, PLASTER[2])], 0, 0, 0, 1), sw=.9)
+    path(s, "M40,88 L56,98 L72,88", "none", stroke=STONE[3], sw=.8)
+    s.add(f'<circle cx="56" cy="98" r="3.4" fill="{RED[1]}" stroke="{RED[2]}" stroke-width=".6"/>')
     return s.svg()
 
 
@@ -538,23 +541,17 @@ def ground():
 
 
 def scenery():
-    """Hintergrund: Landschaft am Bosporus von oben (wie die Karte einer Aufbausimulation), gedaempft, damit die Staedte vorne stehen."""
+    """Hintergrund: ruhige Landschaft am Bosporus (Wunsch ABI 2026-12-14: Hintergrund weniger dominant, weniger Details).
+    Nur wenige grosse, weiche Flaechen in gedeckten Toenen und ein Wasserlauf ohne Wellen, damit die Stadtbereiche vorne klar stehen."""
     s = S(1600, 1000, "xMidYMid slice")
     rnd = random.Random(3)
-    s.add(f'<rect width="1600" height="1000" fill="{s.rad([(0, "#4a3a2c"), (.7, "#33291f"), (1, "#211a14")], .45, .4, .8)}"/>')
-    for i in range(70):  # Felder und Huegel
-        x, y = rnd.uniform(-50, 1650), rnd.uniform(-50, 1050)
-        c = rnd.choice(("#5a4a36", "#4f5a34", "#3f4a2c", "#5e4c32", "#463a2a"))
-        s.add(f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{f(rnd.uniform(40, 140))}" ry="{f(rnd.uniform(20, 70))}" fill="{c}" opacity="{f(rnd.uniform(.35, .7))}" transform="rotate({f(rnd.uniform(-30, 30))} {f(x)} {f(y)})"/>')
-    # Bosporus: breites Wasserband quer durchs Bild, Goldenes Horn als Arm
-    water = s.lin([(0, "#2c5a72"), (.5, "#1f4a62"), (1, "#163a50")], 0, 0, 1, 1)
-    s.add(f'<path d="M1180,-20 C1080,200 1220,360 1100,520 C1000,660 1080,820 960,1020 L1300,1020 C1380,820 1330,640 1420,500 C1520,340 1400,180 1500,-20 Z" fill="{water}" stroke="#c9b48a" stroke-width="3" opacity=".95"/>')
-    s.add(f'<path d="M1120,470 C980,430 860,470 720,430 C640,410 600,440 560,420 L556,446 C620,470 680,450 740,470 C880,510 1000,490 1110,540 Z" fill="{water}" stroke="#c9b48a" stroke-width="2.5"/>')
-    for i in range(40):  # Wellen
-        x, y = rnd.uniform(1080, 1420), rnd.uniform(0, 1000)
-        s.add(f'<path d="M{f(x)},{f(y)} q8,-3 16,0" fill="none" stroke="#9cc6d8" stroke-width="1.2" opacity=".35"/>')
-    # Die App zieht die Kulisse stark vergroessert auf: darum nur grosse, ruhige Formen (kleine Doerfer/Punkte wirkten wie Kloetze).
-    s.add(f'<rect width="1600" height="1000" fill="{s.rad([(0, "#000000", 0), (.75, "#000000", .15), (1, "#000000", .55)])}"/>')
+    s.add(f'<rect width="1600" height="1000" fill="{s.rad([(0, "#3a3226"), (.7, "#2c261d"), (1, "#211c16")], .45, .4, .8)}"/>')
+    for i in range(10):  # wenige grosse, weiche Felder
+        x, y = rnd.uniform(0, 1600), rnd.uniform(0, 1000)
+        s.add(f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{f(rnd.uniform(180, 320))}" ry="{f(rnd.uniform(90, 160))}" fill="{rnd.choice(("#3d4a2e", "#4a3f2e"))}" opacity=".35"/>')
+    water = s.lin([(0, "#24465a"), (1, "#1a3446")], 0, 0, 1, 1)
+    s.add(f'<path d="M1180,-20 C1080,200 1220,360 1100,520 C1000,660 1080,820 960,1020 L1300,1020 C1380,820 1330,640 1420,500 C1520,340 1400,180 1500,-20 Z" fill="{water}" opacity=".9"/>')
+    s.add(f'<rect width="1600" height="1000" fill="{s.rad([(0, "#000000", 0), (.75, "#000000", .15), (1, "#000000", .5)])}"/>')
     return s.svg()
 
 
@@ -869,7 +866,7 @@ def build():
                     "scenery": scenery(), "ground": ground()},
         "motion": {"lead": "none", "team": "none", "member": "none", "messenger": "pause"},
         "words": {"world": "Ottoman City", "company": "City", "lead": "Palace", "team": "Quarter", "member": "House",
-                  "messenger": "Merchant boat"},
+                  "messenger": "Carrier pigeon"},
         "levels": [{"name": "Konak", "points": 0, "figure": palace(stage=0)},
                    {"name": "Caravan town", "points": 300, "figure": palace(stage=1)},
                    {"name": "City of kiosks", "points": 700, "figure": palace(stage=2)},
@@ -880,7 +877,7 @@ def build():
         "name": "Ottoman City",
         "description": ("Every company is a splendid Ottoman city on the Bosporus: the palace is the headquarters, quarters with domes and minarets "
                         "are the teams, wooden houses the members. Bazaars, hamams, gardens and walls grow with the reward points, "
-                        "and merchant boats with carrier pigeons carry the work between partner companies. Click a city to go inside and watch it grow."),
+                        "and carrier pigeons fly the work between partner companies. Each company is its own isometric district with streets; click a building to go inside and watch it grow."),
         "price_cents": 0,
         "version": 1,
         "font": "serif",
@@ -898,7 +895,34 @@ def build():
     }
 
 
-if __name__ == "__main__":
+# Gemalte Stadt (Wunsch ABI 2026-12-14: "meine Welt soll genauso aussehen wie hier", Referenzbild aus hyperstead_ottoman_city_endprodukt.zip):
+# Anordnung scene = das Bild IST die Welt, Firmen und Abteilungen sitzen an festen Plaetzen (Prozent des Bildes). Erster Platz = grosse Moschee.
+PANORAMA = Path(__file__).resolve().parent / "assets" / "ottoman-panorama.jpg"
+SPOTS = [(54.5, 33), (18, 30), (83.5, 35), (25, 50), (78, 53), (35.5, 60), (64, 50), (58, 72), (7, 60), (93, 51), (52, 90),
+         (28, 18), (15, 8), (88, 10), (8, 22)]
+OUT_ISO = OUT.with_name("ottoman-city-iso.json")
+
+
+def build_scene():
+    import base64
     data = build()
-    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"wrote {OUT} ({OUT.stat().st_size // 1000} KB)")
+    w = data["world"]
+    w["layout"] = "scene"
+    w["figures"]["scenery"] = "data:image/jpeg;base64," + base64.b64encode(PANORAMA.read_bytes()).decode()
+    w["spots"] = [{"x": x, "y": y} for x, y in SPOTS]
+    data["description"] = ("A painted Ottoman harbour city on the Bosporus: domes, minarets, the bazaar, the city wall, gardens, the harbour and the bridge. "
+                           "Every company sits at a landmark of the city, the great mosque is the first; inside a company the palace is the headquarters "
+                           "and the other landmarks are its teams. Carrier pigeons fly the work between partner companies.")
+    return data
+
+
+def build_iso():
+    data = build()
+    data["name"] = "Ottoman City - isometric"
+    return data
+
+
+if __name__ == "__main__":
+    for out, data in ((OUT, build_scene()), (OUT_ISO, build_iso())):
+        out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {out} ({out.stat().st_size // 1000} KB)")

@@ -99,17 +99,52 @@ def test_nur_hochladen_mit_png():
     assert w["figures"]["team"].startswith("<svg")
 
 
-def test_ottoman_city_stadt_am_wasser():
+def test_ottoman_city_ist_gemaelde_mit_plaetzen():
+    # Wunsch ABI 2026-12-14: die Welt soll aussehen wie das gemalte Referenzbild -> Anordnung "scene"
     v = DS.validate((ROOT / "design-shop" / "catalog" / "ottoman-city.json").read_text(encoding="utf-8"))
+    w = v["world"]
+    assert w["layout"] == "scene" and w["figures"]["scenery"].startswith("data:image/jpeg;base64,")
+    assert len(w["spots"]) >= 10 and all(0 <= s["x"] <= 100 and 0 <= s["y"] <= 100 for s in w["spots"])
+    assert len(w["levels"]) == 4 and w["words"]["lead"] == "Palace"
+
+
+def test_ottoman_city_iso_bleibt():
+    v = DS.validate((ROOT / "design-shop" / "catalog" / "ottoman-city-iso.json").read_text(encoding="utf-8"))
     w = v["world"]
     assert w["layout"] == "row" and w["motion"]["messenger"] == "pause"
     assert len(w["levels"]) == 4 and len(w["buildings"]) >= 12
-    assert w["words"]["lead"] == "Palace"
+
+
+def test_scene_braucht_bild_und_plaetze():
+    base = {"name": "Scene Test", "colors": {"bg": "#000000"}, "world": {"layout": "painting",
+            "figures": {"lead": SVG, "team": SVG, "member": SVG, "scenery": SVG}, "spots": [{"x": 10, "y": 20}, {"x": 50, "y": 50}]}}
+    w = DS.validate(json.dumps(base))["world"]
+    assert w["layout"] == "scene" and w["spots"][0] == {"x": 10, "y": 20}
+    bad = json.loads(json.dumps(base)); bad["world"]["spots"] = [{"x": 10, "y": 20}]
+    with pytest.raises(ValueError):
+        DS.validate(json.dumps(bad))
+    bad = json.loads(json.dumps(base)); bad["world"]["spots"].append({"x": 120, "y": 5})
+    with pytest.raises(ValueError):
+        DS.validate(json.dumps(bad))
+    bad = json.loads(json.dumps(base)); del bad["world"]["figures"]["scenery"]
+    with pytest.raises(ValueError):
+        DS.validate(json.dumps(bad))
+
+
+def test_grosses_gemaelde_wird_jpeg():
+    from PIL import Image
+    import random
+    random.seed(3)
+    im = Image.new("RGB", (1800, 1000))
+    im.putdata([(random.randrange(256), random.randrange(256), random.randrange(256)) for _ in range(1800 * 1000)])
+    b = io.BytesIO(); im.save(b, "PNG")
+    out = DS.clean_raster("data:image/png;base64," + base64.b64encode(b.getvalue()).decode(), "scenery", big=True)
+    assert out.startswith("data:image/jpeg;base64,")
 
 
 def test_app_nimmt_png_url_unveraendert():
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "const svgUrl=s=>/^data:image\\/png;base64," in html
+    assert "const svgUrl=s=>/^data:image\\/(png|jpeg);base64," in html
 
 
 # ---- Portal: Studio-Upload und "Nur hochladen" mit PNG
@@ -180,7 +215,8 @@ def test_fotoartige_kulisse_wird_verkleinert_statt_abgelehnt():
     data = base64.b64decode(v.split(",", 1)[1])
     assert len(data) <= DS.RASTER_OUT_MAX
     with Image.open(io.BytesIO(data)) as im:
-        assert max(im.size) < 1600 and max(im.size) >= DS.RASTER_SIDE_MIN
+        # seit 2026-12-14: deckende Gemaelde werden JPEG in voller Groesse statt kleinerem PNG
+        assert (im.format == "JPEG" and max(im.size) == 1600) or (max(im.size) < 1600 and max(im.size) >= DS.RASTER_SIDE_MIN)
 
 
 def _on_white(w=300, h=300, ground=(244, 244, 242)):

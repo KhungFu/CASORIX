@@ -24,7 +24,9 @@ RASTER_IN_MAX = 12_000_000   # ein Bild vor dem Neurechnen (Bytes)
 RASTER_OUT_MAX = 1_600_000   # ein Bild nach dem Neurechnen (Bytes PNG)
 RASTER_SIDE = 768            # laengste Seite fuer Figuren/Gebaeude
 RASTER_SIDE_BIG = 1600       # Kulisse und Boden
-RASTER_SIDE_MIN = 480        # so weit wird ein zu grosses Bild hoechstens verkleinert
+RASTER_SIDE_MIN = 480
+SPOTS_MAX = 40               # Anordnung scene: feste Plaetze im gemalten Bild (x/y in Prozent), der erste ist die Leitung bzw. die erste Firma
+JPEG_QUALITY = 86            # gemalte, ganz deckende Kulissen werden als JPEG gespeichert, wenn PNG zu gross waere (Wunsch ABI 2026-12-14)        # so weit wird ein zu grosses Bild hoechstens verkleinert
 RASTER_PIXELS_MAX = 40_000_000  # Eingabe: gegen Pixelbomben
 RASTER_MAX = 60              # Bilder je Design
 RASTER_RE = re.compile(r"^data:image/(png|webp|jpeg);base64,([A-Za-z0-9+/]+={0,2})$")
@@ -51,7 +53,8 @@ LAYOUTS = {"circle": "Circle: the lead in the middle, teams circle around it, me
            "grid": "Grid: every company on its own plot, teams in a row, members below (city, village)",
            "tree": "Tree: the lead at the top, teams branch out below, members hang under their team (tree, family)",
            "network": "Network: the lead in the middle, teams around it, members around their team, joined by lines (molecule, cells)",
-           "row": "Row: the companies stand side by side, the lead at the front, teams behind it, messengers stop at the front (harbour, oasis, station)"}
+           "row": "Row: the companies stand side by side, the lead at the front, teams behind it, messengers stop at the front (harbour, oasis, station)",
+           "scene": "Scene: one painted picture (the scenery) is the whole world; companies and their teams sit at fixed spots in it, messengers travel between them (a painted city, a map)"}
 MOTION_TXT = {"none": "stands still", "spin": "turns around itself", "pulse": "grows and shrinks a little", "sway": "sways to and fro",
               "circle": "circles its lead or team", "travel": "travels between partner companies", "pause": "travels and pauses at both ends"}
 MOTIONS = {"lead": ("none", "spin", "pulse"), "team": ("none", "circle", "spin", "pulse", "sway"), "member": ("none", "circle", "spin", "pulse", "sway"),
@@ -84,7 +87,8 @@ SYNONYMS = {
                **dict.fromkeys(("forest", "wald", "hierarchy", "family", "branches", "roots", "pyramid", "org_chart", "orgchart", "agac"), "tree"),
                **dict.fromkeys(("molecule", "molekuel", "atom", "net", "web", "graph", "cells", "neurons", "nodes", "mesh", "molekul"), "network"),
                **dict.fromkeys(("harbour", "harbor", "port", "hafen", "liman", "coast", "shore", "waterfront", "oasis", "river", "station", "street",
-                                "line", "side_by_side", "caravan_route", "row_of_towns"), "row")},
+                                "line", "side_by_side", "caravan_route", "row_of_towns"), "row"),
+               **dict.fromkeys(("painting", "painted", "illustration", "artwork", "panorama", "picture", "gemaelde", "resim", "tablo", "spots", "hotspots"), "scene")},
     "motion": {**dict.fromkeys(("still", "static", "off", "no", "false", "stand", "calm", "idle", "nothing"), "none"),
                **dict.fromkeys(("rotate", "turn", "turning", "spinning", "twirl", "rotation", "wheel"), "spin"),
                **dict.fromkeys(("breathe", "breathing", "beat", "heartbeat", "glow", "pulsing", "throb", "blink", "shine"), "pulse"),
@@ -207,10 +211,13 @@ def _raster_png(data, side):
             im.save(out, "PNG", optimize=True)
             # Fotoartige Bilder (z. B. KI-Kulissen) sind als PNG oft zu gross: schrittweise kleiner rechnen statt ablehnen
             # (Wunsch ABI 2026-12-08). Fest in Stufen, darum gleiche Eingabe = gleiche Ausgabe.
+            if out.tell() > RASTER_OUT_MAX and im.mode == "RGB" and side >= RASTER_SIDE_BIG:
+                out = io.BytesIO()  # gemaltes Bild ohne Durchsicht: JPEG statt PNG, volle Groesse statt Verkleinern
+                im.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True)
             while out.tell() > RASTER_OUT_MAX and max(im.size) > RASTER_SIDE_MIN:
                 im = im.resize((max(8, im.width * 4 // 5), max(8, im.height * 4 // 5)), Image.LANCZOS)
                 out = io.BytesIO()
-                im.save(out, "PNG", optimize=True)
+                im.save(out, "JPEG" if im.mode == "RGB" and side >= RASTER_SIDE_BIG else "PNG", **({"quality": JPEG_QUALITY} if im.mode == "RGB" and side >= RASTER_SIDE_BIG else {"optimize": True}))
     except DesignError:
         raise
     except Exception:
@@ -289,7 +296,8 @@ def clean_raster(src, what="picture", big=False):
         png = _raster_png(data, RASTER_SIDE_BIG if big else RASTER_SIDE)
     except DesignError as e:
         raise DesignError(f"{what}: {e.problems[0]}")
-    return "data:image/png;base64," + base64.b64encode(png).decode()
+    kind = "jpeg" if png[:3] == b"\xff\xd8\xff" else "png"
+    return f"data:image/{kind};base64," + base64.b64encode(png).decode()
 
 
 def is_raster(v):
@@ -327,8 +335,8 @@ def clean_world(w):
         raise DesignError("world: must be an object like {\"layout\": \"circle\", \"figures\": {...}}.")
     bad, out = [], {}
     for k in w:
-        if k not in ("layout", "figures", "motion", "words", "levels", "buildings"):
-            bad.append(f"world: unknown field '{k}'. Allowed: layout, figures, motion, words, levels, buildings.")
+        if k not in ("layout", "figures", "motion", "words", "levels", "buildings", "spots"):
+            bad.append(f"world: unknown field '{k}'. Allowed: layout, figures, motion, words, levels, buildings, spots.")
     lay = term("layout", w.get("layout"))  # alte Namen (orbits, harbour) und andere Woerter -> ein Begriff
     if lay not in LAYOUTS:
         bad.append(f"world.layout: one of {', '.join(LAYOUTS)}.")
@@ -386,6 +394,14 @@ def clean_world(w):
             bad.append(f"world.words.{k}: 1 to 24 characters, no links, no < > {{ }} [ ] | or backslash.")
         else:
             out["words"][k] = v
+    out["spots"] = _clean_spots(w.get("spots"), bad)
+    if lay == "scene":
+        if not figs.get("scenery"):
+            bad.append("world.figures.scenery: layout 'scene' needs the painted picture of the whole world as scenery.")
+        if len(out["spots"]) < 2:
+            bad.append("world.spots: layout 'scene' needs at least 2 spots like {\"x\": 50, \"y\": 34} (percent of the picture, the first is the main one).")
+    if not out["spots"]:
+        out.pop("spots")
     out["levels"] = _clean_levels(w.get("levels"), bad)
     out["buildings"] = _clean_buildings(w.get("buildings"), bad)
     if not out["levels"]:
@@ -410,6 +426,26 @@ def _points(v):
     except ValueError:
         return None
     return n if 0 <= n <= POINTS_MAX else None
+
+
+def _clean_spots(sp, bad):
+    """Feste Plaetze im gemalten Bild (Anordnung scene): x/y in Prozent (0 bis 100), hoechstens SPOTS_MAX. Reihenfolge = Wichtigkeit."""
+    if sp in (None, []):
+        return []
+    if not isinstance(sp, list) or len(sp) > SPOTS_MAX:
+        bad.append(f"world.spots: a list of at most {SPOTS_MAX} spots like {{\"x\": 50, \"y\": 34}}.")
+        return []
+    out = []
+    for i, s in enumerate(sp):
+        try:
+            x, y = float(s["x"]), float(s["y"])
+            if isinstance(s["x"], bool) or isinstance(s["y"], bool) or not (0 <= x <= 100 and 0 <= y <= 100):
+                raise ValueError
+        except (TypeError, KeyError, ValueError):
+            bad.append(f"world.spots[{i}]: x and y are numbers from 0 to 100 (percent of the picture).")
+            continue
+        out.append({"x": round(x, 2), "y": round(y, 2)})
+    return out
 
 
 def _clean_levels(lv, bad):
