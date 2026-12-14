@@ -532,6 +532,9 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `VERWALTER_MAX` Std. 0; Docker-Netze voll -> 507 mit Hinweis auf `deploy/cloud/docker-netze.sh` (daemon.json default-address-pools /24). `auto_refresh` in Stufen (`_batches`, `healthy`,
   `ROLLOUT`, `PCL_CANARY_WAIT`), `backup_all` sichert auch das Portal-Volumen (`portal_volume`, `PCL_PORTAL_BACKUP`), `GET /capacity`. Portal `watch_tick`/`_watch_loop` (`PCL_WATCH_MINUTES`) -> Dashboard + Mail.
   `server.py` = waitress fuer app.py/portal.py (`PCL_WSGI`, `PCL_HTTP_THREADS`). `notify_mail` ueber das eigene SMTP des Kunden (`FM.can_send`). Kopie ausser Haus `deploy/cloud/backup-offsite.sh` (restic, `OFFSITE_*`). Tests `tests/test_stufe1.py`.
+- „The design service is not reachable“ (ABI 2026-12-14, Instanz hs-c4 nach Netz-Umbau): `_portal_call`/`api_design` nennen jetzt den Grund (`portal_reason`: Name unbekannt im
+  Instanznetz / abgelehnt / Zeitueberschreitung / HTTP-Status, Host ohne Token) und loggen ihn. Verwalter `repair_networks` (5-min-Takt) setzt Instanzen, deren
+  `HostConfig.NetworkMode` nicht `hs-net-<label>` ist, per `refresh_image` neu auf. `doctor.sh` prueft je `hs-c*` per `docker exec`, ob das Portal erreichbar ist.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

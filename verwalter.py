@@ -315,9 +315,32 @@ def auto_refresh():
     return done
 
 
+def repair_networks():
+    """Instanzen, die noch NICHT in ihrem eigenen Netz hs-net-<label> haengen (angelegt vor Paket A), neu aufsetzen. Sonst erreichen sie das
+    Portal nicht ("The design service ... is not reachable", ABI 2026-12-14). Daten und Laufzustand bleiben (refresh_image). Wirft nie."""
+    done = []
+    try:
+        for name, _state in D.list_managed():
+            m = re.fullmatch(r"hs-(c[0-9]{1,9})", name)
+            i = D.inspect(name) if m else None
+            mode = ((i or {}).get("HostConfig") or {}).get("NetworkMode")
+            if not mode or mode == D.network_name(m.group(1)):
+                continue
+            try:
+                refresh_image(m.group(1))
+                done.append(m.group(1))
+                print(f"NOTE: instance {m.group(1)} moved into its own network (was {mode[:40]})", flush=True)
+            except Exception as e:
+                print(f"WARNING: network repair of {m.group(1)} failed: {e.__class__.__name__}", flush=True)
+    except Exception as e:  # Hintergrundarbeit darf den Verwalter nie stoppen
+        print(f"WARNING: network repair failed: {e.__class__.__name__}", flush=True)
+    return done
+
+
 def _reconnect_loop():
     while True:
         auto_refresh()
+        repair_networks()
         reconnect_peers()
         if RECONNECT_EVERY <= 0:
             return

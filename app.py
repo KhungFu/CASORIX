@@ -4943,10 +4943,40 @@ def _portal_call(method, path, body=None):
     try:
         r = requests.request(method, f"{url}{path.replace('<label>', label)}", json=body, timeout=8,
                              headers={"Authorization": "Bearer " + _IN.design_token(os.environ.get("PCL_SECRET_KEY", ""))})
+    except Exception as e:
+        why = portal_reason(e, url)
+        print(f"WARNING: design service: {why}", flush=True)
+        return {"error": why}, 502
+    try:
         data = r.json()
-    except Exception:
-        return {"error": "The design service is not reachable right now. Please try again in a moment."}, 502
+    except ValueError:
+        why = portal_reason(None, url, r.status_code)
+        print(f"WARNING: design service: {why}", flush=True)
+        return {"error": why}, 502
+    if r.status_code >= 400 and isinstance(data, dict) and not data.get("error"):
+        data["error"] = portal_reason(None, url, r.status_code)
     return data, r.status_code
+
+
+def portal_reason(exc, url, status=0):
+    """Verstaendlicher Grund, warum die Instanz das Portal (Design-Dienst) nicht erreicht (Wunsch ABI 2026-12-14: nicht nur „not reachable“).
+    Nennt nur den Rechnernamen (interner Containername, kein Geheimnis), nie Token oder Antworttext."""
+    host = (urlparse(url).hostname or "?")[:80]
+    if status:
+        hint = {401: "the instance key does not match the portal (the operator should run deploy/cloud/refresh-instances.sh)",
+                404: "this instance is unknown to the portal", 413: "the request was too large"}.get(status, "the portal had a problem")
+        return f"The design service at {host} answered with HTTP {status}: {hint}."
+    txt = f"{exc.__class__.__name__}: {exc}".lower()
+    if any(k in txt for k in ("name or service not known", "name resolution", "nodename nor servname", "getaddrinfo", "no address associated")):
+        why = "the name is unknown in this instance's network (the portal is not connected to it)"
+    elif "refused" in txt:
+        why = "the connection was refused (the portal is starting or not running)"
+    elif "timed out" in txt or "timeout" in txt:
+        why = "no answer in time (the portal is busy or the network is blocked)"
+    else:
+        why = exc.__class__.__name__
+    return (f"The design service at {host} is not reachable: {why}. Hyperstead repairs the connection by itself within 5 minutes; "
+            "if it stays like this, the operator can run deploy/cloud/refresh-instances.sh.")
 
 
 @app.get("/api/designs")
@@ -4980,7 +5010,7 @@ def api_design():
             import instances as _IN
             r = requests.get(f"{url}/api/instance-design/{label}", headers={"Authorization": "Bearer " + _IN.design_token(os.environ.get("PCL_SECRET_KEY", ""))}, timeout=(5, 30))
             if r.status_code != 200:
-                out, err = {}, f"The design service answered with HTTP {r.status_code}."
+                out, err = {}, portal_reason(None, url, r.status_code)
             else:
                 raw = getattr(r, "content", b"") or json.dumps(r.json(), sort_keys=True).encode()
                 sig = hashlib.sha256(raw if isinstance(raw, bytes) else str(raw).encode()).hexdigest()
@@ -4993,7 +5023,7 @@ def api_design():
         except DS.DesignError as e:
             out, err = {}, f"The active design does not fit this version of Hyperstead: {str(e)[:200]}"
         except Exception as e:
-            out, err = {}, f"The design service is not reachable right now ({e.__class__.__name__})."
+            out, err = {}, portal_reason(e, url)
         if err:
             _design_cache["sig"] = ""
         _design_cache.update(t=time.time(), v=out, err=err)

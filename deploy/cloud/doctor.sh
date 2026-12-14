@@ -137,6 +137,14 @@ else
   echo "  [Hinweis] Ab ca. 30 Kunden braucht Docker mehr Adressen: sudo bash deploy/cloud/docker-netze.sh ($NETS Kunden-Netze)"
 fi
 
+# Erreichen die Kunden-Instanzen das Portal (Design-Shop, Welten)? Wunsch ABI 2026-12-14: "The design service is not reachable"
+for c in $(docker ps --format '{{.Names}}' 2>/dev/null | grep -E '^hs-c[0-9]+$'); do
+  NETMODE="$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$c" 2>/dev/null)"
+  R="$(docker exec "$c" python -c "import os,urllib.request as u;print(u.urlopen(os.environ.get('PCL_PORTAL_URL','http://hyperstead-portal:8787')+'/static/logo/hyperstead-32.png',timeout=5).status)" 2>&1 | tail -1)"
+  if [ "$R" = "200" ]; then ok "$c erreicht das Portal (Netz $NETMODE)"
+  else bad "$c erreicht das Portal NICHT (Netz $NETMODE, ${R:0:120}). Der Verwalter repariert das in 5 Minuten selbst; sofort: bash deploy/cloud/refresh-instances.sh"; fi
+done
+
 CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
 [ -n "$CODE" ] && { echo; echo "Einrichtungscode fuer den Assistenten im Browser: $CODE"; }
 

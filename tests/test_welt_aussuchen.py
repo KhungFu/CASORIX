@@ -154,3 +154,56 @@ def test_verwalter_frischt_alte_instanzen_selbst_auf(monkeypatch):
     monkeypatch.setattr(V, "AUTO_REFRESH", True)
     monkeypatch.setattr(D, "image_id", lambda name: (_ for _ in ()).throw(D.DockerError(0, "down")))
     assert V.auto_refresh() == []
+
+
+def test_fehler_nennt_grund_statt_nur_not_reachable(monkeypatch):
+    import requests
+    import app as A
+    monkeypatch.setattr(A, "CLOUD", True)
+    monkeypatch.setenv("PCL_PORTAL_URL", "http://hyperstead-portal:8787")
+    monkeypatch.setenv("PCL_LABEL", "c4")
+    monkeypatch.setenv("PCL_SECRET_KEY", "i" * 40)
+    A.app.testing = True
+    c = A.app.test_client()
+    fehler = {"e": requests.ConnectionError("HTTPConnectionPool: Failed to resolve 'hyperstead-portal' ([Errno -3] Temporary failure in name resolution)")}
+    monkeypatch.setattr(A.requests, "request", lambda *a, **k: (_ for _ in ()).throw(fehler["e"]))
+    r = c.get("/api/designs", headers={"X-PCL": "1"})
+    msg = r.get_json()["error"]
+    assert r.status_code == 502 and "hyperstead-portal" in msg and "not connected" in msg and "refresh-instances.sh" in msg
+    fehler["e"] = requests.ConnectionError("[Errno 111] Connection refused")
+    assert "refused" in c.get("/api/designs").get_json()["error"]
+    fehler["e"] = requests.Timeout("Read timed out")
+    assert "no answer in time" in c.get("/api/designs").get_json()["error"]
+
+    class R:
+        status_code = 401
+        def json(self): return {"error": "unauthorized"}
+    monkeypatch.setattr(A.requests, "request", lambda *a, **k: R())
+    assert c.get("/api/designs").get_json()["error"] == "unauthorized"
+
+    class H:
+        status_code = 500
+        def json(self): raise ValueError("no json")
+    monkeypatch.setattr(A.requests, "request", lambda *a, **k: H())
+    assert "HTTP 500" in c.get("/api/designs").get_json()["error"]
+
+
+def test_verwalter_zieht_alte_instanz_ins_eigene_netz(monkeypatch):
+    import importlib
+    import sys
+    import docker_api as D
+    from test_verwalter import FakeDocker
+    monkeypatch.setenv("PCL_SECRET_KEY", "m" * 40)
+    sys.modules.pop("verwalter", None)
+    V = importlib.import_module("verwalter")
+    f = FakeDocker()
+    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume", "remove_volume"):
+        monkeypatch.setattr(D, n, getattr(f, n))
+    V.provision("c4", "trial", {})
+    V.provision("c5", "trial", {})
+    netze = {"hs-c4": "deploy_hsnet", "hs-c5": "hs-net-c5"}  # c4 noch im alten gemeinsamen Netz
+    orig = f.inspect
+    monkeypatch.setattr(D, "inspect", lambda n: (lambda i: i and dict(i, HostConfig=dict(i["HostConfig"], NetworkMode=netze[n])))(orig(n)))
+    f.log.clear()
+    assert V.repair_networks() == ["c4"]
+    assert ("remove", "hs-c4") in f.log and ("remove", "hs-c5") not in f.log and f.c["hs-c4"]["state"] == "running"
