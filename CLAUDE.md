@@ -414,6 +414,12 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 3. Agenten können Dateien lesen; optional Web-Zugriff.
 4. **Zuletzt:** Anbindung an `swarm.py` (DEXTER) als Agent, z. B. über Anbieter `webhook`/`cli`.
 
+## Visuelles Grundprinzip aller Welten (verbindlich, ABI 2026-12-14)
+- `docs/visuelles-grundprinzip.md`: jede Hyperstead-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,
+  Bildkarten im Raster oder schwebende Gebaeude; klare Groessenstufen, lesbar auf jeder Zoomstufe, Kooperationen als bewegte, zum Thema passende Boten.
+  Gilt themenunabhaengig fuer alle kuenftigen Welten. Umgesetzt bisher nur fuer Anordnung `row` (`ownIso` + `ownLand`, organischer Umriss `ownBlob`,
+  Hafen an der Kueste); circle/grid/tree/network zeichnen noch Bilder auf einer Kulisse.
+
 ## Pflicht bei jedem Merge
 - Nach jedem Update die README aktualisieren: Die Tabelle „Was passiert, wenn etwas fehlt“ im Abschnitt Betrieb bekommt eine Zeile für jede neue oder geänderte Datei, jeden Schlüssel oder jede Abhängigkeit. Der Besitzer verlangt das ausdrücklich.
 - Jede neue oder umbenannte Umgebungsvariable kommt mit Kommentar und sicherem Platzhalter (nie echte Werte) in `.env.example` (Cloud-Betreiber: `deploy/cloud/env.example`). `tests/test_env_example.py` vergleicht alle `os.environ.get`/`_env`-Namen im Code damit; rein interne Namen stehen dort in `INTERN` (Wunsch ABI 2026-11-22).
