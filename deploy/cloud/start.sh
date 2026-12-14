@@ -103,7 +103,7 @@ import netz
 r = netz.reconnect_all()
 bad = {l: netz.failed(v) for l, v in r.items() if netz.failed(v)}
 print('  Instanznetze: ' + str(len(r)) + ' laufende Instanz(en) geprueft' + (', NICHT verbunden: ' + str(bad) if bad else ', Portal und Caddy verbunden'))
-" 2>&1 || echo "  (Hinweis: Instanznetze konnten nicht geprueft werden; der Verwalter versucht es alle 5 Minuten selbst.)"
+" 2>&1 || echo "  (Hinweis: Instanznetze konnten nicht geprueft werden; der Verwalter versucht es innerhalb einer Minute selbst.)"
 CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
 
 IPTARGET="${LANIP:-<IP dieses Rechners>}"

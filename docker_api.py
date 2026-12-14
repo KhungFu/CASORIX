@@ -2,6 +2,7 @@
 Der Verwalter baut die Container-Einstellungen selbst, hier steht keine Eingabe von aussen drin."""
 import http.client
 import json
+import time
 import os
 import re
 import socket
@@ -74,8 +75,24 @@ def stop(name):
     call("POST", f"/containers/{name}/stop?t=15", timeout=40)
 
 
-def remove(name):
-    call("DELETE", f"/containers/{name}?force=1")  # Volumen bleibt (Daten des Kunden)
+def remove(name, wait=30):
+    """Entfernt den Container (Volumen bleibt). Laeuft schon eine Entfernung (409 "removal ... already in progress", z. B. Verwalter
+    und refresh-instances.sh gleichzeitig), wird bis zu `wait` Sekunden gewartet, bis er weg ist (ABI 2026-12-14)."""
+    try:
+        call("DELETE", f"/containers/{name}?force=1")  # Volumen bleibt (Daten des Kunden)
+        return
+    except DockerError as e:
+        if e.status == 404:
+            return
+        if e.status != 409:
+            raise
+        err = e
+    end = time.time() + wait
+    while time.time() < end:
+        time.sleep(1)
+        if inspect(name) is None:
+            return
+    raise err
 
 
 def wait(name, timeout=900):
@@ -154,16 +171,35 @@ def remove_volume(name):
             raise
 
 
-def connect(net, container):
-    """Haengt einen Container (Portal/Proxy) in ein Instanznetz. Schon verbunden ist in Ordnung."""
+def _endpoint_ok(net, container, aliases):
+    """True, wenn der Container (aktuelle ID) im Netz haengt und alle gewuenschten DNS-Namen dort hat."""
+    i = inspect(container) or {}
+    ep = ((i.get("NetworkSettings") or {}).get("Networks") or {}).get(net)
+    if not ep:
+        return False
+    names = set(ep.get("Aliases") or []) | set(ep.get("DNSNames") or [])
+    return all(a in names for a in aliases)
+
+
+def connect(net, container, aliases=()):
+    """Haengt einen Container (Portal/Proxy) in ein Instanznetz, optional mit weiteren DNS-Namen (aliases).
+    Schon verbunden ist in Ordnung, aber nur, wenn es wirklich DIESER Container mit allen Namen ist; sonst (z. B. Rest eines alten,
+    neu angelegten Portals oder fehlender Name) wird einmal geloest und neu verbunden (ABI 2026-12-14: "Name or service not known")."""
     _check_net(net)
     _check_container(container)
+    aliases = [a for a in (aliases or ()) if a and a != container]
+    body = {"Container": container}
+    if aliases:
+        body["EndpointConfig"] = {"Aliases": aliases}
     try:
-        call("POST", f"/networks/{net}/connect", {"Container": container})
+        call("POST", f"/networks/{net}/connect", body)
     except DockerError as e:
-        if e.status == 403 and "already exists" in (e.msg or "").lower():
+        if not (e.status == 403 and "already exists" in (e.msg or "").lower()):
+            raise
+        if _endpoint_ok(net, container, aliases):
             return
-        raise
+        disconnect(net, container)
+        call("POST", f"/networks/{net}/connect", body)
 
 
 def disconnect(net, container):

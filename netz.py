@@ -20,6 +20,21 @@ def peers():
     return out
 
 
+_HOST_RE = re.compile(r"^(?=.{1,190}$)[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)*$")
+
+
+def portal_alias():
+    """Name, unter dem die Instanzen das Portal suchen (Host aus PORTAL_INTERNAL_URL, denselben Wert gibt build_spec den Instanzen als
+    PCL_PORTAL_URL). Das Portal bekommt diesen Namen im Instanznetz zusaetzlich, damit ein anderer Name in .env die Instanzen nicht vom
+    Portal trennt (ABI 2026-12-14: .env hatte "local.hyperstead-portal", Docker kannte nur "hyperstead-portal"). Gilt nur im eigenen
+    Instanznetz (dort sind nur Instanz, Portal, Caddy). Nie IP-Adressen. '' = kein zusaetzlicher Name."""
+    from urllib.parse import urlparse
+    host = (urlparse(os.environ.get("PORTAL_INTERNAL_URL", "http://hyperstead-portal:8787")).hostname or "").lower()
+    if not _HOST_RE.fullmatch(host) or re.fullmatch(r"[0-9.]+", host):
+        return ""
+    return host
+
+
 def apply_spec(spec, label):
     """Setzt das Instanznetz in die Container-Einstellungen (NetworkMode + NetworkingConfig). Aendert sonst nichts."""
     net = D.network_name(label)
@@ -37,9 +52,13 @@ def connect_peers(label):
     """Nach dem Start: Portal und Proxy ins Instanznetz haengen. -> {containername: 'ok' | Fehlertext}."""
     net = D.network_name(label)
     res = {}
+    portal = os.environ.get("PCL_PORTAL_CONTAINER", "hyperstead-portal").strip()
     for p in peers():
         try:
-            D.connect(net, p)
+            if p == portal and portal_alias() not in ("", p):
+                D.connect(net, p, [portal_alias()])
+            else:
+                D.connect(net, p)
             res[p] = "ok"
         except (D.DockerError, ValueError) as e:
             res[p] = str(e)

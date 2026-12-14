@@ -535,6 +535,11 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 - „The design service is not reachable“ (ABI 2026-12-14, Instanz hs-c4 nach Netz-Umbau): `_portal_call`/`api_design` nennen jetzt den Grund (`portal_reason`: Name unbekannt im
   Instanznetz / abgelehnt / Zeitueberschreitung / HTTP-Status, Host ohne Token) und loggen ihn. Verwalter `repair_networks` (5-min-Takt) setzt Instanzen, deren
   `HostConfig.NetworkMode` nicht `hs-net-<label>` ist, per `refresh_image` neu auf. `doctor.sh` prueft je `hs-c*` per `docker exec`, ob das Portal erreichbar ist.
+- Portal nach start.sh unbekannt (ABI 2026-12-14, hs-c4 „Name or service not known“, mit echtem Docker 29 nachgestellt): compose legt Portal/Caddy NEU an, der neue Container
+  haengt nicht in den hs-net-*-Netzen, und der Verwalter startet oft vorher. Peer-Wache `_peer_loop`/`watch_peers_once` (`PCL_PEER_WATCH` 15 s, nur bei neuer Container-ID/StartedAt
+  -> `reconnect_peers`), `_reconnect_loop` verbindet zuerst. `D.connect(net, c, aliases)`: „already exists“ zaehlt nur, wenn `_endpoint_ok` (aktueller Container mit allen Namen),
+  sonst loesen + neu. `netz.portal_alias` = Host aus `PORTAL_INTERNAL_URL` (ABIs .env hatte `local.hyperstead-portal`; jeder gueltige Name ausser IP) als Alias des Portals im Instanznetz. `instance_lock` (RLock + flock `PCL_VERWALTER_LOCK`) um
+  `refresh_image`/`change_plan`, `D.remove` wartet bei 409 bis 30 s. `doctor.sh` nennt den Namen und haengt das Portal selbst ein. Tests in `tests/test_welt_aussuchen.py`, `tests/test_netz_je_instanz.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
 

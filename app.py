@@ -4975,7 +4975,7 @@ def portal_reason(exc, url, status=0):
         why = "no answer in time (the portal is busy or the network is blocked)"
     else:
         why = exc.__class__.__name__
-    return (f"The design service at {host} is not reachable: {why}. Hyperstead repairs the connection by itself within 5 minutes; "
+    return (f"The design service at {host} is not reachable: {why}. Hyperstead repairs the connection by itself within a minute; "
             "if it stays like this, the operator can run deploy/cloud/refresh-instances.sh.")
 
 

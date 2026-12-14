@@ -1,5 +1,6 @@
 """Freigegebene Welt aussuchen (Wunsch ABI 2026-12-13: „Ich kann es nicht aussuchen“): eigene Welt immer waehlbar,
 Shop sagt „Use this world“ und wo die Welt in der App steht, Auswahl in der Instanz ist wieder da."""
+import pytest
 import json
 import re
 from pathlib import Path
@@ -207,3 +208,81 @@ def test_verwalter_zieht_alte_instanz_ins_eigene_netz(monkeypatch):
     f.log.clear()
     assert V.repair_networks() == ["c4"]
     assert ("remove", "hs-c4") in f.log and ("remove", "hs-c5") not in f.log and f.c["hs-c4"]["state"] == "running"
+
+
+def test_neues_portal_kommt_sofort_wieder_ins_instanznetz(monkeypatch):
+    """ABI 2026-12-14: nach start.sh kannte hs-c4 den Namen hyperstead-portal nicht mehr (Portal neu angelegt, nicht im Instanznetz).
+    Die Peer-Wache merkt die neue Container-ID und haengt Portal/Proxy sofort wieder in alle laufenden Instanznetze."""
+    import importlib
+    import sys
+    import docker_api as D
+    from test_verwalter import FakeDocker
+    monkeypatch.setenv("PCL_SECRET_KEY", "m" * 40)
+    sys.modules.pop("verwalter", None)
+    V = importlib.import_module("verwalter")
+    f = FakeDocker()
+    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume", "remove_volume"):
+        monkeypatch.setattr(D, n, getattr(f, n))
+    V.provision("c4", "trial", {})
+    ids = {"hyperstead-portal": "a1", "hyperstead-caddy": "b1"}
+    orig = f.inspect
+    monkeypatch.setattr(D, "inspect", lambda n: {"Id": ids[n], "State": {"StartedAt": "t"}} if n in ids else orig(n))
+    assert V.watch_peers_once() is True  # erster Blick: verbinden
+    f.log.clear()
+    assert V.watch_peers_once() is False and f.log == []  # nichts geaendert: keine Docker-Arbeit
+    ids["hyperstead-portal"] = "a2"  # start.sh hat das Portal neu angelegt
+    assert V.watch_peers_once() is True
+    assert ("connect", "hs-net-c4", "hyperstead-portal") in f.log
+
+
+def test_entfernen_wartet_bei_409_statt_abzubrechen(monkeypatch):
+    """refresh-instances.sh und Selbstreparatur gleichzeitig: Docker 409 "removal ... already in progress" -> warten, bis er weg ist."""
+    import docker_api as D
+    calls = {"n": 0}
+
+    def call(method, path, *a, **k):
+        if method == "DELETE":
+            raise D.DockerError(409, "removal of container hs-c4 is already in progress")
+        calls["n"] += 1
+        if calls["n"] < 3:
+            return {"Id": "x"}
+        raise D.DockerError(404, "gone")
+    monkeypatch.setattr(D, "call", call)
+    monkeypatch.setattr(D.time, "sleep", lambda s: None)
+    D.remove("hs-c4")  # wirft nicht
+    assert calls["n"] == 3
+    monkeypatch.setattr(D, "call", lambda m, p, *a, **k: (_ for _ in ()).throw(D.DockerError(500, "boom")))
+    with pytest.raises(D.DockerError):
+        D.remove("hs-c4")
+
+
+def test_erneuern_nie_doppelt_gleichzeitig(monkeypatch, tmp_path):
+    """Zwei gleichzeitige Erneuerungen derselben Instanz laufen nacheinander (Sperre in Threads und per Sperrdatei)."""
+    import importlib
+    import sys
+    import threading
+    import time as _t
+    import docker_api as D
+    from test_verwalter import FakeDocker
+    monkeypatch.setenv("PCL_SECRET_KEY", "m" * 40)
+    monkeypatch.setenv("PCL_VERWALTER_LOCK", str(tmp_path / "lock"))
+    sys.modules.pop("verwalter", None)
+    V = importlib.import_module("verwalter")
+    f = FakeDocker()
+    for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume", "remove_volume"):
+        monkeypatch.setattr(D, n, getattr(f, n))
+    V.provision("c4", "trial", {})
+    inside, most = [0], [0]
+    orig_remove = f.remove
+
+    def slow_remove(name):
+        inside[0] += 1
+        most[0] = max(most[0], inside[0])
+        _t.sleep(0.05)
+        orig_remove(name)
+        inside[0] -= 1
+    monkeypatch.setattr(D, "remove", slow_remove)
+    t = [threading.Thread(target=V.refresh_image, args=("c4",)) for _ in range(3)]
+    [x.start() for x in t]
+    [x.join() for x in t]
+    assert most[0] == 1 and f.c["hs-c4"]["state"] == "running"

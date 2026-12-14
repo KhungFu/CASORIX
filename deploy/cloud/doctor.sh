@@ -138,11 +138,37 @@ else
 fi
 
 # Erreichen die Kunden-Instanzen das Portal (Design-Shop, Welten)? Wunsch ABI 2026-12-14: "The design service is not reachable"
+# Fehlt das Portal im Instanznetz (z. B. gerade neu angelegt), haengt doctor.sh es selbst wieder hinein und prueft erneut.
+PORTAL_C="${PCL_PORTAL_CONTAINER:-hyperstead-portal}"
+portal_check() {
+  docker exec "$1" python -c "
+import os, socket, urllib.parse as p, urllib.request as u
+url = os.environ.get('PCL_PORTAL_URL', 'http://hyperstead-portal:8787')
+host = p.urlparse(url).hostname or '?'
+try:
+    socket.getaddrinfo(host, None)
+except OSError:
+    print('NAME ' + host); raise SystemExit
+try:
+    print(u.urlopen(url + '/static/logo/hyperstead-32.png', timeout=5).status)
+except Exception as e:
+    print('ERR ' + host + ': ' + str(e)[:100])
+" 2>&1 | tail -1
+}
 for c in $(docker ps --format '{{.Names}}' 2>/dev/null | grep -E '^hs-c[0-9]+$'); do
   NETMODE="$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$c" 2>/dev/null)"
-  R="$(docker exec "$c" python -c "import os,urllib.request as u;print(u.urlopen(os.environ.get('PCL_PORTAL_URL','http://hyperstead-portal:8787')+'/static/logo/hyperstead-32.png',timeout=5).status)" 2>&1 | tail -1)"
+  R="$(portal_check "$c")"
+  if [ "${R%% *}" = "NAME" ] && [ "$NETMODE" = "hs-net-${c#hs-}" ]; then
+    PNAME="${R#NAME }"
+    echo "  [..] $c kennt den Namen $PNAME nicht. Haenge $PORTAL_C unter diesem Namen ins Netz $NETMODE ..."
+    docker network disconnect -f "$NETMODE" "$PORTAL_C" >/dev/null 2>&1
+    if [ "$PNAME" = "$PORTAL_C" ]; then docker network connect "$NETMODE" "$PORTAL_C" >/dev/null 2>&1
+    else docker network connect --alias "$PNAME" "$NETMODE" "$PORTAL_C" >/dev/null 2>&1; fi
+    R="$(portal_check "$c")"
+  fi
   if [ "$R" = "200" ]; then ok "$c erreicht das Portal (Netz $NETMODE)"
-  else bad "$c erreicht das Portal NICHT (Netz $NETMODE, ${R:0:120}). Der Verwalter repariert das in 5 Minuten selbst; sofort: bash deploy/cloud/refresh-instances.sh"; fi
+  elif [ "${R%% *}" = "NAME" ]; then bad "$c kennt den Namen ${R#NAME } nicht (Netz $NETMODE). Der Name kommt aus PORTAL_INTERNAL_URL in .env (empfohlen: http://$PORTAL_C:8787). Danach: bash deploy/cloud/start.sh"
+  else bad "$c erreicht das Portal NICHT (Netz $NETMODE, ${R:0:140}). Der Verwalter repariert das innerhalb einer Minute selbst; sonst: bash deploy/cloud/refresh-instances.sh"; fi
 done
 
 CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"

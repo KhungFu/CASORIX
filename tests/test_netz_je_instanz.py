@@ -10,6 +10,7 @@ class Fake:
         self.calls = []
         self.nets = set()
         self.fail = {}
+        self.joined = {}  # (netz, container) -> DNS-Namen: so sieht "docker inspect" den Container im Netz
 
     def __call__(self, method, path, body=None, ok=(200, 201, 204, 304), timeout=60):
         self.calls.append((method, path, body))
@@ -20,6 +21,10 @@ class Fake:
             if path.rsplit("/", 1)[1] not in self.nets:
                 raise D.DockerError(404, "no such network")
             return {}
+        if method == "GET" and path.startswith("/containers/") and path.endswith("/json"):
+            c = path.split("/")[2]
+            nets = {n: {"DNSNames": names} for (n, cc), names in self.joined.items() if cc == c}
+            return {"Id": c, "NetworkSettings": {"Networks": nets}}
         if method == "POST" and path == "/networks/create":
             self.nets.add(body["Name"])
         return None
@@ -89,7 +94,44 @@ def test_connect_and_disconnect_validate_names(fake):
 
 def test_connect_ignores_already_connected(fake):
     fake.fail[("POST", "/networks/hs-net-c1/connect")] = D.DockerError(403, "endpoint with name x already exists in network")
+    fake.joined[("hs-net-c1", "hyperstead-portal")] = ["hyperstead-portal"]
     D.connect("hs-net-c1", "hyperstead-portal")
+
+
+def test_connect_rest_eines_alten_portals_wird_neu_verbunden(fake):
+    """ABI 2026-12-14: "already exists", aber der (neue) Portal-Container haengt gar nicht im Netz -> loesen und neu verbinden."""
+    n = {"i": 0}
+    orig = fake.__class__.__call__
+
+    def call(method, path, body=None, ok=(200, 201, 204, 304), timeout=60):
+        if method == "POST" and path == "/networks/hs-net-c1/connect":
+            n["i"] += 1
+            if n["i"] == 1:
+                raise D.DockerError(403, "endpoint with name hyperstead-portal already exists in network hs-net-c1")
+        return orig(fake, method, path, body, ok, timeout)
+    import pytest as _p
+    mp = _p.MonkeyPatch()
+    mp.setattr(D, "call", call)
+    try:
+        D.connect("hs-net-c1", "hyperstead-portal", ["portal"])
+    finally:
+        mp.undo()
+    assert n["i"] == 2
+    assert any(c[0] == "POST" and c[1] == "/networks/hs-net-c1/disconnect" for c in fake.calls)
+
+
+def test_portal_bekommt_den_namen_aus_portal_internal_url(fake, monkeypatch):
+    monkeypatch.setenv("PORTAL_INTERNAL_URL", "http://portal:8787")
+    assert netz.portal_alias() == "portal"
+    netz.connect_peers("c1")
+    bodies = [c[2] for c in fake.calls if c[0] == "POST" and c[1] == "/networks/hs-net-c1/connect"]
+    assert {"Container": "hyperstead-portal", "EndpointConfig": {"Aliases": ["portal"]}} in bodies
+    assert {"Container": "hyperstead-caddy"} in bodies
+    monkeypatch.setenv("PORTAL_INTERNAL_URL", "http://local.hyperstead-portal:8787")  # so stand es in ABIs .env (2026-12-14)
+    assert netz.portal_alias() == "local.hyperstead-portal"
+    for url in ("http://10.0.0.5:8787", "http://hyperstead-portal:8787", "http://a b:1", "http://-x:1"):
+        monkeypatch.setenv("PORTAL_INTERNAL_URL", url)
+        assert netz.portal_alias() in ("", "hyperstead-portal")  # nie eine IP oder ein kaputter Name
 
 
 def test_connect_raises_other_errors(fake):
@@ -250,6 +292,8 @@ def test_reconnect_all_connects_running_and_skips_stopped(monkeypatch):
 def test_reconnect_all_already_connected_stays_ok(monkeypatch):
     f = FakeManaged([("hs-c1", "running")])
     f.fail[("POST", "/networks/hs-net-c1/connect")] = D.DockerError(403, "endpoint with name hs-c1 already exists in network hs-net-c1")
+    f.joined[("hs-net-c1", "hyperstead-portal")] = ["hyperstead-portal"]
+    f.joined[("hs-net-c1", "hyperstead-caddy")] = ["hyperstead-caddy"]
     monkeypatch.setattr(D, "call", f)
     monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
     monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")

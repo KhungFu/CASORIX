@@ -180,9 +180,45 @@ def provision(label, plan_key, env_in):
     return status(label)
 
 
+# Eine Instanz wird nie von zwei Stellen gleichzeitig neu aufgesetzt (ABI 2026-12-14: refresh-instances.sh und die Selbstreparatur des
+# Verwalters liefen gleichzeitig -> Docker 409 "removal ... already in progress"). Sperre innerhalb des Prozesses (Threads) UND ueber
+# eine Sperrdatei fuer andere Prozesse im selben Container (refresh-instances.sh laeuft per "docker exec" im Verwalter-Container).
+LOCK_FILE = os.environ.get("PCL_VERWALTER_LOCK", "/tmp/hs-verwalter.lock")
+_inst_lock = threading.RLock()
+_lock_depth = threading.local()
+
+
+class instance_lock:
+    def __enter__(self):
+        _inst_lock.acquire()
+        d = getattr(_lock_depth, "n", 0)
+        _lock_depth.n = d + 1
+        self.fh = None
+        if d == 0:
+            try:
+                import fcntl
+                self.fh = open(LOCK_FILE, "a")
+                fcntl.flock(self.fh, fcntl.LOCK_EX)
+            except (OSError, ImportError):  # ohne Sperrdatei (Windows/Tests ohne /tmp) bleibt die Sperre innerhalb des Prozesses
+                self.fh = None
+        return self
+
+    def __exit__(self, *a):
+        _lock_depth.n -= 1
+        if self.fh:
+            self.fh.close()  # gibt die flock-Sperre frei
+        _inst_lock.release()
+        return False
+
+
 def refresh_image(label):
     """Ersetzt eine Instanz durch das lokal gebaute Image (neuer Code). Datenvolumen, Stufe, Einstellungen und
     Laufzustand bleiben: eine gestoppte Instanz bleibt gestoppt."""
+    with instance_lock():
+        return _refresh_image(label)
+
+
+def _refresh_image(label):
     i = D.inspect(cname(label))
     if not i:
         raise D.DockerError(404, "no such instance")
@@ -206,6 +242,11 @@ def refresh_image(label):
 
 def change_plan(label, plan_key, firms=None):
     """Neue Stufe: Container mit gleichen Werten neu anlegen, das Datenvolumen bleibt."""
+    with instance_lock():
+        return _change_plan(label, plan_key, firms)
+
+
+def _change_plan(label, plan_key, firms=None):
     i = D.inspect(cname(label))
     if not i:
         raise D.DockerError(404, "no such instance")
@@ -232,6 +273,46 @@ def reconnect_peers():
             _net_check(label, res)
     except Exception as e:  # Hintergrundarbeit darf den Verwalter nie stoppen
         print(f"WARNING: reconnect failed: {e.__class__.__name__}", flush=True)
+
+
+# Portal/Caddy werden bei start.sh (docker compose up) NEU angelegt. Ein neuer Container haengt nicht in den hs-net-<label>-Netzen, die
+# Instanzen kennen den Namen "hyperstead-portal" dann nicht mehr ("Name or service not known", ABI 2026-12-14). Der Verwalter startet
+# dabei oft VOR dem neuen Portal (kein depends_on). Darum schaut er alle PCL_PEER_WATCH Sekunden nach, ob Portal oder Proxy eine neue
+# Container-ID haben, und haengt sie dann sofort wieder in alle Instanznetze. Kostet sonst nur zwei Docker-Abfragen.
+PEER_WATCH = max(5, int(os.environ.get("PCL_PEER_WATCH", "15") or 15))
+_peer_seen = {}
+
+
+def peers_changed():
+    """True, wenn Portal oder Proxy seit dem letzten Aufruf eine andere Container-ID haben (neu angelegt/neu gestartet). Wirft nie."""
+    changed = False
+    for p in netz.peers():
+        try:
+            i = D.inspect(p) or {}
+        except (D.DockerError, ValueError, OSError):
+            continue
+        cur = (i.get("Id") or "") + "|" + ((i.get("State") or {}).get("StartedAt") or "")
+        if i and _peer_seen.get(p) != cur:
+            _peer_seen[p] = cur
+            changed = True
+    return changed
+
+
+def watch_peers_once():
+    """Ein Durchlauf der Peer-Wache: bei neuem Portal/Proxy sofort in alle laufenden Instanznetze haengen. -> True wenn verbunden wurde."""
+    if peers_changed():
+        reconnect_peers()
+        return True
+    return False
+
+
+def _peer_loop():
+    while True:
+        time.sleep(PEER_WATCH)
+        try:
+            watch_peers_once()
+        except Exception as e:  # Hintergrundarbeit darf den Verwalter nie stoppen
+            print(f"WARNING: peer watch failed: {e.__class__.__name__}", flush=True)
 
 
 RECONNECT_EVERY = int(os.environ.get("PCL_RECONNECT_INTERVAL", "300"))  # Sekunden, 0 = nur einmal beim Start
@@ -339,6 +420,8 @@ def repair_networks():
 
 def _reconnect_loop():
     while True:
+        peers_changed()  # aktuellen Stand merken, die Peer-Wache meldet nur spaetere Wechsel
+        reconnect_peers()  # zuerst: Portal/Caddy in alle Netze (dauert Sekunden, Updates koennen Minuten dauern)
         auto_refresh()
         repair_networks()
         reconnect_peers()
@@ -631,6 +714,7 @@ def api_capacity():
 def main():
     master()
     threading.Thread(target=_reconnect_loop, daemon=True).start()
+    threading.Thread(target=_peer_loop, daemon=True).start()
     threading.Thread(target=_backup_loop, daemon=True).start()
     app.run(host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "8790")), threaded=False)
 
