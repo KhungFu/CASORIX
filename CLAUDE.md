@@ -529,7 +529,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `run_review` liefert den Berichtstext, „Run AI check“ meldet Status + Bericht und markiert die Zeile (`g.checked`).
   Fehler nennen die KI (`_named`) und bei HTTP-Fehlern Status + Erklaerung `HTTP_HINTS` + Anbietertext ohne Schluessel (`http_reason`). Speichern prueft das Modell gegen
   die Live-Liste (nur Hinweis). Gemini laeuft bei den Pruef-KIs ueber die eigene Schnittstelle (`kind` gemini, `GEMINI_NATIVE`, `x-goog-api-key`, `maxOutputTokens` 4096 wegen
-  Denk-Tokens), weil neue Schluessel „AQ.“ am OpenAI-kompatiblen Weg mit Bearer scheitern (ABI 2026-12-13). Agenten in app.py nutzen weiter den OpenAI-kompatiblen Weg.
+  Denk-Tokens), weil neue Schluessel „AQ.“ am OpenAI-kompatiblen Weg mit Bearer scheitern (ABI 2026-12-13). Agenten in app.py nutzen weiter den OpenAI-kompatiblen Weg. Die Modellliste der Agenten (`list_models`) holt Gemini seit 2026-12-15 ebenfalls nativ (`models_native`, `GEMINI_MODELS_URL`, `x-goog-api-key`, nur `generateContent`), weil sie mit „AQ.“-Schluesseln leer blieb.
 - Betreiber-Dashboard `/admin` (Wunsch ABI 2026-12-13: „Nachrichten auf /admin hinterlassen, dort bestaetigen, aufgeraeumt“): Kacheln (wartet auf Freigabe, in Pruefung,
   live, Bewertungen, Kunden, Pruef-KIs x von 2, Stripe), Kasten „Waiting for your approval“ (alle `ai_pass` mit Vorschau, PNGs, Bericht) -> `POST /admin/decide`
   (Betreiber + CSRF, Meldung nur feste Texte `DASH_DONE`), „Needs your attention“, „Areas“, Kunden/Einstellungen in `<details>`. `design_decide` = gemeinsame

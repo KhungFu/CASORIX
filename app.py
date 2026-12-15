@@ -1055,6 +1055,7 @@ def _parse_reply(cfg, d, messages):
 
 # ------------------------------------------------------ Modelllisten (live vom Anbieter)
 _models_cache = {}
+GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"
 _NOT_CHAT = ("embed", "whisper", "tts", "moderation", "dall-e", "imagen", "veo", "aqa", "transcribe", "realtime",
              "audio", "guard", "rerank", "image", "vision-preview", "babbage", "davinci", "speech")
 
@@ -1113,13 +1114,21 @@ def list_models(pid, force=False):
                 headers = ({"x-api-key": keys[0], "anthropic-version": "2023-06-01"}
                            if cfg.get("kind") == "anthropic" and cfg.get("models_auth") != "bearer"
                            else {"Authorization": f"Bearer {keys[0]}"})
+            murl = cfg["models_url"]
+            if cfg.get("models_native") == "gemini" and keys and keys[0]:
+                # Gemini: Liste ueber die eigene Schnittstelle mit x-goog-api-key. Neue Schluessel "AQ." scheitern am
+                # OpenAI-kompatiblen /openai/models mit Bearer (400/401), dadurch blieb die Liste leer (ABI 2026-12-15).
+                murl, headers = GEMINI_MODELS_URL, {"x-goog-api-key": keys[0]}
             if cfg.get("auth") == "azure" and CLOUD:
-                tools.check_public(urlparse(cfg["models_url"]).hostname)
-            r = requests.get(cfg["models_url"], headers=headers, timeout=15, allow_redirects=cfg.get("auth") != "azure")
+                tools.check_public(urlparse(murl).hostname)
+            r = requests.get(murl, headers=headers, timeout=15, allow_redirects=cfg.get("auth") != "azure")
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
             data = r.json()
-            items = data if isinstance(data, list) else data.get("data", [])  # Together liefert eine reine Liste
+            items = data if isinstance(data, list) else data.get("data") or data.get("models") or []  # Together: reine Liste, Gemini: "models"
+            items = [m for m in items if not (isinstance(m, dict) and m.get("supportedGenerationMethods")
+                                              and "generateContent" not in m["supportedGenerationMethods"])]  # Gemini: nur Textmodelle
+            items = [dict(m, id=m.get("id") or m.get("name", "")) if isinstance(m, dict) else m for m in items]
             ids = [str(m.get("id", "")).removeprefix("models/") for m in items if isinstance(m, dict)]
             ids = sorted({i for i in ids if i and not any(x in i.lower() for x in _NOT_CHAT + cfg.get("not_chat", ()))
                           and i.startswith(cfg.get("models_prefix") or "")})

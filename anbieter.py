@@ -64,6 +64,7 @@ PROVIDERS = {
         "label": "Gemini",
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "models_url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+        "models_native": "gemini",  # Liste per x-goog-api-key (app.GEMINI_MODELS_URL), geht auch mit "AQ."-Schluesseln
         "key_env": "GEMINI_API_KEY",
         "key_alt": ("GOOGLE_API_KEY",),
         "model": "gemini-3.1-flash-lite",
