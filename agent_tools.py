@@ -116,6 +116,10 @@ TOOLS = {
                                  'The image is only attached to the next round: write down right away what you see'),
     "copy_files": ("write_files", '{"tool": "copy_files", "from": "site", "to": "www", "move": false}  Copy a file or a whole folder within the project folder '
                                   '(move true = move). Example: take over a finished site from site/ to www/. Existing files are overwritten'),
+    "world_package": ("write_files", '{"tool": "world_package", "folder": "output/world-medieval"}  CHECK AND PACK A HYPERSTEAD WORLD: the folder holds '
+                                     'the pictures (PNG/WebP/JPEG/SVG) and world.json. Runs the same checks as the portal upload (roles, stages, buildings, '
+                                     'spots for layout scene, picture sizes, background cut-out) and writes output/<folder name>.zip for the owner to upload '
+                                     'in the portal (Design studio, "Just upload"). On ERROR fix the files and call it again'),
     "write_file": ("write_files", '{"tool": "write_file", "path": "book/chapter-01.md", "content": "..."}  Create/overwrite a text file in the project folder '
                                   '(Markdown, HTML, CSS, TXT, CSV, JSON, SVG ...; not input/, max. 500 KB). Available immediately, e.g. then make_document with sources'),
     "write_code": ("code", '{"tool": "write_code", "path": "src/main.py", "content": "..."}  Create/overwrite a source code file in the project folder '
@@ -1655,6 +1659,91 @@ def copy_files(root, src, dst, move=False):
     return f"{n} file(s) {'moved' if move else 'copied'}: {src} -> {dst}"
 
 
+# ------------------------------------------------------------------ Welt-Paket fuer Hyperstead (Wunsch ABI 2026-12-15)
+WORLD_ZIP_MAX = 50 * 1024 * 1024  # wie QUICK_ZIP_MAX im Portal
+
+
+def world_package(root, folder):
+    """Prueft einen Ordner mit Weltbildern + world.json mit denselben Regeln wie das Portal ("Nur hochladen": DS.parse_plan + DS.auto_world)
+    und packt ihn als output/<ordner>.zip. Nur Dateien der ersten Ebene, keine Dotdateien/Symlinks, Grenzen wie im Portal. Nichts wird ausgefuehrt."""
+    import designs as DS
+    root = Path(root).resolve()
+    if not str(folder or "").strip():
+        raise ToolError("'folder' is required, e.g. output/world-medieval")
+    try:
+        d = _inside(root, folder)
+    except ValueError:
+        raise ToolError("Path is outside the project folder")
+    if d == root or not d.is_dir():
+        raise ToolError(f"Folder not found: {folder}")
+    rel = d.relative_to(root)
+    if any(x.startswith(".") for x in rel.parts) or rel.parts[0] == "input":
+        raise ToolError("Hidden folders and input/ are not allowed")
+    plan_data, files, total, probs = None, {}, 0, []
+    for f in sorted(d.iterdir()):
+        if not f.is_file() or f.is_symlink() or f.name.startswith("."):
+            continue
+        low = f.name.lower()
+        size = f.stat().st_size
+        if low in DS.PLAN_NAMES:
+            if size > DS.PLAN_MAX:
+                raise ToolError(f"{f.name}: at most {DS.PLAN_MAX // 1000} KB")
+            plan_data = f.read_bytes()
+            continue
+        if not low.endswith((".svg", ".png", ".webp", ".jpg", ".jpeg")):
+            continue
+        lim = DS.MAX_SVG if low.endswith(".svg") else DS.RASTER_IN_MAX
+        if size > lim:
+            probs.append(f"{f.name}: too large (at most {lim // 1000} KB), left out")
+            continue
+        if len(files) >= DS.AUTO_MAX_FILES:
+            probs.append(f"at most {DS.AUTO_MAX_FILES} pictures, {f.name} and the rest left out")
+            break
+        data = f.read_bytes()
+        if low.endswith(".svg"):
+            try:
+                data = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                probs.append(f"{f.name}: not a text SVG, left out")
+                continue
+        elif not DS.raster_kind(data):
+            probs.append(f"{f.name}: not a real PNG/WebP/JPEG picture, left out")
+            continue
+        total += size
+        files[f.name] = data
+    if not files:
+        raise ToolError(f"No pictures in {folder}")
+    if total > WORLD_ZIP_MAX:
+        raise ToolError(f"All pictures together are larger than {WORLD_ZIP_MAX // 1048576} MB; make them smaller")
+    notes = []
+    try:
+        plan = DS.parse_plan(plan_data, notes) if plan_data is not None else None
+        world = DS.auto_world(files, plan=plan, notes=notes)
+    except DS.DesignError as e:
+        raise ToolError(f"The world does not pass the portal checks: {e}")
+    out_dir = root / "output"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    zpath = out_dir / (re.sub(r"[^\w.-]+", "-", d.name).strip("-.") or "world")
+    zpath = zpath.with_name(zpath.name + ".zip")
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        if plan_data is not None:
+            z.writestr("world.json", plan_data)
+        for n, data in files.items():
+            z.writestr(n, data if isinstance(data, bytes) else data.encode("utf-8"))
+    fig = world.get("figures", {})
+    lines = [f"World checked and packed: {_rel(root, zpath)} ({zpath.stat().st_size // 1024} KB, {len(files)} pictures"
+             f"{', with world.json' if plan_data is not None else ', without world.json (roles from file names)'}).",
+             f"Layout: {world.get('layout')}; pictures for {', '.join(sorted(fig))}; stages: {len(world.get('levels', []))}; "
+             f"buildings: {len(world.get('buildings', []))}; spots: {len(world.get('spots', []))}."]
+    if world.get("layout") == "scene" and "scenery" not in fig:
+        lines.append("WARNING: layout scene without a scenery picture (role scenery) shows no painting.")
+    for n in probs + notes:
+        lines.append("NOTE: " + n)
+    lines.append("Tell the owner: download this ZIP and upload it in the portal under Designs -> Design studio -> 'Just upload'. "
+                 "The AI check runs there, and after the owner approves it in /admin the world can be chosen in the menu.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ Programmieren (Recht "code")
 CODE_MAX_BYTES = 500_000
 CODE_TIMEOUT = int(_env("PCL_CODE_TIMEOUT", "120"))
@@ -3142,6 +3231,8 @@ def run_tool(call, root, perms):
             out = download_file(root, call.get("url"), call.get("name"))
         elif name == "copy_files":
             out = copy_files(root, call.get("from"), call.get("to"), bool(call.get("move")))
+        elif name == "world_package":
+            out = world_package(root, call.get("folder") or call.get("path"))
         elif name == "write_file":
             out = write_code(root, call.get("path"), call.get("content"))
         elif name == "write_code":
@@ -3175,7 +3266,7 @@ def run_tool(call, root, perms):
         made = None
         m = re.search(r"((?:assets|downloads|output|karten|film)/[\w./-]+?)(?:\s|\(|$|\.\s|,)", out) if name in (
             "image_save", "image_generate", "video_generate", "site_macro", "video_ai", "sound_generate", "download_file", "video_edit", "speak", "make_document", "run_code", "browse_page",
-            "film", "rust_project") else None
+            "film", "rust_project", "world_package") else None
         if m:
             made = m.group(1)
         return out, made

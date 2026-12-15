@@ -506,6 +506,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   „Add a world or design yourself“ (JSON/Datei/Bilder-ZIP, owner 0 = „Hyperstead“, `design_owner`, gleiche Kette), Bericht je KI (`design_report`).
   Musteranleitung `/designs/guide` (+ `example.json` = `GUIDE_EXAMPLE`, aus den Listen in designs.py gebaut): keine JSON noetig, Dateinamen, Text fuer ChatGPT/Canva, JSON fuer Programmierer, haeufige Fehler.
   Studio sagt nach Bauen/Vorschau „Not submitted yet“. Tests `tests/test_pruefkette.py`, `tests/test_welt_png.py`.
+- Welten vom eigenen Agenten (Wunsch ABI 2026-12-15, Firmenwissen `welt-auftrag-hyperstead-agent.md` im Projektordner von ABI): `PLAN_TOP` kennt `spots`
+  (Synonyme places/hotspots/positions/slots/pins), `parse_plan` laesst ungueltige Plaetze mit Hinweis weg, `auto_world` uebernimmt sie und waehlt ohne `layout`
+  bei >= 2 Plaetzen `scene`. Werkzeug `world_package` (agent_tools, Recht `write_files`): Ordner erste Ebene (keine Dot-/input-Pfade, Grenzen wie `_quick_files`)
+  -> `DS.parse_plan` + `DS.auto_world` -> `output/<ordner>.zip`. Hochladen/Freigabe bleibt beim Besitzer. Tests `tests/test_welt_paket.py`, Doku `docs/welt-schema.md`.
 - Einstelldatei `world.json` im Bilder-ZIP (Wunsch ABI 2026-12-13, Karte „Ja, mit Bewegung je Gebaeude“): `DS.PLAN_NAMES`, `parse_plan` (streng: `PLAN_TOP`,
   `pictures` {Dateiname: {role aus `PLAN_ROLES`, Felder je Rolle `PLAN_PIC`}}, nur Dateinamen ohne Pfad, max. `PLAN_MAX`), `auto_world(..., plan=)`: genannte Bilder
   nach Datei, Rest nach Dateinamen; nennt die Datei Stufen/Gebaeude, kein automatisches Wachstum (kein „Capital“/Quarter/Edge). Neues optionales Gebaeudefeld

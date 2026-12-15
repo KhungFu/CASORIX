@@ -659,7 +659,7 @@ def _auto_label(name, drop=()):
 
 PLAN_NAMES = ("world.json", "hyperstead.json", "hyperstead-world.json")  # Einstelldatei im ZIP (Wunsch ABI 2026-12-13)
 PLAN_ROLES = ROLES
-PLAN_TOP = ("name", "description", "layout", "words", "motion", "pictures")
+PLAN_TOP = ("name", "description", "layout", "words", "motion", "pictures", "spots")  # spots = Plaetze im Gemaelde (Anordnung scene, Wunsch ABI 2026-12-15)
 PLAN_PIC = {"lead": ("motion",), "team": ("motion",), "member": ("motion",), "messenger": ("motion",), "scenery": (), "ground": (), "skip": (),
             "stage": ("name", "points"), "building": ("name", "points", "place", "size", "count", "sectors", "motion")}
 PLAN_MAX = 100_000
@@ -669,6 +669,7 @@ SYNONYMS["field"] = {**dict.fromkeys(("title", "world_name", "worldname"), "name
                      **dict.fromkeys(("arrangement", "style", "structure", "type", "map", "layout_type"), "layout"),
                      **dict.fromkeys(("labels", "terms", "vocabulary", "names", "wording", "glossary"), "words"),
                      **dict.fromkeys(("animation", "animations", "movement", "movements", "motions", "moves"), "motion"),
+                     **dict.fromkeys(("hotspots", "places", "positions", "slots", "pins", "plaetze", "noktalar"), "spots"),
                      **dict.fromkeys(("assets", "images", "files", "pics", "picture", "graphics", "sprites", "artwork", "art", "bilder", "gorseller"), "pictures")}
 SYNONYMS["pic_field"] = {**dict.fromkeys(("type", "kind", "category", "use", "as"), "role"), **dict.fromkeys(("animation", "movement", "move", "anim"), "motion"),
                          **dict.fromkeys(("title", "label", "caption"), "name"),
@@ -761,6 +762,13 @@ def parse_plan(text, notes=None):
             res["motion"][k] = m
         if not isinstance(out["motion"], dict):
             say("motion must be like {\"team\": \"sway\"}; left out.")
+    if "spots" in out:  # Plaetze im Gemaelde (Anordnung scene): ungueltige Plaetze fallen weg, mit Hinweis
+        bad = []
+        sp = _clean_spots(out["spots"], bad)
+        for b in bad:
+            say(b.replace("world.", "", 1) + " Left out.")
+        if sp:
+            res["spots"] = sp
     pics = out.get("pictures", {})
     if isinstance(pics, list):  # Liste [{"file": "a.png", "role": ...}] (so schreiben es viele Chatbots) -> {Dateiname: {...}}
         conv = {}
@@ -934,6 +942,8 @@ def auto_world(files, motion=True, layout="", name="", plan=None, notes=None):
     fig.setdefault("member", stages[0][2] if stages else fig["team"])
     plan = plan or {}
     lay = plan.get("layout") if plan.get("layout") in LAYOUTS else (term("layout", layout) or "")
+    if not lay and len(plan.get("spots") or ()) >= 2:  # Plaetze ohne Anordnung = gemalte Welt
+        lay = "scene"
     if not lay:
         names = " ".join(_auto_tokens(f)[0] for f in files) + " " + str(name).lower()
         toks = set(re.split(r"[^a-z0-9]+", names))
@@ -972,4 +982,6 @@ def auto_world(files, motion=True, layout="", name="", plan=None, notes=None):
         w["levels"] = levels
     if bl:
         w["buildings"] = bl[:BUILDINGS_MAX]
+    if plan.get("spots"):
+        w["spots"] = plan["spots"]
     return clean_world(w)

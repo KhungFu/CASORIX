@@ -126,3 +126,18 @@ mit und verlangt: „Nur die Felder aus dem Schema, Bilder als data-URL in der D
 Wer Bilder hochlädt, kann eine kleine Datei `world.json` dazulegen und darin je Bild Rolle, Bewegung, Stufe und Gebäude festlegen.
 Bilder werden nur mit ihrem Dateinamen im selben ZIP genannt. Muster und alle Felder: `/designs/guide#settings` im Shop
 (Beispiel `/designs/guide/world.json`), Code `designs.parse_plan` und `designs.auto_world(..., plan=)`.
+
+### Gemalte Welt per `world.json` (seit 2026-12-15)
+
+Für die Anordnung `scene` (ein Gemälde ist die ganze Welt) gehören die Plätze in die `world.json`:
+`"layout": "scene", "spots": [{"x": 50, "y": 40}, {"x": 20, "y": 62}, …]`. x und y sind Prozent des Gemäldes (0 bis 100),
+der erste Platz ist der wichtigste (Leitung bzw. erste Firma), mindestens 2, höchstens 40. Stehen Plätze ohne `layout` in der Datei,
+wird die Welt automatisch eine gemalte Welt. Ungültige Plätze lässt Hyperstead mit Hinweis weg. Andere Namen wie `places` oder
+`hotspots` werden als `spots` gelesen. Das Gemälde selbst ist das Bild mit der Rolle `scenery`.
+
+### Agenten bauen Welten selbst (Werkzeug `world_package`)
+
+Ein Hyperstead-Agent mit dem Recht `write_files` legt Bilder (`image_generate`) und `world.json` (`write_file`) in einen Ordner,
+z. B. `output/world-medieval/`, und ruft `{"tool": "world_package", "folder": "output/world-medieval"}` auf. Das Werkzeug prüft den
+Ordner mit denselben Regeln wie „Nur hochladen“ im Portal (`designs.parse_plan` + `designs.auto_world`) und schreibt
+`output/world-medieval.zip`. Fehler gehen an den Agenten zurück, damit er nachbessert. Hochladen und Freigeben bleibt beim Besitzer.
