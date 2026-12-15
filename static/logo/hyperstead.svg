@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hyperstead">
+<defs><linearGradient id="a" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#06b6d4"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+<path d="M32 4.5 55.8 18.25v27.5L32 59.5 8.2 45.75v-27.5Z" fill="none" stroke="url(#a)" stroke-width="4" stroke-linejoin="round"/>
+<g stroke="url(#a)" stroke-width="4.5" stroke-linecap="round"><path d="M22 21v22M42 21v22M22 32h20"/></g>
+<g fill="url(#a)"><circle cx="22" cy="20" r="4"/><circle cx="42" cy="20" r="4"/><circle cx="22" cy="44" r="4"/><circle cx="42" cy="44" r="4"/><circle cx="32" cy="32" r="5.5"/></g>
+</svg>

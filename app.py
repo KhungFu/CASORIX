@@ -4759,7 +4759,7 @@ def _acct_fail(ident, now):
 
 LOGIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Hyperstead – Login</title>
-<link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png">
+<link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#e8e8ea;
 font:15px system-ui,sans-serif}form{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(340px,90vw)}
 .logo{width:56px;height:56px;border-radius:14px;display:block;margin-bottom:14px}
@@ -4779,7 +4779,7 @@ def login_page(msg="", status=200):
 _reg_limit, _login_limit, _resend_limit = KO.Limiter(), KO.Limiter(), KO.Limiter()
 AUTH_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Hyperstead – __TITLE__</title>
-<link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png">
+<link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#e8e8ea;
 font:15px system-ui,sans-serif}form,.box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(360px,90vw)}
 .logo{width:56px;height:56px;border-radius:14px;display:block;margin-bottom:14px}

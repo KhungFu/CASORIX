@@ -293,7 +293,7 @@ def state():
 
 # ---------- Seiten ----------
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hyperstead – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png">
+<title>Hyperstead – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>body{margin:0;min-height:100vh;background:#0b0b0c;color:#e8e8ea;font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:16px;box-sizing:border-box}
 .box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(720px,100%);box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 body{grid-template-columns:minmax(0,1fr)}table{display:block;max-width:100%;overflow-x:auto}img{max-width:100%}
@@ -444,7 +444,7 @@ _feedback_limit = KO.Limiter()
 FEEDBACK_MAX = 2000  # Zeichen je Feedback-Nachricht
 
 SITE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hyperstead – __TITLE__</title><meta name="description" content="Build and run a company of AI agents in your own Hyperstead workspace. Your own instance, your own keys, 30 days free."><meta name="theme-color" content="#091321"><link rel="icon" href="/static/logo/hyperstead-32.png">
+<title>Hyperstead – __TITLE__</title><meta name="description" content="Build and run a company of AI agents in your own Hyperstead workspace. Your own instance, your own keys, 30 days free."><meta name="theme-color" content="#091321"><link rel="icon" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>
 :root{color-scheme:dark;--bg:#091321;--card:#101e30;--line:#263b54;--tx:#edf5ff;--mu:#9aadc3;--ac:#55d4e6;--r:18px}*{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:80px}body{margin:0;background:radial-gradient(ellipse at 78% 0%,#18294b 0,transparent 34%),var(--bg);color:var(--tx);font:16px/1.6 system-ui,sans-serif}a{color:var(--ac)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
