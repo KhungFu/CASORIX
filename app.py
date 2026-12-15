@@ -1099,7 +1099,7 @@ def list_models(pid, force=False):
     if pid in ("mock", "cli") or not cfg.get("models_url"):
         return {**base, "models": cfg.get("models") or ([cfg["model"]] if cfg["model"] else [])}
     hit = _models_cache.get(pid)
-    if hit and not force and time.time() - hit[0] < 600:
+    if hit and not force and time.time() - hit[0] < (600 if hit[1].get("live") else 60):  # Fehler nur 60 s merken
         return hit[1]
     keys = provider_keys(pid)
     res = {**base, "models": cfg.get("models") or [cfg["model"]]}

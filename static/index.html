@@ -2423,12 +2423,17 @@ $('#btnKeys').onclick=showKeys;
 function provOptions(def){ return S.providers.map(p=>`<option value="${p.id}" ${p.id===def?'selected':''}>${esc(p.label)}${p.configured?'':(p.id==='ollama'?' — not reachable':' — no key')}</option>`).join(''); }
 async function wirePicker(id){
   const ps=$('#'+id+'_p'), ms=$('#'+id+'_m');
-  async function load(){
-    ms.innerHTML='<option value="">loading …</option>';
-    let r; try{ r=await api('/providers/'+ps.value+'/models'); }catch(e){ r={models:[],default:''}; }
+  // Status + Neu-laden wie im Agentenfenster (Wunsch ABI 2026-12-15: Liste war hier stumm leer)
+  let st=$('#'+id+'_ms'); if(!st){ st=document.createElement('div'); st.id=id+'_ms'; st.style.cssText='font-size:12px;color:var(--mute);margin-top:4px;display:flex;gap:8px;align-items:center';
+    st.innerHTML='<span></span><button type="button" class="btn sm" title="Load the model list from the provider again">🔄</button>'; ms.after(st); }
+  async function load(force){
+    ms.innerHTML='<option value="">loading …</option>'; st.firstChild.textContent='';
+    let r; try{ r=await api('/providers/'+ps.value+'/models'+(force?'?refresh=1':'')); }catch(e){ r={models:[],default:'',error:'List could not be loaded'}; }
     ms.innerHTML=`<option value="">— Default (${esc(r.default||'-')}) —</option>`+(r.models||[]).map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    st.firstChild.textContent=r.error?('⚠ '+r.error):(r.live?`${(r.models||[]).length} models loaded from the provider`:'');
   }
-  ps.onchange=load; load();
+  st.lastChild.onclick=()=>load(true);
+  ps.onchange=()=>load(false); load(false);
 }
 /* ---------- Neue Firma: einfache Einrichtung in 4 Schritten (Wunsch ABI 2026-11-12) ---------- */
 const NW={};
