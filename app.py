@@ -153,6 +153,17 @@ AUTO_RESUME = os.environ.get("PCL_AUTO_RESUME", "1") != "0"
 RETRY_MIN = max(1, int(os.environ.get("PCL_RETRY_MIN", "5")))
 RETRY_MAX = int(os.environ.get("PCL_RETRY_MAX", "6"))
 RESUME_MARK = "RESUME"
+# Tokens alle (Wunsch ABI 2026-12-15): Kontingent/Guthaben leer oder Kontext voll -> Stand sichern, Nachfolger dockt an.
+# PCL_TOKEN_FALLBACK = Liste "anbieter/modell" (Komma), auf die ein Agent dann automatisch umgestellt wird (leer = aus).
+TOKEN_OUT_RE = re.compile(
+    r"insufficient[_ ]quota|exceeded your (?:current )?quota|quota (?:exceeded|exhausted|reached)|RESOURCE_EXHAUSTED|"
+    r"credit balance|insufficient (?:credits?|balance|funds)|out of credits?|not enough credits?|more credits|can only afford|"
+    r"payment required|billing (?:hard )?limit|spend(?:ing)? limit|usage limit|token limit (?:reached|exceeded)|"
+    r"(?:daily|monthly|weekly|hourly|5-hour) limit|limit reached|OUT_OF_TOKENS|HTTP 402", re.I)
+CONTEXT_FULL_RE = re.compile(
+    r"context[_ ]length|maximum context|context window|prompt is too long|input is too long|too many (?:input )?tokens|"
+    r"exceeds? the (?:maximum|max) (?:number of )?tokens|request too large|reduce the length", re.I)
+TOKEN_FALLBACK = [x.strip() for x in os.environ.get("PCL_TOKEN_FALLBACK", "").split(",") if x.strip()]
 
 MAX_REVISIONS = int(os.environ.get("PCL_MAX_REVISIONS", "2"))   # wie oft ein Chef dieselbe Aufgabe zurueckgeben darf
 MAX_REVIEW_PASSES = int(os.environ.get("PCL_MAX_REVIEW_PASSES", "4"))  # Pruefrunden pro Chef-Aufgabe
@@ -774,7 +785,7 @@ def _call_llm(agent, messages, images=None):
     last = None
     # Ueberlastung (429/5xx) oder leere Antwort: alle Keys durchprobieren, dann mit wachsender Pause erneut
     for rnd in range(LLM_RETRIES + 1):
-        wait = 0
+        wait, quota = 0, 0
         for i in range(len(keys)):
             idx = (start + i) % len(keys)
             try:
@@ -802,6 +813,9 @@ def _call_llm(agent, messages, images=None):
                 _key_idx[pid] = idx
                 return out
             last = f"HTTP {r.status_code}: {r.text[:300]}"
+            if r.status_code == 402 or (r.status_code in (400, 403, 429) and TOKEN_OUT_RE.search(r.text or "")):
+                quota += 1  # Kontingent/Guthaben dieses Keys leer: naechster Key, aber nicht stur wiederholen
+                continue
             if images and r.status_code in (400, 413, 415, 422):
                 raise RuntimeError(f"Images rejected: {last}")  # kein Modellausfall, der Chat versucht es ohne Bilder
             if r.status_code in (429, 500, 502, 503, 504, 529):
@@ -816,6 +830,9 @@ def _call_llm(agent, messages, images=None):
                 raise RuntimeError(f"MODEL_GONE: model “{model or cfg['model']}” ({cfg['label']}) no longer exists "
                                    f"or is blocked. Switch to another one in the menu “⚠ Models”. ({last[:160]})")
             raise RuntimeError(last)
+        if quota and quota == len(keys):
+            raise RuntimeError(f"OUT_OF_TOKENS: {cfg['label']} has no tokens or credit left for “{model}” "
+                               f"(all {len(keys)} key(s)). ({last[:200]})")
         if rnd < LLM_RETRIES:
             time.sleep(max(wait, LLM_RETRY_WAIT * (2 ** rnd)))
     if (last or "").startswith(("HTTP 5", "HTTP 429")):
@@ -2175,8 +2192,15 @@ def build_system(agent, project, mode, final_only=False, team_change_ok=False, f
              "and check before reporting that every requested part is included. Write results, files and questions in the language of the assignment.")
     if HO.enabled() and mode != "recruit":
         fields.append('"next_step": "what is still to do for this assignment"')
+        fields.append('"progress": {"goal": "...", "approach": "your plan/intention", "done": ["..."], "open": ["..."], '
+                      '"decisions": ["..."], "files": ["path"], "next_step": "..."}')
         rules.append("next_step is optional: if work is left, say concretely what comes next. The server saves it with your "
                      "result in handover/, so that you or another AI model can continue there after an interruption.")
+        rules.append("progress is your HANDOVER NOTE (short, keywords are enough): the goal, your plan, finished steps, open steps, "
+                     "decisions you made and why, the files you made or rely on, and the next step. Send it with EVERY 'tools' "
+                     "round ({\"tools\": [...], \"progress\": {...}}) and in your final JSON while work is left. Your tokens or "
+                     "credit can run out at any moment, or the owner switches to another AI model: the server saves progress after "
+                     "each round, and your successor continues exactly from it.")
     if mode != "recruit":
         fields.append('"owner_commands": [{"cmd": "exact command", "why": "what it does, where to run it"}]')
         rules.append("owner_commands is optional: commands that only the owner can run himself (on his computer, server or account, "
@@ -2638,13 +2662,98 @@ def handover_block(t):
     try:
         top = top_task(t)
         root = proj_dir(t["project_id"])
-        if not (HO.has_entries(root, top["id"], t["id"]) or str(t.get("feedback") or "").startswith(RESUME_MARK)):
+        if not (HO.has_entries(root, top["id"], t["id"]) or str(t.get("feedback") or "").startswith(RESUME_MARK)
+                or HO.state(root, top["id"], t["id"])):
             return ""
         p = q1("SELECT folder FROM projects WHERE id=?", (t["project_id"],)) or {}
-        return HO.prompt_block(root, top["id"], p.get("folder") or "")
+        a = q1("SELECT * FROM agents WHERE id=?", (t["agent_id"],))
+        return HO.prompt_block(root, top["id"], p.get("folder") or "", t["id"], agent_label(a) if a else "")
     except Exception as e:
         print("Handover error:", e)
         return ""
+
+
+def handover_state(tid, agent=None, **kw):
+    """Arbeitsstand der Aufgabe sichern (progress/files/stopped/exhausted/finished, siehe HO.save_state). Nie mit Fehler abbrechen."""
+    if not HO.enabled():
+        return None
+    try:
+        t = q1("SELECT * FROM tasks WHERE id=?", (tid,))
+        if not t:
+            return None
+        a = agent or q1("SELECT * FROM agents WHERE id=?", (t["agent_id"],))
+        p = q1("SELECT folder FROM projects WHERE id=?", (t["project_id"],)) or {}
+        return HO.save_state(proj_dir(t["project_id"]), top_task(t), tid, agent_label(a), folder=p.get("folder") or "", **kw)
+    except Exception as e:
+        print("Handover error:", e)
+        return None
+
+
+def token_reason(msg):
+    """'tokens' = Kontingent/Guthaben leer, 'context' = Kontextfenster voll, '' = anderer Fehler."""
+    msg = str(msg or "")
+    if CONTEXT_FULL_RE.search(msg):
+        return "context"
+    if TOKEN_OUT_RE.search(msg):
+        return "tokens"
+    return ""
+
+
+def model_key(a):
+    return f"{a.get('provider') or ''}/{a.get('model') or default_model(a.get('provider') or '') or ''}"
+
+
+FALLBACK_RE = re.compile(r"^[a-z0-9_]+/[\w.:@/+-]{0,100}$")
+
+
+def clean_fallback(v):
+    """Ausweich-KIs eines Agenten: Liste 'anbieter/modell' (Text mit Kommas oder Liste), nur angebotene Anbieter, max. 5."""
+    if isinstance(v, str):
+        v = v.split(",")
+    out = []
+    for x in v if isinstance(v, (list, tuple)) else []:
+        x = str(x).strip()
+        if "/" not in x and x:
+            x += "/"  # nur Anbieter = dessen Standardmodell
+        if FALLBACK_RE.match(x) and x.split("/")[0] in PROVIDERS and provider_offered(x.split("/")[0]) and x not in out:
+            out.append(x)
+    return out[:5]
+
+
+def token_fallback(a, exhausted):
+    """Naechstes Modell aus den Ausweich-KIs des Agenten (Einstellungen), dann PCL_TOKEN_FALLBACK, das angeboten wird,
+    einen Schluessel hat und fuer diese Aufgabe noch nicht leer war. Stellt den Agenten um und gibt 'anbieter/modell' zurueck."""
+    try:
+        own = json.loads(a.get("perms") or "{}").get("fallback") or []
+    except (ValueError, AttributeError):
+        own = []
+    for entry in list(own) + TOKEN_FALLBACK:
+        prov, _, model = entry.partition("/")
+        prov, model = prov.strip(), model.strip()
+        if prov not in PROVIDERS or not provider_offered(prov):
+            continue
+        if prov != "mock" and PROVIDERS[prov].get("kind") != "cli" and not provider_keys(prov):
+            continue
+        key = f"{prov}/{model or default_model(prov) or ''}"
+        if key == model_key(a) or key in exhausted:
+            continue
+        ex("UPDATE agents SET provider=?, model=? WHERE id=?", (prov, model, a["id"]))
+        return key
+    return ""
+
+
+def tokens_ran_out(t, a, msg, reason):
+    """Tokens alle: Grund + Modell in den Arbeitsstand, ggf. automatisch auf das Ausweichmodell umstellen.
+    Gibt das neue Modell zurueck ('' = keins, der Besitzer stellt um)."""
+    what = "ran out of tokens/credit" if reason == "tokens" else "context window is full"
+    key = model_key(a)
+    st = handover_state(t["id"], a, stopped=f"{key} {what}: {clip(msg, 300)}", exhausted=key if reason == "tokens" else None) or {}
+    log("tokens_out", f"{key}: {what}", t["project_id"], t["agent_id"], t["id"])
+    new = token_fallback(a, st.get("exhausted") or []) if reason == "tokens" else ""
+    if new:
+        log("model_fallback", f"{a['name']}: {key} -> {new} (tokens ran out)", t["project_id"], t["agent_id"], t["id"])
+        handover_note(t["id"], f"AI model switched automatically: {key} -> {new} (PCL_TOKEN_FALLBACK)", "", a)
+    return new
 
 
 def retry_later(t, a, msg):
@@ -2721,13 +2830,16 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
     text, total, hint = call_llm_img(a, messages, seen)
     if hint:
         log("tool", "Images: " + hint, pid, aid, tid)
-    made, steps, result_idx, trail = [], 0, [], []
+    made, steps, result_idx, trail, written = [], 0, [], [], []
     checked, checks, pushed = set(), 0, False
     while True:
         while allowed:
-            calls = parse_output(text).get("tools")
+            parsed = parse_output(text)
+            calls = parsed.get("tools")
             if not isinstance(calls, list) or not calls:
                 break
+            if parsed.get("progress"):  # Arbeitsstand sofort sichern: gehen danach die Tokens aus, ist er schon da
+                handover_state(tid, a, progress=parsed["progress"])
             if steps >= MAX_TOOL_STEPS:
                 messages += [{"role": "assistant", "content": text},
                              {"role": "user", "content": "The tool limit is reached. Answer NOW without 'tools' with the "
@@ -2786,6 +2898,9 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
                             pass
                 if made_file:
                     made.append(made_file)
+                fpath = c.get("to") if c.get("tool") == "copy_files" else c.get("path")
+                if c.get("tool") in ("write_file", "write_code", "copy_files") and fpath and not str(out).startswith("ERROR"):
+                    written.append(str(fpath)[:200])  # fuer den Arbeitsstand (Uebergabe), nicht fuer die Ergebnisliste
                 arg = str(c.get("query") or c.get("url") or c.get("prompt") or c.get("path") or c.get("name") or c.get("befehl") or "")[:120]
                 log("tool", f"{c.get('tool')}: {arg} -> {out[:150]!r}", pid, aid, tid)
                 outs.append(f"### {c.get('tool')} {arg}\n{clip(out, TOOL_RESULT_CHARS)}")
@@ -2801,6 +2916,9 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
             if trail:  # Zwischenschritt sofort sichern, damit ein Absturz ihn nicht verliert
                 handover_note(tid, f"tool round {steps}", "\n".join(trail), a)
                 trail.clear()
+            if made or written:
+                handover_state(tid, a, files=list(dict.fromkeys(made + written)))
+                written.clear()
             text, t2, hint = call_llm_img(a, messages, seen)
             if hint:
                 log("tool", "view_image: " + hint, pid, aid, tid)
@@ -3086,7 +3204,13 @@ def execute_task(tid):
         if msg.startswith("MODEL_GONE: "):
             msg = msg[len("MODEL_GONE: "):]
             threading.Thread(target=model_check_and_notify, daemon=True).start()
+        reason = token_reason(msg)
+        new = tokens_ran_out(t, a, msg, reason) if reason else ""
+        if msg.startswith("OUT_OF_TOKENS: "):
+            msg = msg[len("OUT_OF_TOKENS: "):]
         if retry_later(t, a, msg):
+            if new:
+                model_changed([aid], new)  # Ausweichmodell: sofort weiter, der Nachfolger liest den Stand
             return
         handover_note(tid, "failed (no automatic retry left)", msg, a)
         finish(tid, "failed", f"Error: {msg}")
@@ -3098,6 +3222,11 @@ def execute_task(tid):
     result = str(data.get("result") or text).strip() + owner_commands_block(data.get("owner_commands"))
     if t.get("retries"):
         set_task(tid, retries=0, retry_at=0)
+    prog = dict(data["progress"]) if isinstance(data.get("progress"), dict) else {}
+    if data.get("next_step") and not prog.get("next_step"):
+        prog["next_step"] = data["next_step"]
+    handover_state(tid, a, progress=prog or None, files=sorted(set(made_files)) or None, stopped="",
+                   finished=not prog.get("next_step"))
     handover_note(tid, f"result ({mode})", result[:1000]
                   + (f"\nFiles: {', '.join(sorted(set(made_files)))[:400]}" if made_files else "")
                   + (f"\nNEXT STEP: {str(data.get('next_step'))[:500]}" if data.get("next_step") else ""), a)
@@ -6199,11 +6328,13 @@ def api_graph(pid):
         counts.setdefault(r["agent_id"], {})[r["status"]] = r["c"]
     for a in agents:
         try:
-            st = int(json.loads(a.get("perms") or "{}").get("werkstatt_stufe", 2))
+            raw = json.loads(a.get("perms") or "{}")
+            st = int(raw.get("werkstatt_stufe", 2))
         except (ValueError, TypeError, AttributeError):
-            st = 2
+            raw, st = {}, 2
         a["perms"] = perms_of(a)
         a["perms"]["werkstatt_stufe"] = st
+        a["perms"]["fallback"] = raw.get("fallback") or [] if isinstance(raw, dict) else []
         a["used_tokens"] = used_tokens(a["id"])
         a["counts"] = counts.get(a["id"], {})
     pend = q1("SELECT COUNT(*) c FROM approvals WHERE status='pending'")["c"]
@@ -6287,6 +6418,7 @@ def api_agent_put(aid):
             p["werkstatt_stufe"] = min(3, max(1, int(st)))
         except (TypeError, ValueError):
             p["werkstatt_stufe"] = 2
+        p["fallback"] = clean_fallback((d["perms"] or {}).get("fallback", old.get("fallback")))
         ex("UPDATE agents SET perms=? WHERE id=?", (json.dumps(p), aid))
         changed.append("perms=" + json.dumps(p))
     if changed:

@@ -195,6 +195,12 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   Neustart (`init_db`): `running` -> `queued` mit RESUME-Feedback (nur wenn feedback leer, Revisionswuensche bleiben). `model_changed(ids)` aus
   `api_agent_put`/`models/replace`/`models/assign`: wartende sofort, gescheiterte oberste Auftraege (`Error:`, 7 Tage) wieder `queued`.
   `PCL_AUTO_RESUME=0` = altes Verhalten. Kontrollgang zeigt wartende unter „STOPPED BY AN ERROR“. Tests `tests/test_handover.py`.
+- Tokens alle (Wunsch ABI 2026-12-15, Doku `docs/tokens-uebergabe.md`): JSON-Feld `progress` (goal/approach/done/open/decisions/files/next_step) mit
+  JEDER Werkzeugrunde und im Ergebnis -> `handover_state` -> `HO.save_state` (`assignment-<id>.state.json` je Aufgabe + Abschnitt `## Current state` vor
+  `## Log`), Dateien aus write_file/write_code/copy_files/Medien traegt der Server selbst ein. `_call_llm`: 402/`TOKEN_OUT_RE` je Key -> nach allen Keys
+  `OUT_OF_TOKENS:` ohne Pausenrunden. `token_reason` (tokens|context) -> `tokens_ran_out` (stopped + exhausted, Audit `tokens_out`), Ausweich-KI
+  `token_fallback` aus `perms.fallback` (UI `#f_fallback`, `clean_fallback`) dann `PCL_TOKEN_FALLBACK`, nie ein Modell aus `exhausted` -> `model_changed`.
+  Nachfolger: `HO.state_block` ganz oben im Auftrag („HANDOVER FROM YOUR PREDECESSOR“, Anleitung zum Andocken). Tests `tests/test_tokens_uebergabe.py`.
 - `rust_builder._target_name`: Bauordner je Toolchain `.rust/<name>/target-<release>-<sha1(rustc -vV)[:8]>` gegen E0514 durch alte Baureste
   (NEXORA, 2026-11-06, Pi hatte rustc/rustdoc/cargo 1.98.0 einheitlich). Alter `target/` bleibt liegen, nie automatisch loeschen.
 
