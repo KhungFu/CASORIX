@@ -39,3 +39,9 @@ def test_design_und_shop_nicht_mehr_in_der_seitenleiste():
     pm = HTML[HTML.index('id="profMenu"'):HTML.index('id="growth"')]
     assert 'data-pm="design"' in pm and 'data-pm="shop"' in pm  # weiter ueber das Profilmenue
     assert not re.search(r"\$\('#btn(Design|Shop)'\)", HTML)
+
+
+def test_abmelden_nur_im_profilmenue():
+    """Wunsch ABI 2026-12-19: Sign out steht mit Konten nur noch im Profilmenue, die Seitenleiste zeigt es nur lokal ohne Konten."""
+    assert 'data-pm="logout"' in HTML
+    assert "$('#btnLogout').style.display = (S.info.auth && !S.info.accounts) ? '' : 'none';" in HTML

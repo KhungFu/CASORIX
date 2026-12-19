@@ -4618,7 +4618,8 @@ async function applyDesign(){
   S.info = await api('/info');
   if(S.info.cloud_mode){ loadOwned(); setInterval(loadOwned, 120000); }  // gekaufte/eigene Welten und Looks im Grafik-Menue
   if(!S.info.telegram_available){ const ti=HELP.findIndex(c=>c.id==='telegram'); if(ti>=0) HELP.splice(ti,1); }
-  $('#btnLogout').style.display = S.info.auth ? '' : 'none';
+  // Abmelden steht im Profilmenue (Wunsch ABI 2026-12-19); die Seitenleiste zeigt es nur noch ohne Konten (lokal mit APP_TOKEN)
+  $('#btnLogout').style.display = (S.info.auth && !S.info.accounts) ? '' : 'none';
   trialBar();
   S.providers = await api('/providers');
   setView(VIEW);
