@@ -2250,6 +2250,8 @@ def may_use_design(cu, d):
     return bool(d["owner"] == cu["id"] or has_license(cu, d["id"]) or (not d["price"] and plan_allows_design(cu, d)))
 
 
+VIEW_TXT = {"rotate": "Visitors may turn the world around (off: the world always stays straight)",
+            "tilt": "Visitors may tilt the world back (off: the world is always seen flat from above)"}
 WORLD_HOWTO = ("Open your Hyperstead, click the view menu at the top (the button left of the zoom) and choose "
                "MODERN → ✨ {name} (all companies). It shows up within about two minutes, or at once after reloading the page. "
                "Right after an update of Hyperstead it can take up to five minutes more.")
@@ -2421,6 +2423,7 @@ Without this file everything works as before.</p>
 <tr><td><code>layout</code></td><td>{e(", ".join(DS.LAYOUTS))}</td></tr>
 <tr><td><code>words</code></td><td>{e(", ".join(DS.WORDS))}</td></tr>
 <tr><td><code>motion</code></td><td>motion for each role, like in way B</td></tr>
+<tr><td><code>view</code></td><td><code>{{"rotate": true, "tilt": true}}</code> lets visitors turn and tilt the world; leave it out and the world always stays straight and flat. Zoom is always on and needs no setting.</td></tr>
 <tr><td><code>pictures</code></td><td><code>{{"file.png": {{"role": …}}}}</code>; role: {e(", ".join(DS.PLAN_ROLES))} (skip = leave the picture out)</td></tr>
 <tr><td>lead, team, member, messenger</td><td><code>motion</code> (same choices as above)</td></tr>
 <tr><td>stage</td><td><code>name</code>, <code>points</code> (give every stage its points; they must rise)</td></tr>
@@ -2438,7 +2441,8 @@ Things Hyperstead does not know (for example <code>palette</code>) and file name
 <tr><td><b>Growth stages</b></td><td>The picture of the lead changes when the company reaches more reward points (from small to big). Points come from good work, never from money.</td><td>up to {DS.LEVELS_MAX} stages, each with a name and points; with a picture or without</td></tr>
 <tr><td><b>Buildings that appear</b></td><td>From a number of points a building appears at a fixed place and stays for good. It is built up with a short animation the first time someone sees it. Each building can move on its own (e.g. palms sway, a lighthouse pulses).</td><td>up to {DS.BUILDINGS_MAX}; place: {e(", ".join(DS.PLACES))}; size: {e(", ".join(DS.SIZES))}; count 1 to {DS.BUILD_COUNT_MAX}; only for some sectors if you like; motion: {e(", ".join(DS.BUILD_MOTIONS))}</td></tr>
 <tr><td><b>Busy or calm</b></td><td>Routes between partners glow while they work together right now.</td><td>automatic</td></tr>
-<tr><td><b>Scenery and ground</b></td><td>The background and the ground under each company stand still.</td><td>one picture each</td></tr></table>
+<tr><td><b>Scenery and ground</b></td><td>The background and the ground under each company stand still.</td><td>one picture each</td></tr>
+<tr><td><b>Turning, tilting, zooming</b></td><td>By default the world stays straight: nobody can turn or tilt it. Zooming in and out always works and is not an option.</td><td>tick “turn” and/or “tilt” when you submit (studio or quick upload), or in the JSON <code>view</code>: {e(", ".join(DS.VIEW_OPTIONS))}</td></tr></table>
 <h2 id="alive" style="margin-top:26px">Make it feel alive: a checklist for designers</h2>
 <p>A world looks like a living landscape when something moves at every level and the place keeps changing as the company works. Give it these layers:</p>
 <ol><li><b>A wide scenery</b> (16:9) and a <b>ground</b> under each company, so every company stands in its own piece of landscape.</li>
@@ -2927,7 +2931,8 @@ def studio_quick(form):
            or f"{name}: a world that grows with the reward points of each company.",
            "price_cents": 0, "version": 1, "colors": dict(STUDIO_BASE["dark"])}
     try:
-        raw["world"] = DS.auto_world(files, motion=bool(form.get("q_motion")), layout=form.get("q_layout", ""), name=name, plan=plan, notes=notes)
+        raw["world"] = DS.auto_world(files, motion=bool(form.get("q_motion")), layout=form.get("q_layout", ""), name=name, plan=plan, notes=notes,
+                                     rotate=bool(form.get("q_rotate")), tilt=bool(form.get("q_tilt")))
     except DS.DesignError as e:
         return raw, probs + e.problems
     if raw["world"]["figures"].get("scenery") and not DS.is_raster(raw["world"]["figures"]["scenery"]):  # App-Hintergrund bleibt SVG
@@ -3005,6 +3010,11 @@ def studio_state(form):
         w["figures"] = figs
         w["motion"] = {k: form.get("wm_" + k) for k in DS.MOTIONS if form.get("wm_" + k)}
         w["words"] = {k: (form.get("ww_" + k) or "").strip() for k in DS.WORDS if (form.get("ww_" + k) or "").strip()}
+        view = {k: True for k in DS.VIEW_OPTIONS if form.get("wv_" + k)}  # Drehen/Neigen nur mit Haken (Wunsch ABI 2026-12-19), Zoom immer an
+        if view:
+            w["view"] = view
+        else:
+            w.pop("view", None)
         if "growth_shown" in form:
             _studio_growth(form, w)
         raw["world"] = w
@@ -3275,6 +3285,10 @@ def design_studio():
     mot_rows = "".join(f'<label>Motion: {k}</label><select name="wm_{k}" {SEL}>' + "".join(f'<option value="{m}"{" selected" if (DS.term("motion", wm.get(k)) or DS.MOTIONS[k][0]) == m else ""}>{e(MOT_TXT[m])}</option>' for m in DS.MOTIONS[k]) + "</select>" for k in DS.MOTIONS)
     WORD_TXT = {"world": "Name of the world (e.g. Forest)", "company": "Word for a company (e.g. Tree)", "lead": "Word for the lead (e.g. Trunk)",
                 "team": "Word for a team (e.g. Branch)", "member": "Word for a member (e.g. Leaf)", "messenger": "Word for the messenger (e.g. Bird)"}
+    wv = W.get("view") if isinstance(W.get("view"), dict) else {}
+    view_rows = ('<label>Turning and tilting (zoom is always on)</label>' + "".join(
+        f'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="wv_{k}" value="1" style="width:auto"{" checked" if wv.get(k) else ""}> {e(VIEW_TXT[k])}</label>'
+        for k in DS.VIEW_OPTIONS))
     word_rows = "".join(f'<label>{e(WORD_TXT[k])}</label><input name="ww_{k}" maxlength="24" value="{e(ww.get(k, ""))}">' for k in DS.WORDS)
     lvs = W.get("levels") if isinstance(W.get("levels"), list) else []
     lv_rows = "".join(
@@ -3309,7 +3323,7 @@ def design_studio():
     world_box = f'''<details style="margin-top:14px"{" open" if W else ""}><summary><b>10. Your own world</b> (pictures, layout, motion and words, no code)</summary>
 <input type="hidden" name="world_shown" value="1"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="world_on" value="1" style="width:auto"{" checked" if W else ""}> This design brings its own world for “All companies”</label>
 <label>Layout (where the pictures stand)</label><select name="w_layout" {SEL}>{lay_opts}</select>
-{fig_rows}{mot_rows}{word_rows}</details>{growth_box}'''
+{fig_rows}{mot_rows}{view_rows}{word_rows}</details>{growth_box}'''
     return site("Design studio", f'''<div class="w"><section><h2>Design studio</h2>
 <p class="sub">Build your own Hyperstead world without writing code: choose an example, write the name and the text for the shop, pick colours, add a logo, a background and pictures for your world, choose layout and motion, set a price and submit.
 Every design is checked by two AIs and approved by us before it appears in the <a href="/designs">shop</a>. Paid designs: we keep {fee} %.</p>
@@ -3320,6 +3334,9 @@ Every design is checked by two AIs and approved by us before it appears in the <
 <label>Name of your world (optional)</label><input name="q_name" maxlength="50" placeholder="e.g. Ecosystem">
 <label>Layout</label><select name="q_layout" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"><option value="">Let Hyperstead choose</option>{"".join(f'<option value="{k}">{e(t)}</option>' for k, t in DS.LAYOUTS.items())}</select>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_motion" value="1" checked style="width:auto"> With motion (things sway, circle and travel; untick for a calm world)</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_rotate" value="1" style="width:auto"> {e(VIEW_TXT["rotate"])}</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_tilt" value="1" style="width:auto"> {e(VIEW_TXT["tilt"])}</label>
+<small class="note">Without these ticks the world always stays straight. Zooming in and out always works.</small>
 <button name="act" value="quick" style="margin-top:8px">⚡ Build my world</button></form>
 <form method="post" action="/account/designs/studio" style="margin-bottom:18px">{tok_}<label>1. Or start from an example</label>
 <div style="display:flex;gap:8px"><select name="tpl" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0">{tpl_opts}</select><button name="act" value="start" class="sec">Start</button></div>

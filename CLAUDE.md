@@ -428,6 +428,10 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Deckende grosse Bilder speichert `_raster_png` als JPEG (`JPEG_QUALITY`), wenn PNG zu gross waere; `clean_raster` liefert dann `data:image/jpeg`.
   `ottoman-city.json` = scene mit `generators/assets/ottoman-panorama.jpg` (aus ABIs ZIP), die Iso-Stadt liegt in `ottoman-city-iso.json`. Gebaeude wachsen im Bild nicht sichtbar.
 
+## Drehen/Neigen eigener Welten (Wunsch ABI 2026-12-19)
+- `world.view` {rotate, tilt} (`DS.VIEW_OPTIONS`, `_clean_view`, nur `true` gespeichert, altes `zoom` ignoriert), world.json `view` (Synonym camera), Haken `q_rotate`/`q_tilt` (Nur hochladen) und `wv_*` (Abschnitt 10), Standard aus.
+  App: `hubCamAllow`/`hubCamEff` nur fuer `HUB.world==='eigen'` (`OWN.view`), Knoepfe per `#app.cam-norot/.cam-notilt` versteckt. Zoomen immer an, keine Option. Tests `tests/test_welt_ansicht.py`.
+
 ## Visuelles Grundprinzip aller Welten (verbindlich, ABI 2026-12-14)
 - `docs/visuelles-grundprinzip.md`: jede Hyperstead-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,
   Bildkarten im Raster oder schwebende Gebaeude; klare Groessenstufen, lesbar auf jeder Zoomstufe, Kooperationen als bewegte, zum Thema passende Boten.

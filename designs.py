@@ -73,6 +73,9 @@ LEVELS_MAX = 6
 BUILDINGS_MAX = 32
 POINTS_MAX = 10_000_000
 BUILD_COUNT_MAX = 8
+# Kamera der eigenen Welt (Wunsch ABI 2026-12-19): Drehen und Neigen nur, wenn der Designer es beim Einreichen anklickt (Standard aus).
+# Zoomen ist immer an und keine Option; ein altes Feld view.zoom wird still ignoriert.
+VIEW_OPTIONS = {"rotate": "visitors may turn the world around", "tilt": "visitors may tilt the world back"}
 BUILD_MOTIONS = ("none", "spin", "pulse", "sway")  # Bewegung je Gebaeude (optional, Wunsch ABI 2026-12-13); fehlt = steht still wie bisher
 ROLES = ("lead", "team", "member", "messenger", "scenery", "ground", "stage", "building", "skip")  # Rolle eines Bildes
 ROLE_TXT = {"lead": "the main building or figure of a company (the boss)", "team": "a department (a quarter, a planet, a branch)",
@@ -335,8 +338,8 @@ def clean_world(w):
         raise DesignError("world: must be an object like {\"layout\": \"circle\", \"figures\": {...}}.")
     bad, out = [], {}
     for k in w:
-        if k not in ("layout", "figures", "motion", "words", "levels", "buildings", "spots"):
-            bad.append(f"world: unknown field '{k}'. Allowed: layout, figures, motion, words, levels, buildings, spots.")
+        if k not in ("layout", "figures", "motion", "words", "levels", "buildings", "spots", "view"):
+            bad.append(f"world: unknown field '{k}'. Allowed: layout, figures, motion, words, levels, buildings, spots, view.")
     lay = term("layout", w.get("layout"))  # alte Namen (orbits, harbour) und andere Woerter -> ein Begriff
     if lay not in LAYOUTS:
         bad.append(f"world.layout: one of {', '.join(LAYOUTS)}.")
@@ -402,6 +405,9 @@ def clean_world(w):
             bad.append("world.spots: layout 'scene' needs at least 2 spots like {\"x\": 50, \"y\": 34} (percent of the picture, the first is the main one).")
     if not out["spots"]:
         out.pop("spots")
+    view = _clean_view(w.get("view"), bad)
+    if view:
+        out["view"] = view
     out["levels"] = _clean_levels(w.get("levels"), bad)
     out["buildings"] = _clean_buildings(w.get("buildings"), bad)
     if not out["levels"]:
@@ -410,6 +416,27 @@ def clean_world(w):
         out.pop("buildings")
     if bad:
         raise DesignError(bad)
+    return out
+
+
+def _clean_view(v, bad):
+    """world.view {"rotate": true, "tilt": true} -> nur die eingeschalteten Optionen. Fehlt = Welt steht gerade (kein Drehen, kein Neigen).
+    "zoom" ist immer an: alte Werte (true/false) werden ignoriert, damit gespeicherte Welten weiter laufen."""
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        bad.append('world.view: must be like {"rotate": true, "tilt": false}.')
+        return {}
+    out = {}
+    for k, x in v.items():
+        if k == "zoom":
+            continue
+        if k not in VIEW_OPTIONS:
+            bad.append(f"world.view: unknown option '{str(k)[:30]}'. Options: {', '.join(VIEW_OPTIONS)} (zoom is always on).")
+        elif not isinstance(x, bool):
+            bad.append(f"world.view.{k}: true or false.")
+        elif x:
+            out[k] = True
     return out
 
 
@@ -659,7 +686,7 @@ def _auto_label(name, drop=()):
 
 PLAN_NAMES = ("world.json", "hyperstead.json", "hyperstead-world.json")  # Einstelldatei im ZIP (Wunsch ABI 2026-12-13)
 PLAN_ROLES = ROLES
-PLAN_TOP = ("name", "description", "layout", "words", "motion", "pictures", "spots")  # spots = Plaetze im Gemaelde (Anordnung scene, Wunsch ABI 2026-12-15)
+PLAN_TOP = ("name", "description", "layout", "words", "motion", "pictures", "spots", "view")  # spots = Plaetze im Gemaelde (Anordnung scene, Wunsch ABI 2026-12-15)
 PLAN_PIC = {"lead": ("motion",), "team": ("motion",), "member": ("motion",), "messenger": ("motion",), "scenery": (), "ground": (), "skip": (),
             "stage": ("name", "points"), "building": ("name", "points", "place", "size", "count", "sectors", "motion")}
 PLAN_MAX = 100_000
@@ -669,6 +696,7 @@ SYNONYMS["field"] = {**dict.fromkeys(("title", "world_name", "worldname"), "name
                      **dict.fromkeys(("arrangement", "style", "structure", "type", "map", "layout_type"), "layout"),
                      **dict.fromkeys(("labels", "terms", "vocabulary", "names", "wording", "glossary"), "words"),
                      **dict.fromkeys(("animation", "animations", "movement", "movements", "motions", "moves"), "motion"),
+                     **dict.fromkeys(("camera", "kamera", "controls", "view_options"), "view"),
                      **dict.fromkeys(("hotspots", "places", "positions", "slots", "pins", "plaetze", "noktalar"), "spots"),
                      **dict.fromkeys(("assets", "images", "files", "pics", "picture", "graphics", "sprites", "artwork", "art", "bilder", "gorseller"), "pictures")}
 SYNONYMS["pic_field"] = {**dict.fromkeys(("type", "kind", "category", "use", "as"), "role"), **dict.fromkeys(("animation", "movement", "move", "anim"), "motion"),
@@ -681,6 +709,7 @@ CANON["field"] = PLAN_TOP
 CANON["pic_field"] = ("role", "motion", "name", "points", "place", "size", "count", "sectors")
 PLAN_LEFT_OUT = {**dict.fromkeys(("palette", "colors", "colours", "color", "colour", "theme_colors", "font", "fonts"), "colours and font are chosen in the studio"),
                  **dict.fromkeys(("growth", "levels", "stages", "buildings", "city_growth", "evolution"), "growth is set per picture with role stage or building"),
+                 **dict.fromkeys(("zoom", "zooming", "can_zoom"), "zoom is always on, it is not an option"),
                  **dict.fromkeys(("version", "schema", "$schema", "format", "generator", "author"), "not needed")}
 PIC_FILE_KEYS = ("file", "filename", "file_name", "src", "path", "image", "picture", "asset")
 
@@ -769,6 +798,22 @@ def parse_plan(text, notes=None):
             say(b.replace("world.", "", 1) + " Left out.")
         if sp:
             res["spots"] = sp
+    if "view" in out:  # Drehen/Neigen (Standard aus); zoom ist immer an
+        vv, res["view"] = out["view"], {}
+        for k0, x in (vv.items() if isinstance(vv, dict) else ()):
+            k = {"turn": "rotate", "rotation": "rotate", "spin": "rotate", "drehen": "rotate", "neigen": "tilt", "incline": "tilt", "pitch": "tilt"}.get(str(k0).strip().lower(), str(k0).strip().lower())
+            if k in ("zoom", "zooming"):
+                say("view.zoom was left out: zoom is always on.")
+            elif k not in VIEW_OPTIONS:
+                say(f"view.{str(k0)[:30]} was left out. Options: {', '.join(VIEW_OPTIONS)}.")
+            elif x in (True, "true", "yes", "on", 1):
+                res["view"][k] = True
+            elif x not in (False, "false", "no", "off", 0, None):
+                say(f"view.{k}: true or false; left out.")
+        if not isinstance(vv, dict):
+            say('view must be like {"rotate": true, "tilt": false}; left out.')
+        if not res["view"]:
+            res.pop("view")
     pics = out.get("pictures", {})
     if isinstance(pics, list):  # Liste [{"file": "a.png", "role": ...}] (so schreiben es viele Chatbots) -> {Dateiname: {...}}
         conv = {}
@@ -873,7 +918,7 @@ def _apply_plan(files, plan, notes=None):
     return out
 
 
-def auto_world(files, motion=True, layout="", name="", plan=None, notes=None):
+def auto_world(files, motion=True, layout="", name="", plan=None, notes=None, rotate=False, tilt=False):
     """{dateiname: svg} -> fertiges Welt-Paket. Fehlende Pflichtbilder werden aus vorhandenen ergaenzt, Wachstum (Stufen + Gebaeude)
     entsteht aus den Stufenbildern und den uebrigen Bildern. Wirft DesignError mit verstaendlicher Meldung.
     plan = gepruefte Einstelldatei (parse_plan): legt Rolle, Stufen, Gebaeude und Bewegung je Bild fest; was sie nicht nennt, laeuft wie bisher ueber den Dateinamen."""
@@ -984,4 +1029,11 @@ def auto_world(files, motion=True, layout="", name="", plan=None, notes=None):
         w["buildings"] = bl[:BUILDINGS_MAX]
     if plan.get("spots"):
         w["spots"] = plan["spots"]
+    view = dict(plan.get("view") or {})  # Haken im Studio schalten zusaetzlich ein, nie aus
+    if rotate:
+        view["rotate"] = True
+    if tilt:
+        view["tilt"] = True
+    if view:
+        w["view"] = view
     return clean_world(w)

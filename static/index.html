@@ -242,7 +242,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 #hubsvg{position:absolute;left:0;top:0;overflow:visible;display:none;--hrot:0}
 /* Drehen und Neigen der modernen Welten (Wunsch ABI 2026-11-04): Beschriftungen drehen sich zurueck und bleiben lesbar */
 #hubsvg text{transform-box:view-box;transform:rotate(calc(var(--hrot) * -1deg))}#hubsvg .hlogo{transform-box:fill-box;transform-origin:center;transform:rotate(calc(var(--hrot) * -1deg))}
-.zoom .cam{display:none}#app.view-hub .zoom .cam{display:block}
+.zoom .cam{display:none}#app.view-hub .zoom .cam{display:block}#app.view-hub.cam-norot .zoom #hRotL,#app.view-hub.cam-norot .zoom #hRotR,#app.view-hub.cam-notilt .zoom #hTiltUp,#app.view-hub.cam-notilt .zoom #hTiltDn,#app.view-hub.cam-norot.cam-notilt .zoom #hCam0{display:none}
 #vp.turning{cursor:grabbing}
 #hubbar{display:none;position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:5;max-width:calc(100% - 20px)}
 #hubbar .seg{display:inline-flex;border:1px solid #2b3a5c;border-radius:12px;overflow:hidden;background:rgba(10,16,34,.85);box-shadow:0 6px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
@@ -1087,7 +1087,7 @@ function zoomAt(f,cx,cy){
 }
 function fit(){
   if(VIEW==='hub'){ const vp=$('#vp').getBoundingClientRect(), top=$('#hubbar').offsetHeight+16; let b=HUB.box; if(!b) return;
-    const c=hubCam(); if(c.rot||c.tilt){  // gedreht/geneigt: Umriss der gedrehten Flaeche einpassen
+    const c=hubCamEff(); if(c.rot||c.tilt){  // gedreht/geneigt: Umriss der gedrehten Flaeche einpassen
       const a=c.rot*Math.PI/180, cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2, w=(b.x1-b.x0)/2, h=(b.y1-b.y0)/2;
       const W2=Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a)), H2=(Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a)))*Math.cos(c.tilt*Math.PI/180);
       b={x0:cx-W2,x1:cx+W2,y0:cy-H2,y1:cy+H2}; }
@@ -1152,7 +1152,7 @@ $('#vp').addEventListener('pointerdown',e=>{
     drag={type:'org', id, sx:e.clientX, sy:e.clientY, o0:o, moved:false}; return;
   }
   if(e.target.closest('#edges path.hit')) return;
-  if(VIEW==='hub' && e.pointerType!=='touch' && (e.button===2 || e.shiftKey)){ e.preventDefault(); drag={type:'turn',sx:e.clientX,sy:e.clientY}; $('#vp').classList.add('turning'); return; }
+  if(VIEW==='hub' && e.pointerType!=='touch' && (e.button===2 || e.shiftKey) && (hubCamAllow().rot || hubCamAllow().tilt)){ e.preventDefault(); drag={type:'turn',sx:e.clientX,sy:e.clientY}; $('#vp').classList.add('turning'); return; }
   drag={type:'pan',sx:e.clientX,sy:e.clientY,vx:V.x,vy:V.y}; $('#vp').classList.add('panning');
 });
 window.addEventListener('pointermove',e=>{
@@ -2689,7 +2689,7 @@ const HELP=[
 <li><b>Going inside:</b> tapping a company zooms in. In the city you see the building cut open: one floor per hierarchy level, as deep as the company is: the management at the very top on the executive floor, below it the department heads, then every further level. Every person sits in their own room in the color of their department; if a department has 4 people on one level, there are 4 rooms there. Every floor places its rooms centered and evenly spaced, departments stay together, the building is as wide as the fullest floor. The building grows with success: from stage 2 an annex and roof garden, from stage 3 an antenna, from stage 4 a helipad. To the right is the org chart (management at the top, departments below), every circle can be tapped. A glowing screen means: this agent is working right now. In the cosmos the solar system gets big: the sun is the management, every planet a department, the moons circling it are its agents (tap a moon to open that agent).</li>
 <li><b>Opening a department:</b> the list of departments is on the left (at the bottom on a phone). Tapping a department, floor or planet shows its team on the right with role, state and running tasks. A name in it opens the agent's panel (tasks, chat, settings) right here, the graphic stays the same. What you change there you also see in city and cosmos.</li>
 <li><b>← All companies</b> or Esc takes you back out. The <b>←</b> button in the top bar goes back to the graphic you saw before.</li>
-<li><b>Rotating and tilting:</b> at the bottom right ⟲ ⟳ rotate the world, ⤵ ⤴ tilt it backwards, ⌂ or “🗂 Arrange” at the top straightens it again and fits everything in, in case you got lost. With the mouse: hold the right mouse button (or Shift) and drag, sideways = rotate, up/down = tilt. On a phone rotate with two fingers or move both fingers up or down together. The names stay readable, the device remembers the position per world.</li>
+<li><b>Rotating and tilting:</b> at the bottom right ⟲ ⟳ rotate the world, ⤵ ⤴ tilt it backwards, ⌂ or “🗂 Arrange” at the top straightens it again and fits everything in, in case you got lost. With the mouse: hold the right mouse button (or Shift) and drag, sideways = rotate, up/down = tilt. On a phone rotate with two fingers or move both fingers up or down together. The names stay readable, the device remembers the position per world. A world from the shop can only be rotated or tilted if its designer allowed it; otherwise these buttons are hidden. Zooming always works.</li>
 <li><b>Choosing a company on the left:</b> if you tap a project in the sidebar on the left, it lights up in city, cosmos and molecule, the other companies fade back, and the view moves to it. Tapping opens it as usual.</li>
 <li><b>Adding an agent:</b> the bar below the growth bar is there in every graphic. A new agent goes into the project shown at the top.</li>
 <li><b>🤝 Collaboration:</b> at the top (or 🤝 in a company's info panel) you link two companies as partners, “Separate” splits them again. Only partners get a road with delivery vans in the city, and spaceships fly between their suns in the cosmos. If both companies are resting, only one slow vehicle is on the way and the road stays dark. When they work, the road lights up and there is more traffic. Companies without a partnership stay unconnected. The agents notice nothing of this.</li>
@@ -3407,8 +3407,12 @@ async function loadFirms(force){
 HUB.cam={};
 try{ HUB.cam=JSON.parse(localStorage.getItem('hs-hubcam')||'{}')||{}; }catch(e){}
 function hubCam(){ return HUB.cam[HUB.world] || (HUB.cam[HUB.world]={rot:0,tilt:0}); }
+// Eigene Welt: Drehen/Neigen nur, wenn der Designer es beim Einreichen angeklickt hat (world.view, Wunsch ABI 2026-12-19); Zoomen geht immer
+function hubCamAllow(){ if(HUB.world!=='eigen') return {rot:true,tilt:true}; const v=(typeof OWN!=='undefined'&&OWN&&OWN.view)||{}; return {rot:!!v.rotate, tilt:!!v.tilt}; }
+function hubCamEff(){ const c=hubCam(), a=hubCamAllow(); return {rot:a.rot?c.rot:0, tilt:a.tilt?c.tilt:0}; }
 function hubCamApply(){
-  const svg=$('#hubsvg'), c=hubCam(), b=HUB.box;
+  const svg=$('#hubsvg'), c=hubCamEff(), b=HUB.box, al=hubCamAllow();
+  $('#app').classList.toggle('cam-norot', !al.rot); $('#app').classList.toggle('cam-notilt', !al.tilt);
   if(VIEW!=='hub' || !b || (!c.rot && !c.tilt)){ svg.style.transform=''; svg.style.setProperty('--hrot',0); return; }
   svg.style.transformOrigin=`${((b.x0+b.x1)/2).toFixed(0)}px ${((b.y0+b.y1)/2).toFixed(0)}px`;
   svg.style.transform=`perspective(${Math.round(Math.max(900,(b.x1-b.x0)*1.6))}px) rotateX(${c.tilt.toFixed(1)}deg) rotateZ(${c.rot.toFixed(1)}deg)`;
@@ -3417,7 +3421,7 @@ function hubCamApply(){
     svg.querySelectorAll('text').forEach(t=>{ t.style.transformOrigin=`${t.getAttribute('x')||0}px ${t.getAttribute('y')||0}px`; }); }
 }
 function hubTurn(dr,dt){
-  const c=hubCam(); c.rot=((c.rot+dr)%360+540)%360-180; c.tilt=Math.min(60,Math.max(0,c.tilt+dt));
+  const c=hubCam(), al=hubCamAllow(); if(!al.rot) dr=0; if(!al.tilt) dt=0; c.rot=((c.rot+dr)%360+540)%360-180; c.tilt=Math.min(60,Math.max(0,c.tilt+dt));
   if(Math.abs(c.rot)<.5) c.rot=0;
   hubCamApply(); clearTimeout(hubTurn.t); hubTurn.t=setTimeout(()=>{ try{ localStorage.setItem('hs-hubcam', JSON.stringify(HUB.cam)); }catch(e){} },300);
 }
@@ -3623,6 +3627,7 @@ function ownSet(w, title){
       name:String(b.name||''), points:+b.points, place:OWN_PLACES.includes(ownTerm(b.place))?ownTerm(b.place):'front', size:OWN_SIZE[b.size]||44,
       count:Math.max(1,Math.min(8,+b.count||1)), sectors:Array.isArray(b.sectors)?b.sectors.slice(0,10).map(String):[], url:svgUrl(b.figure),
       anim:['spin','pulse','sway'].includes(b.motion)?'own-'+b.motion:''}));  // Bewegung je Gebaeude (world.json, Wunsch ABI 2026-12-13)
+    OWN.view={rotate:!!(w.view&&w.view.rotate===true), tilt:!!(w.view&&w.view.tilt===true)};  // Standard: Welt steht gerade, Zoom immer an
     OWN.spots=(Array.isArray(w.spots)?w.spots:[]).filter(p=>p&&Number.isFinite(+p.x)&&Number.isFinite(+p.y)).slice(0,40).map(p=>({x:Math.max(0,Math.min(100,+p.x)), y:Math.max(0,Math.min(100,+p.y))}));
     if(lay==='scene' && (!OWN.url.scenery || OWN.spots.length<2)) OWN.layout='grid';  // ohne Bild/Plaetze wie bisher zeichnen
     OWN.seenKey='hs-ownbuilt:'+(w.words&&w.words.world||'')+':'+lay;

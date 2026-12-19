@@ -53,13 +53,14 @@ In der Design-JSON (Weg B) bleiben unbekannte Felder ein Fehler. In `world.json`
 
 ## `world`
 
-Erlaubt sind nur `layout`, `figures`, `motion`, `words`, `levels`, `buildings`.
+Erlaubt sind nur `layout`, `figures`, `motion`, `words`, `levels`, `buildings`, `spots`, `view`.
 
 | Feld | Wert |
 |---|---|
 | `layout` | `circle` (Kreis, z. B. Kosmos), `grid` (Raster, z. B. Stadt), `tree` (Baum), `network` (Netz, z. B. Molekül), `row` (Reihe mit Vorderseite, z. B. Hafen, Oase). Andere Wörter werden zugeordnet (`city` → `grid`, `harbour`/`orbits` → `row`/`circle`). |
 | `figures` | Bilder je Rolle: `lead` (Leitung, Pflicht), `team` (Abteilung, Pflicht), `member` (Mitarbeiter, Pflicht), `messenger` (Bote zwischen Partnerfirmen), `scenery` (Kulisse), `ground` (Boden unter jeder Firma) |
 | `motion` | `lead`: `none`/`spin`/`pulse`; `team` und `member`: `none`/`circle`/`spin`/`pulse`/`sway`; `messenger`: `travel`/`pause`/`none` |
+| `view` | freiwillig: `{"rotate": true, "tilt": true}` erlaubt Besuchern Drehen bzw. Neigen. Fehlt es (Standard), bleibt die Welt gerade und flach. Zoomen geht immer und ist keine Option (ein altes `zoom` wird ignoriert). |
 | `words` | eigene Wörter, je max. 24 Zeichen ohne Links: `world`, `company`, `lead`, `team`, `member`, `messenger` |
 | `levels` | Wachstumsstufen, max. 6, Punkte streng aufsteigend: `{"name", "points", "figure"?}`; `figure` ersetzt ab dieser Stufe das Leitungsbild |
 | `buildings` | Gebäude, die ab einer Punktzahl dazukommen, max. 32: `{"name", "points", "place", "size", "count", "sectors", "figure"}` |

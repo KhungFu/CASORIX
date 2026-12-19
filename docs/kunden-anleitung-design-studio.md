@@ -48,6 +48,7 @@ Ganz oben im Studio steht der Kasten **⚡ The easy way: just upload your pictur
 1. Deine Bilder auswählen (SVG, PNG, WebP oder JPEG), oder eine ZIP-Datei mit allen Bildern (höchstens 50 MB, Ordner im ZIP sind egal, README/JSON-Dateien werden übersprungen).
 2. Wenn du willst, einen Namen für deine Welt eintragen.
 3. Den Haken **With motion** setzen oder wegnehmen: mit Bewegung oder ruhig.
+   Darunter zwei Haken, beide standardmäßig aus: **Visitors may turn the world around** (Drehen) und **Visitors may tilt the world back** (Neigen). Ohne Haken bleibt die Welt immer gerade. Zoomen geht immer, dafür gibt es keinen Haken. Dieselben zwei Haken stehen auch in Abschnitt 10 des Studios.
 4. Auf **⚡ Build my world** drücken.
 
 Hyperstead erkennt an den Dateinamen, welches Bild was ist:
