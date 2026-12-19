@@ -161,6 +161,10 @@ def provision(label, plan_key, env_in):
         if _bindings(i.get("HostConfig", {}).get("PortBindings")) != _bindings(want):
             fl = (env_in or {}).get("PCL_FIRM_LIMIT")
             return change_plan(label, plan_key, int(fl) if str(fl or "").isdigit() else None)
+        if (i.get("State") or {}).get("Status") == "created" and should_run(i):  # angelegt, aber nie gestartet (siehe should_run)
+            with instance_lock():
+                D.start(cname(label))
+                _peers_after_start(label)
         return status(label)
     if MAX_INSTANCES and len(D.list_managed()) >= MAX_INSTANCES:
         raise D.DockerError(429, "The maximum number of instances is reached.")
@@ -211,6 +215,42 @@ class instance_lock:
         return False
 
 
+# "created" = angelegt, aber nie gestartet. Das passiert, wenn start.sh den Verwalter mitten in einer Erneuerung neu anlegt (zwischen
+# create und start). So eine Instanz soll laufen, sie wurde nie bewusst gestoppt (das waere "exited"). Sonst blieb sie fuer immer aus und
+# "Open Hyperstead" zeigte HTTP ERROR 502 (ABI 2026-12-19, hs-c4).
+# Eine gestoppte Instanz ist nach dem Erneuern bei Docker ebenfalls "created"; sie traegt darum das Label STOPPED_LABEL und bleibt aus.
+STOPPED_LABEL = "hyperstead.stopped"
+
+
+def should_run(i):
+    i = i or {}
+    st = (i.get("State") or {}).get("Status")
+    if st == "created":
+        return ((i.get("Config") or {}).get("Labels") or {}).get(STOPPED_LABEL) != "1"
+    return st in ("running", "restarting")
+
+
+def start_stuck():
+    """Instanzen im Zustand "created" starten und Portal/Caddy in ihr Netz haengen. Wirft nie. -> gestartete Labels."""
+    done = []
+    try:
+        for name, state in D.list_managed():
+            m = re.fullmatch(r"hs-(c[0-9]{1,9})", name or "")
+            if not m or state != "created" or not should_run(D.inspect(name)):
+                continue
+            try:
+                with instance_lock():
+                    D.start(name)
+                    _peers_after_start(m.group(1))
+                done.append(m.group(1))
+                print(f"NOTE: instance {m.group(1)} was created but never started; started it now", flush=True)
+            except Exception as e:
+                print(f"WARNING: start of {m.group(1)} failed: {e.__class__.__name__}", flush=True)
+    except Exception as e:  # Hintergrundarbeit darf den Verwalter nie stoppen
+        print(f"WARNING: start check failed: {e.__class__.__name__}", flush=True)
+    return done
+
+
 def refresh_image(label):
     """Ersetzt eine Instanz durch das lokal gebaute Image (neuer Code). Datenvolumen, Stufe, Einstellungen und
     Laufzustand bleiben: eine gestoppte Instanz bleibt gestoppt."""
@@ -226,14 +266,17 @@ def _refresh_image(label):
     plan_key = labels.get("hyperstead.plan") or PL.TRIAL_KEY
     env = dict(e.split("=", 1) for e in i["Config"].get("Env", []) if "=" in e)
     keep = {k: v for k, v in env.items() if k in PASS_ENV}
-    was_running = i.get("State", {}).get("Status") == "running"
+    was_running = should_run(i)
     try:
         D.stop(cname(label))
     except D.DockerError:
         pass
     D.remove(cname(label))
     netz.prepare(label)
-    D.create(cname(label), build_spec(label, plan_key, keep))
+    spec = build_spec(label, plan_key, keep)
+    if not was_running:
+        spec["Labels"][STOPPED_LABEL] = "1"  # bleibt gestoppt, auch wenn Docker sie nur als "created" fuehrt
+    D.create(cname(label), spec)
     if was_running:
         D.start(cname(label))
         _peers_after_start(label)  # nur laufende Instanzen verbinden; Warnung, kein Abbruch (Instanz existiert bereits)
@@ -370,7 +413,7 @@ def auto_refresh():
             if not i or not i.get("Image") or i["Image"] == want:
                 continue
             old.append(m.group(1))
-            if (i.get("State") or {}).get("Status") == "running":
+            if should_run(i):
                 running.add(m.group(1))
         old.sort(key=lambda x: int(x[1:]))
         if old:
@@ -422,6 +465,7 @@ def _reconnect_loop():
     while True:
         peers_changed()  # aktuellen Stand merken, die Peer-Wache meldet nur spaetere Wechsel
         reconnect_peers()  # zuerst: Portal/Caddy in alle Netze (dauert Sekunden, Updates koennen Minuten dauern)
+        start_stuck()
         auto_refresh()
         repair_networks()
         reconnect_peers()

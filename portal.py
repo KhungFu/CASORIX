@@ -1119,6 +1119,17 @@ def inst_html(cu):
     return "<p>Your own Hyperstead is being prepared. Reload this page in a minute.</p>"
 
 
+def wake_instance(cu):
+    """Vor dem Oeffnen: Instanz, die nur angelegt und nie gestartet ist ("created", z. B. Verwalter mitten im Update neu angelegt), jetzt
+    starten. Sonst zeigte "Open Hyperstead" HTTP ERROR 502 (ABI 2026-12-19). Bewusst gestoppte ("exited") bleiben aus. Wirft nie."""
+    try:
+        if (IN.status(cu["id"]) or {}).get("state") == "created":
+            IN.create(cu["id"], cu["plan"], instance_env(cu))  # Verwalter startet eine vorhandene "created"-Instanz (provision)
+            time.sleep(3)  # App braucht einen Moment bis zum ersten Antworten
+    except Exception as e:
+        print(f"WARNING: instance check failed: {e.__class__.__name__}", flush=True)
+
+
 @app.get("/open")
 def open_instance():
     """Nach der Anmeldung direkt in die eigene Instanz: starten falls noetig, warten, dann mit Einmal-Ticket hinein."""
@@ -1128,6 +1139,8 @@ def open_instance():
     cu = ensure_instance(cu)
     if cu["deleted"] or cu["deleting"]:
         return redirect("/login")  # wird gerade entfernt: kein Ticket, keine neue Instanz
+    if cu["inst"] == "running" and IN.enabled():
+        wake_instance(cu)
     url = instance_link(cu) if cu["inst"] == "running" else ""
     if url:
         tok = IN.sso_make(IN.instance_key(IN.label(cu["id"])))

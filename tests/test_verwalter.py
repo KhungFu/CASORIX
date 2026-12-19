@@ -389,6 +389,23 @@ def test_image_aktualisieren_behaelt_stufe_einstellungen_und_zustand(V):
         V.refresh_image("c9")
 
 
+def test_nur_angelegte_instanz_wird_gestartet(V):
+    """ABI 2026-12-19: hs-c4 stand auf "created" (start.sh legte den Verwalter mitten im Update neu an) -> 502 bei Open Hyperstead."""
+    c = V.app.test_client()
+    for lbl in ("c1", "c2", "c3"):
+        c.post("/instances", json={"label": lbl, "plan": "trial"}, headers=H(V))
+    V.fake.c["hs-c1"]["state"] = "created"
+    V.fake.c["hs-c2"]["state"] = "exited"
+    assert V.refresh_image("c1")["state"] == "running"  # created bleibt nicht aus
+    assert V.refresh_image("c2")["state"] != "running"  # bewusst gestoppt bleibt gestoppt (Docker: "created" mit Label)
+    V.fake.c["hs-c3"]["state"] = "created"
+    assert V.start_stuck() == ["c3"] and V.fake.c["hs-c3"]["state"] == "running"
+    assert V.fake.c["hs-c2"]["state"] != "running"
+    assert c.post("/instances", json={"label": "c2", "plan": "trial"}, headers=H(V)).get_json()["state"] != "running"
+    V.fake.c["hs-c3"]["state"] = "created"  # Portal fragt beim Oeffnen erneut an: vorhandene created-Instanz wird gestartet
+    assert c.post("/instances", json={"label": "c3", "plan": "trial"}, headers=H(V)).get_json()["state"] == "running"
+
+
 def test_instanz_bekommt_eigenes_netz_und_portal_proxy_werden_verbunden(V, monkeypatch):
     monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
     monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")
