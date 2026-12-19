@@ -171,6 +171,35 @@ for c in $(docker ps --format '{{.Names}}' 2>/dev/null | grep -E '^hs-c[0-9]+$')
   else bad "$c erreicht das Portal NICHT (Netz $NETMODE, ${R:0:140}). Der Verwalter repariert das innerhalb einer Minute selbst; sonst: bash deploy/cloud/refresh-instances.sh"; fi
 done
 
+# Erreicht Caddy die Kunden-Instanzen? Sonst zeigt "Open Hyperstead" HTTP ERROR 502 (ABI 2026-12-19, hs-c4 auf Port 9204).
+# Fehlt Caddy im Instanznetz, haengt doctor.sh ihn selbst wieder hinein und prueft erneut.
+PROXY_C="${PCL_PROXY_CONTAINER:-hyperstead-caddy}"
+caddy_check() {
+  docker exec "$PROXY_C" wget -q -T 5 -O /dev/null "http://$1:8787/static/logo/hyperstead-32.png" >/dev/null 2>&1 && echo 200 && return
+  docker exec "$PROXY_C" nslookup "$1" >/dev/null 2>&1 || { echo NAME; return; }
+  echo ERR
+}
+if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$PROXY_C"; then
+  for c in $(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^hs-c[0-9]+$'); do
+    NETMODE="$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$c" 2>/dev/null)"
+    STATE="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c" 2>/dev/null)"
+    case "$STATE" in
+      running*) ;;
+      *) bad "$c laeuft nicht (Zustand: $STATE). Letzte Zeilen: docker logs --tail 40 $c"; continue ;;
+    esac
+    R="$(caddy_check "$c")"
+    if [ "$R" = "NAME" ] && [ "$NETMODE" = "hs-net-${c#hs-}" ]; then
+      echo "  [..] $PROXY_C findet $c nicht. Haenge $PROXY_C ins Netz $NETMODE ..."
+      docker network disconnect -f "$NETMODE" "$PROXY_C" >/dev/null 2>&1
+      docker network connect "$NETMODE" "$PROXY_C" >/dev/null 2>&1
+      R="$(caddy_check "$c")"
+    fi
+    if [ "$R" = "200" ]; then ok "$PROXY_C erreicht $c (Zustand: $STATE)"
+    elif [ "$R" = "NAME" ]; then bad "$PROXY_C findet $c nicht (Netz $NETMODE). Danach: bash deploy/cloud/start.sh"
+    else bad "$PROXY_C erreicht $c, aber die Instanz antwortet nicht (Zustand: $STATE). Startet sie gerade neu, 2 Minuten warten; sonst: docker logs --tail 40 $c"; fi
+  done
+fi
+
 CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
 [ -n "$CODE" ] && { echo; echo "Einrichtungscode fuer den Assistenten im Browser: $CODE"; }
 
