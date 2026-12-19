@@ -764,8 +764,6 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <summary title="Personal and company account settings">Account<span class="grp-dot" aria-hidden="true"></span></summary>
         <button class="side-btn" id="btnBilling" style="display:none" title="Invoice address, VAT number and company tax details">Billing</button>
         <button class="side-btn" id="btnTaxes" style="display:none" title="VAT registrations for this company">Tax registrations</button>
-        <button class="side-btn" id="btnDesign" style="display:none" title="Choose the appearance of Hyperstead">Appearance &amp; design</button>
-        <button class="side-btn" id="btnShop" style="display:none" title="Open the design shop in a new tab">Design shop</button>
         <button class="side-btn" id="btnAccount" style="display:none" title="Profile, plan, password and account details">Profile <span class="badge" id="profbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnLogout" style="display:none" onclick="location.href='/logout'">Sign out</button>
       </details>
@@ -819,6 +817,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
             <button role="menuitemradio" class="vsub" data-view="hub" data-hubworld="stadt" title="All companies as a city: each company a building, roads only where they collaborate">🏙 City (all companies)</button>
             <button role="menuitemradio" class="vsub" data-view="hub" data-hubworld="kosmos" title="All companies as a cosmos: each company a solar system, spaceships only where they collaborate">🌌 Cosmos (all companies)</button>
             <button role="menuitemradio" class="vsub" data-view="hub" data-hubworld="molekuel" title="All companies as molecules: each company its own molecule, partners linked by bonds">🧬 Molecule (all companies)</button>
+            <div id="gOwned" role="none"></div>
           </div>
         </div>
         <button class="icon-btn" id="gTheme" title="Switches between light and dark appearance (applies to this device)">🌓</button>
@@ -2105,7 +2104,7 @@ async function showAccount(){
     <div class="row" style="margin-top:10px"><button class="btn pri" id="ac_save" title="Change your password. Other devices are signed out.">Change password</button>
     <a class="btn" href="/logout" title="Sign out on this device">Sign out</a></div>`;
   const go=(id,sel)=>{ const b=$('#'+id); if(b) b.onclick=()=>{ closeOv(); setTimeout(()=>$(sel).click(),0); }; };
-  go('pf_setup','#btnSetup'); go('pf_bill','#btnBilling'); go('pf_design','#btnDesign');
+  go('pf_setup','#btnSetup'); go('pf_bill','#btnBilling'); if($('#pf_design')) $('#pf_design').onclick=()=>{ closeOv(); setTimeout(showDesigns,0); };  // Design nur noch ueber das Profil (Wunsch ABI 2026-12-19)
   if($('#ac_notify')) $('#ac_notify').onchange=async()=>{ try{ await api('/account/notify','PUT',{on:$('#ac_notify').checked}); toast('Saved'); }catch(e){} };
   $('#ac_save').onclick=async()=>{ try{ await api('/account/password','POST',{current:$('#ac_cur').value,new:$('#ac_new').value}); toast('Password changed'); $('#ac_cur').value=''; $('#ac_new').value=''; }catch(e){} };
 }
@@ -2121,6 +2120,24 @@ async function showAccount(){
     else if(k==='shop'||k==='plan') openPortal(k==='shop'?'shop_url':'portal_url'); });
 })();
 // Design-/Weltauswahl in der Instanz (war mit #40 versehentlich weggefallen, Wunsch ABI 2026-12-13 „Ich kann es nicht aussuchen“)
+/* Gekaufte und eigene Welten/Looks erscheinen von selbst im Grafik-Menue (Wunsch ABI 2026-12-19). Aktive Welt = Eintrag data-hubworld="eigen" aus ownSet. */
+async function loadOwned(){
+  let d; try{ const r=await fetch('/api/designs',{headers:{'X-PCL':'1'}}); if(!r.ok) return; d=await r.json(); }catch(e){ return; }
+  const own=(Array.isArray(d.designs)?d.designs:[]).filter(x=>x&&x.allowed&&(x.owned||x.mine||x.active));
+  const worlds=own.filter(x=>x.world&&!x.active), looks=own.filter(x=>!x.world);
+  const btn=(x,txt,tip)=>`<button role="menuitemradio" class="vsub${x.on?' on':''}" aria-checked="${!!x.on}" data-design="${+x.id}" data-dw="${x.world?1:0}" title="${esc(tip)}">${esc(txt)}</button>`;
+  const activeLook=d.default_active?0:(looks.find(x=>x.active)||{}).id;
+  let h=worlds.map(x=>btn(x,'✨ '+short(x.world||x.name,40)+' (all companies)','Your world from the shop: '+(x.world||x.name)+'. Click to switch to it.')).join('');
+  if(looks.length) h+='<hr><span class="vgrp">Your looks</span>'+btn({id:0,on:activeLook===0},'Standard look','The original colours and background of Hyperstead')
+    +looks.map(x=>btn({...x,on:x.active},'🎨 '+short(x.name,40),'Your look from the shop: colours, logo and background. Click to use it.')).join('');
+  if($('#gOwned').innerHTML!==h) $('#gOwned').innerHTML=h;
+}
+$('#gOwned').addEventListener('click', async e=>{ const b=e.target.closest('[data-design]'); if(!b) return; e.stopPropagation(); viewMenu(false);
+  const r=await fetch('/api/designs/select',{method:'POST',headers:{'Content-Type':'application/json','X-PCL':'1'},body:JSON.stringify({id:+b.dataset.design})}); const j=await r.json().catch(()=>({}));
+  if(!r.ok){ toast(j.error||'Could not change the design'); return; }
+  await applyDesign(); loadOwned();
+  if(b.dataset.dw==='1'){ HUB.world='eigen'; try{ localStorage.setItem('hs-hubworld','eigen'); }catch(err){} setView('hub'); toast('World switched on'); } else toast('Look changed');
+});
 async function showDesigns(){
   openOv('🎨 Design and world'); const body=$('#ovbody'); body.innerHTML='<p>Loading …</p>';
   let d; try{ const r=await fetch('/api/designs',{headers:{'X-PCL':'1'}}); d=await r.json(); if(!r.ok) throw new Error(d.error||('Error '+r.status)); }
@@ -2141,21 +2158,18 @@ async function showDesigns(){
   body.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
     const r=await fetch('/api/designs/select',{method:'POST',headers:{'Content-Type':'application/json','X-PCL':'1'},body:JSON.stringify({id:+b.dataset.d})}); const j=await r.json().catch(()=>({}));
     if(!r.ok){ toast(j.error||'Could not change the design'); return; }
-    await applyDesign();
+    await applyDesign(); loadOwned();
     if(b.dataset.w==='1'){ toast('World switched on'); showWorld(); } else { toast('Design changed'); showDesigns(); }
   });
 }
-$('#btnDesign').onclick=showDesigns;
 $('#btnAccount').onclick=showAccount;
 /* Portal-Seiten (Shop, Plan): Adresse kommt vom Server; die Anmeldung im Portal ist getrennt, darum ?next= (Rueckkehr auf genau diese Seite) */
 function portalUrl(u,path){ if(!u) return ''; const b=u.replace(/\/(designs|account)\/?$/,''); return path==='/designs'? b+'/designs' : b+'/login?next='+encodeURIComponent(path); }
 async function openPortal(key){ try{ const a=await api('/account'); const u=portalUrl(a[key],key==='shop_url'?'/designs':'/account'); if(u) window.open(u,'_blank','noopener'); else toast('The portal address is not set yet.'); }catch(e){} }
-$('#btnShop').onclick=()=>openPortal('shop_url');
 async function trialBar(){
   if(!S.info.accounts) return;
   $('#btnProfile').style.display='';
   let a; try{ a=await api('/account'); }catch(e){ return; }
-  if(a.shop_url) $('#btnShop').style.display='';
   $('#btnProfile').textContent=(a.username||'?').slice(0,1).toUpperCase();
   let b=$('#trialbar'); if(!b){ b=document.createElement('div'); b.id='trialbar'; document.body.appendChild(b); }
   if(a.paid||(!a.locked&&a.trial_days_left>7)){ b.style.display='none'; return; }
@@ -2617,7 +2631,7 @@ const HELP=[
 <li><b>🌓</b> switches light/dark. Under ⓘ you can turn off motion and celebration effects.</li></ul>`},
  {id:'konto',t:'👤 Account and trial',h:`<p>In the cloud version you sign in with your user name and password. Registration sends a confirmation link to your e-mail address (when the service has a mail server).</p>
 <ul><li><b>Trial:</b> 30 days from registration. A bar at the bottom warns you in the last 7 days. After the trial your data is kept, but you cannot work until the plan is active.</li>
-<li><b>🎨 Design:</b> choose the look or a world for your Hyperstead right here (profile menu → Choose design). Free designs and your own approved worlds apply at once; paid ones link to the shop. A world then appears in the view menu under MODERN as ✨ &lt;name&gt; (all companies). After sign-in from the website you land in your Hyperstead directly.</li>
+<li><b>🎨 Design:</b> choose the look or a world for your Hyperstead right here (profile menu → Choose design). Free designs and your own approved worlds apply at once; paid ones link to the shop. A world then appears in the view menu under MODERN as ✨ &lt;name&gt; (all companies). Every world and look you bought or made yourself appears there by itself (looks under “Your looks”), one click switches to it. The design shop opens from the profile menu (🛍 Design shop). After sign-in from the website you land in your Hyperstead directly.</li>
 <li><b>👤 Account:</b> shows the remaining days and changes your password. Changing it signs out all other devices.</li>
 <li><b>Too many wrong passwords:</b> sign-in is blocked for 10 minutes.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
@@ -3636,7 +3650,7 @@ function ownSet(w, title){
   let b=$('#gViewMenu').querySelector('[data-hubworld="eigen"]');
   if(OWN){
     if(!b){ b=document.createElement('button'); b.setAttribute('role','menuitemradio'); b.className='vsub'; b.dataset.view='hub'; b.dataset.hubworld='eigen';
-      $('#gViewMenu').appendChild(b);
+      $('#gViewMenu').insertBefore(b, $('#gOwned'));
       if(ownSet.done) toast('New world in the view menu: MODERN → ✨ '+short(OWN.title||OWN.words.world||'My world',40)); }
     b.textContent='✨ '+short(OWN.title||OWN.words.world||'My world',40)+' (all companies)';  // Name wie im Shop (Wunsch ABI 2026-12-13: ein Name)
     b.title='All companies in the world from your design: '+(OWN.title||OWN.words.world||'your own world');
@@ -4602,7 +4616,7 @@ async function applyDesign(){
   applyDesign(); setInterval(applyDesign, 120000);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyDesign(); });  // zurueck im Tab: neu gewaehlte Welt gleich holen
   S.info = await api('/info');
-  if(S.info.cloud_mode && $('#btnDesign')) $('#btnDesign').style.display='';
+  if(S.info.cloud_mode){ loadOwned(); setInterval(loadOwned, 120000); }  // gekaufte/eigene Welten und Looks im Grafik-Menue
   if(!S.info.telegram_available){ const ti=HELP.findIndex(c=>c.id==='telegram'); if(ti>=0) HELP.splice(ti,1); }
   $('#btnLogout').style.display = S.info.auth ? '' : 'none';
   trialBar();

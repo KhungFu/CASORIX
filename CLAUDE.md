@@ -431,6 +431,8 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 ## Drehen/Neigen eigener Welten (Wunsch ABI 2026-12-19)
 - `world.view` {rotate, tilt} (`DS.VIEW_OPTIONS`, `_clean_view`, nur `true` gespeichert, altes `zoom` ignoriert), world.json `view` (Synonym camera), Haken `q_rotate`/`q_tilt` (Nur hochladen) und `wv_*` (Abschnitt 10), Standard aus.
   App: `hubCamAllow`/`hubCamEff` nur fuer `HUB.world==='eigen'` (`OWN.view`), Knoepfe per `#app.cam-norot/.cam-notilt` versteckt. Zoomen immer an, keine Option. Tests `tests/test_welt_ansicht.py`.
+- Gekaufte im Grafik-Menue (Wunsch ABI 2026-12-19): Portal `instance-designs` liefert `owned` (eigen oder Lizenz), App `loadOwned` (alle 120 s, nur Cloud) fuellt `#gOwned`
+  (nicht aktive Welten + Gruppe „Your looks“), Klick -> `/api/designs/select`. `#btnDesign`/`#btnShop` aus der Seitenleiste entfernt, Design/Shop nur im Profilmenue. Tests `tests/test_gekaufte_im_menue.py`.
 
 ## Visuelles Grundprinzip aller Welten (verbindlich, ABI 2026-12-14)
 - `docs/visuelles-grundprinzip.md`: jede Hyperstead-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,

@@ -64,8 +64,7 @@ def test_kundenbereich_verlinkt_zum_aussuchen(P):
 
 
 def test_auswahl_in_der_app_ist_da():
-    assert "async function showDesigns()" in HTML and "$('#btnDesign').onclick=showDesigns;" in HTML
-    assert re.search(r"cloud_mode && \$\('#btnDesign'\)\) \$\('#btnDesign'\)\.style\.display=''", HTML)
+    assert "async function showDesigns()" in HTML and "else if(k==='design') showDesigns();" in HTML  # nur noch ueber das Profilmenue
     assert "'Use this world'" in HTML and "visibilitychange" in HTML
 
 

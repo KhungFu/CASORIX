@@ -4773,7 +4773,8 @@ def instance_designs(label):
         out.append({"id": d["id"], "name": d["name"], "descr": d["descr"], "price": d["price"], "price_label": eur(d["price"]),
                     "colors": [cols[k] for k in ("bg", "panel", "accent", "accent2", "text") if k in cols],
                     "allowed": may_use_design(cu, d), "active": cu["design"] == d["id"],
-                    "world": (world_name(d) or d["name"]) if design_is_world(d) else "", "mine": d["owner"] == cu["id"]})
+                    "world": (world_name(d) or d["name"]) if design_is_world(d) else "", "mine": d["owner"] == cu["id"],
+                    "owned": bool(d["owner"] == cu["id"] or has_license(cu, d["id"]))})  # gekauft/eigen -> erscheint im Grafik-Menue der Instanz
     return jsonify({"designs": out, "default_active": not cu["design"], "shop": base_url() + "/designs"})
 
 
