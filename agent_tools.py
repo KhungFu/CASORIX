@@ -31,6 +31,7 @@ from urllib.parse import parse_qs, quote, unquote, urljoin, urlparse
 
 import requests
 
+import canva_bruecke  # Canva fuer alle Agenten ueber die Claude-CLI
 import win_pfade
 
 win_pfade.erweitern()  # Windows: nachinstallierte Programme (winget, Tesseract, Git-Bash ...) ohne neues Fenster finden
@@ -89,6 +90,9 @@ TOOLS = {
     "canva_upload": ("images", '{"tool": "canva_upload", "path": "input/reference.jpg", "upload_url": "https://..."}  Upload an image from the '
                                'project folder to Canva (only if your AI has the Canva connection). First get a fresh upload_url with Canva '
                                'create-upload-url, then call this; the answer contains the Canva media ID for generate-image imageReferences'),
+    "canva": ("images", '{"tool": "canva", "request": "Find my newest designs and list titles and links"}  Work in the owner\'s Canva account, whatever AI you are: '
+                        'search and read designs, create new ones, copy, resize, export (the answer contains links, fetch files with download_file). '
+                        'Existing designs are never changed. For single pictures use image_generate'),
     "image_generate": ("images", """{"tool": "image_generate", "prompt": "detailed image description incl. style", "name": "logo"}  Create an image with AI (PNG), default: new in assets/.
      Optional: "refs": ["input/template.png", "karten/characters.png"] = up to 4 reference images from the project folder, so that characters and style
      stay the same across many images (for series ALWAYS pass the same reference images); "format": "square" | "portrait" | "landscape";
@@ -202,6 +206,7 @@ def available(perms):
             and (n != "browse_page" or browser_enabled())
             and (n != "run_code" or run_enabled())
             and (n != "rust_project" or cargo_enabled())
+            and (n != "canva" or canva_bruecke.connected())
             and (n != "canva_upload" or canva_enabled())]
 
 
@@ -1513,7 +1518,7 @@ def canva_upload(root, path, upload_url):
             "Use the media ID from this answer in generate-image imageReferences.")
 
 
-IMAGE_FALLBACKS = {"sdcpp": "_gen_sdcpp", "pollinations": "_gen_pollinations"}
+IMAGE_FALLBACKS = {"sdcpp": "_gen_sdcpp", "pollinations": "_gen_pollinations", "openrouter": "_gen_openrouter"}
 
 
 def image_fallbacks(prov=None):
@@ -1536,7 +1541,7 @@ def _image_fallback(e, prov, gen, prompt, refs, fmt, call):
     """Hauptanbieter ist gescheitert: IMAGE_FALLBACK der Reihe nach probieren.
     sdcpp = eigener Bildrechner (Laptop, gratis, MIT Referenzbildern); pollinations = gratis, ohne Key OHNE Referenzbilder.
     Gibt (data, refs, Hinweis) zurueck oder wirft den Fehler weiter."""
-    canva = (f" Alternative: {CANVA_HOWTO}" if canva_enabled() else "")
+    canva = (f" Alternative: {CANVA_HOWTO}" if canva_enabled() and prov != "canva" else "")
     chain = [p for p in image_fallbacks(prov) if not (p == "pollinations" and gen is _gen_pollinations)
              and not (p == "sdcpp" and gen is _gen_sdcpp)]
     if not chain:
@@ -1555,6 +1560,14 @@ def _image_fallback(e, prov, gen, prompt, refs, fmt, call):
             how = "with the same reference images" if refs else "on your own image computer"
             return data, refs, (f"NOTE: switched to your own image computer (sdcpp), generation not possible with {first}. "
                                 f"Created {how}. Error: {_clip(str(e), 160)} ")
+        if alt == "openrouter":
+            try:
+                data = _gen_openrouter(prompt, refs, fmt, call)
+            except (ToolError, requests.RequestException) as e2:
+                tried.append(f"openrouter ({_err_code(e2)}: {_clip(str(e2), 120)})")
+                continue
+            return data, refs, (f"NOTE: switched to OpenRouter (costs credit), generation not possible with {first}. "
+                                f"Error: {_clip(str(e), 160)} ")
         # pollinations
         if refs and canva and not _env("POLLINATIONS_API_KEY").strip():
             # Ersatzbild ohne Referenzbild wuerde Figuren/Stil verfehlen: lieber Canva mit Referenzbild
@@ -1567,6 +1580,38 @@ def _image_fallback(e, prov, gen, prompt, refs, fmt, call):
         return data, keep, (f"NOTE: switched to Pollinations, free generation not possible with {first}. "
                             f"{how}.{also} Error: {_clip(str(e), 160)} ")
     raise ToolError(f"{_clip(str(e), 300)}. Fallback failed too: {'; '.join(tried)}.{canva}")
+
+
+def _canva_post(url, data):
+    u = urlparse(url)
+    if u.scheme != "https" or not _canva_host_ok(u.hostname):
+        raise ToolError(f"Canva upload link has an unexpected host '{u.hostname or ''}'")
+    check_public(u.hostname)
+    r = requests.post(url, data=data, headers={"Content-Type": "application/octet-stream"}, timeout=120, allow_redirects=False)
+    if r.status_code not in (200, 201):
+        raise ToolError(f"Canva upload failed: HTTP {r.status_code} {_clip(r.text, 200)}")
+    return r.text
+
+
+def _canva_get(url):
+    u = urlparse(url)
+    if u.scheme != "https" or not _canva_host_ok(u.hostname):
+        raise ToolError(f"Canva export link has an unexpected host '{u.hostname or ''}'")
+    _, data, cut = safe_get(url, MAX_IMAGE_BYTES * 3)
+    if cut:
+        raise ToolError("Canva image is too large")
+    return data
+
+
+def _gen_canva(prompt, refs, fmt, call):
+    """Bild ueber Canva fuer jeden Agenten (canva_bruecke). CanvaQuota geht durch, damit nur dann der Ersatzanbieter (kostet) laeuft."""
+    try:
+        return canva_bruecke.generate(prompt, refs, fmt[1], _canva_post, _canva_get)
+    except canva_bruecke.CanvaQuota:
+        raise
+    except canva_bruecke.CanvaError as e:
+        raise ToolError(f"Canva could not create the image: {e}. No paid replacement was used, because IMAGE_FALLBACK only applies when the "
+                        "Canva quota is used up. Try again once, then report it to the owner (check: selftest.py links)")
 
 
 def image_generate(root, call):
@@ -1585,14 +1630,19 @@ def image_generate(root, call):
         if not canva_enabled():
             raise ToolError("IMAGE_PROVIDER=canva, but Canva is not connected (owner: PCL_CLAUDE_CONNECTORS=Canva in .env, "
                             "see docs/ki-verbindungen.md)")
-        raise ToolError("IMAGE_PROVIDER=canva: image_generate does not create images itself. " + CANVA_HOWTO)
-    gen = {"gemini": _gen_gemini, "openai": _gen_openai, "openrouter": _gen_openrouter,
+        if not canva_bruecke.images_ready():
+            raise ToolError("IMAGE_PROVIDER=canva: image_generate does not create images itself. " + CANVA_HOWTO)
+    gen = {"canva": _gen_canva, "gemini": _gen_gemini, "openai": _gen_openai, "openrouter": _gen_openrouter,
            "sdcpp": _gen_sdcpp, "nvidia": _gen_nvidia, "cloudflare": _gen_cloudflare, "hf": _gen_hf,
            "huggingface": _gen_hf, **IMAGE_MORE_GEN}.get(prov, _gen_pollinations)
     fallback = ""
     try:
         data = gen(prompt, refs, fmt, call)
+    except canva_bruecke.CanvaQuota as e:
+        data, refs, fallback = _image_fallback(ToolError(f"Canva quota used up: {e}"), prov, gen, prompt, refs, fmt, call)
     except (ToolError, requests.RequestException) as e:
+        if prov == "canva":
+            raise
         data, refs, fallback = _image_fallback(e, prov, gen, prompt, refs, fmt, call)
     if len(data) > MAX_IMAGE_BYTES * 3:
         raise ToolError("Created image is too large")
@@ -3233,6 +3283,11 @@ def run_tool(call, root, perms):
             out = image_save(root, call.get("url"), call.get("name"), call.get("path"))
         elif name == "canva_upload":
             out = canva_upload(root, call.get("path"), call.get("upload_url") or call.get("url"))
+        elif name == "canva":
+            try:
+                out = canva_bruecke.ask(call.get("request") or call.get("query"))
+            except canva_bruecke.CanvaError as e:
+                raise ToolError(f"Canva: {e}")
         elif name == "image_generate":
             out = image_generate(root, call)
         elif name == "video_generate":

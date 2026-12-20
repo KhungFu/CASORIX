@@ -151,6 +151,11 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   (Recht `images`, nur mit Konnektor Canva) POSTet ein Projektbild roh an den Upload-Link (nur https `CANVA_UPLOAD_HOSTS` + `PCL_CANVA_UPLOAD_HOSTS`).
   `IMAGE_PROVIDER=canva` -> `image_generate` wirft `CANVA_HOWTO`; scheitert ein anderer Anbieter, haengt der Fehler den Weg an, und mit Referenzbildern
   gibt es dann kein Pollinations-Ersatzbild ohne Referenz. `image_save` kann `path`. Prompt-Absatz `_canva_block` in ai_links. Tests `tests/test_canva.py`.
+- Canva fuer alle Agenten (Wunsch ABI 2026-12-20): `canva_bruecke.py`, `RUN` = `_canva_run` (app.py, Claude-CLI haiku mit fester `--allowedTools`-Liste, nie in
+  der Cloud). Mit `IMAGE_PROVIDER=canva` + `PCL_CANVA_DESIGN` (Arbeitsdesign, Seiten quadratisch/hoch/quer) laeuft `_gen_canva`: generate-image -> Hintergrund der Seite
+  setzen -> commit -> export-design -> Server laedt die Datei (Canva gibt sonst nur 200 px). IDs/Links nur aus den Werkzeug-Antworten (`parse`), Export zaehlt nur
+  nach Einsetzen + commit. `CanvaQuota` (`QUOTA_RE`) -> `IMAGE_FALLBACK` (neu: openrouter) + 1 h Pause, andere Fehler ohne bezahlten Ersatz. Werkzeug `canva`
+  (Recht `images`, `ASK_TOOLS` ohne Aendern/Teilen). Ohne Arbeitsdesign gilt der alte Weg. Echtes leeres Kontingent ungetestet. Tests `tests/test_canva_bruecke.py`.
 - `claude_cli`: läuft mit `--strict-mcp-config` (keine Konnektoren wie Gmail/Drive aus dem Abo) und bekommt die System-Nachricht als
   `--system-prompt` statt des Claude-Code-Prompts. Ohne beides hielt sich das Modell für werkzeuglos und ignorierte die JSON-Werkzeuge.
   Kann ein Modell keine Bilder, sagt `call_llm_img` ihm das (Bericht nennt Agent/Modell). Angeworbene Mitarbeiter haben immer `read_files`.

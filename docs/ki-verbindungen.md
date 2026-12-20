@@ -106,7 +106,31 @@ steht, in Aufträgen, wenn der Pfad `input/…` genannt wird, sonst über das We
 ein Bild („Bild“, „Referenzbild“, „Foto“, „image“, „resim“, „görsel“ …), ohne eines anzuhängen, schickt Hyperstead das
 **neueste Bild aus `input/`** automatisch mit und sagt dem Agenten, dass es automatisch gewählt wurde.
 
-## Bilder über Canva (mit Referenzbild)
+## Canva für alle Agenten
+
+Auch Agenten mit Gemini, Codex oder einem anderen Anbieter nutzen Canva: Der Server startet dafür selbst die Claude-CLI als kurzen
+technischen Schritt (`canva_bruecke.py`). Voraussetzung ist die normale Claude-Anmeldung mit Canva-Konnektor (siehe oben) und `PCL_ALLOW_CLI=1`.
+
+```
+PCL_CLAUDE_CONNECTORS=Canva
+IMAGE_PROVIDER=canva
+IMAGE_FALLBACK=openrouter
+PCL_CANVA_DESIGN=D…            # ID des Arbeitsdesigns
+```
+
+- **Arbeitsdesign:** Canva gibt erzeugte Bilder nur als Vorschau mit 200 px heraus. Darum legt Hyperstead jedes Bild als Hintergrund auf
+  eine Seite eines Arbeitsdesigns und exportiert sie in voller Größe (1536×1536, 1280×1920 oder 1920×1280). Das Design braucht genau drei leere
+  Seiten in dieser Reihenfolge: 2048×2048, 1664×2496, 2496×1664. Die ID (`D…`) steht in der Adresse des Designs. Bitte nicht löschen.
+- **Ausweichen:** `IMAGE_FALLBACK` greift bei Canva nur, wenn das Kontingent leer ist (bei Canva oder im Claude-Abo). Danach fragt
+  Hyperstead Canva eine Stunde lang nicht. Andere Fehler kosten kein Guthaben, der Agent bekommt den Grund gemeldet.
+- **Werkzeug `canva`** (Recht `images`): Jeder Agent kann Designs suchen, lesen, neu anlegen, kopieren, in der Größe ändern und exportieren.
+  Bestehende Designs ändern, teilen oder veröffentlichen kann er darüber nicht.
+- **Verbrauch:** Jeder Aufruf zählt auf das Claude-Abo (Modell `PCL_CANVA_MODEL`, Standard `haiku`). Es entsteht ein Bild nach dem anderen,
+  je etwa 30 bis 60 Sekunden. Die Bilder bleiben auch in deinen Canva-Uploads liegen.
+- **Geprüft am 2026-12-20 auf dem Pi:** Bild mit Referenzbild (1920×1280) und Suche. **Nicht geprüft:** ein echtes leeres Kontingent. Der
+  Wortlaut der Canva-Meldung ist unbekannt, erkannt werden übliche Formulierungen (`QUOTA_RE`).
+
+## Bilder über Canva ohne Arbeitsdesign (nur Claude-CLI-Agenten)
 
 Canva erreicht nur die Claude-CLI, nicht der Hyperstead-Server selbst. Darum erzeugt ein Claude-CLI-Agent die Bilder mit seinem
 Canva-Konnektor, und Hyperstead hilft mit zwei Werkzeugen (Recht `images`, sichtbar nur mit `PCL_CLAUDE_CONNECTORS=Canva`):
@@ -120,7 +144,7 @@ Canva-Konnektor, und Hyperstead hilft mit zwei Werkzeugen (Recht `images`, sicht
 
 So nutzt du es:
 
-- `IMAGE_PROVIDER=canva` in `.env`: `image_generate` erzeugt dann selbst nichts, sondern erklärt dem Agenten diesen Weg.
+- `IMAGE_PROVIDER=canva` in `.env` ohne `PCL_CANVA_DESIGN`: `image_generate` erzeugt dann selbst nichts, sondern erklärt dem Agenten diesen Weg.
 - Bleibt ein anderer Anbieter eingestellt und scheitert er (z. B. OpenRouter ohne Guthaben, HTTP 402), nennt die Fehlermeldung
   den Canva-Weg. Ist `IMAGE_FALLBACK=pollinations` gesetzt und gibt es Referenzbilder, aber keinen `POLLINATIONS_API_KEY`, gibt es
   **kein** Gratis-Ersatzbild mehr, denn das würde ohne Referenzbild Figuren und Stil verfehlen.

@@ -562,6 +562,18 @@ def _run_claude_stream(argv, prompt, images=None, links=None, **run_kw):
     raise RuntimeError("CLI error: no answer in stream-json")
 
 
+def _canva_run(prompt, allowed):
+    """Bruecke zu Canva (canva_bruecke): Claude-CLI mit normaler Anmeldung, ohne eingebaute Werkzeuge, nur die genannten Canva-Werkzeuge."""
+    if not ALLOW_CLI or CLOUD:
+        raise RuntimeError("Canva needs the Claude CLI (PCL_ALLOW_CLI=1 in .env)")
+    msg = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": prompt}]}}
+    return _run_cli(["claude", "-p", "--model", os.environ.get("PCL_CANVA_MODEL", "").strip() or "haiku", "--tools", "", "--no-session-persistence",
+                     "--allowedTools", ",".join(allowed), "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"],
+                    json.dumps(msg) + "\n", timeout=420)
+
+
+tools.canva_bruecke.RUN = _canva_run
+
 _links_alarm = {}  # Verbindung -> Zeit der letzten Meldung
 
 

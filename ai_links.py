@@ -197,6 +197,9 @@ def _canva_block(provider):
     if provider != "claude_cli" or not any(c.lower() == "canva" for c in connector_names()):
         return ""
     import agent_tools
+    import canva_bruecke
+    if canva_bruecke.images_ready() and os.environ.get("IMAGE_PROVIDER", "").strip().lower() == "canva":
+        return "\nIMAGES THROUGH CANVA: the server tool image_generate creates images in Canva by itself (also with refs) and saves them in full size."
     return ("\nIMAGES THROUGH CANVA: when the image provider of the server fails or IMAGE_PROVIDER=canva, or when the owner asks for Canva: "
             + agent_tools.CANVA_HOWTO + " If you lack the server tool canva_upload (right 'images'), say so instead of generating without reference.")
 
