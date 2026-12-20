@@ -1,67 +1,41 @@
 # Logo von Hyperstead
 
-Das Logo zeigt ein Molekülnetz aus glänzenden Kugeln und Stäben. Es steht für das Team aus KI-Agenten:
+Seit dem 15. Dezember 2026 (Wunsch ABI: „futuristisch und international“) zeigt das Logo ein **Netz-Hexagon**:
+ein „H“ aus vernetzten Knoten in einem Sechseck, mit einem Farbverlauf von Cyan nach Violett.
 
-- **Große Kugel in der Mitte (Elektrisch-Blau):** der leitende Agent, der alles koordiniert.
-- **Vier mittlere Kugeln (Orange, Türkis, Violett, Grün):** die Teamleitungen.
-- **Kleine Kugeln in kräftigen Farben:** die einzelnen Agenten.
-- **Weiße, leicht durchscheinende Stäbe:** wer wem unterstellt ist. Jede Verbindung läuft von der Mitte über eine Teamleitung zu ihren Agenten.
+- **Vier Knoten an den Enden des H:** die Agenten des Teams.
+- **Großer Knoten in der Mitte:** die Leitung, die alles verbindet.
+- **Sechseck:** die Firma als feste, sichere Hülle (Wabe = Zusammenarbeit).
 
-Das Netz ist absichtlich unregelmäßig im Raum verteilt wie ein echtes Molekülmodell, nicht als starrer Baum. Hintergrund ist ein dunkles Navy. Es gibt keinen Text und keine Atombahnen.
+Das Logo enthält keinen Text und keine Sprache, es funktioniert auf hellem und dunklem Grund und bleibt als Favicon mit 16 px lesbar.
+
+Vorher (4. November bis 15. Dezember 2026) war das Logo ein buntes 3D-Molekül aus Blender (PR #10, passend zur damaligen Atom-Ansicht).
+Davor stand in der Seitenleiste nur ein „H“ auf einem farbigen Quadrat. Das alte Blender-Skript liegt in der Git-Historie (`docs/logo/logo_blender.py`).
 
 ## Dateien
 
 | Datei | Zweck |
 |---|---|
-| `static/logo/hyperstead-1024.png` | Großes Logo (z. B. für Präsentationen, Profilbild) |
-| `static/logo/hyperstead-512.png` | App-Symbol |
+| `static/logo/hyperstead.svg` | Das eigentliche Logo (Vektor, jede Größe scharf), auch Favicon in modernen Browsern |
+| `static/logo/hyperstead-1024.png` | Großes Logo (z. B. für Präsentationen, Profilbild), transparent |
+| `static/logo/hyperstead-512.png` | App-Symbol, transparent |
 | `static/logo/hyperstead-192.png` | Logo in der Seitenleiste, auf der Anmeldeseite und als Symbol auf dem Handy-Startbildschirm |
-| `static/logo/hyperstead-180.png` | Symbol auf iPhone/iPad (Zum Home-Bildschirm) |
-| `static/logo/hyperstead-32.png` | Symbol im Browser-Tab |
-| `docs/logo/logo_blender.py` | Blender-Skript, das das Logo erzeugt |
+| `static/logo/hyperstead-180.png` | Symbol auf iPhone/iPad (Zum Home-Bildschirm), auf dunkler Fläche, weil iOS Transparenz schwarz füllt |
+| `static/logo/hyperstead-32.png` | Symbol im Browser-Tab (ältere Browser) |
+| `docs/logo/logo_png.js` | Erzeugt alle PNGs aus der SVG |
 
-## Logo neu erzeugen
+## PNGs neu erzeugen
 
-Das Logo ist mit Blender (Cycles) gerendert, nicht mit einem Bildgenerator. So lässt es sich jederzeit genau gleich oder mit anderen Farben neu bauen. Farben, Positionen und Größen stehen oben im Skript.
+Nach jeder Änderung an `static/logo/hyperstead.svg`:
 
 ```bash
-pip install bpy            # Blender als Python-Paket (Python 3.13), alternativ: blender -b --python ...
-python docs/logo/logo_blender.py -- 160 1024 $PWD/logo-1024.png   # Samples, Größe, Zieldatei
+node docs/logo/logo_png.js     # braucht Playwright mit Chromium (wie die UI-Prüfung)
 ```
 
-Danach die kleineren Größen daraus verkleinern (z. B. mit Pillow) und nach `static/logo/` legen.
+## Farben
 
-## Ursprünglicher Auftrag (Prompt)
-
-Mit diesem Text lässt sich das Logo auch in einem Bildgenerator neu entwerfen:
-
-```text
-Create a premium, modern 3D molecular network logo for "Hyperstead", an AI agent orchestration platform.
-Core concept:
-A colorful molecular structure made of glossy spherical nodes connected by smooth cylindrical rods. The structure represents a hierarchical team of autonomous AI agents.
-Hierarchy and connections:
-
-* One large central sphere represents the main coordinating AI agent.
-* Medium-sized spheres represent subordinate team leaders.
-* Smaller spheres represent individual AI agents.
-* All spheres are connected through a clear parent-child hierarchy, like an organizational chart.
-* Despite the hierarchy, the overall structure should look organically scattered, asymmetrical and spatially interconnected, like a real molecular model.
-* Avoid a rigid tree layout, straight horizontal rows or a symmetrical pyramid.
-* Connections should be clearly traceable from the central leader to subordinate nodes and their agents.
-
-Colors and appearance:
-
-* Give spheres different vibrant colors according to their size and role.
-* Large sphere: bright cyan / electric blue.
-* Medium spheres: orange, turquoise, violet and green.
-* Small spheres: complementary vivid colors.
-* Use glossy 3D surfaces, subtle reflections, soft highlights and smooth white or translucent connecting rods.
-* Distinct sphere sizes should make the hierarchy immediately recognizable.
-
-Visual style:
-Elegant, clean, futuristic, premium technology branding.
-Deep dark navy background.
-Beautiful depth and subtle lighting.
-Compact, recognizable silhouette suitable for an application icon.
-No text, no letters, no atom orbit lines, no chemical symbols, no flat network diagram, no rigid organizational chart, no unnecessary decorative elements.
-```
+| Zweck | Farbe |
+|---|---|
+| Verlauf Anfang (oben links) | `#06b6d4` (Cyan) |
+| Verlauf Ende (unten rechts) | `#7c3aed` (Violett) |
+| Dunkle Fläche (App-Symbol) | `#0b1220` |

@@ -163,3 +163,32 @@ def test_betriebszentrale(client):
     g = client.get(f"/api/projects/{pid}/growth").json
     assert g["cost_today"] == 0.5 and g["calls_today"] == 1
     assert client.get("/api/projects/99999/ops").status_code == 404
+
+
+def test_hundert_level_in_fuenf_stufen():
+    assert len(G.LEVEL_POINTS) == 100 and G.LEVEL_POINTS[0] == 0
+    assert G.LEVEL_POINTS == sorted(set(G.LEVEL_POINTS))
+    for s, at in enumerate(G.STAGE_POINTS):
+        assert G.LEVEL_POINTS[s * G.LEVELS_PER_STAGE] == at  # jede Stufe beginnt mit ihrem ersten Level
+    for p in range(0, 4000, 7):
+        assert G.stage_of(p) == (G.level_of(p) - 1) // G.LEVELS_PER_STAGE
+    i = G.stage_info(150, "kosmos")
+    assert i["level"] == 26 and i["level_count"] == 100 and i["level_next"] == 160 and 0 <= i["level_progress"] < 1
+    top = G.stage_info(99999)
+    assert top["level"] == 100 and top["level_next"] is None and top["level_progress"] == 1.0
+
+
+def test_level_aufstieg_meldet_firmenverzeichnis(monkeypatch):
+    calls = []
+    pid = make_project("Levelfirma")
+    monkeypatch.setattr(A, "listing_cfg", lambda p: {"on": True})
+    monkeypatch.setattr(A, "listing_sync_bg", lambda: calls.append(1))
+    pts = {"v": 0}
+    monkeypatch.setattr(A, "project_points", lambda p: pts["v"])
+    A.growth_check(pid)
+    assert calls == []  # erster Aufruf merkt nur
+    pts["v"] = 6
+    A.growth_check(pid)
+    assert calls == [1]
+    A.growth_check(pid)
+    assert calls == [1]

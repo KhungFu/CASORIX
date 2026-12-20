@@ -1,0 +1,50 @@
+# Caddy nur fuer das Portal (HTTPS mit Let's Encrypt). Wird von start.sh benutzt, wenn keine Domain fuer Kunden-Instanzen angegeben ist.
+{
+	email {$ACME_EMAIL}
+}
+
+{$PORTAL_HOST} {
+	reverse_proxy hyperstead-portal:8787 {
+		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
+		header_up -CF-Connecting-IP
+	}
+}
+
+# Kunden-Instanzen ohne eigene Domain: https://<PORTAL_HOST>:9201 = Instanz c1, :9202 = c2 ... (Port 9200 + Nummer, bis 9209).
+# Router: diese Ports auf den Rechner weiterleiten. Das Zertifikat ist das des Portals.
+(inst) {
+	request_body {
+		max_size 100MB
+	}
+	# Kein X-PCL-Proxy: die Instanz vertraut Caddy ueber dessen Adresse (PCL_PROXY_HOST), siehe N-1.
+	reverse_proxy hs-{args[0]}:8787 {
+		header_up -CF-Connecting-IP
+	}
+}
+{$PORTAL_HOST}:9201 {
+	import inst c1
+}
+{$PORTAL_HOST}:9202 {
+	import inst c2
+}
+{$PORTAL_HOST}:9203 {
+	import inst c3
+}
+{$PORTAL_HOST}:9204 {
+	import inst c4
+}
+{$PORTAL_HOST}:9205 {
+	import inst c5
+}
+{$PORTAL_HOST}:9206 {
+	import inst c6
+}
+{$PORTAL_HOST}:9207 {
+	import inst c7
+}
+{$PORTAL_HOST}:9208 {
+	import inst c8
+}
+{$PORTAL_HOST}:9209 {
+	import inst c9
+}

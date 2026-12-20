@@ -26,10 +26,14 @@ die Agenten können mit `"provider": "wan"` einen anderen aus der Liste wählen.
 | `kling` | Kling AI | `KLING_ACCESS_KEY` + `KLING_SECRET_KEY` | `kling-v2-5-turbo` | Kling-Entwicklerplattform, Ressourcenpaket kaufen. App-Abo zählt nicht. |
 | `minimax` | MiniMax Hailuo | `MINIMAX_API_KEY` | `MiniMax-Hailuo-2.3` | platform.minimax.io, Guthaben. Hailuo-App-Abo zählt nicht. |
 | `wan` | Alibaba Wan (DashScope / Model Studio) | `DASHSCOPE_API_KEY` | `wan2.2-t2v-plus`, mit Bild `wan2.2-i2v-plus` | Alibaba Cloud Model Studio (international). Derselbe Key wie für Qwen über DashScope. |
-| `seedance` | ByteDance Seedance (BytePlus ModelArk) | `ARK_API_KEY` | `seedance-1-0-pro-250528` | BytePlus-Konto. |
+| `seedance` | ByteDance Seedance 2.0 (BytePlus ModelArk) | `ARK_API_KEY` | `dreamina-seedance-2-0-260128` (mit Ton), schneller `dreamina-seedance-2-0-fast-260128` | BytePlus-Konto. Ältere Modelle wie `seedance-1-0-pro-250528` gehen weiter (`SEEDANCE_VIDEO_MODEL`). |
 | `higgsfield` | Higgsfield (MiniMax H3, Kling, Wan, Seedance, Hailuo …) | `HIGGSFIELD_API_KEY_ID` + `HIGGSFIELD_API_KEY_SECRET` | `minimax/h3/text-to-video`, mit Bild `minimax/h3/image-to-video` | Key auf console.higgsfield.ai, API-Credits. Ob Abo-Credits der Web-App für die API gelten, vorher prüfen. |
 | `fal` | fal.ai (Hunderte Modelle: Kling, Wan, Hailuo, Pika, LTX, PixVerse, Vidu …) | `FAL_KEY` | `minimax/h3-max/text-to-video` (MiniMax H3 Max, 0,03 $/s), mit Bild `fal-ai/wan/v2.2-a14b/image-to-video` | fal.ai-Guthaben. |
 | `replicate` | Replicate (viele offene Modelle) | `REPLICATE_API_TOKEN` | `wan-video/wan-2.2-t2v-fast`, mit Bild `…-i2v-fast` | Replicate-Guthaben. Startbild-Feld je Modell: `REPLICATE_IMAGE_FIELD` (Standard `image`). |
+| `xai` | xAI Grok Imagine | `XAI_API_KEY` | `grok-imagine-video-1.5` | API-Guthaben auf console.x.ai. Mit Startbild. |
+| `vidu` | Vidu (Shengshu) | `VIDU_API_KEY` | `viduq3-turbo` | platform.vidu.com, API-Guthaben. Mit Startbild. |
+| `pixverse` | PixVerse | `PIXVERSE_API_KEY` | `v6-max` | platform.pixverse.ai, API-Guthaben. Hier nur Text zu Video, ohne Startbild. |
+| `ltx` | LTX (Lightricks) | `LTX_API_KEY` | `ltx-2-3-fast` | API-Konto bei LTX. Mit Startbild. |
 
 **Modell ändern:** `<ANBIETER>_VIDEO_MODEL`, z. B. `KLING_VIDEO_MODEL=kling-v2-1-master` oder `HIGGSFIELD_VIDEO_MODEL=kling/…`.
 Für Bild-zu-Video gibt es bei wan/higgsfield/fal/replicate eigene Modelle: `<ANBIETER>_I2V_MODEL`. Das alte `VIDEO_MODEL` gilt weiter für den
@@ -43,6 +47,17 @@ Auf der eigenen MiniMax-API war der Modellname bei Redaktionsschluss nicht dokum
 **Was die Agenten angeben:** `prompt`, optional `provider`, `aspect` (16:9, 9:16, 1:1), `resolution` (720p/1080p), `seconds`, `image`
 (Startbild im Projekt oder https-Adresse), `name`, `continue_id` (nur gemini und openai). Nicht jeder Anbieter kann alles:
 nicht unterstützte Angaben werden weggelassen oder auf den nächsten erlaubten Wert gerundet (z. B. Kling 5 oder 10 s, Sora 4/8/12 s).
+
+Die vier unteren Anbieter (xai, vidu, pixverse, ltx) kamen am 2026-12-12 dazu (Wunsch ABI) und sind nur gegen simulierte Antworten
+getestet (`tests/test_bild_video_mehr.py`). Eigene Adressen: `XAI_BASE_URL`, `VIDU_BASE_URL`, `PIXVERSE_BASE_URL`, `LTX_BASE_URL`.
+
+## Bildanbieter (`IMAGE_PROVIDER`)
+
+Neben pollinations, openai, gemini, openrouter, nvidia, cloudflare und hf gibt es seit 2026-12-12: `xai`, `together`, `deepinfra`, `fireworks`,
+`recraft`, `seedream` (`ARK_API_KEY`), `minimax`, `bfl` (Black Forest Labs, `BFL_API_KEY`), `ideogram`, `stability` (`IMAGE_MODEL=core|ultra|sd3`),
+`runway`, `luma`, `dashscope`, `fal` und `replicate`. Schlüssel und Standardmodelle stehen in `.env.example`. Referenzbilder nehmen
+xai (eins), seedream, bfl, ideogram (als Stilbild), runway und fal; die anderen lehnen einen Auftrag mit Referenzbild vor dem Aufruf ab.
+Nur gegen simulierte Antworten getestet.
 
 ## Zusatzdienste
 
@@ -77,3 +92,20 @@ erzeugt, weil das Geld kostet. Ersten Test bitte selbst anstoßen: im Chat einem
 **Ehrlich:** Alle Anbieter sind nach der Dokumentation der Anbieter gebaut und nur gegen simulierte Antworten getestet (auch der ältere
 Gemini-Weg). Beim ersten echten Aufruf kann ein Feldname oder Modellname abweichen; die Fehlermeldung des Anbieters steht dann im Ergebnis
 des Agenten (HTTP-Code + Text), damit lässt es sich schnell anpassen.
+
+## Modellauswahl beim Anbieter (Wunsch ABI 2026-12-12)
+
+Unter 🔑 API keys → „Models for images and video“ steht je gewähltem Bildanbieter und je Videoanbieter aus `VIDEO_PROVIDER` ein Feld für das Modell
+(`<ANBIETER>_IMAGE_MODEL`, `<ANBIETER>_VIDEO_MODEL`, `<ANBIETER>_I2V_MODEL`). „🔄 Load models“ ruft `GET /api/media/models` auf; `medien_modelle.py`
+fragt den Anbieter nach seiner aktuellen Liste (OpenAI, Gemini, OpenRouter, xAI, Together, DeepInfra, fal, Replicate, BytePlus ModelArk für
+Seedance/Seedream, Pollinations), nur feste https-Adressen, keine Weiterleitung, max. 8 MB, Namen streng geprüft, Zwischenspeicher 10 Minuten.
+Ohne Schlüssel, ohne Listen-API (z. B. Kling, Runway, Luma, MiniMax, Vidu, PixVerse, LTX) oder bei Fehlern erscheint die von Hand gepflegte Liste
+`KNOWN` (Stand 2026-12-12, Seedance inkl. `dreamina-seedance-2-5-flash-261115`, nur 480p/720p).
+
+Seit dem zweiten Schritt (ABI 2026-12-13: „alle Anbieter sollen das haben“) zusätzlich live: Runway (Modellnamen aus der öffentlichen
+OpenAPI-Beschreibung `docs.dev.runwayml.com/openapi.json`, ohne Schlüssel), Black Forest Labs (jeder Endpunkt `/v1/flux-*` in `api.bfl.ai/openapi.json`),
+Cloudflare (`ai/models/search?task=Text-to-Image`, braucht `CF_ACCOUNT_ID`), Hugging Face (`/api/models?inference_provider=<HF_IMAGE_PROVIDER>`),
+Fireworks (`accounts/fireworks/models`, gefiltert auf Bildmodelle), Alibaba DashScope (`compatible-mode/v1/models`) und MiniMax (`/v1/models`).
+Keine Liste und keine öffentliche Beschreibung haben (Stand 2026-12-12): Luma, Kling, Vidu, PixVerse, LTX, Recraft, Ideogram, Stability, NVIDIA-Bilder, Higgsfield.
+Für sie gilt `KNOWN` plus die Betreiber-Datei `PCL_MEDIA_MODELS_FILE` (JSON `{"video": {"luma": ["ray-3"]}}`), die ohne neue Version ergänzt werden kann.
+Runway, BFL, Hugging Face, fal, OpenRouter und Pollinations wurden am 2026-12-12 echt abgefragt; die übrigen nur gegen simulierte Antworten.

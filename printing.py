@@ -30,7 +30,32 @@ def is_windows():
     return os.name == "nt"
 
 
+def cloud():
+    """Cloud-Version (PCL_CLOUD=1): nur entfernte Drucker (Adresse, ipp://, E-Mail), nie Geraete oder Programme des Servers."""
+    return os.environ.get("PCL_CLOUD", "0") == "1"
+
+
+CLOUD_LOCAL = "In the cloud version there are no printers on the server. Add your printer's address or e-mail address as a remote printer."
+CLOUD_IPP_PORTS = (631, 443)
+CLOUD_SMTP_PORTS = (25, 465, 587, 2525)
+
+
+def _cloud_public(host, port, ports):
+    """Cloud: nur oeffentlich erreichbare Ziele mit ueblichen Ports, sonst koennte ein Kunde ueber den Server andere Dienste
+    im Servernetz ansprechen (andere Container, interne Adressen)."""
+    if port is not None and port not in ports:
+        raise OSError(f"port {port} is not allowed in the cloud version (allowed: {', '.join(map(str, ports))})")
+    import agent_tools as T
+    try:
+        T.check_public(str(host).strip("[]"))
+    except T.ToolError as e:
+        raise OSError(f"{e}. The cloud version only prints on printers that are reachable from the internet "
+                      "(or by e-mail, see the printer's own e-mail address)") from None
+
+
 def _run(cmd, env=None, input_text=None, timeout=None):
+    if cloud():  # hartes Netz unter allen lokalen Wegen (lp, lpstat, lpadmin, PowerShell, Notepad)
+        raise OSError(CLOUD_LOCAL)
     if not is_windows() and cmd and cmd[0] in ("lp", "lpstat", "lpoptions", "lpadmin", "lpinfo"):
         # CUPS antwortet sonst in der Sprache des Pi ("Drucker Buero ist deaktiviert"), die Pruefung sucht englische Woerter
         env = dict(env or os.environ, LC_ALL="C", LANG="C", LANGUAGE="C")
@@ -133,6 +158,8 @@ def win_enum_printers():
 
 def system_status():
     """(bereit, Hinweis) - ob das Betriebssystem ueberhaupt drucken kann."""
+    if cloud():
+        return False, ""
     if is_windows():
         return True, "Windows printers (winspool)."
     if shutil.which("lp") and shutil.which("lpstat"):
@@ -148,7 +175,7 @@ def _cups_queues():
 
 def network_only(printer):
     """True, wenn CUPS den Drucker nur im Netzwerk gesehen hat (lpstat -e), er aber nicht als Drucker eingerichtet ist."""
-    if is_windows() or printer == TEST_PRINTER or " @ " in printer:
+    if cloud() or is_windows() or printer == TEST_PRINTER or " @ " in printer:
         return False
     try:
         queues, _ = _cups_queues()
@@ -164,7 +191,8 @@ def list_details(remotes=""):
     items, errs = [], []
     ok, hint = system_status()
     if not ok:
-        errs.append(hint)
+        if hint:  # Cloud: keine lokalen Drucker, kein Hinweis auf CUPS
+            errs.append(hint)
     else:
         try:
             if is_windows():
@@ -224,6 +252,8 @@ def print_text(printer, title, text, out_dir, remotes=""):
     target = resolve(printer, remotes)
     if target:
         return remote_print(target, title, text, remotes)
+    if cloud() and printer != TEST_PRINTER:
+        return False, CLOUD_LOCAL
     if printer == TEST_PRINTER:
         d = Path(out_dir)
         d.mkdir(parents=True, exist_ok=True)
@@ -306,6 +336,9 @@ def status(printer, remotes=""):
     if printer == TEST_PRINTER:
         out["lines"].append("Test printer: writes a text file, never reaches paper.")
         out["problems"].append("This is the test printer (file). Choose your real printer from the list.")
+        return out
+    if cloud():
+        out["problems"].append(CLOUD_LOCAL)
         return out
     ok, hint = system_status()
     if not ok:
@@ -448,6 +481,8 @@ def discovered_uri(printer):
 def setup_printer(printer):
     """Richtet einen nur gefundenen Netzwerkdrucker als feste CUPS-Warteschlange ein (treiberlos, IPP Everywhere),
     freigegeben, damit auch der Laptop ueber den Pi drucken kann. (ok, Meldung)."""
+    if cloud():
+        return False, CLOUD_LOCAL
     if is_windows():
         return False, "Only on Linux (CUPS). On Windows add the printer under Settings › Printers & scanners."
     if not valid_name(printer) or not re.fullmatch(r"[A-Za-z0-9_.\-]{1,127}", printer):
@@ -478,6 +513,14 @@ def setup_printer(printer):
 # ---------------------------------------------------------------- Entfernte Drucker: IPP direkt, CUPS-Rechner, E-Mail
 IPP_TIMEOUT = float(os.environ.get("PCL_IPP_TIMEOUT", "5"))
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # Drucker stehen meist im Heimnetz: nie ueber einen Proxy
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):  # Cloud: keine Weiterleitung auf andere (interne) Ziele
+        return None
+
+
+_OPENER_CLOUD = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
 _REQ_ID = [0]
 _DIRECT = {}  # Adresse -> gefundener IPP-Pfad eines Druckers (/ipp/print …)
 _TLS = {}  # http://host:port -> https://host:port, wenn der Drucker nur verschluesselt antwortet (HTTP 426)
@@ -488,10 +531,6 @@ DIRECT_PATHS = ("/ipp/print", "/ipp", "/ipp/printer", "/printers/ipp", "/")
 REASONS = {"media-empty": "out of paper", "media-needed": "out of paper", "media-jam": "paper jam",
            "marker-supply-empty": "ink or toner empty", "toner-empty": "toner empty", "door-open": "a cover is open",
            "cover-open": "a cover is open", "offline": "offline", "paused": "paused", "input-tray-missing": "paper tray missing"}
-
-
-def valid_server(server):
-    return bool(server) and len(server) <= 120 and bool(re.fullmatch(_HOST, server))
 
 
 def parse_remote(addr):
@@ -552,12 +591,6 @@ def resolve(printer, remotes=""):
     return None
 
 
-def remote_split(printer, server=""):
-    """Alte Schnittstelle: 'Buero @ host' -> ('Buero', 'host')."""
-    t = resolve(printer, server)
-    return (t["queue"], t["entry"]["addr"]) if t and t["type"] == "cups" else (printer, "")
-
-
 def _attr(tag, name, value):
     v = struct.pack(">i", value) if isinstance(value, int) else value.encode("utf-8")
     n = name.encode("utf-8")
@@ -569,6 +602,12 @@ def _ipp(base, path, op, attrs, data=b""):
     _REQ_ID[0] += 1
     path = path or "/"
     base = _TLS.get(base, base)
+    if cloud():  # jedes Ziel einzeln pruefen (auch der https-Versuch nach 426)
+        hp = base.split("://", 1)[1]
+        m = re.fullmatch(r"(\[[0-9A-Fa-f:]+\]|[^:]+)(?::(\d+))?", hp)
+        if not m:
+            raise OSError("invalid address")
+        _cloud_public(m.group(1), int(m.group(2)) if m.group(2) else None, CLOUD_IPP_PORTS)
     body = struct.pack(">BBHi", 2, 0, op, _REQ_ID[0]) + b"\x01"
     body += _attr(0x47, "attributes-charset", "utf-8") + _attr(0x48, "attributes-natural-language", "en")
     body += _attr(0x45, "printer-uri", ("ipps://" if base.startswith("https") else "ipp://") + base.split("://", 1)[1] + path)
@@ -579,7 +618,7 @@ def _ipp(base, path, op, attrs, data=b""):
     body += b"\x03" + data
     req = urllib.request.Request(base + path, data=body, method="POST", headers={"Content-Type": "application/ipp"})
     try:
-        with _OPENER.open(req, timeout=IPP_TIMEOUT if not data else max(IPP_TIMEOUT, 60)) as r:
+        with (_OPENER_CLOUD if cloud() else _OPENER).open(req, timeout=IPP_TIMEOUT if not data else max(IPP_TIMEOUT, 60)) as r:
             raw = r.read()
     except urllib.error.HTTPError as e:
         # "426 Upgrade Required": der Drucker (z. B. Epson) nimmt IPP nur verschluesselt an. Einmal per TLS (ipps)
@@ -686,7 +725,7 @@ def _direct_path(e):
 def _cups_queue_for(e):
     """Lokale CUPS-Warteschlange, deren Geraeteadresse (lpstat -v) auf denselben Drucker zeigt, sonst ''.
     CUPS spricht auch mit Druckern, die nur verschluesseltes IPP annehmen (426) - Hyperstead nimmt dann diesen Weg."""
-    if is_windows() or e.get("kind") not in ("host", "url"):
+    if cloud() or is_windows() or e.get("kind") not in ("host", "url"):
         return ""
     try:
         queues, _ = _cups_queues()
@@ -735,7 +774,8 @@ def remote_items(remotes):
         if e["kind"] == "mail":
             items.append({"name": a, "kind": "mail", "label": f"{a} (e-mail printer)"})
             if not smtp_config()[0]:
-                errs.append(f"{a}: printing by e-mail needs SMTP_HOST, SMTP_USER, SMTP_PASSWORD in the .env.")
+                errs.append(f"{a}: printing by e-mail needs " + ("the e-mail settings under 🔑 API keys (E-mail printing)." if cloud()
+                            else "SMTP_HOST, SMTP_USER, SMTP_PASSWORD in the .env."))
             continue
         try:
             queues = _remote_queues(e) if e["kind"] == "host" else []
@@ -974,7 +1014,15 @@ def mail_print(to, title, text):
     except Exception as e:  # noqa: BLE001
         return False, f"Could not prepare the PDF: {e}"
     host = os.environ["SMTP_HOST"].strip()
-    port = int(os.environ.get("SMTP_PORT", "587") or 587)
+    try:
+        port = int(os.environ.get("SMTP_PORT", "587") or 587)
+    except ValueError:
+        return False, "SMTP_PORT must be a number (usually 587 or 465)."
+    if cloud():
+        try:
+            _cloud_public(host, port, CLOUD_SMTP_PORTS)
+        except OSError as e:
+            return False, f"E-mail to the printer failed: {e}"
     user, pw = os.environ.get("SMTP_USER", "").strip(), os.environ.get("SMTP_PASSWORD", "")
     msg = EmailMessage()
     msg["From"] = os.environ.get("SMTP_FROM", "").strip() or user
