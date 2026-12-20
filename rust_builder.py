@@ -35,8 +35,9 @@ _NOISE = re.compile(r"^\s*(Compiling|Downloaded|Downloading|Fresh|Locking|Adding
 def cargo_path():
     """cargo suchen: PCL_CARGO_PATH, PATH, sonst ~/.cargo/bin (Dienste haben ~/.cargo/bin oft nicht im PATH)."""
     p = T._env("PCL_CARGO_PATH")
-    if p:
-        return p if Path(p).is_file() else None
+    if p and Path(p).is_file():
+        return p
+    # falscher PCL_CARGO_PATH (z. B. /home/pi aus .env.example, Benutzer heisst anders): normal weitersuchen
     found = shutil.which("cargo")
     if found:
         return found
