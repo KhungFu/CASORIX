@@ -187,7 +187,7 @@ def group_web():
         line("warn", "Video generation", "off (optional: VIDEO_PROVIDER=kling, wan, higgsfield ... in .env, see docs/videodienste.md)")
     import video_providers as VPX
     if VPX.video_ai_enabled():
-        check("video_ai (fal.ai)", lambda: "key present" if T._env("FAL_KEY") else (_ for _ in ()).throw(RuntimeError("FAL_KEY missing")),  # noqa: SLF001
+        check("video_ai", lambda: "without fal.ai: enlarge + sound work, lipsync needs FAL_KEY" if VPX.video_ai_mode() == "local" else "fal.ai key present" if T._env("FAL_KEY") else (_ for _ in ()).throw(RuntimeError("FAL_KEY missing")),  # noqa: SLF001
               optional=True, hint="enter FAL_KEY in .env (fal.ai)")
     if VPX.audio_provider():
         need_key = "ELEVENLABS_API_KEY" if VPX.audio_provider() == "elevenlabs" else "FAL_KEY"

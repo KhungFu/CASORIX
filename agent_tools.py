@@ -216,6 +216,8 @@ def describe(names):
         out.append("  " + TOOLS[n][1])
         if n in ("speak", "film") and _env("ELEVENLABS_API_KEY"):
             out.append(TTS_PREMIUM_HINT)
+        if n == "video_ai" and _vp().video_ai_mode() == "local":
+            out.append(_vp().VIDEO_AI_LOCAL)
     return "\n".join(out)
 
 

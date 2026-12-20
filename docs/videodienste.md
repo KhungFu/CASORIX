@@ -5,7 +5,7 @@ Agenten mit dem Recht **Medien & Dokumente erstellen** können über diese Werkz
 | Werkzeug | Was es macht | Einschalten in `.env` |
 | --- | --- | --- |
 | `video_generate` | Text zu Video oder Bild zu Video (Startbild aus dem Projekt) | `VIDEO_PROVIDER=…` + Key des Anbieters |
-| `video_ai` | Video hochskalieren (`upscale`), Lippen passend zur Sprache bewegen (`lipsync`), Geräusche zum stummen Video (`sound`) | `VIDEO_AI=fal` + `FAL_KEY` |
+| `video_ai` | Video hochskalieren (`upscale`), Lippen passend zur Sprache bewegen (`lipsync`), Geräusche zum stummen Video (`sound`) | `VIDEO_AI=auto` (mit `FAL_KEY` alles über fal.ai; ohne Key Vergrößern per ffmpeg und Geräusche per `AUDIO_PROVIDER`, kein Lippensync) oder `VIDEO_AI=fal` |
 | `sound_generate` | Geräusche (`kind: sfx`) oder Musik (`kind: music`) aus einer Beschreibung | `AUDIO_PROVIDER=elevenlabs` oder `fal` |
 | `speak` | Sprecherstimme; zusätzlich zu espeak/Piper/Edge jetzt auch Cloud-Stimmen | `TTS_ENGINE=elevenlabs` oder `openai` |
 

@@ -796,7 +796,7 @@ def _call_llm(agent, messages, images=None):
                 argv[1:1] = ["--system-prompt", sys_txt[:60000]]
                 messages = [m for m in messages if m["role"] != "system"]
         prompt = "\n\n".join(f"[{m['role']}]\n{m['content']}" for m in messages)
-        if pid == "codex_cli" and "TOOLS (you may use them)" in prompt:
+        if pid in ("codex_cli", "cli") and "TOOLS (you may use them)" in prompt:
             prompt += "\n\n" + CODEX_TOOLS_NOTE
         ws = werkstatt_cli_args(agent, argv) if pid in ("claude_cli", "codex_cli") else None
         run_kw = {}
@@ -1134,6 +1134,8 @@ def _parse_reply(cfg, d, messages):
         text = msg.get("content") or ""
         if isinstance(text, list):  # manche Anbieter liefern Teile statt Text
             text = "".join(p.get("text", "") for p in text if isinstance(p, dict))
+        if not str(text).strip() and isinstance(msg.get("tool_calls"), list) and msg["tool_calls"]:
+            text = json.dumps({"tool_calls": msg["tool_calls"]})  # Modell nahm seine eigene Werkzeug-Form: tool_request versteht sie
         why = ch.get("finish_reason")
         tok = (d.get("usage") or {}).get("total_tokens")
     if not str(text).strip():
@@ -2307,6 +2309,74 @@ def parse_output(text):
     return {"result": text}
 
 
+def _tool_call(c, allowed):
+    """Ein Aufruf in der Form eines beliebigen Modells -> {"tool": name, ...} oder None (nur erlaubte Werkzeuge)."""
+    if not isinstance(c, dict):
+        return None
+    f = c.get("function") if isinstance(c.get("function"), dict) else c  # OpenAI-Form {"function": {"name", "arguments"}}
+    name = next((f[k] for k in ("tool", "name", "tool_name", "function", "recipient_name") if isinstance(f.get(k), str)), "")
+    name = name.split(".")[-1].strip()
+    if name not in allowed:
+        return None
+    if isinstance(c.get("tool"), str):  # unsere eigene Form: "name" ist dort der Dateiname
+        args = next((c[k] for k in ("arguments", "parameters", "args") if isinstance(c.get(k), (dict, str))), None)
+        own = {k: v for k, v in c.items() if k not in ("tool", "arguments", "parameters", "args")} if args is not None else c
+    else:
+        args, own = next((f[k] for k in ("arguments", "parameters", "args", "input") if f.get(k) is not None), {}), {}
+    if isinstance(args, str):
+        try:
+            args = json.loads(args, strict=False)
+        except ValueError:
+            args = {}
+    return {**own, **(args if isinstance(args, dict) else {}), "tool": name}
+
+
+def tool_request(text, allowed):
+    """Werkzeug-Aufrufe aus der Antwort eines beliebigen Modells -> (Aufrufe, geparste Antwort).
+    Erste Wahl ist {"tools": [...]}. Viele Modelle schreiben stattdessen ihre gewohnte Form (<tool_call>, name/arguments, Text davor, <think>)."""
+    parsed = parse_output(text)
+    calls = parsed.get("tools")
+    if isinstance(calls, dict):
+        calls = [calls]
+    if isinstance(calls, list) and calls:
+        return [_tool_call(c, allowed) or c for c in calls], parsed
+    for p in (parsed.get("tool_calls"), [parsed]):
+        got = [x for x in (_tool_call(c, allowed) for c in (p if isinstance(p, list) else [])) if x]
+        if got:
+            return got, parsed
+    if set(parsed) != {"result"} or parsed["result"] != text:
+        return [], parsed  # normale fertige Antwort
+    raw = re.sub(r"<think(?:ing)?>.*?</think(?:ing)?>", "", text, flags=re.S | re.I)
+    dec, pos, got, first = json.JSONDecoder(strict=False), 0, [], None
+    while (pos := raw.find("{", pos)) != -1:
+        try:
+            d, pos = dec.raw_decode(raw, pos)
+        except ValueError:
+            pos += 1
+            continue
+        if not isinstance(d, dict):
+            continue
+        if "result" in d:  # fertige Antwort mit Text drumherum
+            return [], parsed
+        inner = d.get("tools") if isinstance(d.get("tools"), list) else d.get("tool_calls") if isinstance(d.get("tool_calls"), list) else [d]
+        new = [x for x in (_tool_call(c, allowed) for c in inner) if x]
+        if new and first is None:
+            first = d
+        got += new
+    return got, first or parsed
+
+
+# Antwort behauptet, es gaebe kein Werkzeug (en/de/tr), obwohl der Agent welche hat
+NO_TOOL_RE = re.compile(
+    r"(tool|werkzeug|function|funktion|connector|konnektor|canva|internet|browser|image generat|bildgenerier|bilderzeug|araç|arac)[^.\n]{0,90}"
+    r"(not (be )?(available|accessible|enabled|provided|exposed|callable)|unavailable|nicht [^.\n]{0,50}(verfügbar|vorhanden|verfuegbar)|"
+    r"nicht [^.\n]{0,60}zur verfügung|mevcut değil|kullanılamıyor|bulunmuyor)"
+    r"|(no|don't have|do not have|without|lack|cannot|can't|unable to)( \w+){0,4} (access to |use |call )?(\w+ ){0,3}(tool|function|internet|browser|canva)s?\b"
+    r"|(kein(e|en|em)?|ohne) (\w+ ){0,3}(werkzeug|tool|zugriff|zugang|internet)|stehen? [^.\n]{0,60}nicht [^.\n]{0,60}zur verfügung"
+    r"|(can't|cannot|unable to|not able to) (directly )?(generate|create|draw|produce|browse|search|access)"
+    r"|kann (ich )?(selbst |direkt )?(keine|nicht) [^.\n]{0,50}(erzeugen|erstellen|generieren|suchen|zugreifen)", re.I)
+
+
 def task_depth(task):
     d, cur = 0, task
     while cur and cur.get("parent_task_id") and d < 50:
@@ -2908,12 +2978,23 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
     if hint:
         log("tool", "Images: " + hint, pid, aid, tid)
     made, steps, result_idx, trail, written = [], 0, [], [], []
-    checked, checks, pushed = set(), 0, False
+    checked, checks, pushed, reminded = set(), 0, False, False
     while True:
         while allowed:
-            parsed = parse_output(text)
-            calls = parsed.get("tools")
-            if not isinstance(calls, list) or not calls:
+            calls, parsed = tool_request(text, allowed)
+            if not calls:
+                # Modell behauptet "kein Werkzeug", ohne eins probiert zu haben: einmal erinnern, gilt fuer jeden Anbieter
+                said = str(parsed.get("result") or "")
+                if steps == 0 and not reminded and not parsed.get("delegate") and NO_TOOL_RE.search(said):
+                    reminded = True
+                    log("tool", "reminded the model how to call the server tools", pid, aid, tid)
+                    messages += [{"role": "assistant", "content": text},
+                                 {"role": "user", "content": "SERVER NOTE: you do have tools, they run on the server: " + ", ".join(allowed) + ". Call them by making your whole "
+                                  "answer only this JSON: {\"tools\": [{\"tool\": \"<name>\", ...parameters as described under TOOLS}]}. I run them and send you the "
+                                  "results. If the task needs one of them, call it now. If it does not, repeat your finished JSON."}]
+                    text, t2, hint = call_llm_img(a, messages, seen)
+                    total += t2
+                    continue
                 break
             if parsed.get("progress"):  # Arbeitsstand sofort sichern: gehen danach die Tokens aus, ist er schon da
                 handover_state(tid, a, progress=parsed["progress"])

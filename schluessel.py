@@ -77,7 +77,7 @@ NAMES = {n: lbl for _, items in GROUPS for n, lbl in items}
 CHOICES = {
     "IMAGE_PROVIDER": ("pollinations", "openai", "gemini", "openrouter", "nvidia", "cloudflare", "hf", "xai", "together", "deepinfra",
                        "fireworks", "recraft", "seedream", "minimax", "bfl", "ideogram", "stability", "runway", "luma", "dashscope",
-                       "fal", "replicate"),
+                       "fal", "replicate", "canva"),
     "TTS_ENGINE": ("auto", "piper", "espeak", "elevenlabs", "openai"),
     "AUDIO_PROVIDER": ("elevenlabs", "fal"),
     "AZURE_FOUNDRY_API_STYLE": ("openai", "anthropic"),  # openai = .../openai/v1, anthropic = Claude unter .../anthropic
@@ -92,7 +92,7 @@ def image_model_name(prov):
     return "POLLINATIONS_MODEL" if prov == "pollinations" else f"{prov.upper()}_IMAGE_MODEL"
 
 
-MODELS = {image_model_name(p): ("image", p) for p in CHOICES["IMAGE_PROVIDER"]}
+MODELS = {image_model_name(p): ("image", p) for p in CHOICES["IMAGE_PROVIDER"] if p != "canva"}  # Canva hat keine Modellwahl
 MODELS.update({f"{p.upper()}_VIDEO_MODEL": ("video", p) for p in VIDEO_CHOICES})
 MODELS.update({f"{p.upper()}_I2V_MODEL": ("video", p) for p in VIDEO_CHOICES})
 def _platform_checks():
@@ -270,7 +270,7 @@ def status():
     return {"ready": ok, "error": err, "cloud": cloud(), "restart": sorted(RESTART),
             "groups": [{"title": t, "keys": [dict(one(n), label=l) for n, l in items]} for t, items in GROUPS
                        if t != "Telegram" or os.environ.get("PCL_TELEGRAM", "0" if os.environ.get("PCL_CLOUD", "0") == "1" else "1").strip() == "1"],
-            "choices": [dict(one(n), label=n, options=list(o), value=os.environ.get(n, "")) for n, o in CHOICES.items()]
+            "choices": [dict(one(n), label=n, options=[x for x in o if x != "canva" or not cloud()], value=os.environ.get(n, "")) for n, o in CHOICES.items()]
             + [dict(one("VIDEO_PROVIDER"), label="VIDEO_PROVIDER", options=list(VIDEO_CHOICES), value=os.environ.get("VIDEO_PROVIDER", ""))],
             "models": [dict(one(n), kind=k, provider=p, value=os.environ.get(n, ""),
                             label=f"{'Image' if k == 'image' else ('Video, start image' if n.endswith('_I2V_MODEL') else 'Video')} model for {p}")

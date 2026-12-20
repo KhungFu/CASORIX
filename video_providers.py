@@ -10,6 +10,7 @@ import hmac
 import io
 import json
 import re
+import subprocess
 import time
 from urllib.parse import urljoin, urlparse
 
@@ -706,21 +707,77 @@ AI_OPS = {
 }
 
 
+def video_ai_mode():
+    """'fal' (fal.ai), 'local' (VIDEO_AI=auto ohne FAL_KEY: ffmpeg/ElevenLabs statt fal.ai) oder '' (aus)."""
+    v = T._env("VIDEO_AI").lower()
+    if v == "auto":
+        return "fal" if T._env("FAL_KEY").strip() else "local"
+    return "fal" if v == "fal" else ""
+
+
 def video_ai_enabled():
-    return T._env("VIDEO_AI").lower() == "fal"
+    return bool(video_ai_mode())
+
+
+VIDEO_AI_LOCAL = ("     Right now WITHOUT fal.ai (no FAL_KEY): upscale only enlarges with ffmpeg (no new detail, say so), sound uses the sound effect service "
+                  "(prompt required, max. 30 s), lipsync is not available.")
+
+
+def _video_ai_local(root, call, op):
+    """Ersatz ohne fal.ai: upscale per ffmpeg (Lanczos + Schaerfen), sound per sound_generate + Einmischen."""
+    if op == "lipsync":
+        raise ToolError("lipsync needs fal.ai: the owner enters FAL_KEY (menu 🔑 API keys, costs per video). Tell the owner, do not pretend it was done")
+    src = T._inside_existing(root, call["input"])
+    info = T._probe(src)
+    if not info["video"]:
+        raise ToolError("input is not a video")
+    dst = T._out_path(root, {"name": call.get("name") or op}, op, "mp4")
+    if op == "upscale":
+        try:
+            scale = max(2, min(int(call.get("scale") or 2), 4))
+        except (TypeError, ValueError):
+            raise ToolError("scale must be 2, 3 or 4")
+        w, h = int(info["video"].get("width") or 0), int(info["video"].get("height") or 0)
+        k = min(scale, 3840 / max(w, h, 1))  # hoechstens 4K, mehr schafft ein kleiner Rechner nicht
+        if k <= 1:
+            raise ToolError("The video already has 4K resolution")
+        args = ["-i", str(src), "-vf", f"scale={int(w * k) // 2 * 2}:{int(h * k) // 2 * 2}:flags=lanczos,unsharp=5:5:0.6", "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "copy"]
+        note = "enlarged with ffmpeg, no AI detail (FAL_KEY missing)"
+    else:
+        if not str(call.get("prompt") or "").strip():
+            raise ToolError("prompt missing (which sounds, e.g. 'waves and seagulls')")
+        made = sound_generate(root, {"prompt": call["prompt"], "seconds": min(30, info["duration"] or 5), "name": call.get("name") or "video-sound"})
+        snd = T._inside_existing(root, re.search(r"output/audio/[\w.-]+", made).group(0))
+        mix = ["-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:normalize=0[a]", "-map", "[a]"] if info["audio"] else ["-map", "1:a"]
+        args = ["-i", str(src), "-stream_loop", "-1", "-i", str(snd), *mix, "-map", "0:v", "-c:v", "copy", "-c:a", "aac", "-t", f"{info['duration']:.2f}"]
+        note = "sound from the sound effect service mixed in"
+    try:
+        with T._heavy_lock:
+            p = subprocess.run([T._bin("ffmpeg"), "-y", "-v", "error", "-nostdin", *args, str(dst)], capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=int(T._env("PCL_VIDEO_TIMEOUT", "900") or 900))
+    except subprocess.TimeoutExpired:
+        dst.unlink(missing_ok=True)
+        raise ToolError("video_ai: time limit (PCL_VIDEO_TIMEOUT), use a shorter video")
+    if p.returncode != 0:
+        dst.unlink(missing_ok=True)
+        raise ToolError("video_ai: " + T._clip(p.stderr, 300))
+    return f"video_ai {op} done ({note}): {T._rel(root, dst)} ({dst.stat().st_size // 1024} KB)"
 
 
 def video_ai(root, call):
     if not video_ai_enabled():
-        raise ToolError("video_ai is off (set VIDEO_AI=fal and FAL_KEY in .env)")
+        raise ToolError("video_ai is off (set VIDEO_AI=auto or fal in .env)")
     key = T._env("FAL_KEY").split(",")[0].strip()
-    if not key:
+    if not key and video_ai_mode() == "fal":
         raise ToolError("VIDEO_AI=fal, but FAL_KEY is missing")
     op = str(call.get("op") or "").strip().lower()
     if op not in AI_OPS:
         raise ToolError("op must be upscale, lipsync or sound")
     if not call.get("input"):
         raise ToolError("input missing (video in the project folder, e.g. output/scene1.mp4)")
+    if video_ai_mode() == "local":
+        return _video_ai_local(root, call, op)
     model = T._model_env(*AI_OPS[op])
     body = {"video_url": media_input(root, call["input"], ("video",))}
     if op == "upscale":

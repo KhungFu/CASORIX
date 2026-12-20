@@ -9,7 +9,23 @@ Fall wird das Konto gesperrt. Nimm kein wichtiges Hauptkonto. Ändert die Seite 
 muss neu aufgenommen werden. Google erkennt automatische Browser manchmal und verlangt eine neue Anmeldung.
 Chromium braucht viel Speicher (auf dem Pi mit 4 GB knapp, ein Makro läuft immer allein).
 
-## Einrichten (einmal je Seite)
+## Der einfache Weg: aufnehmen statt programmieren
+
+In einem Terminal **auf dem Desktop** (am Pi über Guacamole, nicht per SSH):
+
+```bash
+cd ~/paperclip-lite
+./venv/bin/python makro_aufnehmen.py magiclight https://magiclight.ai
+```
+
+1. Erstes Fenster: nur anmelden, dann das Browserfenster schließen. Gespeichert wird die Anmeldung, nicht dein Passwort.
+2. Zweites Fenster: einen Auftrag von Hand durchklicken. Ins Textfeld genau `HYPERSTEAD` schreiben (dort setzt Hyperstead später den
+   Text des Agenten ein), starten, warten, herunterladen, Fenster schließen.
+
+Danach steht das Werkzeug `site_macro` allen Agenten mit dem Recht „Medien“ sofort zur Verfügung (`PCL_MACROS=1` nötig). Findet das
+Makro nach der Texteingabe einen Knopf nicht, wartet es bis zu 50 Minuten, weil das Rechnen auf der Seite so lange dauern darf.
+
+## Von Hand einrichten (einmal je Seite)
 
 1. Browser installieren: `./install.sh --browser`
 2. In `.env`: `PCL_MACROS=1` (Standard aus), PaperclipLite neu starten.

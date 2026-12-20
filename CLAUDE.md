@@ -157,6 +157,11 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   nach Einsetzen + commit. `CanvaQuota` (`QUOTA_RE`) -> `IMAGE_FALLBACK` (neu: openrouter) + 1 h Pause, andere Fehler ohne bezahlten Ersatz. Werkzeug `canva`
   (Recht `images`, `ASK_TOOLS` ohne Aendern/Teilen). Ohne Arbeitsdesign gilt der alte Weg. Echtes leeres Kontingent ungetestet. Tests `tests/test_canva_bruecke.py`.
   `CODEX_TOOLS_NOTE` (app.py) am Prompt-Ende fuer `codex_cli`: Codex suchte die Server-Werkzeuge sonst unter seinen eigenen. Mit Gemini und Codex echt geprueft.
+- Werkzeuge mit jedem Modell (Wunsch ABI 2026-12-20): `tool_request(text, allowed)` in `run_with_tools` versteht neben `{"tools":[...]}` auch name/arguments, `<tool_call>`,
+  `tool_calls` (auch nativ aus `_parse_reply`), einzelne Aufrufe und Text/`<think>` drumherum, nur erlaubte Namen; `{"result"...}` hat Vorrang. `NO_TOOL_RE` (en/de/tr):
+  behauptet das Modell vor dem ersten Aufruf, kein Werkzeug zu haben, erinnert der Server genau einmal (Audit `tool`). `VIDEO_AI=auto` (`video_ai_mode`): ohne `FAL_KEY`
+  `_video_ai_local` (ffmpeg/sound_generate, kein lipsync). `makro_aufnehmen.py` = codegen in zwei Fenstern (Anmeldung, Klickweg mit `HYPERSTEAD`) -> `umbauen` -> `macros/<name>.py`.
+  `IMAGE_PROVIDER=canva` ist auch im 🔑-Fenster waehlbar (nur lokal). Tests `tests/test_werkzeuge_alle_modelle.py`.
 - `claude_cli`: läuft mit `--strict-mcp-config` (keine Konnektoren wie Gmail/Drive aus dem Abo) und bekommt die System-Nachricht als
   `--system-prompt` statt des Claude-Code-Prompts. Ohne beides hielt sich das Modell für werkzeuglos und ignorierte die JSON-Werkzeuge.
   Kann ein Modell keine Bilder, sagt `call_llm_img` ihm das (Bericht nennt Agent/Modell). Angeworbene Mitarbeiter haben immer `read_files`.
