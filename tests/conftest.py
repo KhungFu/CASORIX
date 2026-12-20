@@ -14,7 +14,7 @@ _TMP = tempfile.mkdtemp(prefix="pcl-test-")
 def _hermetic_env():
     """Host-Umgebung und .env duerfen die Tests nicht beeinflussen: Bild-/Claude-Einstellungen und Konnektoren raus."""
     for k in list(os.environ):
-        if k.startswith(("IMAGE_", "CLAUDE")) or k in ("PCL_TOKENS_DIR", "PCL_CLAUDE_MCP", "PCL_CLAUDE_CONNECTORS"):
+        if k.startswith(("IMAGE_", "CLAUDE", "PCL_CANVA_")) or k in ("PCL_TOKENS_DIR", "PCL_CLAUDE_MCP", "PCL_CLAUDE_CONNECTORS"):
             del os.environ[k]
         elif not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):  # kaputte Namen (Kommentarzeile aus .env.example ohne '#') sind nie echt
             del os.environ[k]
@@ -30,6 +30,7 @@ import app as A  # noqa: E402
 
 _hermetic_env()  # load_env() hat beim Import evtl. IMAGE_*/CLAUDE* aus einer .env gesetzt: wieder entfernen (werden zur Laufzeit gelesen)
 
+A.tools.canva_bruecke.RUN = None  # Tests starten nie die echte Claude-CLI fuer Canva
 A.init_db()
 TABLES = ("tasks", "agents", "projects", "approvals", "goals", "llm_calls", "usage", "settings", "schedules", "chats", "audit",
           "connections", "firm_links")

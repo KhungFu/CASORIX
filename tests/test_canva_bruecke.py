@@ -132,3 +132,16 @@ def test_werkzeug_canva_fuer_jede_ki(canva, tmp_path, monkeypatch):
     assert not any(t.endswith(("edit-design-v2", "publish-brand-template", "move-item-to-folder")) for t in seen[0][1])
     monkeypatch.delenv("PCL_CLAUDE_CONNECTORS")
     assert "canva" not in T.available({"images": True})
+
+
+@pytest.mark.parametrize("prov,system,erwartet", [("codex_cli", "x\nTOOLS (you may use them):\n canva", True), ("codex_cli", "nur Text", False),
+                                                  ("claude_cli", "x\nTOOLS (you may use them):\n canva", False)])
+def test_codex_bekommt_hinweis_auf_server_werkzeuge(monkeypatch, prov, system, erwartet):
+    import app as A
+    monkeypatch.setattr(A, "ALLOW_CLI", True)
+    monkeypatch.setattr(A.shutil, "which", lambda n, **k: "/usr/bin/" + n)
+    monkeypatch.delenv("PCL_CLAUDE_CONNECTORS", raising=False)
+    prompts = []
+    monkeypatch.setattr(A, "_run_cli", lambda argv, prompt, **k: prompts.append(prompt) or "ok")
+    A._call_llm({"provider": prov, "model": "", "name": "D", "perms": "{}"}, [{"role": "system", "content": system}, {"role": "user", "content": "Bild"}])
+    assert (A.CODEX_TOOLS_NOTE in prompts[0]) is erwartet

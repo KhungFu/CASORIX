@@ -749,6 +749,12 @@ def _call_llm_once(agent, messages, images=None):
     return out
 
 
+# Codex kennt keinen Schalter fuer den Systemprompt und suchte die Server-Werkzeuge unter seinen eigenen ("steht nicht als Tool zur Verfuegung")
+CODEX_TOOLS_NOTE = ("[system]\nThe tools listed above under TOOLS are NOT native tools of your session, so do not look for them there. They exist on the "
+                    "server and work: you call them by writing {\"tools\": [{\"tool\": \"<name>\", ...}]} as your whole answer, the server runs "
+                    "them and sends you the results. Never report a listed tool as unavailable without having called it this way.")
+
+
 def _call_llm(agent, messages, images=None):
     """Gibt (text, tokens) zurueck. Rotiert Keys bei 429/5xx.
     images: optionale Bilder [(media_type, base64)] zur letzten Nutzernachricht (Chat-Anhaenge)."""
@@ -790,6 +796,8 @@ def _call_llm(agent, messages, images=None):
                 argv[1:1] = ["--system-prompt", sys_txt[:60000]]
                 messages = [m for m in messages if m["role"] != "system"]
         prompt = "\n\n".join(f"[{m['role']}]\n{m['content']}" for m in messages)
+        if pid == "codex_cli" and "TOOLS (you may use them)" in prompt:
+            prompt += "\n\n" + CODEX_TOOLS_NOTE
         ws = werkstatt_cli_args(agent, argv) if pid in ("claude_cli", "codex_cli") else None
         run_kw = {}
         if ws:

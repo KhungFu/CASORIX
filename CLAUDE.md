@@ -156,6 +156,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   setzen -> commit -> export-design -> Server laedt die Datei (Canva gibt sonst nur 200 px). IDs/Links nur aus den Werkzeug-Antworten (`parse`), Export zaehlt nur
   nach Einsetzen + commit. `CanvaQuota` (`QUOTA_RE`) -> `IMAGE_FALLBACK` (neu: openrouter) + 1 h Pause, andere Fehler ohne bezahlten Ersatz. Werkzeug `canva`
   (Recht `images`, `ASK_TOOLS` ohne Aendern/Teilen). Ohne Arbeitsdesign gilt der alte Weg. Echtes leeres Kontingent ungetestet. Tests `tests/test_canva_bruecke.py`.
+  `CODEX_TOOLS_NOTE` (app.py) am Prompt-Ende fuer `codex_cli`: Codex suchte die Server-Werkzeuge sonst unter seinen eigenen. Mit Gemini und Codex echt geprueft.
 - `claude_cli`: läuft mit `--strict-mcp-config` (keine Konnektoren wie Gmail/Drive aus dem Abo) und bekommt die System-Nachricht als
   `--system-prompt` statt des Claude-Code-Prompts. Ohne beides hielt sich das Modell für werkzeuglos und ignorierte die JSON-Werkzeuge.
   Kann ein Modell keine Bilder, sagt `call_llm_img` ihm das (Bericht nennt Agent/Modell). Angeworbene Mitarbeiter haben immer `read_files`.
