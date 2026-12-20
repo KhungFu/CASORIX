@@ -124,3 +124,19 @@ def test_projekte_zuklappbar():
     assert "localStorage.setItem('hs-side'" in HTML
     assert HTML.count('class="side-grp"') >= 5
     assert "$('#projcount').textContent" in HTML
+
+
+def test_logo_svg_netz_hexagon(client):
+    """Neues Logo (Wunsch ABI 2026-12-15, Variante A Netz-Hexagon): SVG ohne Skript/Fremdbezug, ueberall als Favicon, ohne Anmeldung abrufbar."""
+    import xml.etree.ElementTree as ET
+    root = os.path.join(os.path.dirname(__file__), "..")
+    src = open(os.path.join(root, "static", "logo", "hyperstead.svg"), encoding="utf-8").read()
+    ET.fromstring(src)  # gueltiges XML
+    low = src.lower()
+    assert "<script" not in low and "href" not in low and "<text" not in low  # sprachneutral, nichts nachladen
+    link = '<link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">'
+    assert link in HTML
+    for f in ("app.py", "portal.py"):
+        assert open(os.path.join(root, f), encoding="utf-8").read().count(link) >= 2
+    r = client.get("/static/logo/hyperstead.svg")
+    assert r.status_code == 200 and "svg" in r.headers.get("Content-Type", "")

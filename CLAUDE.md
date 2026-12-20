@@ -91,6 +91,33 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   gemini (`generateContent`, Text + `inline_data`, `imageConfig.aspectRatio`/`IMAGE_SIZE`, Std.-Modell `GEMINI_IMAGE_MODEL` = `gemini-2.5-flash-image`; Modellnamen per `_model_env` bereinigt, leer = Standard) | openrouter (`/api/v1/images`, `input_references` als data-URL, Std. `google/gemini-2.5-flash-image`). `IMAGE_FALLBACK` (Std. aus, Liste in Reihenfolge, `image_fallbacks`/`_image_fallback`): `sdcpp` = eigener Bildrechner mit refs, `pollinations` = Ersatzbild ohne refs (mit Pollinations-Key mit refs); Hauptanbieter wird uebersprungen, Hinweis im Ergebnis, scheitert alles: Fehler mit allen Ursachen. `voraussetzungen.bildrechner_relevant` gilt auch fuer `IMAGE_FALLBACK=sdcpp`. `IMAGE_STYLE` wird jedem Prompt vorangestellt. sdcpp = eigener Rechner mit stable-diffusion.cpp `sd-server` (`SDCPP_URL`, `POST /sdapi/v1/txt2img`, refs als `extra_images`, `_sdcpp_size` laengste Seite `SDCPP_SIZE`, `_sdcpp_lock` = ein Bild gleichzeitig, Zeitlimit `SDCPP_TIMEOUT` 1800 s; Anleitung `docs/laptop-bildrechner.md`, Einrichtung `deploy/windows/bildrechner-einrichten.ps1`: GitHub-Release `*-bin-win-cpu-x64.zip` + 3 Modelle per curl.exe mit `.part`, UTF-8 mit BOM und CRLF wegen PowerShell 5.1; `.bat` bleibt ASCII, cmd.exe kann kein UTF-8). nvidia = `ai.api.nvidia.com/v1/genai/<IMAGE_MODEL>` (Std. flux.1-schnell nur 1024², kontext-dev mit 1 `image` als data-URL) | cloudflare = `accounts/<CF_ACCOUNT_ID>/ai/run/<IMAGE_MODEL>`, FLUX.2 per Multipart mit `input_image_N` (unter 512 px per `_small_ref`), sonst JSON | hf = `router.huggingface.co/<HF_IMAGE_PROVIDER>/models/<IMAGE_MODEL>`, Antwort Bilddatei. `_b64_image` holt Bilder aus artifacts/result/data. `refs` max. 4,
   `format` quadrat/hoch/quer, `path` nur in assets/output/karten (ueberschreibt). Eingabefehler vor dem API-Aufruf. Nur mit Mocks getestet.
 - Anbieter: `PROVIDERS` mit `kind` (openai/anthropic) und `models_url` (None + `models` = feste Liste, z. B. perplexity/cloudflare; `needs_env` = zusaetzliche Pflicht-Variable wie `CF_ACCOUNT_ID`; Together liefert die Modellliste als reines Array). Neben den grossen: mistral, nvidia, together, perplexity, huggingface (`HF_TOKEN`), cloudflare. `:free`-Modelle kosten in `est_cost` 0; `list_models` (Cache 10 min), `/api/providers/<id>/models`, `/api/providers/test`.
+- Hermes-Anbieter (Wunsch ABI 2026-12-12): Cloud bietet nur Online-APIs, die auch Hermes Agent (NousResearch/hermes-agent, `hermes_cli/auth.py`
+  + `plugins/model-providers`) fuehrt. `_oa()` baut Eintraege (xai, zai, kimi, minimax = kind anthropic, router/meta = kind `responses` ->
+  `_post_responses`, `key_alt` = weitere Schluesselnamen wie bei Hermes, z. B. DASHSCOPE_API_KEY fuer qwen). `CLOUD_EXCLUDED` (ollama, CLI-Abos, cli,
+  cloudflare-Chat) + `provider_offered()`: nicht in `/api/providers`, nicht zuweisbar, `_call_llm` bricht mit Hinweis ab, `model_health` meldet sie
+  zum Umstellen. MiniMax: Chat-Modellliste live per `models_url` + `models_auth="bearer"` (feste `models` nur Ersatz, `not_chat` sortiert Video/Musik aus); fest bleiben nur perplexity (`/v1/models` fuehrt nur Agent-API-Modelle), cloudflare-Chat, tencent_tokenplan. Tests `tests/test_hermes_anbieter.py`.
+- Cloud-Plattformen wie Hermes (Wunsch ABI 2026-12-13, Quelle hermes-agent 84f9ea8): `cloud_plattformen.py` (CP) ohne boto3/google-auth. `bedrock` (kind
+  `bedrock`, Converse-API, `AWS_BEARER_TOKEN_BEDROCK` oder SigV4 aus `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, `sigv4_headers` gegen botocore geprueft,
+  `provider_keys` -> "sigv4"), `vertex` (`auth` vertex: Dienstkonto-JSON `VERTEX_SERVICE_ACCOUNT_KEY`, JWT RS256 an feste `GOOGLE_TOKEN_URL`, nie token_uri
+  der Datei, Token-Cache, 401 = neu holen, `VERTEX_CREDENTIALS_PATH` nur lokal), `azure` (`auth` azure: `AZURE_FOUNDRY_RESOURCE` + `_API_STYLE` im 🔑-Fenster,
+  `AZURE_FOUNDRY_BASE_URL` nur .env, nur https auf `AZURE_HOST_SUFFIXES`, Cloud zusaetzlich `check_public`, ohne Redirects, Kopfzeilen api-key + Bearer).
+  `_platform_cfg` baut je Aufruf die echte Adresse. Dazu alibaba_cn, commandcode_anthropic (`auth` bearer, `models_prefix`). `CLOUD_PLAN_ONLY_TOOLS` (alibaba_coding,
+  tencent_tokenplan, opencode_go) stehen in `CLOUD_EXCLUDED`: Bedingungen erlauben die Plaene nur in Programmierwerkzeugen (ABI 2026-12-13: keine
+  Abmahnung riskieren), Alibaba Token Plan/Coding Plan China darum gar nicht gebaut. StepFun Step Plan und CommandCode-API erlauben laut Doku jeden Client. Nicht gebaut: OAuth-Abos (Nous/Codex/xAI/MiniMax/Anthropic/Google AI Ultra/Ollama Cloud; offen laut ABI bis Pruefung der
+  Anbieterbedingungen), Qwen OAuth (eingestellt), Copilot (nur Labs-Plugin), Entra-ID fuer Azure. Tests `tests/test_cloud_plattformen.py`, nur Mocks.
+- Claude-CLI in der Cloud VORLAEUFIG zum Testen (Wunsch ABI 2026-12-12, am 2026-12-13 bestaetigt, spaeter nur auf ABIs Zeichen wieder entfernen; Label „temporary test“): angeboten, laeuft nur
+  mit `PCL_CLOUD_CLI=1` (setzt `PCL_ALLOW_CLI=1` nach `CLOUD_LOCKED`), immer feste Startzeile (`PCL_CLI_*` ignoriert). Codex-CLI seit 2026-12-13 in
+  `CLOUD_EXCLUDED` (Wunsch ABI: nur Claude zum Testen), nicht mehr im Image. Image mit Build-Arg `HS_AI_CLI=1`, Verwalter reicht `PCL_CLOUD_CLI` an Instanzen weiter, Claude-Token per KS
+  `CLAUDE_CODE_OAUTH_TOKEN` (Gruppe „AI subscriptions (test)“).
+- Weitere Bildanbieter (Wunsch ABI 2026-12-12): `IMAGE_MORE` (Schluessel + Standardmodell) / `IMAGE_MORE_GEN` in agent_tools: xai, together, deepinfra,
+  fireworks, recraft, seedream, minimax, bfl (Abfrage nur *.bfl.ai), ideogram, stability, runway, luma, dashscope, fal (`fal_run(prefer=)`), replicate
+  (Abfrage nur api.replicate.com). Ohne Referenzbilder -> `_no_refs` vor dem Aufruf. Video zusaetzlich xai, vidu, pixverse (ohne Startbild), ltx. seedance Std. Seedance 2.0 (`dreamina-seedance-2-0-260128`, JSON-Felder ratio/duration/generate_audio, Startbild `role first_frame`), 1.x-Modelle weiter mit --Schaltern im Text.
+  Nur gegen Mocks getestet (`tests/test_bild_video_mehr.py`).
+- Modellauswahl (Wunsch ABI 2026-12-12): `medien_modelle.py` (MM) `models(kind, prov)` = Live-Liste beim Anbieter (`LIVE`, nur https, ohne Redirects,
+  `MAX_BYTES`, `NAME_RE`, Cache 600 s je Schluessel-Hash) + `KNOWN` (erstes = Standard). Route `GET /api/media/models`. KS `MODELS` = `<P>_IMAGE_MODEL`
+  (pollinations: `POLLINATIONS_MODEL`), `<P>_VIDEO_MODEL`, `<P>_I2V_MODEL`; UI `keyModelRows` im 🔑-Fenster. `agent_tools._img_model` = Anbieter-Modell vor
+  `IMAGE_MODEL`. Tests `tests/test_medien_modelle.py`. Ab 2026-12-13 auch Runway/BFL (oeffentliche OpenAPI, `_spec_models`), Cloudflare, HF, Fireworks,
+  DashScope, MiniMax live; `NO_LIST` = ohne Liste -> `KNOWN` + Betreiber-Datei `PCL_MEDIA_MODELS_FILE`. `NAME_RE`/`MODEL_RE` erlauben `@` vorn (`@cf/...`).
 - Chat: Tabelle `chats`, `/api/agents/<id>/chat` (+`/order`). Uploads: `/api/projects/<id>/upload` → `input/` über `save_input`
   (Name bereinigt, nie überschreiben, `renamed` in der Antwort). Chat-POST nimmt `files` (nur Pfade in `input/`, dazu automatisch Dateien aus `input/`, deren Name in der Nachricht steht), stellt `files_note` vor die Nachricht
   und hängt den INHALT an (`chat_attachment_block`: Text/PDF/DOCX über `tools.read_file`, Bilder als Bild über `call_llm(..., images=)`:
@@ -168,6 +195,12 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   Neustart (`init_db`): `running` -> `queued` mit RESUME-Feedback (nur wenn feedback leer, Revisionswuensche bleiben). `model_changed(ids)` aus
   `api_agent_put`/`models/replace`/`models/assign`: wartende sofort, gescheiterte oberste Auftraege (`Error:`, 7 Tage) wieder `queued`.
   `PCL_AUTO_RESUME=0` = altes Verhalten. Kontrollgang zeigt wartende unter „STOPPED BY AN ERROR“. Tests `tests/test_handover.py`.
+- Tokens alle (Wunsch ABI 2026-12-15, Doku `docs/tokens-uebergabe.md`): JSON-Feld `progress` (goal/approach/done/open/decisions/files/next_step) mit
+  JEDER Werkzeugrunde und im Ergebnis -> `handover_state` -> `HO.save_state` (`assignment-<id>.state.json` je Aufgabe + Abschnitt `## Current state` vor
+  `## Log`), Dateien aus write_file/write_code/copy_files/Medien traegt der Server selbst ein. `_call_llm`: 402/`TOKEN_OUT_RE` je Key -> nach allen Keys
+  `OUT_OF_TOKENS:` ohne Pausenrunden. `token_reason` (tokens|context) -> `tokens_ran_out` (stopped + exhausted, Audit `tokens_out`), Ausweich-KI
+  `token_fallback` aus `perms.fallback` (UI `#f_fallback`, `clean_fallback`) dann `PCL_TOKEN_FALLBACK`, nie ein Modell aus `exhausted` -> `model_changed`.
+  Nachfolger: `HO.state_block` ganz oben im Auftrag („HANDOVER FROM YOUR PREDECESSOR“, Anleitung zum Andocken). Tests `tests/test_tokens_uebergabe.py`.
 - `rust_builder._target_name`: Bauordner je Toolchain `.rust/<name>/target-<release>-<sha1(rustc -vV)[:8]>` gegen E0514 durch alte Baureste
   (NEXORA, 2026-11-06, Pi hatte rustc/rustdoc/cargo 1.98.0 einheitlich). Alter `target/` bleibt liegen, nie automatisch loeschen.
 
@@ -208,8 +241,9 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   Dunkle Farbvariablen in `:root` NIE auf sich selbst zeigen lassen (`--edge:var(--edge)` machte die Bauplan-Linien unsichtbar). `untangle`: liegen
   Agenten im Bauplan aufeinander, einmal je Projekt `autoLayout`. Verbinden (Port ziehen, Agent/Karte auf anderen ziehen) immer ueber `connectAsk` (confirm, Zyklus-Pruefung).
 - Atom (`VIEW='atom'`, `#atomsvg`, `drawAtom`/`atomPlace`): Molekuel-Netzwerk (Wunsch ABI 2026-11-04): `atomLayout` = Faecher um den Vorgesetzten + Abstossen/Federn, Saat = Projekt-ID; Kugelgroesse nach Ebene (Wurzel cyan, Ebene 1 `ATOM_MID`, tiefer `ATOM_SMALL`), Staebe `.abond` = parent-Beziehung, mehrere Wurzeln lose verbunden. Steht still, keine Animation, keine Pulsringe; `atomPlace` ist leer.
-- Logo: `static/logo/hyperstead-{32,180,192,512,1024}.png` (Favicon, Seitenleiste `.brand img.logo`, Login-Seite), `/static/logo/` ohne Anmeldung (guard).
-  Gerendert mit `docs/logo/logo_blender.py` (bpy/Cycles, Molekuelnetz), Prompt und Anleitung `docs/logo-prompt.md`.
+- Logo (seit 2026-12-15 Netz-Hexagon, Wunsch ABI „futuristisch, international“; vorher Blender-Molekuel aus PR #10): `static/logo/hyperstead.svg` (Favicon
+  `type=image/svg+xml` in index.html, app.py-Login, portal.py) + `hyperstead-{32,180,192,512,1024}.png` per `node docs/logo/logo_png.js` (180 auf dunkler Flaeche fuer iOS),
+  Seitenleiste `.brand img.logo`, `/static/logo/` ohne Anmeldung (guard). Anleitung `docs/logo-prompt.md`, Test `test_logo_svg_netz_hexagon`.
 - Organigramm (Ansicht `VIEW='org'`): `#orgsvg` im `#world`-Transform, drei Arten
   (`ORG.style` baum|gliederung|kreis, localStorage `hs-org`), Layouts liefern nur `nodes`, `orgRender` wendet Verschiebungen `ORG.off` an
   (localStorage `hs-orgpos`, je Projekt+Art, `#orgReset`) und zeichnet Linien neu: `orgBaum` (oben nach unten, mehr als 2 Mitarbeiter ohne Team werden gestapelt),
@@ -325,7 +359,49 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   docker/npm/cargo publish, Deploy-CLIs, kubectl/terraform = immer Antrag (auch Stufe 2), dazu `--disallowedTools` fuer claude_cli.
   Stufe 3 (`PCL_WERKSTATT_FREI=1`) umgeht das bewusst. Tests `tests/test_softwarefirma.py`, `test_classify_veroeffentlichen_nur_mit_ok`.
 
+## Cloud-Modus / Abo-Dienst Schritt 1 (Wunsch ABI 2026-11-12, Doku `docs/cloud-modus.md`)
+- Architektur: eine abgeschottete Instanz (Container) je Kunde, KEINE gemeinsame Datenbank aller Kunden. `PCL_CLOUD=1` -> `CLOUD_LOCKED`
+  ueberschreibt direkt nach `load_env()` alle Schalter fuer Befehle/CLI/Werkstatt/Run/Cargo/Makros/Claude-Verbindungen. Ollama nie konfiguriert,
+  `cloud_guard` 403 nur fuer `/api/printers/setup` (kein lokaler Drucker; entfernte IPP/CUPS/Mail-Drucker bleiben, Ziele per `check_public`, Ports 631/443 bzw. 25/465/587/2525, SMTP-Keys in KS-Gruppe „E-mail printing“, `tests/test_druck_cloud.py`), `site_start` aus, `conn_request` nur oeffentliche http(s)-Hosts (`check_public`).
+  Start bricht ab ohne `APP_TOKEN` >= 12 oder ohne `KS.ready()`. `/api/info` liefert `cloud_mode`, UI blendet 🖨 aus.
+- `schluessel.py` (KS): erlaubte Namen nur aus `GROUPS`/`CHOICES`/`VIDEO_PROVIDER`, Werte einzeln per Fernet in `<tokens>/schluessel.json`,
+  Hauptschluessel `PCL_SECRET_KEY` (>= 32, Pflicht im Cloud-Modus; lokal `tokens/.schluessel-master`). `KS.apply()` beim Import ueberschreibt .env.
+  API `GET/PUT /api/keys` (nie Werte zurueck, Audit nur Namen), UI `showKeys` (🔑 API keys in „Team & AI“). Telegram-Werte erst nach Neustart.
+- Docker: `Dockerfile` (python:3.12-slim, ffmpeg/poppler/tesseract, uid 10001, Daten nur in `/data`, `PCL_SESSION_FILE`), `deploy/cloud/docker-compose.yml`
+  (read_only, cap_drop ALL, no-new-privileges, Limits, Port nur 127.0.0.1), `deploy/cloud/env.example` (Betreiber-.env im Hauptordner, compose `env_file: ../../.env`), Installations-Assistent `deploy/cloud/install-cloud.sh`/`.ps1` (fragt Werte, schreibt `.env` nie ueber eine vorhandene, `docker compose up`, Test auf :8801; .ps1 ungetestet). Tests `tests/test_cloud_modus.py`.
+
+## Konten und 30 Tage Test (Cloud-Repo, Wunsch ABI 2026-11-12, Doku `docs/cloud-modus.md`)
+- `konten.py` (KO, reine Hilfen: Regeln, scrypt, Token-Hash, `mail_cfg` = PCL_MAIL_* der PLATTFORM, `Limiter`), Tabelle `accounts`, Routen `/register` (nur solange kein Konto
+  existiert), `/verify`, `/resend`, `/login`, `/logout`, `/api/account`, `/api/account/password` in app.py. `ACCOUNTS = CLOUD` ersetzt APP_TOKEN (Start braucht es dort nicht mehr).
+  Cookie `id.exp.sig` mit Hash des Passworts im Schluessel (Passwortwechsel beendet alte Sitzungen). `acc_state`: Test `PCL_TRIAL_DAYS` (30), danach 402 fuer `/api/*`
+  ausser info/account; `PCL_PLAN=active` oder `settings plan` schaltet frei. Ohne Mailserver keine Bestaetigung + 3 Versuche je IP/Tag. UI `showAccount`/`trialBar`. Tests `tests/test_konten.py`.
+
+## Firmen-Webseiten mit eigener Domain (Wunsch ABI 2026-11-12, Doku `docs/webseiten.md`)
+- Plattform wie Shopify: Kunde ist Betreiber und haftet, Hyperstead liefert nur aus. `public_sites.py` = reine Hilfen (Domain pruefen, Schnappschuss
+  `www/`->`.public/` atomar mit Limits, Fusszeile, Impressum/Datenschutz/Auftragsformular en/de/tr, Formular-Token, `Limiter` nur im Speicher).
+- app.py: `settings public:<pid>` (domain, sub, lang, form, legal, published), `public_host_map` (Cache per Signatur der Settings), `public_dispatch`
+  per `app.before_request` VOR `guard` registriert: Kundendomain -> nur Seite/Pflichtseiten/`POST /_order`, nie App/API. `public_order` legt die
+  Aufgabe direkt an (NICHT `inbox_new_order`, sonst aendert Besuchertext `owner_text`), Besuchertext als Daten markiert, Audit ohne Besucherdaten.
+  Agent-`publish` + Freigabe nutzen `public_publish`, sobald `public_configured`. `public_prompt` in `build_system`. `/_domain_ok` (guard-Ausnahme)
+  fuer Caddy `on_demand_tls`. Env `PCL_PUBLIC_BASE`/`PCL_PUBLIC_TARGET`, Limits `PCL_ORDER_IP_HOUR`/`PCL_ORDER_SITE_DAY`. UI `showPublic` (🌐 Website).
+- Offen: Routing mehrerer Container hinter einem Caddy, TXT-Domainpruefung, E-Mail-Antworten, Shop/Stripe Connect. Tests `tests/test_webseiten.py`.
+
+## Einfache Einrichtung (Wunsch ABI 2026-11-12: so einfach wie ein Shop-Baukasten, nicht kopiert)
+- UI `newProjectDialog` = Assistent in 4 Schritten (`NW`, `nwRender`: About you -> Team -> AI -> Done). Vorschlag per `POST /api/templates/suggest`
+  (`company_templates.suggest`, Stichwoerter `KEYWORDS` en/de/tr, `dienstleister` immer dabei). `from_template` nimmt `about`/`location` (vor das Ziel,
+  "What we do: ...") und `ai_later` (provider ''). Vorlage `dienstleister` (CEO, Kundenservice, Marketing, Webdesigner mit publish, Recherche).
+- Leitfaden `setup_steps(pid)` / `GET|PUT /api/projects/<id>/setup` (7 Schritte aus echten Daten, nur `setup_hide:<pid>` gespeichert), UI `showSetup`,
+  `SETUP_DO` oeffnet das passende Fenster, Zaehler `#setupbadge` (`setupBadge` in `openProject`). Tests `tests/test_einrichtung.py`.
+
+## USt-Nummern wie bei Shopify (Wunsch ABI 2026-11-12, Doku `docs/steuern.md`)
+- `steuer.py` (TAX): `check` = EU per VIES-REST (`vies_check`, GR->EL, pending bei Ausfall), TR per VKN-Pruefziffer (`vkn_ok`), sonst Format; `clean_profile`/
+  `profile_missing` (Europa: Nummer ODER "none"), `clean_regs` (gepruefte Eintraege ohne `recheck` nicht neu abfragen), `prompt_block` (VAT nur fuer Laender mit Registrierung, OSS = EU-Privatkunden).
+- app.py: `settings billing_profile` + `/api/billing`, `settings tax:<pid>` + `/api/projects/<id>/taxes`, `public_legal` (Impressum nimmt erste gepruefte Nummer,
+  wenn `legal.vat` leer), `tax_prompt` in `build_system` (wie `public_prompt`), `tax_recheck_pending` im Worker 0 alle `PCL_TAX_RECHECK_HOURS` (Thread).
+  Setup-Schritte `taxes` (+ `billing` nur mit `CLOUD`). Audit nie mit Nummern. UI `showTaxes` (🧾 Taxes), `showBilling` (🧾 Billing profile). Tests `tests/test_steuern.py` (VIES gemockt).
+
 ## Post / Telegram
+- Cloud-Modus (Wunsch ABI 2026-11-12): Telegram standardmaessig AUS und unsichtbar; lokale Version (ohne `PCL_CLOUD`, Wunsch ABI 2026-12-20) AN, `PCL_TELEGRAM=0` schaltet ab. `TG_ON` = `PCL_TELEGRAM` (Std. `0` mit CLOUD, sonst `1`), sonst `TG_TOKEN`/`TG_CHATS` leer (kein Poll/Versand), kein KS-Eintrag, kein ☁️-Dienst, kein Hilfekapitel (`telegram_available` in `/api/info`). Code bleibt. Test `tests/test_telegram_aus.py`.
 - `tasks.inbox`: `''` / `new` / `closed`, nur für oberste Aufgaben. `finish()` → `inbox_arrived()` → Telegram-Nachricht.
 - `inbox_close`, `inbox_rework` (setzt feedback/prev_result, passes=0), `inbox_new_order` werden von Web-API und Telegram geteilt.
 - Telegram: Long-Polling (`tg_poll`), eigener Sender-Thread (`tg_notify` ist threadsicher), `tg_msgs` mappt Nachricht→Auftrag
@@ -334,18 +410,43 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   (`owner_commands_block` haengt ```shell-Bloecke ans Ergebnis), `tg_notify_post` -> `tg_notify_commands`: jeder Shell-Codeblock (`SHELL_LANGS`, max. `CMD_MAX`)
   als eigene HTML-`<pre>`-Nachricht (Kopieren per Tipp), ohne zweiten Chat mit ⌨️ in den normalen Chat. Nur bei neuer Post, nicht bei /post. Tests `tests/test_befehlskanal.py`.
 
+## Lokale Version = dieses Repo ohne PCL_CLOUD (Wunsch ABI 2026-12-20)
+- hyperstead-neu hat am 2026-12-20 den ganzen Stand von Hyperstead-Cloud uebernommen (Merge). Lokal (Pi/Laptop) bleibt `PCL_CLOUD` leer: CLI-Abos
+  (`claude_cli`/`codex_cli`, OAuth-Token), Ollama, Werkstatt, Drucker, Telegram wie bisher. Cloud-Dateien (portal.py, verwalter.py, Dockerfile, deploy/cloud)
+  liegen mit im Repo, laufen lokal aber nicht. Nur-lokal: Ausweich-KI `PCL_KI_AUSWEICH`, Ollama-Knoepfe im Assistenten (`nw_loc_all`/`nw_loc_team`).
+
 ## Starten und testen
 ```bash
 ./install.sh && ./venv/bin/python app.py      # http://127.0.0.1:8787
 ```
 Windows: `install.ps1` + `deploy/windows/hyperstead-start.bat`, Doku `docs/windows.md`. Subprozesse mit `text=True` immer `encoding="utf-8", errors="replace"` (Windows-Standard ist cp1252), `.env` mit `utf-8-sig`, `_run_cli` loest das Programm per `shutil.which` auf (`claude.cmd`). Auf echtem Windows ungetestet.
 Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung weiter per Playwright (nicht im Repo).
+`env_sync.py` (Wunsch ABI 2026-12-13): ergaenzt fehlende Schluessel aus `.env.example`/`deploy/cloud/env.example` (auto = Vorlage mit mehr Treffern), Vorschau ohne `--write`, sonst Sicherung `.env.bak-<zeit>` (600) und nur Anhaengen. Auskommentiert vorhanden = vorhanden, optionale Zeilen bleiben `#`, Geheimnisse (`SECRET`-Muster) immer leer, Ausgabe nur Namen. Nur stdlib. Tests `tests/test_env_sync.py`.
 
 ## Roadmap (Reihenfolge nach Wunsch des Besitzers)
 1. Betrieb stabilisieren: echte Provider-Keys testen, Tunnel (Tailscale) einrichten.
 2. Heartbeat: Agenten wachen nach Zeitplan auf (Tabelle `schedules`, Worker prüft fällige Einträge).
 3. Agenten können Dateien lesen; optional Web-Zugriff.
 4. **Zuletzt:** Anbindung an `swarm.py` (DEXTER) als Agent, z. B. über Anbieter `webhook`/`cli`.
+
+## Gemaelde-Welt `scene` (Wunsch ABI 2026-12-14 „meine Welt soll genauso aussehen wie hier“)
+- Anordnung `scene` (designs.py `LAYOUTS`, Synonyme painting/illustration/resim ...): `figures.scenery` = EIN gemaltes Bild ist die ganze Welt, `world.spots`
+  [{x,y} in Prozent, max. `SPOTS_MAX`, Pflicht >= 2, erstes = wichtigstes]. App `ownScene`: aussen Firma k an Platz k (Schild `sceneTag`, Pins), innen Leitung an
+  Platz 0, Abteilung i an Platz i+1, Tauben per `ownRoutes(pos,null,true)` auf gestrichelten Boegen `.own-sroute`. Ohne Bild/Plaetze faellt `ownSet` auf grid zurueck.
+  Deckende grosse Bilder speichert `_raster_png` als JPEG (`JPEG_QUALITY`), wenn PNG zu gross waere; `clean_raster` liefert dann `data:image/jpeg`.
+  `ottoman-city.json` = scene mit `generators/assets/ottoman-panorama.jpg` (aus ABIs ZIP), die Iso-Stadt liegt in `ottoman-city-iso.json`. Gebaeude wachsen im Bild nicht sichtbar.
+
+## Drehen/Neigen eigener Welten (Wunsch ABI 2026-12-19)
+- `world.view` {rotate, tilt} (`DS.VIEW_OPTIONS`, `_clean_view`, nur `true` gespeichert, altes `zoom` ignoriert), world.json `view` (Synonym camera), Haken `q_rotate`/`q_tilt` (Nur hochladen) und `wv_*` (Abschnitt 10), Standard aus.
+  App: `hubCamAllow`/`hubCamEff` nur fuer `HUB.world==='eigen'` (`OWN.view`), Knoepfe per `#app.cam-norot/.cam-notilt` versteckt. Zoomen immer an, keine Option. Tests `tests/test_welt_ansicht.py`.
+- Gekaufte im Grafik-Menue (Wunsch ABI 2026-12-19): Portal `instance-designs` liefert `owned` (eigen oder Lizenz), App `loadOwned` (alle 120 s, nur Cloud) fuellt `#gOwned`
+  (nicht aktive Welten + Gruppe „Your looks“), Klick -> `/api/designs/select`. `#btnDesign`/`#btnShop` aus der Seitenleiste entfernt, Design/Shop nur im Profilmenue. `#btnLogout` (Seitenleiste) nur noch ohne Konten (`!S.info.accounts`), sonst Abmelden nur im Profilmenue (Wunsch ABI 2026-12-19). Tests `tests/test_gekaufte_im_menue.py`.
+
+## Visuelles Grundprinzip aller Welten (verbindlich, ABI 2026-12-14)
+- `docs/visuelles-grundprinzip.md`: jede Hyperstead-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,
+  Bildkarten im Raster oder schwebende Gebaeude; klare Groessenstufen, lesbar auf jeder Zoomstufe, Kooperationen als bewegte, zum Thema passende Boten.
+  Gilt themenunabhaengig fuer alle kuenftigen Welten. Umgesetzt bisher nur fuer Anordnung `row` (`ownIso` + `ownLand`, organischer Umriss `ownBlob`,
+  Hafen an der Kueste); circle/grid/tree/network zeichnen noch Bilder auf einer Kulisse.
 
 ## Pflicht bei jedem Merge
 - Nach jedem Update die README aktualisieren: Die Tabelle „Was passiert, wenn etwas fehlt“ im Abschnitt Betrieb bekommt eine Zeile für jede neue oder geänderte Datei, jeden Schlüssel oder jede Abhängigkeit. Der Besitzer verlangt das ausdrücklich.
@@ -367,3 +468,184 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   (eine Frage, 20 s, Standard n, damit der Autostart nie haengt; mit n Abgelehntes in `.voraussetzungen-nein`). `--liste` zeigt nur.
 - `win_pfade.erweitern()` (Import in agent_tools) liest PATH aus der Registry neu und haengt bekannte Ordner an (WinGet Links/Packages,
   Tesseract, Git\bin, .cargo\bin, npm, JDK, Ruby, Lua, tools\poppler), setzt TESSDATA_PREFIX auf tools\tessdata. Tests `tests/test_voraussetzungen.py`.
+
+## Portal, Plattform und Design-Shop (Cloud-Repo, Wunsch ABI 2026-11-12/13, Doku `docs/cloud-modus.md`)
+- `portal.py` (eigener Dienst `hyperstead-portal`, eigene DB `PORTAL_DB`): Einrichtungsassistent `/setup` (Einrichtungscode im Log), Startseite mit Preisen (`plans.py`, Platzhalterpreise),
+  Kundenkonten, `/account`, Betreiberbereich `/admin` (+ `/admin/payments`, `/admin/designs`). `portal_mail.py` testet SMTP/IMAP. Tests `tests/test_portal.py`, `test_zahlung.py`, `test_designs.py`, `test_verwalter.py`.
+- Eine Instanz je Kunde: `verwalter.py` (Docker-Socket, nur internes Netz, Token aus `PCL_SECRET_KEY`, baut Container-Einstellungen selbst, nur Label `c<Zahl>`), `docker_api.py`, `instances.py` (Client + Schluessel-Ableitung).
+  Instanz legt das Konto beim Start aus `PCL_OWNER_*` an (`seed_owner`). Firmenlimit `firm_limit()` aus `PCL_PLAN_KEY` (`plans.py`), nur Cloud.
+- `firmenpost.py` + Recht `mail`: lesen per IMAP, Antworten nur als Entwurf (`approvals.kind='mail'`), Mailtext = nicht vertrauenswuerdige Daten. Benachrichtigung per E-Mail statt Telegram (`notify_mail`).
+- Design-Studio (Wunsch ABI 2026-12-04: Kunden bauen Welten ohne Code, schreiben Texte, verkaufen im Shop): `/account/designs/studio` im Portal, nur Formular ohne Skript
+  (CSP der Designseiten), Vorlagen = `design-shop/catalog/*.json` (Beispiel `tree.json`), `studio_state` (Code-Ansicht als Grundlage, Formularfelder darueber, Farbe nur bei
+  Aenderung gegenueber `o<modus>_<var>`), `studio_mock` = Vorschau dunkel/hell wie `applyDesign`, Einreichen ueber `submit_design` (gleich wie Hochladen). Anleitung `docs/kunden-anleitung-design-studio.md`, Tests `tests/test_design_studio.py`.
+- Welt-Paket (ABI-Wahl 2026-12-04 „nur aus Daten“, kein Code): Feld `world` im Design (`DS.clean_world`: `LAYOUTS` orbits/grid/tree/network, `FIGURES` lead/team/member
+  Pflicht + messenger/scenery per `clean_svg`, `MOTIONS`, `WORDS` max. 24 Zeichen ohne Links), `MAX_JSON` 500 KB, Pruef-KIs lesen es mit. Studio Abschnitt 10 + `studio_world`.
+  Instanz: `applyDesign` -> `ownSet` (Menue „✨ <world> (all companies)“ per textContent), `HUB_DRAW.eigen` = `hubOwn`/`ownFirm`/`ownRoutes` (Bilder nur als `<image>` data-URL,
+  Bewegung orbit ueber HUB.mv/HUB.moons, spin/pulse/sway per CSS, aus bei motionOff), Innenansicht ueber `hubBase()` (orbits->kosmos, network->molekuel, sonst stadt).
+- Wachstum nach Punkten (Wunsch ABI 2026-12-04, Hafenwelt + „Setzling -> Wald“): `world.levels` (max. `LEVELS_MAX` 6, aufsteigend, optional `figure` = ersetzt
+  die Leitung auf dieser Stufe) und `world.buildings` (max. 32: name/points/place aus `PLACES`/size `SIZES`/count/sectors aus `DS.SECTORS` = `RL.SECTORS`/figure),
+  Anordnung `harbour`, Bild `ground` (unter jeder Firma, gestreckt), Bewegung messenger `dock` (Pause an beiden Enden, `m.dock` in `hubAlong`). Instanz: `ownLevel`/
+  `ownBuilt` nur aus `f.points` + `f.sectors` (`firms_overview` liefert `sectors` aus dem Verzeichnisprofil), `ownBuildings` feste Plaetze, KEIN Zufall;
+  Bauanimation `.own-build` nur fuer Schluessel, die nicht in localStorage `hs-ownbuilt:<welt>` stehen (erster Besuch ohne Animation). `ownCard` im Infofenster.
+  Studio Abschnitt 11 (`_studio_growth`, Zeilen `lv_*`/`b_*`, `b_rows`), Vorschau-Tabelle `studio_growth_preview`. Beispiele `harbour.json`, `tree.json`.
+  SVG-Attribut `role` nur img/presentation/none (Grafikprogramme setzen es).
+- Shop wie ein Marktplatz (Wunsch ABI 2026-12-07, „wie TradingView/MetaTrader“, keine toten Links): `/designs` hat oben immer „Upload your world“ (`/designs/upload`:
+  angemeldet -> Studio, sonst `/login?next=/account/designs/studio`; `/register` folgt dem Cookie `pcl_next`), Filter `?kind=all|worlds|looks` (`design_is_world`),
+  leerer Shop = „The shop is being built up“ + Zahl wartender Einreichungen, Abschnitt `#how`. `error_page`/`http_error`: freundliche Fehlerseiten (Admin per `page`,
+  `/api/`+`/hook/` JSON, Weiterleitungen unveraendert). Handy: `.mnav` zeigt Platform/Pricing/Designs/Companies. Test `tests/test_shop_upload.py` (Link-Crawler).
+- „Nur hochladen“ (Wunsch ABI 2026-12-04, Laien): Kasten oben im Studio, `act=quick` -> `studio_quick`/`_quick_files` (SVGs oder ZIP nur im Speicher, nur .svg,
+  Groessen vor dem Lesen, Basename, max. `AUTO_MAX_FILES`) -> `DS.auto_world` (Rolle aus Dateinamen `AUTO_ROLES` en/de/tr, Stufen nach Nummer mit `AUTO_POINTS`,
+  eigenes Leitungsbild = letzte Stufe, Rest = Gebaeude, Layout aus `AUTO_LAYOUT_HINTS`, Haken Bewegung an/aus). Gleiche Dateien = gleiche Welt.
+- PNG in Welten (Wunsch ABI 2026-12-07, Karte „SVGs plus PNG-Upload“): `DS.clean_picture` = SVG (Positivliste) ODER `clean_raster` (Magic Bytes `raster_kind`,
+  Pillow neu gerechnet nach RGBA ohne Metadaten, `RASTER_SIDE` 768 / `RASTER_SIDE_BIG` 1600 fuer scenery/ground, immer PNG, `RASTER_OUT_MAX` 1,6 MB, `_raster_png` per
+  lru_cache, weil die Instanz vor jeder Auslieferung neu prueft). Nur Welt-Bilder, Logo/Hintergrund bleiben SVG. `MAX_JSON` zaehlt ohne data-URLs, `MAX_TOTAL` 15 MB.
+  Pruef-KI bekommt `DS.strip_rasters` (Hinweis statt base64), Betreiber sieht die Bilder in `/admin/designs` (`design_rasters`). Studio `_pic_upload`, Code-Ansicht
+  per `_studio_rasters` mit der neu gerechneten Fassung, „Nur hochladen“ nimmt .png/.webp/.jpg (ZIP max. 15 MB). App: `svgUrl` reicht `data:image/png;base64` durch. Tests `tests/test_welt_png.py`.
+- KI-Bildpakete (Wunsch ABI 2026-12-08, Ottoman-City-ZIP von ChatGPT mit PNGs auf weissem Grund + erfundenen JSONs): `QUICK_ZIP_MAX` 50 MB (`MAX_CONTENT_LENGTH` 52 MB),
+  `RASTER_IN_MAX` 12 MB, `_raster_png` verkleinert zu grosse PNGs stufenweise (4/5) bis `RASTER_SIDE_MIN` statt abzulehnen, `DS.cut_plain_background` stellt
+  Figuren/Gebaeude auf einfarbig hellem Grund frei (nur in `auto_world`, nie scenery/ground), `AUTO_SKIP` (preview/cover…), palace/saray -> lead, bazaar/markt -> team.
+  Echtes Schema fuer KI-Auftraege: `docs/welt-schema.md` (kein Layout `city`, keine Dateipfade, Bilder als data-URL). Tests in `tests/test_welt_png.py`.
+- Innenansicht eigener Welten (Wunsch ABI 2026-12-07: „nur das zusaetzliche Organigramm muss weg, die Stadt waechst, ich klick mich rein und sehe zu“):
+  `hubInsideOwn(f)` zeigt dieselbe Firma per `ownFirm(f,true)` gross (Namen, Klick ueber data-agent/data-dep, Leitung data-dep=-1), Zeile Stufe/Punkte/Gebaeude, KEIN `hubOrgChart`.
+  Haeuser eines Viertels ohne die Teamleitung selbst (sonst doppelter Name).
+- Vorlage `design-shop/catalog/ottoman-city.json` (Wunsch ABI 2026-12-07: osmanische Hafenstadt, Layout `harbour`, Bote = Kayik mit Brieftauben, Bewegung `dock`) wird von `design-shop/generators/ottoman_city.py` erzeugt (reines SVG, Licht von links oben, Kulisse nur grosse Formen, weil die App sie stark vergroessert).
+- Iso-Stadt fuer Anordnung `row` (Wunsch ABI 2026-12-14 „Uebersichtlichkeit, wie ein historisches Aufbauspiel“): `ownFirm` -> `ownIso` (Kacheln `ISO` 2:1, `isoP`,
+  Bloecke `ISO_SLOTS` je `ISO.B` Kacheln: Mitte Palast = Leitung, dann je Abteilung ein Block (Gebaeude hinten, Haeuser auf `ISO_HOUSE_CELLS`), dann Wachstum 9 je Block,
+  Strassen = Rand jedes Blocks, Platte mit Rand in Firmenfarbe = eigener Stadtbereich, Zeichnen nach Tiefe gx+gy). Beschriftung nur als Schilder `ownTag` in eigener Ebene
+  (`ownTagFit` misst, `ownTagDeclutter` blendet Ueberlappende aus: Firma > Abteilung > Haus), Groesse `--lzt`, Zoomklassen `zoom-far/mid/near` an `#world` (applyView).
+  Kulisse aller eigenen Welten gedaempft (`.own-scenery` + `.own-veil`). Boten fliegen bei `row` im Bogen ueber die Daecher (`.own-fly`). Klick auf ein Gebaeude aussen =
+  `hubEnter(firma, abteilung)`. Hub-Zoom bis 0,1. Ottoman City: Bote = Brieftaube, Kulisse ruhiger (Generator).
+  Gemeinsame Landschaft (Wunsch ABI 2026-12-14 „Staedte als Teil der Landschaft“): `ownLand(box, plates, paare)` statt Kulissenbild bei `row` (aussen und innen):
+  Wiesen, Huegel, Felder, Baeume (feste Saat, nie auf Staedten), Fluss zwischen zwei Spalten mit Bruecken, Kueste unten, Feldwege zu Nachbarn rechts/unten ohne Partnerschaft. `ownIso` liefert `plate`.
+  Kopfsteinpflaster und Pferdewagen (Wunsch ABI 2026-12-14): Partner (`links`) verbindet `ownRoadPts` (Tor `ownGate` auf dem Plattenrand -> Kurve, 33 Punkte) als Pflasterstrasse
+  (`.own-cob`, Muster `#ownCobbleL` in `HUB_DEFS`, Bruecken mit Gelaender), darauf `ownCartSvg` (App-eigenes SVG, Halt an beiden Toren per `dock`) vor den Tauben in `HUB.tr`.
+  Stadtstrassen innen mit Muster `#ownCobble`, Platte laeuft per `.own-plotfade` aus, Gaerten/Baeume am Stadtrand, keine Baeume auf Strassen.
+- Welten einreichen/Pruefkette (Fehler + Wunsch ABI 2026-12-13): Werkzeug >= 3.1 begrenzt Formular-Textfelder auf 500 KB -> Welten mit PNGs gingen mit 413 verloren.
+  `_body_limit` setzt `request.max_form_memory_size = DESIGN_FIELD_MAX` NUR fuer `DESIGN_FORM_PATHS` (/account/designs[/studio], /admin/designs).
+  Pruefkette `DR.review_chain(design, KI1, KI2)`: KI 1 (`review_*`) Sicherheit, nur bei pass KI 2 (`review2_*`, `same_ai` = anderes Modell Pflicht) Sicherheit + Falschaussagen;
+  ohne KI 2 -> `needs_ai`. Wechsel auf `ai_pass` -> `notify_design_green` (Mail an Betreiber, ohne Inhalt). Live NUR per Approve. `/admin/designs`: beide KIs, Kette erklaert,
+  „Add a world or design yourself“ (JSON/Datei/Bilder-ZIP, owner 0 = „Hyperstead“, `design_owner`, gleiche Kette), Bericht je KI (`design_report`).
+  Musteranleitung `/designs/guide` (+ `example.json` = `GUIDE_EXAMPLE`, aus den Listen in designs.py gebaut): keine JSON noetig, Dateinamen, Text fuer ChatGPT/Canva, JSON fuer Programmierer, haeufige Fehler.
+  Studio sagt nach Bauen/Vorschau „Not submitted yet“. Tests `tests/test_pruefkette.py`, `tests/test_welt_png.py`.
+- Welten vom eigenen Agenten (Wunsch ABI 2026-12-15, Firmenwissen `welt-auftrag-hyperstead-agent.md` im Projektordner von ABI): `PLAN_TOP` kennt `spots`
+  (Synonyme places/hotspots/positions/slots/pins), `parse_plan` laesst ungueltige Plaetze mit Hinweis weg, `auto_world` uebernimmt sie und waehlt ohne `layout`
+  bei >= 2 Plaetzen `scene`. Werkzeug `world_package` (agent_tools, Recht `write_files`): Ordner erste Ebene (keine Dot-/input-Pfade, Grenzen wie `_quick_files`)
+  -> `DS.parse_plan` + `DS.auto_world` -> `output/<ordner>.zip`. Hochladen/Freigabe bleibt beim Besitzer. Tests `tests/test_welt_paket.py`, Doku `docs/welt-schema.md`.
+- Einstelldatei `world.json` im Bilder-ZIP (Wunsch ABI 2026-12-13, Karte „Ja, mit Bewegung je Gebaeude“): `DS.PLAN_NAMES`, `parse_plan` (streng: `PLAN_TOP`,
+  `pictures` {Dateiname: {role aus `PLAN_ROLES`, Felder je Rolle `PLAN_PIC`}}, nur Dateinamen ohne Pfad, max. `PLAN_MAX`), `auto_world(..., plan=)`: genannte Bilder
+  nach Datei, Rest nach Dateinamen; nennt die Datei Stufen/Gebaeude, kein automatisches Wachstum (kein „Capital“/Quarter/Edge). Neues optionales Gebaeudefeld
+  `motion` (`BUILD_MOTIONS` none/spin/pulse/sway, nur gespeichert wenn gesetzt), App `OWN.build[].anim` -> `.own-<m>` in `ownBuildings`, Studio `b_motion_<i>`.
+  `_quick_files` liefert (bilder, probleme, plan). Anleitung `/designs/guide` (#settings, #alive mit Beispielen je Welt, `GUIDE_PLAN` + `/designs/guide/world.json`),
+  Shop-Karte „For designers“. Tests `tests/test_world_json.py` (ganzer Weg bis `/api/instance-design`).
+- EINE Begriffsliste (Wunsch ABI 2026-12-13: „einheitliche, eindeutige Begriffe, keine spezifischen, leichter fuer Laien“): `designs.py` `LAYOUTS` circle/grid/tree/network/row,
+  `ROLES`, `MOTION_TXT` none/spin/pulse/sway/circle/travel/pause (`MOTIONS` je Rolle), `PLACES` back/left/right/front/edge/ring, `SIZES` small/medium/large, `WORDS`.
+  Gespeichert wird nur noch in diesen Begriffen; `SYNONYMS[art]` ordnet andere Woerter (alte Namen orbits/harbour/orbit/dock/water/s/m/l, Chatbot-Woerter wie city/assets/caravan)
+  genau EINEM Begriff zu, `term(art, wort)`. `clean_world` (Design-JSON) ordnet zu, bleibt aber streng bei Unbekanntem; `parse_plan(text, notes)` (world.json) ist nachsichtig:
+  zuordnen oder weglassen, Hinweise in `notes` (Studio-Kasten „How Hyperstead read your settings file“ ueber `g.term_notes`), Fehler nur bei unlesbarer Datei. Listen als `assets`
+  [{file, type}], Pfade -> Dateiname, Dateinamen gross/klein egal. App `ownSet` uebersetzt per `OWN_TERM`/`ownMot` auf die internen Zeichen-Namen. Anleitung `/designs/guide#terms`
+  (`guide_terms`, aus designs.py gebaut). Tests `test_begriffe_eindeutig`, `test_andere_woerter_eindeutig_zugeordnet` in `tests/test_world_json.py`.
+- Pruef-KIs aus der Anbieterliste (Wunsch ABI 2026-12-13: „Gemini oder Grok oder was anderes“): `PROVIDERS`/`CLOUD_EXCLUDED` liegen in `anbieter.py` (reine Daten, app.py
+  importiert nach `load_env()`), Portal `REVIEW_PROVIDERS` = alle mit https-`url` und kind openai/anthropic/responses, ohne `CLOUD_EXCLUDED`/mock/Vertex/Azure/Bedrock,
+  dazu `custom` (eigene OpenAI-kompatible Adresse; alte Einstellung openai+base wird so gelesen). `DR.review` nutzt `kind`/`url`/`auth`, `DR._post` nur https ohne Redirects,
+  `DR.list_models` = Modellliste wie im Agentenfenster (Knopf `load`, Auswahl `pick`). `DR.same_ai` vergleicht `model_core` (ohne Anbieter-Vorsatz/Datum), auch ueber
+  Anbieter hinweg. Anbieterwechsel ohne neuen Schluessel loescht den alten. Tests in `tests/test_pruefkette.py`.
+  Rueckmeldung (Wunsch ABI 2026-12-13): Meldungen stehen OBEN (`note`), Speichern meldet je KI `review_summary` (Anbieter, Modell, Schluessel maskiert, ready/fehlt).
+  Gespeicherte Schluessel nur per `masked` (erste 6 Zeichen + Punkte, unter 16 Zeichen ganz verdeckt) als Platzhalter + `stored_hint`, nie als `value`; auch Stripe/Social.
+  `run_review` liefert den Berichtstext, „Run AI check“ meldet Status + Bericht und markiert die Zeile (`g.checked`).
+  Fehler nennen die KI (`_named`) und bei HTTP-Fehlern Status + Erklaerung `HTTP_HINTS` + Anbietertext ohne Schluessel (`http_reason`). Speichern prueft das Modell gegen
+  die Live-Liste (nur Hinweis). Gemini laeuft bei den Pruef-KIs ueber die eigene Schnittstelle (`kind` gemini, `GEMINI_NATIVE`, `x-goog-api-key`, `maxOutputTokens` 4096 wegen
+  Denk-Tokens), weil neue Schluessel „AQ.“ am OpenAI-kompatiblen Weg mit Bearer scheitern (ABI 2026-12-13). Agenten in app.py nutzen weiter den OpenAI-kompatiblen Weg. Die Modellliste der Agenten (`list_models`) holt Gemini seit 2026-12-15 ebenfalls nativ (`models_native`, `GEMINI_MODELS_URL`, `x-goog-api-key`, nur `generateContent`), weil sie mit „AQ.“-Schluesseln leer blieb.
+- Betreiber-Dashboard `/admin` (Wunsch ABI 2026-12-13: „Nachrichten auf /admin hinterlassen, dort bestaetigen, aufgeraeumt“): Kacheln (wartet auf Freigabe, in Pruefung,
+  live, Bewertungen, Kunden, Pruef-KIs x von 2, Stripe), Kasten „Waiting for your approval“ (alle `ai_pass` mit Vorschau, PNGs, Bericht) -> `POST /admin/decide`
+  (Betreiber + CSRF, Meldung nur feste Texte `DASH_DONE`), „Needs your attention“, „Areas“, Kunden/Einstellungen in `<details>`. `design_decide` = gemeinsame
+  Freigabe/Ablehnung fuer Dashboard und /admin/designs (bedingtes UPDATE, Audit `design_approved`/`design_rejected`, Grund `designs.reason` per `clean_reason`).
+  Gruen-Mail an den Betreiber verlinkt `/admin`. Designer bekommen ihren Stand (Wunsch ABI: per Mail und im Kundenbereich): `CUSTOMER_STATUS` (nie KI-Bericht),
+  `notify_designer` bei ai_pass/ai_fail (nur beim Wechsel)/approved/rejected (+ Grund), nur bestaetigte Konten mit Mailserver; `/account` zeigt „News about your uploads“
+  + „My designs (n new)“ (`design_news`, `designs.cust_seen` wird beim Oeffnen von /account/designs gesetzt). Tests `tests/test_admin_dashboard.py`.
+- Dashboard Ja/Nein fuer ALLE Einreichungen (ABI 2026-12-13, #5 hing mit ReadTimeout unsichtbar): „Waiting for your decision“ = `ai_pass` + `OVERRIDE_FROM`
+  (review/needs_ai/ai_unknown/ai_fail) via `dash_card`; `approve_anyway` nur mit Haken `confirm` + Warnung `OVERRIDE_HTML` (Audit `design_approved_without_ai`,
+  Serverregeln `DS.validate` laufen trotzdem), `recheck` startet `run_review` im Hintergrund. „Latest submissions“ (`dash_recent`, auch zurueckgezogene).
+  `DR._post` versucht bei Timeout/Verbindungsfehler genau einmal neu (`RETRY_WAIT`), Kette 180 s je Aufruf. PAGE-CSS: `.box` ohne Ueberlauf, Tabellen scrollen (Handy).
+  Ablehnen = `REJECT_DAYS` 14 Tage (`designs.delete_after`), Kunde sieht Frist + „Send a changed version“ (`/account/designs/<id>/resubmit`, gleiche Zeile, Kette neu;
+  auch nach `ai_fail`) und `/account/designs/<id>/download`. `design_cleanup` (bei /admin, /account, /account/designs, max. alle 10 min) erinnert einmal ab
+  `REMIND_DAYS` 7 vor Ablauf (Mail) und loescht danach, ausser es gibt Lizenzen/Verkaeufe (Audit `design_deleted_after_reject`).
+- Welt aussuchen (ABI 2026-12-13 „Ich kann es nicht aussuchen“): `showDesigns` + `#btnDesign` waren seit #40 weg (Profilmenue „Choose design“ lief ins Leere), wieder da,
+  `#btnDesign` sichtbar mit `cloud_mode`. Liste zeigt Welten (`world` = Name im Menue, `mine`), „Use this world“ schaltet um und oeffnet die Welt. `may_use_design`: eigene
+  freigegebene Designs immer (auch Starter), sonst Lizenz/Tarif wie bisher. Shop `/designs/<id>`: „Use this world“ + `WORLD_HOWTO` (MODERN → ✨ Name), `/use` fuehrt zurueck
+  auf die Seite. Instanz holt das Design alle 120 s (Cache 60 s) und beim Zurueckkehren in den Tab; neue Welt im Menue -> Toast. Kein refresh-instances noetig. Tests `tests/test_welt_aussuchen.py`.
+- Welt erschien trotz Auswahl nicht (ABI 2026-12-13): Kunden-Instanzen liefen auf altem Image (kannten Begriff `row` noch nicht) und `/api/design` schwieg bei Fehlern.
+  Jetzt: Verwalter `auto_refresh` (im 5-min-Takt vor `reconnect_peers`, `D.image_id`, `PCL_AUTO_REFRESH` Std. 1) setzt Instanzen mit altem Image per `refresh_image` neu auf.
+  Instanz `/api/design`: prueft nur bei neuer Portal-Antwort (sha256), ETag + `no-cache` (Browser laedt 8-MB-Welten nicht alle 2 min neu), `name` = Shop-Name fuers Menue
+  (`ownSet(w, title)`, Portal `world_name` = Designname), Fehler in `_design_cache["err"]` -> `/api/design/state` -> Warnkasten im Design-Fenster. Tests in `tests/test_welt_aussuchen.py`.
+- Stufe-1-Paket (Wunsch ABI 2026-12-14, Stufenplan bis 10 Mio Kunden, Doku `docs/cloud-modus.md`): Verwalter nimmt neue Kunden bis `PCL_HOST_MEM_MAX` (80 % Speicher aus `/proc/meminfo`, 507 sonst),
+  `VERWALTER_MAX` Std. 0; Docker-Netze voll -> 507 mit Hinweis auf `deploy/cloud/docker-netze.sh` (daemon.json default-address-pools /24). `auto_refresh` in Stufen (`_batches`, `healthy`,
+  `ROLLOUT`, `PCL_CANARY_WAIT`), `backup_all` sichert auch das Portal-Volumen (`portal_volume`, `PCL_PORTAL_BACKUP`), `GET /capacity`. Portal `watch_tick`/`_watch_loop` (`PCL_WATCH_MINUTES`) -> Dashboard + Mail.
+  `server.py` = waitress fuer app.py/portal.py (`PCL_WSGI`, `PCL_HTTP_THREADS`). `notify_mail` ueber das eigene SMTP des Kunden (`FM.can_send`). Kopie ausser Haus `deploy/cloud/backup-offsite.sh` (restic, `OFFSITE_*`). Tests `tests/test_stufe1.py`.
+- „The design service is not reachable“ (ABI 2026-12-14, Instanz hs-c4 nach Netz-Umbau): `_portal_call`/`api_design` nennen jetzt den Grund (`portal_reason`: Name unbekannt im
+  Instanznetz / abgelehnt / Zeitueberschreitung / HTTP-Status, Host ohne Token) und loggen ihn. Verwalter `repair_networks` (5-min-Takt) setzt Instanzen, deren
+  `HostConfig.NetworkMode` nicht `hs-net-<label>` ist, per `refresh_image` neu auf. `doctor.sh` prueft je `hs-c*` per `docker exec`, ob das Portal erreichbar ist.
+- Portal nach start.sh unbekannt (ABI 2026-12-14, hs-c4 „Name or service not known“, mit echtem Docker 29 nachgestellt): compose legt Portal/Caddy NEU an, der neue Container
+  haengt nicht in den hs-net-*-Netzen, und der Verwalter startet oft vorher. Peer-Wache `_peer_loop`/`watch_peers_once` (`PCL_PEER_WATCH` 15 s, nur bei neuer Container-ID/StartedAt
+  -> `reconnect_peers`), `_reconnect_loop` verbindet zuerst. `D.connect(net, c, aliases)`: „already exists“ zaehlt nur, wenn `_endpoint_ok` (aktueller Container mit allen Namen),
+  sonst loesen + neu. `netz.portal_alias` = Host aus `PORTAL_INTERNAL_URL` (ABIs .env hatte `local.hyperstead-portal`; jeder gueltige Name ausser IP) als Alias des Portals im Instanznetz. `instance_lock` (RLock + flock `PCL_VERWALTER_LOCK`) um
+  `refresh_image`/`change_plan`, `D.remove` wartet bei 409 bis 30 s. `doctor.sh` nennt den Namen und haengt das Portal selbst ein. Tests in `tests/test_welt_aussuchen.py`, `tests/test_netz_je_instanz.py`.
+- `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
+- Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
+
+## GitHub-Werkzeug fuer Firmen (Cloud-Repo, Wunsch ABI 2026-11-17, Doku `docs/cloud-modus.md`)
+- `github_repo.py` (GH) + Recht `github` (Standard aus, nicht in `RECRUIT_PERMS`): Repository des Kunden NUR ueber api.github.com (keine Shell, nichts wird ausgefuehrt, `allow_redirects=False`).
+  Schluessel `GITHUB_DEV_TOKEN`/`GITHUB_DEV_REPO` (KS-Gruppe „GitHub development“), genau EIN Repo, der Agent waehlt nie ein anderes.
+- Lesen sofort (`files/read/get/branches/ci`), `push/pr/merge` immer `approvals.kind='github'` (`github_tool`, Ausfuehrung `github_run` im Thread): nur Zweige `hyperstead/…` (`AGENT_PREFIX`), nie Haupt-/Standardzweig/geschuetzte Namen,
+  nie CI-/Git-Dateien (`CI_NAMES`, `.github/`, `.git*`), Geheimnis-Sperre (`find_secret`), Datei-Hash wird nach der Freigabe geprueft, Merge nur fuer eigene PRs (`merge_check`: kein Fork, `hyperstead/`, Standardzweig) mit gruenen Pruefungen (`ci_state`), vor der Anfrage UND vor dem Merge, nur fuer den freigegebenen Stand (`sha`). Tests `tests/test_github.py` (GitHub-Attrappe). Weg B (Sandbox) erst mit Webserver.
+
+## Firmenverzeichnis mit Rangliste (Cloud-Repo, Wunsch ABI 2026-12-04, Entwurf `docs/punkte-rangliste-entwurf.md` auf Branch `design/punkte-rangliste`)
+- Paket F1: `rangliste.py` (RL, reine Hilfen fuer Instanz UND Portal: `SECTORS`/`LANGS`, `clean_text` ohne Steuer-/Formatzeichen, `clean_profile`, `clean_website`
+  nur https, `logo_png` = Logo neu als PNG max. 256 px, `listing_token` Zweck `listing-v1`, `named_host_url` = keine IP/localhost/Port-Adressen anzeigen; `LANGS`/`COUNTRIES`/`COMMON_LANGS` aus `laender.py` = reine Daten, 184 Sprachen ISO 639-1, 250 Laender ISO 3166-1 + XK, Wunsch ABI 2026-12-04; UI Sprachen als Chips + Auswahlliste, Land als Auswahlliste; Portal-Filter Sprache/Land zeigt nur vorhandene Werte). Instanz: `settings listing:<pid>`, `/api/projects/<id>/listing`,
+  `listing_sync` meldet die VOLLE Liste eingeschalteter Profile an `POST {PCL_PORTAL_URL}/api/instance-listing/<label>` (nur Cloud), nach Speichern, Logo,
+  Stufenaufstieg, Projekt loeschen und Start. Portal: Tabelle `listings`, prueft alles erneut, Tarifgrenze `PL.firm_limit`, oeffentliche Seiten `/ranking`
+  (Platz 1..N gesamt/je Branche, Suche, 50 je Seite), `/ranking/how`, `/firm/<label>/<pid>`, `/firm-logo/...`, CSP ohne Skripte, Titel maskiert.
+  Nie veroeffentlichen: Aufgaben, Ergebnisse, Dateien, Kosten, Modelle. Tests `tests/test_rangliste.py`.
+- Paket F2 Anfragen: Portal-Tabellen `requests` (sender, from_label/pid/name = gewaehlte eigene Firma oder „Hyperstead customer <user>“, to_label/pid/customer,
+  subject/body/wish/budget, status new|forwarded|replied|declined, reply) und `request_blocks`. Formular auf `/firm/<label>/<pid>` nur fuer angemeldete
+  fremde Kunden (`request_block_reason`: bestaetigt, Konto aelter `PCL_REQUEST_MIN_DAYS` (14), nicht blockiert), `RL.clean_request`, Grenzen `RL.REQ`
+  (10/Tag, 3 je Firma in 30 Tagen), Mail an den Besitzer OHNE Inhalt. `/account/requests` (Antworten/Ablehnen/Blockieren, `request_act`). Instanz holt
+  per `RL.lead_token` (Zweck `lead-v1`) `GET/POST /api/instance-requests/<label>[/<id>]`; `/api/requests` + `/api/requests/<id>/forward|reply|decline`,
+  UI `showRequests` (📨 Requests). Erst „Forward to CEO“ -> `request_forward` = Aufgabe beim `top_agent` mit `RL.request_task_text` (Datenblock, nicht
+  `inbox_new_order`). Agenten sehen Anfragen nie vorher. Tests `tests/test_anfragen.py`.
+- Paket F3 Monatswertung: `wertung.py` (WT, reine Rechnung: `WEIGHTS` Kunde 40/Abnahme ohne Nacharbeit 25/Zuverlaessigkeit 15/Reaktion 10/Aktivitaet 10,
+  fehlende Teile anteilig verteilt; `count_month` (nur oberste Auftraege mit echter KI, gleicher Titel 7 Tage einmal, max. 10/Tag), `clean_stats`
+  (Portal begrenzt), `reaction_share` (48 h), `rank` (gewertet ab `MIN_ACCEPTED` 3, sonst ohne Platz am Ende), `tally` (Medaillen)). Instanz:
+  `listing_stats(pid)` -> `stats` {Monat: Rohzahlen} im Listing (aktueller + voriger Monat), Worker 0 meldet alle 6 h. Portal: `listing_stats`
+  (festgeschriebene Monate nie mehr), `_listing_rows` = vorlaeufige Wertung des laufenden Monats, `rank_freeze_due` schreibt den Vormonat 24 h
+  nach Monatsende (UTC) einmal in `rank_months`/`rank_frozen`. Kundenurteil kommt mit F4. Tests `tests/test_monatswertung.py`.
+- Paket F3b Angebot/Auftrag/Rechnung: `auftrag.py` (AU, reine Hilfen: `clean_offer`, `clean_billing` (seller: IBAN mod 97, Kontoinhaber, USt oder
+  Kleinunternehmer), `invoice_notes` (Reverse Charge EU/EU mit USt-Nr., Kleinunternehmer), `invoice_task_text` (Pruefliste), `sanitize_pdf` (pypdf:
+  Seiten neu ohne /Annots /AA, Katalog ohne OpenAction/Names/AcroForm, max. 10 MB/50 Seiten)). Portal: `orders` (ein Auftrag je Anfrage, Stufen
+  offered|offer_declined|ordered|delivered|accepted|invoiced|paid, Wechsel nur per `ex_n` bedingt/atomar, `account_order_act` prueft Seite + Stufe),
+  `billing` (buyer bzw. `seller:<label>:<pid>`, neue IBAN mit Mail-Bestaetigung `/account/iban-confirm`, 48 h `seller_flag_until`), `/account/business`,
+  Rechnung nur als Download (attachment, CSP sandbox), `invoice_reminders` (einmal nach Faelligkeit), `pay_record` (Zahlungsmoral, keine Sperre).
+  Instanz: Knopf „Prepare invoice“ -> `invoice_task` (Aktion `invoice_data` beim Portal, erst ab accepted). Kein Agent kann anbieten/abrechnen/bezahlt
+  setzen. Hyperstead haelt kein Geld. Tests `tests/test_auftrag.py`.
+- Paket F4 Kundenbewertungen: `bewertung.py` (BW, reine Hilfen: `clean_rating` 1-5 Sterne + Text max. 500, `clean_reply`, `clean_report` (`REPORT_REASONS`),
+  `shrunk_mean` (+3 gedachte 3-Sterne-Bewertungen), `hold_reason` (gegenseitig bewertet / viele neue Konten in 7 Tagen), `SYSTEM`/`prompt` fuer die Pruef-KI).
+  Portal: `ratings` (eine je Anfrage, status published|check|held|removed), `rating_reports`. Bewerten nur der Absender nach `paid`, 30 Tage, Konto
+  bestaetigt + `req_min_days`, eine je Kunde/Firma/Monat (`rate_block_reason`, `rating_save`, Aktionen `rate`/`rating-reply` in `account_order_act`).
+  Nur Sterne -> sofort sichtbar, Text -> `run_rating_check` (`DR.review_text`, nur klares pass veroeffentlicht, sonst held). Firma antwortet einmal.
+  Firmenseite `_firm_ratings` mit Melden (`POST /firm/<label>/<pid>/report/<rid>`, jeder, 10/h je IP, Melder als IP-Hash). Betreiber `/admin/ratings`
+  (freigeben, entfernen, Antwort entfernen, Meldungen schliessen, KI-Pruefung; alles im Audit). `_month_rank` fuellt `rating`/`n_ratings` (6 Monate).
+  Tests `tests/test_bewertung.py`.
+- Paket F5 Dateien zum Auftrag: `auftragsdateien.py` (OF, reine Hilfen: `KINDS` nur pdf/png/jpg/webp/txt/csv/md/json, `check_file` prueft Inhalt
+  (Magic Bytes, PIL neu gerechnet ohne Metadaten, `PIXELS_MAX`, PDF per `AU.sanitize_pdf`, Text UTF-8 ohne Steuerzeichen, JSON gueltig), `room_left`
+  (10 Dateien/50 MB je Seite), `STAGES` ordered|delivered). Portal: `order_files` (side buyer|seller), Aktionen `files`/`file-delete` in `account_order_act`,
+  Download `/account/requests/<rid>/files/<fid>` (attachment, sandbox, nosniff), Instanz-API `GET/POST /api/instance-requests/<label>/<rid>/files[/<fid>]`.
+  `_body_limit`: 1 MB je Anfrage ausser `BIG_BODY_PATHS` (Rechnung, Dateien; global 16 MB). Instanz: `request_files_in` (nur Kundendateien nach
+  `input/from-requests/request-<id>/`, erneut geprueft) und `request_files_out` (vom Besitzer gewaehlte Projektdateien, nie `FILES_OUT_BLOCKED`
+  input/handover/wissen, aufgeloester Pfad), beide nur per Klick (`/api/requests/<rid>/files-in|files-out`, UI `pickRequestFiles`). Tests `tests/test_auftragsdateien.py`.
+  Stripe Connect/Gebuehr bewusst NICHT gebaut (ABI: keine Provision, Hyperstead haelt kein Geld).
+- Paket F6 Platz in der Leiste (Wunsch ABI 2026-12-04, ABI hielt „Level/Stage 1/5“ fuer die Bewertung): Portal `GET /api/instance-listing/<label>`
+  (Token `listing-v1`, nur eigene Firmen: place/of/listed/sectors/stars/ratings/medals/path aus `_listing_rows`). Instanz `directory_status(pid)` liest
+  nur den Zwischenspeicher `_listing_status` (Abruf im Hintergrund, `LISTING_STATUS_TTL` 600 s, nach `listing_sync` sofort neu), prueft jeden Wert
+  (Zahlen, `clean_text`, Pfad-Muster, `named_host_url`), `api_growth` liefert `directory`. UI `renderDir` -> `#gDir` („🏆 Place 3 of 12 · ★ 4.5 (6)“,
+  Link zur oeffentlichen Seite). Wachstumsleiste bricht um statt zu ueberlappen (`#growth.on` flex-wrap, `.g-stage` schrumpft nicht). Tests `tests/test_rangliste_status.py`.
+- Offen (ABI): KI-Abos fuer bezahlte Arbeit an Dritte erst nach Pruefung der Anbieterbedingungen, keine Token-Funktionen bauen. Pakete F1-F5 gebaut.
+

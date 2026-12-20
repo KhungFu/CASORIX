@@ -187,8 +187,8 @@ def fake_blender(tmp_path_factory, monkeypatch):
 @tts
 def test_voices_are_cached(root):
     F.film(root, {"op": "save", "film": plan()})
-    assert "1 neu" in F.film(root, {"op": "voices"})
-    assert "0 neu" in F.film(root, {"op": "voices"})
+    assert "1 newly voiced" in F.film(root, {"op": "voices"})
+    assert "0 newly voiced" in F.film(root, {"op": "voices"})
     env = F.envelope(root, str(root / "film" / "ton" / "s01_01.mp3"), 6)
     assert env and max(env) == 1.0
 

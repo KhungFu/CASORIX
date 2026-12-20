@@ -1,3 +1,4 @@
+import json
 """Uebersicht aller Firmen (Stadt/Weltall/Molekuel) und Partnerschaften zwischen Firmen."""
 import os
 import app as A
@@ -101,7 +102,7 @@ def test_projekte_menue_neu_und_ansichten():
     side = html[html.index('class="side-sec pnew"'):html.index('id="projlist"')]
     assert 'id="btnNewProj"' in side and "＋ New project</button>" in side and 'id="btnHub"' not in html
     assert all("title=" in t for t in re.findall(r"<button\b[^>]*>", side))
-    dlg = html[html.index("async function newProjectDialog("):html.index("toast('Company founded.')")]
+    dlg = html[html.index("async function newProjectDialog("):html.index("toast('Company created.')")]
     assert "'/projects','POST'" in dlg and "/templates" in dlg and "/projects/from_template" in dlg
     menu = html[html.index('id="gViewMenu"'):html.index('id="gTheme"')]
     k, m = menu.index(">Classic<"), menu.index(">Modern<")
@@ -305,3 +306,14 @@ def test_hub_hebt_gewaehlte_firma_hervor():
     assert "#hubsvg .firm.cur{" in html and "#hubsvg.has-cur .firm:not(.cur)" in html
     op = html[html.index("async function openProject("):html.index("$('#btnNewProj').onclick")]
     assert "hubMarkCur()" in op and "hubShowCur()" in op
+
+
+def test_firmen_liefern_branche_fuer_eigene_welten(client):
+    # Wachstum nach Punkten (Wunsch ABI 2026-12-04): Branche aus dem Verzeichnisprofil steuert Gebaeude mit sectors, nur bekannte Werte
+    from conftest import make_project
+    pid = make_project("Port")
+    A.set_setting(f"listing:{pid}", json.dumps({"sectors": ["software", "evil", 3]}))
+    f = [x for x in A.firms_overview()["firms"] if x["id"] == pid][0]
+    assert f["sectors"] == ["software"] and "points" in f
+    other = make_project("Inland")
+    assert [x for x in A.firms_overview()["firms"] if x["id"] == other][0]["sectors"] == []

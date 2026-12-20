@@ -1,7 +1,9 @@
 flask>=3.0
+waitress>=3.0     # richtiger Webserver fuer Portal und Instanzen (server.py), ohne ihn startet der Flask-Testserver
 requests>=2.31
 reportlab>=4.0      # PDF-Erzeugung (Buecher, Berichte)
 python-docx>=1.1   # Word-Dokumente
 pypdf>=4.0         # PDFs lesen
 pillow>=10.0       # Bilder in PDFs
+cryptography>=42   # eigene API-Schluessel verschluesselt speichern (schluessel.py, Cloud-Modus)
 tzdata>=2024.1; sys_platform == "win32"   # Zeitzonen fuer den YouTube-Terminplan unter Windows

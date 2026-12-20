@@ -36,7 +36,7 @@ def test_run_code_isoliert(tmp_path):
            "print('HOME-SICHTBAR' if os.path.exists('/home') else 'KEIN-HOME')\n"
            "open('ergebnis.txt', 'w').write('42')\n")
     out = T.run_code(tmp_path, code=src, lang="python")
-    assert "Exit-Code 0" in out and "a,b" in out
+    assert "exit code 0" in out and "a,b" in out
     assert "KEIN-NETZ" in out and "NUR-LESEN" in out and "KEIN-HOME" in out
     assert "API" not in out.split("ENV", 1)[1].splitlines()[0]  # keine Keys aus .env
     files = list((tmp_path / "output" / "run").rglob("ergebnis.txt"))
@@ -48,7 +48,7 @@ def test_run_code_isoliert(tmp_path):
 def test_run_code_zeitlimit(tmp_path, monkeypatch):
     monkeypatch.setattr(T, "RUN_TIMEOUT", 2)
     out = T.run_code(tmp_path, code="while True: pass", lang="python")
-    assert "ABGEBROCHEN" in out
+    assert "STOPPED after" in out
 
 
 @needs_run
@@ -83,7 +83,7 @@ def test_agent_fuehrt_code_aus(monkeypatch):
     tid = make_task(pid, a)
     drain()
     assert task(tid)["status"] == "done"
-    assert "45" in seen[-1][-1] and "Exit-Code 0" in seen[-1][-1]
+    assert "45" in seen[-1][-1] and "exit code 0" in seen[-1][-1]
     system = A.build_system(A.q1("SELECT * FROM agents WHERE id=?", (a,)), A.q1("SELECT * FROM projects WHERE id=?", (pid,)), "work")
     assert "run_code" in system
 

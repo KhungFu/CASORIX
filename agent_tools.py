@@ -58,6 +58,16 @@ def _model_env(k, default):
     return m or default
 
 
+def image_model_env(prov):
+    """Name der Modell-Variable je Bildanbieter (Auswahl unter 🔑 API keys, Wunsch ABI 2026-12-12)."""
+    return "POLLINATIONS_MODEL" if prov == "pollinations" else f"{prov.upper()}_IMAGE_MODEL"
+
+
+def _img_model(prov, default):
+    """<ANBIETER>_IMAGE_MODEL vor dem alten IMAGE_MODEL (gilt fuer alle) vor dem Standard."""
+    return _model_env(image_model_env(prov), _model_env("IMAGE_MODEL", default))
+
+
 def enabled():
     """Globaler Schalter (PCL_ALLOW_WEB=0 sperrt alle Internet-Werkzeuge)."""
     return _env("PCL_ALLOW_WEB", "1") != "0"
@@ -106,6 +116,10 @@ TOOLS = {
                                  'The image is only attached to the next round: write down right away what you see'),
     "copy_files": ("write_files", '{"tool": "copy_files", "from": "site", "to": "www", "move": false}  Copy a file or a whole folder within the project folder '
                                   '(move true = move). Example: take over a finished site from site/ to www/. Existing files are overwritten'),
+    "world_package": ("write_files", '{"tool": "world_package", "folder": "output/world-medieval"}  CHECK AND PACK A HYPERSTEAD WORLD: the folder holds '
+                                     'the pictures (PNG/WebP/JPEG/SVG) and world.json. Runs the same checks as the portal upload (roles, stages, buildings, '
+                                     'spots for layout scene, picture sizes, background cut-out) and writes output/<folder name>.zip for the owner to upload '
+                                     'in the portal (Design studio, "Just upload"). On ERROR fix the files and call it again'),
     "write_file": ("write_files", '{"tool": "write_file", "path": "book/chapter-01.md", "content": "..."}  Create/overwrite a text file in the project folder '
                                   '(Markdown, HTML, CSS, TXT, CSV, JSON, SVG ...; not input/, max. 500 KB). Available immediately, e.g. then make_document with sources'),
     "write_code": ("code", '{"tool": "write_code", "path": "src/main.py", "content": "..."}  Create/overwrite a source code file in the project folder '
@@ -827,7 +841,7 @@ def _gen_gemini(prompt, refs, fmt, call):
     key = _env("GEMINI_API_KEY").split(",")[0].strip()
     if not key:
         raise ToolError("IMAGE_PROVIDER=gemini, but GEMINI_API_KEY is missing")
-    model = _model_env("IMAGE_MODEL", GEMINI_IMAGE_MODEL)
+    model = _img_model("gemini", GEMINI_IMAGE_MODEL)
     parts = [{"text": prompt}] + [{"inline_data": {"mime_type": mime, "data": base64.b64encode(d).decode()}} for _, d, mime in refs]
     img_cfg = {"aspectRatio": fmt[1]}
     size = _env("IMAGE_SIZE").upper()  # 1K | 2K | 4K, leer = Standard des Modells
@@ -854,7 +868,7 @@ def _gen_openai(prompt, refs, fmt, call):
     if not key:
         raise ToolError("IMAGE_PROVIDER=openai, but OPENAI_API_KEY is missing")
     base = _env("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    fields = {"model": _model_env("IMAGE_MODEL", "gpt-image-1"), "prompt": prompt, "size": fmt[0]}
+    fields = {"model": _img_model("openai", "gpt-image-1"), "prompt": prompt, "size": fmt[0]}
     quality = str(call.get("quality") or _env("IMAGE_QUALITY")).strip().lower()
     if quality:
         if quality not in ("low", "medium", "high", "auto"):
@@ -889,7 +903,7 @@ def _gen_openrouter(prompt, refs, fmt, call):
     key = _env("OPENROUTER_API_KEY").split(",")[0].strip()
     if not key:
         raise ToolError("IMAGE_PROVIDER=openrouter, but OPENROUTER_API_KEY is missing")
-    model = _model_env("IMAGE_MODEL", OPENROUTER_IMAGE_MODEL)
+    model = _img_model("openrouter", OPENROUTER_IMAGE_MODEL)
     body = {"model": model, "prompt": prompt, "aspect_ratio": fmt[1], "output_format": "png"}
     size = _env("IMAGE_SIZE").upper()
     if size:
@@ -1063,7 +1077,7 @@ def _gen_nvidia(prompt, refs, fmt, call):
     key = _env("NVIDIA_API_KEY").split(",")[0].strip()
     if not key:
         raise ToolError("IMAGE_PROVIDER=nvidia, but NVIDIA_API_KEY is missing")
-    model = _model_env("IMAGE_MODEL", NVIDIA_IMAGE_MODEL)
+    model = _img_model("nvidia", NVIDIA_IMAGE_MODEL)
     body = {"prompt": prompt[:10000], "seed": int(time.time() * 1000) % 2_000_000_000}
     if "schnell" in model:
         body["steps"] = 4  # schnell kann nur 1024x1024
@@ -1093,7 +1107,7 @@ def _gen_cloudflare(prompt, refs, fmt, call):
     acc, key = _env("CF_ACCOUNT_ID").strip(), _env("CF_API_TOKEN").split(",")[0].strip()
     if not acc or not key:
         raise ToolError("IMAGE_PROVIDER=cloudflare, but CF_ACCOUNT_ID or CF_API_TOKEN is missing")
-    model = _model_env("IMAGE_MODEL", CLOUDFLARE_IMAGE_MODEL)
+    model = _img_model("cloudflare", CLOUDFLARE_IMAGE_MODEL)
     url = f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/{model}"
     w, h = _scaled(fmt, 1024)
     headers = {"Authorization": "Bearer " + key}
@@ -1127,7 +1141,7 @@ def _gen_hf(prompt, refs, fmt, call):
         raise ToolError("IMAGE_PROVIDER=hf, but HF_TOKEN is missing")
     if refs:
         raise ToolError("Hugging Face (text to image) cannot take reference images here")
-    model = _model_env("IMAGE_MODEL", HF_IMAGE_MODEL)
+    model = _img_model("hf", HF_IMAGE_MODEL)
     sub = _env("HF_IMAGE_PROVIDER", "hf-inference").strip().strip("/") or "hf-inference"
     w, h = _scaled(fmt, 1024)
     r = requests.post(f"https://router.huggingface.co/{sub}/models/{model}", timeout=300,
@@ -1144,6 +1158,308 @@ def _gen_hf(prompt, refs, fmt, call):
     if not img:
         raise ToolError(f"Hugging Face ({model}) returned no image: " + _clip(r.text, 300))
     return img
+
+
+# ------------------------------------------------------------------ Weitere Online-Bildanbieter (Wunsch ABI 2026-12-12)
+# Schnittstellen laut Herstellerdoku (Stand 2026-12-12), nur gegen Attrappen getestet. Modell immer per IMAGE_MODEL aenderbar.
+# Anbieter -> (Schluessel-Variable, Standardmodell)
+IMAGE_MORE = {
+    "xai": ("XAI_API_KEY", "grok-imagine-image-2.0"),
+    "together": ("TOGETHER_API_KEY", "black-forest-labs/FLUX.1-schnell"),
+    "deepinfra": ("DEEPINFRA_API_KEY", "black-forest-labs/FLUX-1-schnell"),
+    "fireworks": ("FIREWORKS_API_KEY", "flux-1-schnell-fp8"),
+    "recraft": ("RECRAFT_API_KEY", "recraftv3"),
+    "seedream": ("ARK_API_KEY", "seedream-4-0-250828"),
+    "minimax": ("MINIMAX_API_KEY", "image-01"),
+    "bfl": ("BFL_API_KEY", "flux-2-pro"),
+    "ideogram": ("IDEOGRAM_API_KEY", "ideogram-v3"),
+    "stability": ("STABILITY_API_KEY", "core"),
+    "runway": ("RUNWAYML_API_SECRET", "gen4_image"),
+    "luma": ("LUMAAI_API_KEY", "photon-1"),
+    "dashscope": ("DASHSCOPE_API_KEY", "wan2.2-t2i-flash"),
+    "fal": ("FAL_KEY", "fal-ai/flux/schnell"),
+    "replicate": ("REPLICATE_API_TOKEN", "black-forest-labs/flux-schnell"),
+}
+
+
+def _more_key(prov):
+    env, model = IMAGE_MORE[prov]
+    key = _env(env).split(",")[0].strip()
+    if not key:
+        raise ToolError(f"IMAGE_PROVIDER={prov}, but {env} is missing")
+    return key, _img_model(prov, model)
+
+
+def _no_refs(prov, refs):
+    if refs:
+        raise ToolError(f"IMAGE_PROVIDER={prov} cannot take reference images here. Use openai, gemini, openrouter, "
+                        "seedream, xai, bfl, ideogram, runway or fal for that")
+
+
+def _data_url(d, mime):
+    return f"data:{mime};base64,{base64.b64encode(d).decode()}"
+
+
+def _img_result(who, model, r, body=None):
+    """Bild aus einer JSON-Antwort (b64 oder Adresse) oder direkt als Bilddatei."""
+    if r.status_code >= 400:
+        _api_error(who, model, r)
+    if r.headers.get("content-type", "").startswith("image/"):
+        return r.content
+    try:
+        d = body if body is not None else r.json()
+    except ValueError:
+        d = {}
+    img = _b64_image(d)
+    if img:
+        return img
+    url = _first_url(d)
+    if url:
+        return safe_get(url, MAX_IMAGE_BYTES)[1]
+    raise ToolError(f"{who} ({model}) returned no image: " + _clip(r.text, 300))
+
+
+def _first_url(d):
+    if isinstance(d, str):
+        return d if d.startswith("https://") else None
+    if isinstance(d, list):
+        for x in d:
+            u = _first_url(x)
+            if u:
+                return u
+    if isinstance(d, dict):
+        for k in ("url", "image_url", "sample", "image", "images", "image_urls", "data", "output", "result", "results", "assets"):
+            if k in d:
+                u = _first_url(d[k])
+                if u:
+                    return u
+    return None
+
+
+def _poll_image(who, model, url, headers, done, failed, timeout=600):
+    """Wiederholt GET url, bis done(d) wahr ist; failed(d) -> Fehlertext."""
+    end = time.time() + timeout
+    while True:
+        time.sleep(2)
+        r = requests.get(url, headers=headers, timeout=60)
+        if r.status_code >= 400:
+            _api_error(who, model, r)
+        d = r.json()
+        if done(d):
+            return d
+        why = failed(d)
+        if why:
+            raise ToolError(f"{who} ({model}) did not create an image: {_clip(str(why), 300)}")
+        if time.time() > end:
+            raise ToolError(f"{who} ({model}): time limit reached")
+
+
+def _gen_openai_like(who, base, key, model, prompt, fmt, extra=None):
+    body = {"model": model, "prompt": prompt, "n": 1}
+    body.update(extra or {})
+    r = requests.post(base, headers={"Authorization": "Bearer " + key}, json=body, timeout=300)
+    return _img_result(who, model, r)
+
+
+def _gen_xai(prompt, refs, fmt, call):
+    key, model = _more_key("xai")
+    extra = {"aspect_ratio": fmt[1], "response_format": "b64_json"}
+    if refs:  # Bearbeiten mit Referenzbild
+        extra["image"] = {"url": _data_url(refs[0][1], refs[0][2]), "type": "image_url"}
+    base = _env("XAI_BASE_URL", "https://api.x.ai/v1").rstrip("/")
+    return _gen_openai_like("xAI", base + ("/images/edits" if refs else "/images/generations"), key, model, prompt, fmt, extra)
+
+
+def _gen_together(prompt, refs, fmt, call):
+    _no_refs("together", refs)
+    key, model = _more_key("together")
+    w, h = _scaled(fmt, 1024, 16)
+    return _gen_openai_like("Together", "https://api.together.xyz/v1/images/generations", key, model, prompt, fmt,
+                            {"width": w, "height": h, "response_format": "base64"})
+
+
+def _gen_deepinfra(prompt, refs, fmt, call):
+    _no_refs("deepinfra", refs)
+    key, model = _more_key("deepinfra")
+    return _gen_openai_like("DeepInfra", "https://api.deepinfra.com/v1/openai/images/generations", key, model, prompt, fmt,
+                            {"size": "1024x1024" if fmt[1] == "1:1" else ("1024x1536" if fmt[1] == "2:3" else "1536x1024"),
+                             "response_format": "b64_json"})
+
+
+def _gen_fireworks(prompt, refs, fmt, call):
+    _no_refs("fireworks", refs)
+    key, model = _more_key("fireworks")
+    url = f"https://api.fireworks.ai/inference/v1/workflows/accounts/fireworks/models/{model.split('/')[-1]}/text_to_image"
+    r = requests.post(url, headers={"Authorization": "Bearer " + key, "Accept": "image/png"},
+                      json={"prompt": prompt, "aspect_ratio": fmt[1]}, timeout=300)
+    return _img_result("Fireworks", model, r)
+
+
+def _gen_recraft(prompt, refs, fmt, call):
+    _no_refs("recraft", refs)
+    key, model = _more_key("recraft")
+    size = {"1:1": "1024x1024", "2:3": "1024x1536", "3:2": "1536x1024"}[fmt[1]]
+    return _gen_openai_like("Recraft", "https://external.api.recraft.ai/v1/images/generations", key, model, prompt[:1000], fmt,
+                            {"size": size, "response_format": "b64_json"})
+
+
+def _gen_seedream(prompt, refs, fmt, call):
+    key, model = _more_key("seedream")
+    base = _env("ARK_BASE_URL", "https://ark.ap-southeast.bytepluses.com/api/v3").rstrip("/")
+    w, h = _scaled(fmt, 2048, 16)
+    extra = {"size": f"{w}x{h}", "response_format": "b64_json", "watermark": False}
+    if refs:
+        extra["image"] = [_data_url(d, mime) for _, d, mime in refs]
+    return _gen_openai_like("Seedream (BytePlus)", base + "/images/generations", key, model, prompt, fmt, extra)
+
+
+def _gen_minimax_img(prompt, refs, fmt, call):
+    _no_refs("minimax", refs)
+    key, model = _more_key("minimax")
+    base = _env("MINIMAX_BASE_URL", "https://api.minimax.io").rstrip("/")
+    r = requests.post(base + "/v1/image_generation", headers={"Authorization": "Bearer " + key}, timeout=300,
+                      json={"model": model, "prompt": prompt[:1500], "aspect_ratio": fmt[1], "response_format": "base64", "n": 1})
+    if r.status_code < 400:
+        d = r.json()
+        if (d.get("base_resp") or {}).get("status_code"):
+            raise ToolError(f"MiniMax ({model}): " + _clip(str((d.get("base_resp") or {}).get("status_msg")), 300))
+        b = ((d.get("data") or {}).get("image_base64") or [None])[0]
+        if b:
+            return base64.b64decode(b)
+    return _img_result("MiniMax", model, r)
+
+
+def _gen_bfl(prompt, refs, fmt, call):
+    key, model = _more_key("bfl")
+    base = _env("BFL_BASE_URL", "https://api.bfl.ai/v1").rstrip("/")
+    w, h = _scaled(fmt, 1440, 32)
+    body = {"prompt": prompt, "width": w, "height": h, "output_format": "png"}
+    for i, (_, d, _m) in enumerate(refs):  # FLUX.2: input_image, input_image_2 ...
+        body["input_image" if i == 0 else f"input_image_{i + 1}"] = base64.b64encode(d).decode()
+    head = {"x-key": key}
+    r = requests.post(f"{base}/{model.strip('/')}", headers=head, json=body, timeout=120)
+    if r.status_code >= 400:
+        _api_error("Black Forest Labs", model, r, " (credit used up)" if r.status_code == 402 else "")
+    d = r.json()
+    poll = d.get("polling_url") or f"{base}/get_result?id={d.get('id')}"
+    ph = (urlparse(poll).hostname or "").lower()
+    if urlparse(poll).scheme != "https" or not (ph == "bfl.ai" or ph.endswith(".bfl.ai")):
+        raise ToolError("Black Forest Labs returned no https polling address on bfl.ai")
+    check_public(urlparse(poll).hostname)
+    d = _poll_image("Black Forest Labs", model, poll, head, lambda x: x.get("status") == "Ready",
+                    lambda x: x.get("status") if x.get("status") in ("Error", "Failed", "Request Moderated", "Content Moderated") else None)
+    return safe_get((d.get("result") or {}).get("sample") or "", MAX_IMAGE_BYTES)[1]
+
+
+def _gen_ideogram(prompt, refs, fmt, call):
+    key, model = _more_key("ideogram")
+    form = {"prompt": (None, prompt), "aspect_ratio": (None, fmt[1].replace(":", "x")),
+            "rendering_speed": (None, _env("IDEOGRAM_SPEED", "TURBO").upper())}
+    files = [("style_reference_images", (n, d, mime)) for n, d, mime in refs]
+    r = requests.post("https://api.ideogram.ai/v1/ideogram-v3/generate", headers={"Api-Key": key},
+                      files=list(form.items()) + files, timeout=300)
+    return _img_result("Ideogram", model, r)
+
+
+def _gen_stability(prompt, refs, fmt, call):
+    _no_refs("stability", refs)
+    key, model = _more_key("stability")
+    sub = model if model in ("core", "ultra", "sd3") else "core"
+    r = requests.post(f"https://api.stability.ai/v2beta/stable-image/generate/{sub}",
+                      headers={"Authorization": "Bearer " + key, "Accept": "image/*"},
+                      files={"prompt": (None, prompt[:10000]), "aspect_ratio": (None, fmt[1]), "output_format": (None, "png")},
+                      timeout=300)
+    return _img_result("Stability AI", model, r)
+
+
+def _gen_runway_img(prompt, refs, fmt, call):
+    key, model = _more_key("runway")
+    base = _env("RUNWAY_BASE_URL", "https://api.dev.runwayml.com").rstrip("/")
+    head = {"Authorization": "Bearer " + key, "X-Runway-Version": _env("RUNWAY_API_VERSION", "2024-11-06")}
+    body = {"model": model, "promptText": prompt[:1000],
+            "ratio": {"1:1": "1024:1024", "2:3": "1080:1440", "3:2": "1440:1080"}[fmt[1]]}
+    if refs:
+        body["referenceImages"] = [{"uri": _data_url(d, mime), "tag": f"ref{i + 1}"} for i, (_, d, mime) in enumerate(refs)]
+    r = requests.post(base + "/v1/text_to_image", headers=head, json=body, timeout=120)
+    if r.status_code >= 400:
+        _api_error("Runway", model, r)
+    tid = re.sub(r"[^\w-]", "", str(r.json().get("id") or ""))
+    d = _poll_image("Runway", model, f"{base}/v1/tasks/{tid}", head, lambda x: x.get("status") == "SUCCEEDED",
+                    lambda x: x.get("failure") or x.get("status") if x.get("status") in ("FAILED", "CANCELLED") else None)
+    return safe_get(_first_url(d.get("output")) or "", MAX_IMAGE_BYTES)[1]
+
+
+def _gen_luma_img(prompt, refs, fmt, call):
+    _no_refs("luma", refs)
+    key, model = _more_key("luma")
+    base = _env("LUMA_BASE_URL", "https://api.lumalabs.ai/dream-machine/v1").rstrip("/")
+    head = {"Authorization": "Bearer " + key}
+    r = requests.post(base + "/generations/image", headers=head, timeout=120,
+                      json={"prompt": prompt, "model": model, "aspect_ratio": fmt[1]})
+    if r.status_code >= 400:
+        _api_error("Luma", model, r)
+    gid = re.sub(r"[^\w-]", "", str(r.json().get("id") or ""))
+    d = _poll_image("Luma", model, f"{base}/generations/{gid}", head, lambda x: x.get("state") == "completed",
+                    lambda x: x.get("failure_reason") or "failed" if x.get("state") == "failed" else None)
+    return safe_get((d.get("assets") or {}).get("image") or "", MAX_IMAGE_BYTES)[1]
+
+
+def _gen_dashscope(prompt, refs, fmt, call):
+    _no_refs("dashscope", refs)
+    key, model = _more_key("dashscope")
+    base = _env("DASHSCOPE_BASE_URL", "https://dashscope-intl.aliyuncs.com").rstrip("/")
+    w, h = _scaled(fmt, 1024, 16)
+    r = requests.post(base + "/api/v1/services/aigc/text2image/image-synthesis", timeout=120,
+                      headers={"Authorization": "Bearer " + key, "X-DashScope-Async": "enable"},
+                      json={"model": model, "input": {"prompt": prompt[:800]}, "parameters": {"size": f"{w}*{h}", "n": 1}})
+    if r.status_code >= 400:
+        _api_error("Alibaba DashScope", model, r)
+    tid = re.sub(r"[^\w-]", "", str((r.json().get("output") or {}).get("task_id") or ""))
+    st = lambda x: (x.get("output") or {}).get("task_status")
+    d = _poll_image("Alibaba DashScope", model, f"{base}/api/v1/tasks/{tid}", {"Authorization": "Bearer " + key},
+                    lambda x: st(x) == "SUCCEEDED",
+                    lambda x: (x.get("output") or {}).get("message") or st(x) if st(x) in ("FAILED", "CANCELED", "UNKNOWN") else None)
+    return safe_get(_first_url((d.get("output") or {}).get("results")) or "", MAX_IMAGE_BYTES)[1]
+
+
+def _gen_fal_img(prompt, refs, fmt, call):
+    key, model = _more_key("fal")
+    vp = _vp()
+    body = {"prompt": prompt, "image_size": {"1:1": "square_hd", "2:3": "portrait_4_3", "3:2": "landscape_4_3"}[fmt[1]]}
+    if refs:  # Bearbeitungsmodelle (z. B. fal-ai/flux-pro/kontext) nehmen image_url(s)
+        urls = [_data_url(d, mime) for _, d, mime in refs]
+        body["image_url"], body["image_urls"] = urls[0], urls
+    res = vp.fal_run(key, model, body, time.time() + 600, prefer=("images", "image", "output"))
+    return safe_get(vp.find_url(res, ("images", "image", "output")) or "", MAX_IMAGE_BYTES)[1]
+
+
+def _gen_replicate_img(prompt, refs, fmt, call):
+    _no_refs("replicate", refs)
+    key, model = _more_key("replicate")
+    head = {"Authorization": "Bearer " + key, "Prefer": "wait=60"}
+    inp = {"prompt": prompt, "aspect_ratio": fmt[1], "output_format": "png"}
+    if ":" in model:
+        r = requests.post("https://api.replicate.com/v1/predictions", headers=head, timeout=120,
+                          json={"version": model.split(":", 1)[1], "input": inp})
+    else:
+        r = requests.post(f"https://api.replicate.com/v1/models/{model}/predictions", headers=head, json={"input": inp}, timeout=120)
+    if r.status_code >= 400:
+        _api_error("Replicate", model, r)
+    d = r.json()
+    if d.get("status") not in ("succeeded",):
+        pid = re.sub(r"[^\w-]", "", str(d.get("id") or ""))
+        get = (d.get("urls") or {}).get("get") or f"https://api.replicate.com/v1/predictions/{pid}"
+        if urlparse(get).scheme != "https" or urlparse(get).hostname != "api.replicate.com":
+            get = f"https://api.replicate.com/v1/predictions/{pid}"
+        d = _poll_image("Replicate", model, get, {"Authorization": "Bearer " + key}, lambda x: x.get("status") == "succeeded",
+                        lambda x: x.get("error") or x.get("status") if x.get("status") in ("failed", "canceled") else None)
+    return safe_get(_first_url(d.get("output")) or "", MAX_IMAGE_BYTES)[1]
+
+
+IMAGE_MORE_GEN = {"xai": _gen_xai, "together": _gen_together, "deepinfra": _gen_deepinfra, "fireworks": _gen_fireworks,
+                  "recraft": _gen_recraft, "seedream": _gen_seedream, "minimax": _gen_minimax_img, "bfl": _gen_bfl,
+                  "ideogram": _gen_ideogram, "stability": _gen_stability, "runway": _gen_runway_img, "luma": _gen_luma_img,
+                  "dashscope": _gen_dashscope, "fal": _gen_fal_img, "replicate": _gen_replicate_img}
 
 
 # ------------------------------------------------------------------ Canva ueber die Claude-CLI (Konnektor aus dem claude.ai-Abo)
@@ -1272,7 +1588,7 @@ def image_generate(root, call):
         raise ToolError("IMAGE_PROVIDER=canva: image_generate does not create images itself. " + CANVA_HOWTO)
     gen = {"gemini": _gen_gemini, "openai": _gen_openai, "openrouter": _gen_openrouter,
            "sdcpp": _gen_sdcpp, "nvidia": _gen_nvidia, "cloudflare": _gen_cloudflare, "hf": _gen_hf,
-           "huggingface": _gen_hf}.get(prov, _gen_pollinations)
+           "huggingface": _gen_hf, **IMAGE_MORE_GEN}.get(prov, _gen_pollinations)
     fallback = ""
     try:
         data = gen(prompt, refs, fmt, call)
@@ -1341,6 +1657,91 @@ def copy_files(root, src, dst, move=False):
     if move and a.is_dir():
         shutil.rmtree(a, ignore_errors=True)
     return f"{n} file(s) {'moved' if move else 'copied'}: {src} -> {dst}"
+
+
+# ------------------------------------------------------------------ Welt-Paket fuer Hyperstead (Wunsch ABI 2026-12-15)
+WORLD_ZIP_MAX = 50 * 1024 * 1024  # wie QUICK_ZIP_MAX im Portal
+
+
+def world_package(root, folder):
+    """Prueft einen Ordner mit Weltbildern + world.json mit denselben Regeln wie das Portal ("Nur hochladen": DS.parse_plan + DS.auto_world)
+    und packt ihn als output/<ordner>.zip. Nur Dateien der ersten Ebene, keine Dotdateien/Symlinks, Grenzen wie im Portal. Nichts wird ausgefuehrt."""
+    import designs as DS
+    root = Path(root).resolve()
+    if not str(folder or "").strip():
+        raise ToolError("'folder' is required, e.g. output/world-medieval")
+    try:
+        d = _inside(root, folder)
+    except ValueError:
+        raise ToolError("Path is outside the project folder")
+    if d == root or not d.is_dir():
+        raise ToolError(f"Folder not found: {folder}")
+    rel = d.relative_to(root)
+    if any(x.startswith(".") for x in rel.parts) or rel.parts[0] == "input":
+        raise ToolError("Hidden folders and input/ are not allowed")
+    plan_data, files, total, probs = None, {}, 0, []
+    for f in sorted(d.iterdir()):
+        if not f.is_file() or f.is_symlink() or f.name.startswith("."):
+            continue
+        low = f.name.lower()
+        size = f.stat().st_size
+        if low in DS.PLAN_NAMES:
+            if size > DS.PLAN_MAX:
+                raise ToolError(f"{f.name}: at most {DS.PLAN_MAX // 1000} KB")
+            plan_data = f.read_bytes()
+            continue
+        if not low.endswith((".svg", ".png", ".webp", ".jpg", ".jpeg")):
+            continue
+        lim = DS.MAX_SVG if low.endswith(".svg") else DS.RASTER_IN_MAX
+        if size > lim:
+            probs.append(f"{f.name}: too large (at most {lim // 1000} KB), left out")
+            continue
+        if len(files) >= DS.AUTO_MAX_FILES:
+            probs.append(f"at most {DS.AUTO_MAX_FILES} pictures, {f.name} and the rest left out")
+            break
+        data = f.read_bytes()
+        if low.endswith(".svg"):
+            try:
+                data = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                probs.append(f"{f.name}: not a text SVG, left out")
+                continue
+        elif not DS.raster_kind(data):
+            probs.append(f"{f.name}: not a real PNG/WebP/JPEG picture, left out")
+            continue
+        total += size
+        files[f.name] = data
+    if not files:
+        raise ToolError(f"No pictures in {folder}")
+    if total > WORLD_ZIP_MAX:
+        raise ToolError(f"All pictures together are larger than {WORLD_ZIP_MAX // 1048576} MB; make them smaller")
+    notes = []
+    try:
+        plan = DS.parse_plan(plan_data, notes) if plan_data is not None else None
+        world = DS.auto_world(files, plan=plan, notes=notes)
+    except DS.DesignError as e:
+        raise ToolError(f"The world does not pass the portal checks: {e}")
+    out_dir = root / "output"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    zpath = out_dir / (re.sub(r"[^\w.-]+", "-", d.name).strip("-.") or "world")
+    zpath = zpath.with_name(zpath.name + ".zip")
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        if plan_data is not None:
+            z.writestr("world.json", plan_data)
+        for n, data in files.items():
+            z.writestr(n, data if isinstance(data, bytes) else data.encode("utf-8"))
+    fig = world.get("figures", {})
+    lines = [f"World checked and packed: {_rel(root, zpath)} ({zpath.stat().st_size // 1024} KB, {len(files)} pictures"
+             f"{', with world.json' if plan_data is not None else ', without world.json (roles from file names)'}).",
+             f"Layout: {world.get('layout')}; pictures for {', '.join(sorted(fig))}; stages: {len(world.get('levels', []))}; "
+             f"buildings: {len(world.get('buildings', []))}; spots: {len(world.get('spots', []))}."]
+    if world.get("layout") == "scene" and "scenery" not in fig:
+        lines.append("WARNING: layout scene without a scenery picture (role scenery) shows no painting.")
+    for n in probs + notes:
+        lines.append("NOTE: " + n)
+    lines.append("Tell the owner: download this ZIP and upload it in the portal under Designs -> Design studio -> 'Just upload'. "
+                 "The AI check runs there, and after the owner approves it in /admin the world can be chosen in the menu.")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ Programmieren (Recht "code")
@@ -1415,6 +1816,8 @@ def check_code(root, path):
         return (f"There is no automatic check for '{ext or 'no extension'}'. Check the code carefully yourself. "
                 f"Checkable: .py .json " + " ".join(sorted(CODE_CHECKERS)))
     lang, cmd = spec
+    if _env("PCL_CLOUD", "0") == "1":  # Cloud: keine Compiler/Interpreter des Servers auf Kundencode (nur Python/JSON oben, die fuehren nichts aus)
+        return f"{lang}: the code was saved but not checked (the cloud version runs no programs on the server)."
     if not shutil.which(cmd[0]):
         return (f"{lang}: check tool '{cmd[0]}' is not installed on the server. The code was saved but not checked "
                 f"(the owner can install it).")
@@ -2828,6 +3231,8 @@ def run_tool(call, root, perms):
             out = download_file(root, call.get("url"), call.get("name"))
         elif name == "copy_files":
             out = copy_files(root, call.get("from"), call.get("to"), bool(call.get("move")))
+        elif name == "world_package":
+            out = world_package(root, call.get("folder") or call.get("path"))
         elif name == "write_file":
             out = write_code(root, call.get("path"), call.get("content"))
         elif name == "write_code":
@@ -2861,7 +3266,7 @@ def run_tool(call, root, perms):
         made = None
         m = re.search(r"((?:assets|downloads|output|karten|film)/[\w./-]+?)(?:\s|\(|$|\.\s|,)", out) if name in (
             "image_save", "image_generate", "video_generate", "site_macro", "video_ai", "sound_generate", "download_file", "video_edit", "speak", "make_document", "run_code", "browse_page",
-            "film", "rust_project") else None
+            "film", "rust_project", "world_package") else None
         if m:
             made = m.group(1)
         return out, made

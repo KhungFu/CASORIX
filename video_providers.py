@@ -30,10 +30,15 @@ VIDEO = {
     "kling": (("KLING_ACCESS_KEY", "KLING_SECRET_KEY"), "kling-v2-5-turbo", None),
     "minimax": (("MINIMAX_API_KEY",), "MiniMax-Hailuo-2.3", None),
     "wan": (("DASHSCOPE_API_KEY",), "wan2.2-t2v-plus", "wan2.2-i2v-plus"),
-    "seedance": (("ARK_API_KEY",), "seedance-1-0-pro-250528", None),
+    "seedance": (("ARK_API_KEY",), "dreamina-seedance-2-0-260128", None),
     "higgsfield": (("HIGGSFIELD_API_KEY",), "minimax/h3/text-to-video", "minimax/h3/image-to-video"),
     "fal": (("FAL_KEY",), "minimax/h3-max/text-to-video", "fal-ai/wan/v2.2-a14b/image-to-video"),  # H3 Max: 0,03 $/s (fal.ai/pricing)
     "replicate": (("REPLICATE_API_TOKEN",), "wan-video/wan-2.2-t2v-fast", "wan-video/wan-2.2-i2v-fast"),
+    # Weitere Online-Anbieter (Wunsch ABI 2026-12-12), Schnittstellen laut Herstellerdoku, nur gegen Attrappen getestet
+    "xai": (("XAI_API_KEY",), "grok-imagine-video-1.5", None),
+    "vidu": (("VIDU_API_KEY",), "viduq3-turbo", None),
+    "pixverse": (("PIXVERSE_API_KEY",), "v6-max", None),
+    "ltx": (("LTX_API_KEY",), "ltx-2-3-fast", None),
 }
 
 
@@ -424,16 +429,25 @@ def gen_seedance(keys, model, call, root, deadline):
     base = T._env("ARK_BASE_URL", "https://ark.ap-southeast.bytepluses.com/api/v3").rstrip("/")
     h = {"Authorization": "Bearer " + keys[0]}
     img = image_input(root, call.get("image"))
-    flags = f" --ratio {'adaptive' if img else (_aspect(call) or '16:9')} --duration {_seconds(call, 3, 12) or 5}"
-    if call.get("resolution") in ("480p", "720p", "1080p"):
-        flags += f" --resolution {call['resolution']}"
-    content = [{"type": "text", "text": _prompt(call) + flags}]
-    if img:
-        content.append({"type": "image_url", "image_url": {"url": img[2]}})
-    d = _json(requests.post(base + "/contents/generations/tasks", headers=h, json={"model": model, "content": content}, timeout=120),
-              "Seedance (BytePlus)")
-    tid = d.get("id")
-    while d.get("status") not in ("succeeded", "failed", "cancelled"):
+    if "seedance-2" in model:  # Seedance 2.0 (Wunsch ABI 2026-12-12): Parameter als JSON-Felder, Startbild mit role first_frame, mit Ton
+        body = {"model": model, "content": [{"type": "text", "text": _prompt(call)}],
+                "ratio": "adaptive" if img else (_aspect(call) or "16:9"), "duration": _seconds(call, 4, 15) or 5,
+                "generate_audio": True, "watermark": False}
+        if call.get("resolution") in ("480p", "720p", "1080p"):
+            body["resolution"] = call["resolution"]
+        if img:
+            body["content"].append({"type": "image_url", "image_url": {"url": img[2]}, "role": "first_frame"})
+        body.update(_extra("seedance"))
+    else:  # Seedance 1.x: Parameter als --Schalter im Text
+        flags = f" --ratio {'adaptive' if img else (_aspect(call) or '16:9')} --duration {_seconds(call, 3, 12) or 5}"
+        if call.get("resolution") in ("480p", "720p", "1080p"):
+            flags += f" --resolution {call['resolution']}"
+        body = {"model": model, "content": [{"type": "text", "text": _prompt(call) + flags}]}
+        if img:
+            body["content"].append({"type": "image_url", "image_url": {"url": img[2]}})
+    d = _json(requests.post(base + "/contents/generations/tasks", headers=h, json=body, timeout=120), "Seedance (BytePlus)")
+    tid = re.sub(r"[^\w-]", "", str(d.get("id") or ""))
+    while d.get("status") not in ("succeeded", "failed", "cancelled", "expired"):
         _wait(deadline)
         d = _json(requests.get(f"{base}/contents/generations/tasks/{tid}", headers=h, timeout=60), "Seedance (BytePlus)")
     if d["status"] != "succeeded":
@@ -476,7 +490,7 @@ def gen_higgsfield(keys, model, call, root, deadline):
     return None, find_url(d), None, None
 
 
-def fal_run(key, model, body, deadline, who="fal.ai"):
+def fal_run(key, model, body, deadline, who="fal.ai", prefer=None):
     """fal.ai-Warteschlange: abschicken, Status abfragen, Ergebnis-JSON holen."""
     h = {"Authorization": "Key " + key}
     d = _json(requests.post("https://queue.fal.run/" + model.strip("/"), headers=h, json=body, timeout=300), who)
@@ -488,7 +502,7 @@ def fal_run(key, model, body, deadline, who="fal.ai"):
         if d.get("error"):
             break
     res = _json(requests.get(resp_url, headers=h, timeout=120), who)
-    if not find_url(res):
+    if not (find_url(res, prefer) if prefer else find_url(res)):
         raise ToolError(f"{who} ({model}) returned no result: " + T._clip(_errmsg(res) or _errmsg(d) or json.dumps(res)[:300], 300))
     return res
 
@@ -529,9 +543,122 @@ def gen_replicate(keys, model, call, root, deadline):
     return None, find_url(d.get("output")), None, None
 
 
+def gen_xai(keys, model, call, root, deadline):
+    """xAI Grok Imagine: POST /v1/videos/generations -> request_id, GET /v1/videos/<id> bis status done (video.url)."""
+    base = T._env("XAI_BASE_URL", "https://api.x.ai/v1").rstrip("/")
+    h = {"Authorization": "Bearer " + keys[0]}
+    body = {"model": model, "prompt": _prompt(call, 4000)}
+    if _aspect(call):
+        body["aspect_ratio"] = _aspect(call)
+    if _seconds(call):
+        body["duration"] = _seconds(call, 1, 15)
+    if call.get("resolution") in ("480p", "720p", "1080p"):
+        body["resolution"] = call["resolution"]
+    img = image_input(root, call.get("image"))
+    if img:
+        body["image"] = {"url": img[2]}
+    body.update(_extra("xai"))
+    d = _json(requests.post(base + "/videos/generations", headers=h, json=body, timeout=120), "xAI video")
+    rid = re.sub(r"[^\w-]", "", str(d.get("request_id") or d.get("id") or ""))
+    if not rid:
+        raise ToolError("xAI video returned no request_id: " + T._clip(json.dumps(d), 300))
+    while d.get("status") not in ("done", "failed", "expired"):
+        _wait(deadline)
+        d = _json(requests.get(f"{base}/videos/{rid}", headers=h, timeout=60), "xAI video")
+    if d["status"] != "done":
+        raise ToolError("xAI did not create a video: " + T._clip(_errmsg(d) or d["status"], 300))
+    return None, (d.get("video") or {}).get("url"), None, None
+
+
+def gen_vidu(keys, model, call, root, deadline):
+    """Vidu: POST /ent/v2/text2video bzw. img2video (Authorization: Token), GET /ent/v2/tasks/<id>/creations."""
+    base = T._env("VIDU_BASE_URL", "https://api.vidu.com").rstrip("/")
+    h = {"Authorization": "Token " + keys[0]}
+    body = {"model": model, "prompt": _prompt(call, 5000)}
+    if _seconds(call):
+        body["duration"] = _seconds(call, 1, 16)
+    if call.get("resolution") in ("540p", "720p", "1080p"):
+        body["resolution"] = call["resolution"]
+    img = image_input(root, call.get("image"))
+    if img:
+        body["images"] = [img[2]]
+    elif _aspect(call):
+        body["aspect_ratio"] = _aspect(call)
+    body.update(_extra("vidu"))
+    d = _json(requests.post(f"{base}/ent/v2/{'img2video' if img else 'text2video'}", headers=h, json=body, timeout=120), "Vidu")
+    tid = re.sub(r"[^\w-]", "", str(d.get("task_id") or ""))
+    if not tid:
+        raise ToolError("Vidu returned no task_id: " + T._clip(json.dumps(d), 300))
+    st = d.get("state")
+    while st not in ("success", "failed"):
+        _wait(deadline)
+        d = _json(requests.get(f"{base}/ent/v2/tasks/{tid}/creations", headers=h, timeout=60), "Vidu")
+        st = d.get("state")
+    if st != "success":
+        raise ToolError("Vidu did not create a video: " + T._clip(d.get("err_code") or _errmsg(d) or st, 300))
+    return None, find_url(d.get("creations")), None, None
+
+
+def gen_pixverse(keys, model, call, root, deadline):
+    """PixVerse: POST /openapi/v2/video/text/generate (Kopfzeilen API-KEY + Ai-trace-id), GET /openapi/v2/video/result/<id> (status 1 = fertig)."""
+    import uuid
+    base = T._env("PIXVERSE_BASE_URL", "https://app-api.pixverse.ai").rstrip("/")
+
+    def head():
+        return {"API-KEY": keys[0], "Ai-trace-id": str(uuid.uuid4())}
+
+    def ok(d):
+        if d.get("ErrCode") not in (0, None):
+            raise ToolError("PixVerse: " + T._clip(str(d.get("ErrMsg") or d.get("ErrCode")), 300))
+        return d.get("Resp") or {}
+    body = {"model": model, "prompt": _prompt(call, 2048), "duration": 8 if (_seconds(call) or 5) > 6 else 5,
+            "quality": call.get("resolution") if call.get("resolution") in ("360p", "540p", "720p", "1080p") else "720p",
+            "aspect_ratio": _aspect(call) or "16:9"}
+    if call.get("image"):
+        raise ToolError("PixVerse start images are not supported here yet, use a text prompt or another provider")
+    body.update(_extra("pixverse"))
+    vid = ok(_json(requests.post(base + "/openapi/v2/video/text/generate", headers=head(), json=body, timeout=120), "PixVerse")).get("video_id")
+    if not vid:
+        raise ToolError("PixVerse returned no video_id")
+    vid = re.sub(r"[^\w-]", "", str(vid))
+    while True:
+        _wait(deadline)
+        r = ok(_json(requests.get(f"{base}/openapi/v2/video/result/{vid}", headers=head(), timeout=60), "PixVerse"))
+        if r.get("status") == 1:
+            return None, r.get("url"), None, None
+        if r.get("status") in (7, 8):
+            raise ToolError("PixVerse did not create a video (" + ("content check" if r["status"] == 7 else "failed") + ")")
+
+
+def gen_ltx(keys, model, call, root, deadline):
+    """LTX (Lightricks): POST /v2/text-to-video bzw. image-to-video -> id, GET .../<id> bis completed (result.video_url)."""
+    base = T._env("LTX_BASE_URL", "https://api.ltx.io").rstrip("/")
+    h = {"Authorization": "Bearer " + keys[0]}
+    a = _aspect(call)
+    hd = call.get("resolution") == "1080p"
+    w, hh = (1920, 1080) if hd else (1280, 720)
+    body = {"model": model, "prompt": _prompt(call, 5000), "duration": _seconds(call, 2, 20) or 6,
+            "resolution": f"{hh}x{w}" if a == "9:16" else f"{w}x{hh}"}
+    img = image_input(root, call.get("image"))
+    if img:
+        body["image_uri"] = img[2]
+    body.update(_extra("ltx"))
+    kind = "image-to-video" if img else "text-to-video"
+    d = _json(requests.post(f"{base}/v2/{kind}", headers=h, json=body, timeout=120), "LTX")
+    jid = re.sub(r"[^\w-]", "", str(d.get("id") or ""))
+    if not jid:
+        raise ToolError("LTX returned no job id: " + T._clip(json.dumps(d), 300))
+    while d.get("status") not in ("completed", "failed"):
+        _wait(deadline)
+        d = _json(requests.get(f"{base}/v2/{kind}/{jid}", headers=h, timeout=60), "LTX")
+    if d["status"] != "completed":
+        raise ToolError("LTX did not create a video: " + T._clip(_errmsg(d) or d["status"], 300))
+    return None, (d.get("result") or {}).get("video_url"), None, None
+
+
 GEN = {"gemini": gen_gemini, "openai": gen_openai, "openrouter": gen_openrouter, "runway": gen_runway, "luma": gen_luma,
        "kling": gen_kling, "minimax": gen_minimax, "wan": gen_wan, "seedance": gen_seedance, "higgsfield": gen_higgsfield,
-       "fal": gen_fal, "replicate": gen_replicate}
+       "fal": gen_fal, "replicate": gen_replicate, "xai": gen_xai, "vidu": gen_vidu, "pixverse": gen_pixverse, "ltx": gen_ltx}
 
 
 def generate(root, call):

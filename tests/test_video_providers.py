@@ -270,13 +270,19 @@ def test_runway_luma_seedance(proj, monkeypatch):
     VP.generate(proj, {"prompt": "x", "image": "assets/figur.png"})
     assert f.find("POST", "image_to_video")[0][2]["json"]["promptImage"].startswith("data:image/png")
     assert f.find("POST", "image_to_video")[0][2]["headers"]["X-Runway-Version"] == "2024-11-06"
+    VP.generate(proj, {"prompt": "Wald", "provider": "seedance", "aspect": "9:16", "seconds": 5, "image": "assets/figur.png"})
+    sd = f.find("POST", "/generations/tasks")[0][2]["json"]  # Seedance 2.0 (Standard): Parameter als JSON-Felder
+    assert sd["model"] == "dreamina-seedance-2-0-260128" and sd["content"][0]["text"] == "Wald"
+    assert sd["ratio"] == "adaptive" and sd["duration"] == 5 and sd["generate_audio"] is True
+    assert sd["content"][1]["role"] == "first_frame"
+    monkeypatch.setenv("SEEDANCE_VIDEO_MODEL", "seedance-1-0-pro-250528")  # alte Modelle: Schalter im Text
     VP.generate(proj, {"prompt": "Wald", "provider": "seedance", "aspect": "9:16", "seconds": 5})
-    assert f.find("POST", "/generations/tasks")[0][2]["json"]["content"][0]["text"] == "Wald --ratio 9:16 --duration 5"
+    assert f.find("POST", "/generations/tasks")[1][2]["json"]["content"][0]["text"] == "Wald --ratio 9:16 --duration 5"
     with pytest.raises(T.ToolError, match="https address"):
         VP.generate(proj, {"prompt": "x", "provider": "luma", "image": "assets/figur.png"})
     VP.generate(proj, {"prompt": "x", "provider": "luma", "image": "https://example.com/a.png"})
     assert f.find("POST", "dream-machine")[-1][2]["json"]["keyframes"]["frame0"]["url"] == "https://example.com/a.png"
-    assert len(list((proj / "output").glob("*.mp4"))) == 3
+    assert len(list((proj / "output").glob("*.mp4"))) == 4
 
 
 def test_fal_und_replicate(proj, monkeypatch):

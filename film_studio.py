@@ -807,7 +807,6 @@ def _prep(root, plan, sc, lines):
 
 
 def op_check(root, plan):
-    lines, _ = {}, None
     out = [f"Script ok: '{plan['titel']}', {len(plan['figuren'])} figures, {len(plan['szenen'])} scenes, "
            f"{plan['breite']}x{plan['hoehe']} @ {plan['fps']} fps, renderer {plan['renderer']}."]
     total = 0.0

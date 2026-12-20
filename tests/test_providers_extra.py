@@ -68,3 +68,22 @@ def test_openrouter_bezahlmodell_bekommt_max_tokens(monkeypatch):
     sent.clear()
     A._post_openai(A.PROVIDERS["openrouter"], "k", "openrouter/free", [])
     assert "max_tokens" not in sent
+
+
+def test_gemini_liste_ueber_eigene_schnittstelle(monkeypatch):
+    """Neue Gemini-Schluessel "AQ." gehen am OpenAI-kompatiblen /openai/models nicht: Liste per x-goog-api-key (ABI 2026-12-15)."""
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.test")
+    seen = {}
+
+    def fake_get(url, headers=None, **kw):
+        seen.update(url=url, headers=headers)
+        return R({"models": [
+            {"name": "models/gemini-3.1-flash-lite", "supportedGenerationMethods": ["generateContent", "countTokens"]},
+            {"name": "models/gemini-3.5-pro", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/text-embedding-005", "supportedGenerationMethods": ["embedContent"]},
+            {"name": "models/imagen-5", "supportedGenerationMethods": ["predict"]}]})
+    monkeypatch.setattr(A.requests, "get", fake_get)
+    res = A.list_models("gemini", force=True)
+    assert seen["url"] == A.GEMINI_MODELS_URL and "/openai/" not in seen["url"]
+    assert seen["headers"] == {"x-goog-api-key": "AQ.test"}
+    assert res["live"] and res["models"] == ["gemini-3.1-flash-lite", "gemini-3.5-pro"], res

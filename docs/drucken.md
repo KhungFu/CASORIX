@@ -123,3 +123,7 @@ im Fenster 🖨 Printer. **🩺 Check printer** zeigt jederzeit Zustand, wartend
 | Recht des CEO aus | Meldung „Drucken ist gesperrt“, es wird nichts gesendet. |
 | Drucker aus oder nicht erreichbar | CUPS/Windows nimmt den Auftrag meist an und druckt, sobald der Drucker wieder da ist; meldet das System einen Fehler, steht er in der Meldung und im 📜 Verlauf (`print_failed`). |
 | Abendbericht noch leer | Kein Druck-Knopf, bzw. Meldung „Der Abendbericht ist noch leer“. |
+
+## Cloud-Version
+
+In der Cloud-Version gibt es keinen lokalen Drucker. Entfernte Drucker (IPP-Adresse, CUPS-Host „Name @ Adresse“) und Druck per E-Mail funktionieren weiter, nur für öffentlich erreichbare Ziele. Einzelheiten: `docs/cloud-modus.md`.
