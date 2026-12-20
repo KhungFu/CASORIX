@@ -788,21 +788,37 @@ def _call_llm(agent, messages, images=None):
             links = AL.claude_config()
             _links_config_alarm(links)
             argv = AL.claude_args(argv, links)
+        tok, login = "", False
         if is_claude:
             tok = claude_oauth_token()
-            if tok:  # nur 'claude' bekommt das Token, alle anderen CLIs/Befehle nicht
+            # claude.ai-Konnektoren (Canva) laden nur mit der normalen Anmeldung, nicht mit dem Langzeit-Token (ai_links.use_login)
+            login = AL.use_login(links if links is not None else {"connectors": []})
+            if tok and not login:  # nur 'claude' bekommt das Token, alle anderen CLIs/Befehle nicht
                 run_kw["extra_env"] = {"CLAUDE_CODE_OAUTH_TOKEN": tok}
+            AL.note_auth("login" if login or not tok else "token")
             _claude_age_warning()
-        try:
+
+        def _go(kw):
             if pid == "claude_cli" and (images or (links and AL.active(links))):
-                out = _run_claude_stream(argv, prompt, images, links, **run_kw)
-            elif images and pid == "codex_cli":
+                return _run_claude_stream(list(argv), prompt, images, links, **kw)
+            if images and pid == "codex_cli":
                 with _image_files(images) as paths:
-                    pos = len(argv) - 1 if argv[-1] == "-" else len(argv)
-                    argv[pos:pos] = [x for f in paths for x in ("-i", f)]
-                    out = _run_cli(argv, prompt, **run_kw)
-            else:
-                out = _run_cli(argv, prompt, **run_kw)
+                    a = list(argv)
+                    pos = len(a) - 1 if a[-1] == "-" else len(a)
+                    a[pos:pos] = [x for f in paths for x in ("-i", f)]
+                    return _run_cli(a, prompt, **kw)
+            return _run_cli(argv, prompt, **kw)
+        try:
+            try:
+                out = _go(run_kw)
+            except RuntimeError as e:
+                auth_err = is_claude and _CLAUDE_AUTH_RE.search(str(e)) and "time limit" not in str(e)
+                if not (auth_err and login and tok and AL.auth_mode() == "auto"):
+                    raise
+                # Normale Anmeldung abgelaufen: einmal mit dem Langzeit-Token weiter (dann ohne claude.ai-Konnektoren)
+                log("claude_login_fallback", "normal Claude sign-in failed, used the long-lived token (claude.ai connectors unavailable)")
+                AL.note_auth("token (normal sign-in failed)")
+                out = _go(dict(run_kw, extra_env={"CLAUDE_CODE_OAUTH_TOKEN": tok}))
         except RuntimeError as e:
             if is_claude and _CLAUDE_AUTH_RE.search(str(e)) and "time limit" not in str(e):
                 raise _claude_auth_failed(e) from None

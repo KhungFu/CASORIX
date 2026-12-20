@@ -275,7 +275,12 @@ def group_media():
             return f"{eng}: {out[:60]}"
         check("Speech output", tts, optional=WIN, hint=fix("sudo apt install espeak-ng; better: ./install.sh (sets up Piper)",
                                              "install.ps1 offers it (asks first) (Piper, edge-tts)"))
-        check("Piper (good voice)", lambda: (lambda x: "model " + Path(x[1]).name if x[0] else (_ for _ in ()).throw(RuntimeError("not set up")))(T._piper()),  # noqa: SLF001
+        def piper():
+            exe, model, why = T._piper_info()  # noqa: SLF001
+            if not exe:
+                raise RuntimeError(f"not set up: {why}")
+            return f"model {Path(model).name}" + (f" (note: {why})" if why else "")
+        check("Piper (good voice)", piper,
               optional=True, hint=fix("./install.sh (sets up Piper)", "install.ps1 offers it (asks first)"))
 
         def doc():
@@ -457,9 +462,18 @@ def group_links():
                 A.ai_links_check()
             except Exception as e:  # noqa: BLE001
                 line("fail", "Claude CLI test call", str(e)[:200])
+        mode, login = L.auth_mode(), L.use_login(cfg)
+        if cfg["connectors"] and not login:
+            why = ("PCL_CLAUDE_AUTH=token in .env" if mode == "token" else
+                   f"no normal sign-in found ({L.claude_home() / '.credentials.json'})")
+            line("fail", "Claude sign-in", f"long-lived token is used ({why}); it cannot load claude.ai connectors"
+                 "  -> as this user run 'claude', then /login, then restart Hyperstead (see docs/ki-verbindungen.md)")
+        elif L.AUTH["used"]:
+            line("ok", "Claude sign-in", "used: " + L.AUTH["used"] + (" (normal sign-in, so claude.ai connectors can load)"
+                                                                  if L.AUTH["used"] == "login" and cfg["connectors"] else ""))
         for r in L.overview("claude_cli")["links"]:
             ok = r["status"] == "connected"
-            hint = "" if ok else ("  -> claude.ai connectors need 'claude /login' with your subscription (see docs)"
+            hint = "" if ok else ("  -> claude.ai connectors need the normal sign-in: run 'claude', /login, restart (see docs)"
                                   if "connector" in r["name"] else "  -> check command/url in tokens/claude-mcp.json")
             line("ok" if ok else "fail", r["name"][:34], L.STATUS_TEXT.get(r["status"], r["status"]) + hint)
     for n in L.codex_servers():

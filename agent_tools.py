@@ -2679,16 +2679,36 @@ _VOICES_EDGE = {"de": "de-DE-KatjaNeural", "en": "en-US-AriaNeural", "tr": "tr-T
                 "es": "es-ES-ElviraNeural", "it": "it-IT-ElsaNeural"}
 
 
-def _piper():
-    """(Kommando, Modell) fuer Piper. Sucht im venv und in models/piper/, damit PATH und .env nicht stimmen muessen."""
+def _piper_info():
+    """(Kommando, Modell, Problem) fuer Piper. Sucht im venv und in models/piper/, damit PATH und .env nicht stimmen muessen.
+    PIPER_MODEL darf ~, Anfuehrungszeichen oder einen Pfad relativ zum Hyperstead-Ordner haben; zeigt es ins Leere, gilt die
+    Stimme aus models/piper/ (Pi 2026-12-20: Selbsttest meldete 'not set up', obwohl install.sh die Stimme geladen hatte)."""
     here = Path(__file__).resolve().parent
     exe = shutil.which("piper") or next((str(x) for x in (Path(sys.executable).parent / "piper", Path(sys.executable).parent / "piper.exe",
                                                           here / "venv" / "bin" / "piper", here / "venv" / "Scripts" / "piper.exe") if x.exists()), "")
-    model = _env("PIPER_MODEL")
+    cands = sorted((here / "models" / "piper").glob("*.onnx")) if (here / "models" / "piper").is_dir() else []
+    want, model, note = _env("PIPER_MODEL").strip("\"' \r"), "", ""
+    if want:
+        p = Path(os.path.expandvars(want)).expanduser()
+        for c in ([p] if p.is_absolute() else [here / p, Path.cwd() / p, here / "models" / "piper" / p.name]):
+            if c.is_file():
+                model = str(c)
+                break
+        if not model:
+            note = f"PIPER_MODEL in .env points to a missing file ({p.name})"
+    if not model and cands:
+        model = str(cands[0])
+    if not exe:
+        return None, None, "program 'piper' not found (pip install piper-tts in the venv)"
     if not model:
-        cands = sorted((here / "models" / "piper").glob("*.onnx")) if (here / "models" / "piper").is_dir() else []
-        model = str(cands[0]) if cands else ""
-    return (exe, model) if exe and model and Path(model).exists() else (None, None)
+        return None, None, note or "no voice (*.onnx) in models/piper/"
+    return exe, model, (note + ", using " + Path(model).name) if note else ""
+
+
+def _piper():
+    """(Kommando, Modell) fuer Piper oder (None, None)."""
+    exe, model, _ = _piper_info()
+    return (exe, model) if exe else (None, None)
 
 
 def _num(v, lo, hi):
