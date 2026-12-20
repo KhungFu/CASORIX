@@ -8,7 +8,7 @@ deshalb ergaenzt dieses Modul beim Start einmal den PATH des laufenden Prozesses
 2. Bekannte Installationsordner (Liste unten), nur wenn sie existieren.
 3. Hyperstead-eigene Ordner tools/ (Poppler) und tools/tessdata (OCR-Sprachen, setzt TESSDATA_PREFIX).
 
-Auf Linux/Pi tut es nichts. Wird von agent_tools.py beim Import aufgerufen (also auch von app.py und selftest.py).
+Auf Linux/Pi haengt es nur ~/.cargo/bin und ~/.local/bin an (`_linux_ordner`). Wird von agent_tools.py beim Import aufgerufen (also auch von app.py und selftest.py).
 """
 import glob
 import os
@@ -77,11 +77,32 @@ def bekannte_ordner(env=None, here=HERE):
     return dirs
 
 
+def _linux_ordner(env):
+    """Linux/Pi: ~/.cargo/bin (rustup, auch cargo/rustc fuer check_code) und ~/.local/bin hinten an PATH haengen.
+    systemd-Dienste und `python3 selftest.py` aus einer Shell ohne ~/.profile kennen sie sonst nicht (ABI 2026-12-20:
+    install.sh meldete 'Rust bereit', der Selbsttest 'cargo not found'). Nur Ordner, die es gibt; nur HOME/CARGO_HOME aus env."""
+    home = env.get("HOME", "")
+    kandidaten = [os.path.join(env["CARGO_HOME"], "bin")] if env.get("CARGO_HOME") else []
+    if home:
+        kandidaten += [os.path.join(home, ".cargo", "bin"), os.path.join(home, ".local", "bin")]
+    teile = [p for p in env.get("PATH", "").split(os.pathsep) if p]
+    seen = {p.rstrip("/") for p in teile}
+    neu = []
+    for d in kandidaten:
+        if d.rstrip("/") in seen or not os.path.isdir(d):
+            continue
+        seen.add(d.rstrip("/"))
+        neu.append(d)
+    if neu:
+        env["PATH"] = os.pathsep.join(teile + neu)
+    return neu
+
+
 def erweitern(env=None, windows=os.name == "nt", here=HERE, registry=True):
     """Ergaenzt env['PATH'] (Standard: os.environ). Gibt die neu angehaengten Ordner zurueck."""
-    if not windows:
-        return []
     env = os.environ if env is None else env
+    if not windows:
+        return _linux_ordner(env)
     teile = [p for p in env.get("PATH", "").split(os.pathsep) if p]
     seen = {os.path.normcase(p.rstrip("\\/")) for p in teile}
     neu = []

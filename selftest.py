@@ -356,6 +356,14 @@ def _macros():
              else f"sign-in missing: playwright codegen --save-storage macros/{s}.json ...")
 
 
+def run_ok(r, want):
+    """Ergebnis von run_code richtig lesen: Kopfzeile 'exit code 0' (frueher deutsch 'Exit-Code 0') und erwartete Ausgabe.
+    Bis 2026-12-20 suchte der Test nur 'Exit-Code 0' und meldete darum ERROR, obwohl die Sandbox lief (ABI, Pi)."""
+    head = (r or "").splitlines()[0].lower() if r else ""
+    out = (r or "").split("--- Output ---", 1)[-1]
+    return ("exit code 0," in head or "exit-code 0," in head) and want in out
+
+
 def group_run():
     print("\nRun code (permission 'Run code', sandboxed)")
     if not T.run_enabled():
@@ -365,8 +373,8 @@ def group_run():
     with tempfile.TemporaryDirectory(prefix="pcl-selftest-") as td:
         def py():
             r = T.run_code(td, code="print(6*7)", lang="python")
-            if "Exit-Code 0" not in r or "42" not in r:
-                raise RuntimeError(r[:200] + "  -> Unprivilegierte User-Namespaces aktiv? (sysctl kernel.unprivileged_userns_clone=1)")
+            if not run_ok(r, "42"):
+                raise RuntimeError(r[:200] + "  -> unprivileged user namespaces on? (sysctl kernel.unprivileged_userns_clone=1)")
             return "ok"
         check("Python in the sandbox", py)
 
