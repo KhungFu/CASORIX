@@ -60,6 +60,42 @@ def claude_config():
     return out
 
 
+AUTH_MODES = ("auto", "token", "login")
+AUTH = {"used": "", "ts": 0.0}  # zuletzt benutzte Anmeldung der Claude-CLI (fuer Selbsttest/API)
+
+
+def claude_home():
+    """Ordner der normalen Claude-Anmeldung ('claude' -> /login): ~/.claude bzw. CLAUDE_CONFIG_DIR."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude")).expanduser()
+
+
+def has_login():
+    """Liegt eine normale Anmeldung auf diesem Rechner? (Linux/Windows: .credentials.json; macOS nutzt den Schluesselbund,
+    dort nur mit PCL_CLAUDE_AUTH=login)."""
+    return (claude_home() / ".credentials.json").is_file()
+
+
+def auth_mode():
+    m = os.environ.get("PCL_CLAUDE_AUTH", "auto").strip().lower()
+    return m if m in AUTH_MODES else "auto"
+
+
+def use_login(cfg=None):
+    """True = 'claude' ohne CLAUDE_CODE_OAUTH_TOKEN starten, damit es die normale Anmeldung nimmt.
+    Grund (Pi 2026-12-20): das Langzeit-Token aus 'claude setup-token' hat nur den Bereich user:inference, claude.ai-Konnektoren
+    wie Canva brauchen user:mcp_servers aus der normalen Anmeldung. Das Token hat in der CLI Vorrang vor der Anmeldung.
+    auto = nur wenn Konnektoren eingetragen sind UND eine normale Anmeldung da ist; token = immer Token; login = nie Token."""
+    mode = auth_mode()
+    if mode != "auto":
+        return mode == "login"
+    cfg = cfg if cfg is not None else claude_config()
+    return bool(cfg.get("connectors")) and has_login()
+
+
+def note_auth(used):
+    AUTH.update(used=used, ts=time.time())
+
+
 def expected(cfg):
     """Servernamen, wie sie in der init-Zeile von Claude erscheinen sollen -> Anzeigename."""
     exp = {n: n for n in cfg["servers"]}

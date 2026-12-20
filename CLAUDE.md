@@ -143,6 +143,10 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   init-Zeile (`parse_init`/`record`, `STATE`), Fehler -> `_links_report` (Audit `ai_link_failed`, Telegram je Verbindung alle 6 h). `prompt_block` in
   `build_system`/`chat_system`. Codex: nur Namen aus `~/.codex/config.toml`. API `/api/ai_links`(+`/check`), `selftest.py links`. Chat: `auto_image`
   haengt das neueste Bild aus `input/` an, wenn `IMG_WORDS` passt und kein Bild dabei ist. Tests `tests/test_ki_verbindungen.py`.
+- Anmeldung fuer Konnektoren (Pi 2026-12-20): Langzeit-Token (setup-token, nur `user:inference`) laedt keine claude.ai-Konnektoren und hat Vorrang vor
+  `~/.claude`. `AL.use_login` (`PCL_CLAUDE_AUTH` auto|token|login, `has_login` = `.credentials.json` in `CLAUDE_CONFIG_DIR`/`~/.claude`): auto = mit Konnektoren
+  + Anmeldung kein Token; Anmeldefehler -> einmal mit Token (Audit `claude_login_fallback`), `AL.AUTH` fuer `selftest.py links` („Claude sign-in“).
+  Piper: `agent_tools._piper_info` (exe, model, Grund), `PIPER_MODEL` mit ~/Anfuehrungszeichen/relativ, fehlt die Datei -> `models/piper/`. Tests `tests/test_claude_login_konnektoren.py`.
 - Canva-Bilder (Wunsch ABI 2026-11-05, nur mit Referenzbild): Server kommt nicht an Canva, der Claude-CLI-Agent ruft Canva nativ auf. `canva_upload`
   (Recht `images`, nur mit Konnektor Canva) POSTet ein Projektbild roh an den Upload-Link (nur https `CANVA_UPLOAD_HOSTS` + `PCL_CANVA_UPLOAD_HOSTS`).
   `IMAGE_PROVIDER=canva` -> `image_generate` wirft `CANVA_HOWTO`; scheitert ein anderer Anbieter, haengt der Fehler den Weg an, und mit Referenzbildern

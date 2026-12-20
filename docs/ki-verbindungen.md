@@ -19,16 +19,37 @@ Programm `claude` bzw. `codex` auf dem Rechner, auf dem Hyperstead läuft. Diese
 Mit Konnektoren läuft `claude` ohne `--strict-mcp-config`. Erlaubt sind aber nur die eingetragenen Konnektoren und die
 Server aus `tokens/claude-mcp.json`, andere Werkzeuge werden abgelehnt (Ausnahme: Werkstatt Stufe 3 erlaubt ohnehin alles).
 
-**Ungeprüft:** Ob claude.ai-Konnektoren auch mit dem Langzeit-Token aus `claude setup-token`
-(`tokens/claude-oauth-token.txt`, siehe [claude-anmeldung.md](claude-anmeldung.md)) geladen werden, konnte ich nicht testen.
-Zeigt der Selbsttest „NOT AVAILABLE“, liegt es vermutlich daran. Dann melde dich auf dem Rechner einmal normal mit
-`claude` → `/login` an und benenne `tokens/claude-oauth-token.txt` testweise um.
+### Welche Anmeldung nimmt Hyperstead? (seit 2026-12-20)
 
-### Canva meldet „NOT AVAILABLE“ (2026-11-06 auf dem Laptop so gesehen)
+Das Langzeit-Token aus `claude setup-token` (`tokens/claude-oauth-token.txt`, siehe [claude-anmeldung.md](claude-anmeldung.md))
+darf nur Antworten erzeugen (Bereich `user:inference`). claude.ai-Konnektoren wie Canva brauchen den Bereich `user:mcp_servers`,
+den nur die normale Anmeldung hat (`claude` starten → `/login`, liegt in `~/.claude/.credentials.json`). Ist das Token gesetzt,
+hat es in der CLI Vorrang, darum meldete der Pi „NOT AVAILABLE“, obwohl `/mcp` in einer normalen `claude`-Sitzung Canva als
+verbunden zeigte.
 
-Mit dem Langzeit-Token aus `claude setup-token` lädt `claude` die claude.ai-Konnektoren offenbar nicht. Zwei Auswege:
+Hyperstead entscheidet darum selbst (`PCL_CLAUDE_AUTH` in `.env`, Standard `auto`):
 
-**A (empfohlen, Token bleibt):** Canva als eigenen MCP-Server bei Claude Code anmelden, einmal auf dem Laptop:
+| Wert | Verhalten |
+| --- | --- |
+| `auto` | Mit `PCL_CLAUDE_CONNECTORS` UND vorhandener normaler Anmeldung startet `claude` ohne Token, also mit Konnektoren. Ist die normale Anmeldung abgelaufen, läuft derselbe Aufruf einmal mit dem Token weiter (dann ohne Konnektoren, Protokoll `claude_login_fallback`). Ohne Konnektoren oder ohne normale Anmeldung: Token wie bisher. |
+| `token` | Immer das Langzeit-Token (altes Verhalten, keine claude.ai-Konnektoren). |
+| `login` | Nie das Token, immer die normale Anmeldung (z. B. auf dem Mac, wo die Anmeldung im Schlüsselbund liegt). |
+
+Einrichten auf dem Pi (als der Benutzer, unter dem Hyperstead läuft):
+
+```
+cd ~/paperclip-lite && claude
+```
+
+In Claude `/login` (falls noch nicht angemeldet), dann `/mcp` prüfen, mit `/exit` beenden. Hyperstead neu starten und
+`python3 selftest.py links`. Der Selbsttest zeigt jetzt zusätzlich die Zeile „Claude sign-in“ mit der benutzten Anmeldung.
+
+Die normale Anmeldung erneuert sich selbst, kann aber ablaufen. Dann meldet Hyperstead die Konnektoren als „NOT AVAILABLE“,
+arbeitet mit dem Token weiter, und du meldest dich wieder mit `claude` → `/login` an.
+
+### Ausweg ohne normale Anmeldung: Canva als eigener MCP-Server
+
+Canva lässt sich auch als eigener MCP-Server bei Claude Code anmelden, dann klappt es auch mit dem Token:
 
 ```
 claude mcp add --transport http --scope user canva https://mcp.canva.com/mcp
@@ -37,13 +58,7 @@ claude
 
 In Claude `/mcp` eingeben, `canva` wählen, „Authenticate“, im Browser bei Canva anmelden, Claude mit `/exit` beenden.
 `PCL_CLAUDE_CONNECTORS=Canva` bleibt in `.env`. Hyperstead erlaubt dann auch den Server `canva` (Werkzeuge `mcp__canva__…`).
-Danach Hyperstead neu starten und `python selftest.py links`.
-
-**B:** Ohne Langzeit-Token: `tokens/claude-oauth-token.txt` umbenennen (und `CLAUDE_CODE_OAUTH_TOKEN` aus `.env` nehmen), dann
-`claude` → `/login` mit dem claude.ai-Konto. Die normale Anmeldung erneuert sich selbst, kann aber ablaufen
-(siehe [claude-anmeldung.md](claude-anmeldung.md)).
-
-Beides ist ungeprüft, weil es nur auf dem Laptop geht.
+Ungeprüft, weil es nur auf dem Gerät geht.
 
 ## 2. Eigene MCP-Server
 
