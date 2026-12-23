@@ -1,0 +1,35 @@
+# Tests bei jedem Pull Request und auf main. Nur Leserechte, keine Geheimnisse; Actions sind auf einen festen Commit gepinnt.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12" # wie im Dockerfile
+          cache: pip
+      - name: Systemprogramme wie im Dockerfile
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng fonts-dejavu-core
+      - name: Python-Pakete
+        run: python -m pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q -rs tests

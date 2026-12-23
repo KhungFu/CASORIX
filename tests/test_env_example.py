@@ -12,7 +12,7 @@ READ = re.compile(r"""(?:environ\.get|getenv|\b_env|_env_secs)\(\s*["']([A-Z][A-
 
 # Werte, die kein Besitzer eintraegt: vom System, von Hyperstead selbst an Unterprozesse/Instanzen gesetzt, oder nur fuer Tests.
 INTERN = {
-    "COMSPEC", "WINDIR", "CARGO_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR",                     # Betriebssystem / Werkzeuge
+    "COMSPEC", "WINDIR", "DISPLAY", "CARGO_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR",                     # Betriebssystem / Werkzeuge
     "HYPERSTEAD_SELFTEST_REEXEC", "HYPERSTEAD_VORAUS_REEXEC",             # Neustart im venv
     "PCL_PROMPT", "PCL_OUTPUT", "PCL_STORAGE",                            # an Makro-Skripte uebergeben
     "TELEGRAM_API",                                                       # nur Tests (Fake-Server)

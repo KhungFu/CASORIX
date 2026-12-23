@@ -90,13 +90,16 @@ def test_ohne_pflichtangaben_oder_index_kein_veroeffentlichen(client):
     assert r.status_code == 400
 
 
-def test_domain_doppelt_oder_eigene_plattform_abgelehnt(client):
+def test_domain_doppelt_oder_eigene_plattform_abgelehnt(client, monkeypatch):
     _firma(client)
     pid2 = make_project("Zwei")
     r = client.put(f"/api/projects/{pid2}/public", json={"domain": "reklam-bursa.example"}, headers=H)
     assert r.status_code == 400
-    r = client.put(f"/api/projects/{pid2}/public", json={"domain": "localhost.example"}, headers={**H, "Host": "localhost.example"})
-    assert r.status_code == 400
+    with monkeypatch.context() as m:  # unter eigenem Namen erreichbar ist die App nur mit Anmeldung (guard, DNS-Rebinding)
+        m.setattr(A, "TOKEN", "ein-langes-passwort")
+        m.setattr(A, "verify_cookie", lambda c: True)
+        r = client.put(f"/api/projects/{pid2}/public", json={"domain": "localhost.example"}, headers={**H, "Host": "localhost.example"})
+    assert r.status_code == 400 and b"platform itself" in r.data
     assert client.put(f"/api/projects/{pid2}/public", json={"domain": "nicht gueltig"}, headers=H).status_code == 400
 
 
