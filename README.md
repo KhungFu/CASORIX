@@ -366,6 +366,7 @@ Diese Liste wird bei jeder Änderung am Programm ergänzt. Jede Zeile sagt, was 
 | Deine Sprache noch nicht erkannt (frisch installiert oder nur kurze Nachrichten wie „ok“) | Bis zu deinem ersten längeren Text (etwa ab 12 Buchstaben, kein Befehl) bleiben feste Meldungen auf Englisch. | Einen Auftrag oder eine Chat-Nachricht in deiner Sprache schreiben. |
 | `handover/assignment-<Nr>.md` im Projektordner | Hyperstead legt die Datei beim ersten Schritt eines Auftrags neu an. Wurde sie gelöscht, läuft der Auftrag weiter, nur fehlt dem nächsten Modell der bisherige Stand. | Nichts zu tun. Mit `PCL_HANDOVER=0` in `.env` wird keine Datei geschrieben. |
 | `handover/assignment-<Nr>.state.json` im Projektordner | Hyperstead legt die Datei an, sobald ein Agent seinen Arbeitsstand (`progress`) meldet. Fehlt sie, bekommt der Nachfolger nur das Protokoll ohne den strukturierten Stand (Ziel, erledigt, offen, Entscheidungen, nächster Schritt). | Nichts zu tun, sie entsteht in der nächsten Runde neu. |
+| Skills (`.md`) eines Agenten | Ohne Skills arbeitet der Agent wie bisher nach seinen Arbeitsanweisungen. Fehlen im Dateikopf `name` oder `description`, nimmt Hyperstead die erste Überschrift und den ersten Absatz. | Datei unter „AI team → Skills“ oder im Agenten-Panel ablegen. |
 | Ausweich-KI (Agent → Einstellungen „Backup AI“ bzw. `PCL_TOKEN_FALLBACK`) | Ohne Eintrag stellt Hyperstead bei leeren Tokens nicht selbst um: die Aufgabe wartet und läuft nach 5, 10, 20 … Minuten oder sofort nach deinem Modellwechsel weiter. Ein Eintrag ohne Schlüssel oder mit nicht angebotenem Anbieter wird übersprungen. | Optional `anbieter/modell` eintragen, z. B. `openrouter/deepseek/deepseek-chat`. |
 | `PCL_AUTO_RESUME`, `PCL_RETRY_MIN`, `PCL_RETRY_MAX` in `.env` | Standard: an, erste Wartezeit 5 Minuten (verdoppelt sich, höchstens 120), höchstens 6 Versuche. Danach gilt die Aufgabe als gescheitert. Mit `PCL_AUTO_RESUME=0` scheitern Aufgaben bei Fehlern und nach einem Neustart sofort, wie früher. | Nichts zu tun, oder Werte in `.env` ändern und Hyperstead neu starten. |
 | Spalten `retries` und `retry_at` (ältere `data.db`) | Werden beim Start automatisch ergänzt. | Nichts. |
@@ -654,6 +655,12 @@ bezahlten APIs und vielen Werkzeug-Runden können Kosten entstehen, die Tokens s
 - **🧠 Company knowledge** (Seitenleiste): Was alle Agenten eines Projekts immer wissen sollen (Firma, Kunden, Stil, Preise, Regeln). Steht in
   `wissen/firmenwissen.md` im Projektordner. Alle `.md`/`.txt` in `wissen/` gehen bei jedem Auftrag und im Chat mit (zusammen bis
   `PCL_KNOWLEDGE_CHARS`, Standard 8000 Zeichen); andere Unterlagen (PDF, Word …) dort sehen die Agenten als Liste und lesen sie bei Bedarf.
+- **🧩 Skills** (Seitenleiste „AI team → Skills“ und im Agenten-Panel): schriftliche Anleitungen für eine Art von Arbeit, z. B. „So schreiben wir
+  Angebote“. Ein Skill = eine `.md`-Datei. Auf die Ablagefläche „Drop .md files here“ kannst du mehrere Dateien (auch `.zip`) auf einmal ziehen: im
+  Agenten-Panel nur für diesen Agenten, im Fenster „Skills“ für alle. Dort kannst du Skills auch selbst schreiben oder einfügen, zuordnen,
+  abschalten und exportieren (einzeln als `.md`, alle als ZIP). Oben in der Datei dürfen zwischen zwei Zeilen `---` die Felder `name` und
+  `description` stehen. Kurze Skills gehen direkt bei jedem Auftrag mit (zusammen bis `PCL_SKILLS_CHARS`, Standard 8000 Zeichen), längere öffnet
+  der Agent bei Bedarf. Skills geben keine zusätzlichen Rechte, und Agenten können sie nicht ändern. Aus einem ZIP werden nur `.md`-Dateien übernommen.
 - **Gedächtnis je Agent**: Ein Agent kann sich am Ende eines Auftrags bis zu 5 dauerhafte Fakten merken (Vorlieben, Entscheidungen, Kunden,
   was funktioniert hat). Sie stehen im Agenten-Panel unter „🧠 Memory“, du kannst sie ändern oder leeren. Grenze `PCL_MEMORY_CHARS`
   (4000), die ältesten Einträge fallen zuerst heraus. Jede neue Notiz steht im Audit-Log.

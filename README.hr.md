@@ -352,6 +352,7 @@ Ovaj popis se dopunjuje pri svakoj promjeni programa. Svaki redak kaže što sus
 | Vaš jezik još nije prepoznat (svježa instalacija ili samo kratke poruke poput „ok“) | Do vašeg prvog duljeg teksta (otprilike od 12 slova, ne naredba) fiksne poruke ostaju na engleskom. | Napišite zadatak ili poruku u chatu na svom jeziku. |
 | `handover/assignment-<broj>.md` u mapi projekta | Hyperstead stvara datoteku pri prvom koraku zadatka. Ako je izbrisana, zadatak se nastavlja, samo sljedeći model ne vidi dosadašnje stanje. | Ništa. S `PCL_HANDOVER=0` u `.env` datoteka se ne piše. |
 | `handover/assignment-<broj>.state.json` u mapi projekta | Hyperstead stvara datoteku čim agent prijavi svoje stanje rada (`progress`). Ako nedostaje, nasljednik dobiva samo zapisnik bez strukturiranog stanja (cilj, napravljeno, otvoreno, odluke, sljedeći korak). | Ništa, nastaje ponovno u sljedećem krugu. |
+| Vještine (`.md`) agenta | Bez vještina agent radi kao i dosad prema svojim radnim uputama. Ako na vrhu datoteke nedostaje `name` ili `description`, Hyperstead uzima prvi naslov i prvi odlomak. | Povucite datoteku pod „AI team → Skills“ ili u panel agenta. |
 | Rezervna umjetna inteligencija (agent → postavke „Backup AI“ ili `PCL_TOKEN_FALLBACK`) | Bez unosa Hyperstead ne prebacuje sam kada nestane tokena: zadatak čeka i nastavlja nakon 5, 10, 20 … minuta ili odmah nakon što promijeniš model. Unos bez ključa ili s pružateljem koji se ne nudi preskače se. | Po želji upiši `pružatelj/model`, npr. `openrouter/deepseek/deepseek-chat`. |
 | `PCL_AUTO_RESUME`, `PCL_RETRY_MIN`, `PCL_RETRY_MAX` u `.env` | Zadano: uključeno, prvo čekanje 5 minuta (udvostručuje se, najviše 120), najviše 6 pokušaja. Nakon toga zadatak se smatra neuspješnim. S `PCL_AUTO_RESUME=0` zadaci kod pogreške i nakon ponovnog pokretanja odmah propadaju, kao prije. | Ništa, ili promijenite vrijednosti u `.env` i ponovno pokrenite Hyperstead. |
 | Stupci `retries` i `retry_at` (starija `data.db`) | Dodaju se automatski pri pokretanju. | Ništa. |
@@ -637,6 +638,12 @@ mogu nastati troškovi; bilancu po agentu vidite na čvoru.
 - **🧠 Znanje tvrtke** (bočna traka): ono što svi agenti projekta uvijek trebaju znati (tvrtka, klijenti, stil, cijene, pravila). Stoji u
   `wissen/firmenwissen.md` u mapi projekta. Svi `.md`/`.txt` datoteke u `wissen/` idu uz svaki zadatak i u chat (zajedno do
   `PCL_KNOWLEDGE_CHARS`, zadano 8000 znakova); ostale dokumente tamo (PDF, Word …) agenti vide kao popis i čitaju po potrebi.
+- **🧩 Skills (vještine)** (bočna traka „AI team → Skills“ i u panelu agenta): pisane upute za jednu vrstu posla, npr. „Kako pišemo
+  ponude“. Jedna vještina = jedna `.md` datoteka. Na polje „Drop .md files here“ možete povući više datoteka odjednom (i `.zip`): u panelu
+  agenta samo za tog agenta, u prozoru „Skills“ za sve. Tamo vještine možete i sami napisati ili zalijepiti, dodijeliti, isključiti i
+  izvesti (pojedinačno kao `.md`, sve kao ZIP). Na vrhu datoteke, između dva retka `---`, mogu stajati polja `name` i `description`.
+  Kratke vještine idu uz svaki zadatak (zajedno do `PCL_SKILLS_CHARS`, zadano 8000 znakova), dulje agent otvara po potrebi.
+  Vještine ne daju dodatna prava i agenti ih ne mogu mijenjati. Iz ZIP-a se preuzimaju samo `.md` datoteke.
 - **Pamćenje po agentu**: agent na kraju zadatka može zapamtiti najviše 5 trajnih činjenica (preference, odluke, klijenti,
   što je radilo). One se prikazuju u panelu agenta pod „🧠 Memory“ (pamćenje); možete ih mijenjati ili brisati. Granica `PCL_MEMORY_CHARS`
   (4000); najstariji unosi prvi ispadaju. Svaka nova bilješka je u dnevniku revizije.

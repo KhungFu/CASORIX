@@ -353,6 +353,7 @@ This list is extended with every change to the program. Each row says what the s
 | Your language not detected yet (fresh install or only short messages like “ok”) | Until your first longer text (about 12 letters or more, not a command), fixed notices stay in English. | Write an assignment or a chat message in your language. |
 | `handover/assignment-<no>.md` in the project folder | Hyperstead creates the file at the first step of an assignment. If it was deleted, the assignment carries on, only the next model lacks the state so far. | Nothing to do. With `PCL_HANDOVER=0` in `.env` no file is written. |
 | `handover/assignment-<no>.state.json` in the project folder | Hyperstead creates the file as soon as an agent reports its working state (`progress`). If it is missing, the successor only gets the log without the structured state (goal, done, open, decisions, next step). | Nothing to do, it is created again in the next round. |
+| Skills (`.md`) of an agent | Without skills the agent works by its work instructions as before. If `name` or `description` is missing at the top of the file, Hyperstead takes the first heading and the first paragraph. | Drop the file under “AI team → Skills” or in the agent panel. |
 | Backup AI (agent → settings “Backup AI” or `PCL_TOKEN_FALLBACK`) | Without an entry Hyperstead does not switch by itself when the tokens run out: the task waits and continues after 5, 10, 20 … minutes or right after you change the model. An entry without a key or with a provider that is not offered is skipped. | Optionally enter `provider/model`, e.g. `openrouter/deepseek/deepseek-chat`. |
 | `PCL_AUTO_RESUME`, `PCL_RETRY_MIN`, `PCL_RETRY_MAX` in `.env` | Default: on, first wait 5 minutes (doubles, at most 120), at most 6 attempts. After that the task counts as failed. With `PCL_AUTO_RESUME=0` tasks fail right away on errors and after a restart, as before. | Nothing to do, or change the values in `.env` and restart Hyperstead. |
 | Columns `retries` and `retry_at` (older `data.db`) | Added automatically at start. | Nothing. |
@@ -639,6 +640,12 @@ costs can arise; you see the tokens per agent on the node.
 - **🧠 Company knowledge** (sidebar): what all agents of a project should always know (company, customers, style, prices, rules). It is stored in
   `wissen/firmenwissen.md` in the project folder. All `.md`/`.txt` files in `wissen/` go into every task and into the chat (together up to
   `PCL_KNOWLEDGE_CHARS`, default 8000 characters); other documents there (PDF, Word …) the agents see as a list and read when needed.
+- **🧩 Skills** (sidebar “AI team → Skills” and in the agent panel): written guides for one kind of work, e.g. “How we write
+  offers”. One skill = one `.md` file. You can drag several files (also `.zip`) at once onto the field “Drop .md files here”: in the
+  agent panel only for this agent, in the “Skills” window for everyone. There you can also write or paste skills yourself, assign them,
+  switch them off and export them (one as `.md`, all as ZIP). At the top of the file, between two `---` lines, the fields `name` and
+  `description` are allowed. Short skills go along with every task (together up to `PCL_SKILLS_CHARS`, default 8000 characters), longer ones
+  the agent opens when needed. Skills give no extra permissions, and agents cannot change them. Only `.md` files are taken from a ZIP.
 - **Memory per agent**: at the end of a task an agent can remember up to 5 lasting facts (preferences, decisions, customers,
   what worked). They are shown in the agent panel under „🧠 Memory“ (memory); you can change or clear them. Limit `PCL_MEMORY_CHARS`
   (4000); the oldest entries drop out first. Every new note is in the audit log.

@@ -351,6 +351,7 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | Diliniz henüz tanınmadı (yeni kurulum veya yalnızca „ok“ gibi kısa mesajlar) | İlk uzun metninize kadar (yaklaşık 12 harf ve üzeri, komut değil) sabit bildirimler İngilizce kalır. | Kendi dilinizde bir görev veya sohbet mesajı yazın. |
 | Proje klasöründe `handover/assignment-<no>.md` | Hyperstead dosyayı bir görevin ilk adımında oluşturur. Silindiyse görev devam eder, yalnızca bir sonraki model şimdiye kadarki durumu göremez. | Bir şey yapmanız gerekmez. `.env` içinde `PCL_HANDOVER=0` ile dosya yazılmaz. |
 | Proje klasöründe `handover/assignment-<no>.state.json` | Hyperstead dosyayı bir ajan çalışma durumunu (`progress`) bildirir bildirmez oluşturur. Yoksa halef yalnızca kaydı alır, yapılandırılmış durumu (hedef, yapılanlar, açık olanlar, kararlar, sonraki adım) alamaz. | Bir şey yapmanız gerekmez, bir sonraki turda yeniden oluşur. |
+| Bir ajanın becerileri (`.md`) | Beceri yoksa ajan önceden olduğu gibi çalışma talimatlarına göre çalışır. Dosyanın başında `name` veya `description` yoksa Hyperstead ilk başlığı ve ilk paragrafı alır. | Dosyayı „AI team → Skills“ altına veya ajan paneline bırakın. |
 | Yedek yapay zekâ (ajan → ayarlar „Backup AI“ veya `PCL_TOKEN_FALLBACK`) | Kayıt yoksa Hyperstead token bittiğinde kendiliğinden geçiş yapmaz: görev bekler ve 5, 10, 20 … dakika sonra ya da siz modeli değiştirir değiştirmez devam eder. Anahtarı olmayan veya sunulmayan bir sağlayıcıya ait kayıt atlanır. | İsteğe bağlı olarak `sağlayıcı/model` girin, ör. `openrouter/deepseek/deepseek-chat`. |
 | `.env` içinde `PCL_AUTO_RESUME`, `PCL_RETRY_MIN`, `PCL_RETRY_MAX` | Varsayılan: açık, ilk bekleme 5 dakika (iki katına çıkar, en fazla 120), en fazla 6 deneme. Sonrasında görev başarısız sayılır. `PCL_AUTO_RESUME=0` ile görevler hata durumunda ve yeniden başlatmadan sonra eskisi gibi hemen başarısız olur. | Bir şey yapmanız gerekmez ya da `.env` içindeki değerleri değiştirip Hyperstead'i yeniden başlatın. |
 | `retries` ve `retry_at` sütunları (eski `data.db`) | Başlangıçta otomatik eklenir. | Hiçbir şey. |
@@ -631,6 +632,12 @@ maliyet doğabilir; belirteçleri düğümde ajan başına görürsünüz.
 - **🧠 Şirket bilgisi** (kenar çubuğu): bir projenin tüm ajanlarının her zaman bilmesi gerekenler (şirket, müşteriler, stil, fiyatlar, kurallar). Projenin
   `wissen/firmenwissen.md` dosyasında durur. `wissen/` içindeki tüm `.md`/`.txt` dosyaları her görevde ve sohbette yer alır (toplam
   `PCL_KNOWLEDGE_CHARS` sınırına, varsayılan 8000 karaktere kadar); oradaki diğer belgeleri (PDF, Word …) ajanlar bir liste olarak görür ve gerektiğinde okur.
+- **🧩 Skills (beceriler)** (kenar çubuğunda „AI team → Skills“ ve ajan panelinde): belirli bir iş türü için yazılı kılavuzlar, örneğin „Teklifleri
+  nasıl yazarız“. Bir beceri = bir `.md` dosyası. „Drop .md files here“ alanına aynı anda birden fazla dosya (`.zip` de olur) bırakabilirsiniz:
+  ajan panelinde yalnızca o ajan için, „Skills“ penceresinde herkes için. Orada becerileri kendiniz yazabilir veya yapıştırabilir, atayabilir,
+  kapatabilir ve dışa aktarabilirsiniz (tek tek `.md`, hepsi ZIP olarak). Dosyanın başında iki `---` satırı arasında `name` ve `description`
+  alanları yer alabilir. Kısa beceriler her göreve eklenir (toplam `PCL_SKILLS_CHARS` sınırına, varsayılan 8000 karaktere kadar), uzun olanları ajan
+  gerektiğinde açar. Beceriler ek yetki vermez ve ajanlar bunları değiştiremez. ZIP dosyasından yalnızca `.md` dosyaları alınır.
 - **Ajan başına hafıza**: bir ajan bir görevin sonunda en fazla 5 kalıcı bilgiyi hatırlayabilir (tercihler, kararlar, müşteriler,
   işe yarayan şeyler). Bunlar ajan panelinde „🧠 Memory“ altında görünür; değiştirebilir ya da temizleyebilirsiniz. Sınır `PCL_MEMORY_CHARS`
   (4000); en eski kayıtlar önce çıkar. Her yeni not denetim günlüğündedir.
