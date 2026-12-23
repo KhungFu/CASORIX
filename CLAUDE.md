@@ -28,6 +28,8 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - Rechte der Agenten werden **serverseitig** in `execute_task` geprüft, nie dem Modell vertrauen.
 - Shell/CLI sind per Umgebungsvariable global gesperrt (`PCL_ALLOW_SHELL`, `PCL_ALLOW_CLI`).
 - Schreibende `/api/`-Aufrufe brauchen den Header `X-PCL: 1` (CSRF), das Frontend sendet ihn in `api()`.
+- Ohne Anmeldung (lokal ohne `APP_TOKEN`) laesst `guard` nur Host-Namen dieses Rechners zu (`local_host_header`, DNS-Rebinding). Tests `tests/test_host_pruefung.py`.
+- GitHub Actions: `.github/workflows/tests.yml` laeuft bei jedem Pull Request und auf main (pytest wie lokal, nur Leserechte, keine Geheimnisse).
 - Keys nur in `.env`, nie ins Repo. Audit-Log ist append-only (nur Insert).
 - Anbieter `mock` liefert Testantworten ohne Key und delegiert an Mitarbeiter, praktisch für Tests.
 

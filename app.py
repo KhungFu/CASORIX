@@ -11,6 +11,7 @@ import io
 import zipfile
 import hmac
 import html
+import ipaddress
 import json
 import os
 import queue
@@ -5830,6 +5831,20 @@ def api_taxes_put(pid):
     return api_taxes_get(pid)
 
 
+def local_host_header():
+    """Host-Kopfzeile zeigt auf diesen Rechner? Schutz vor DNS-Rebinding: eine fremde Webseite kann ihren Namen auf 127.0.0.1 umbiegen und
+    waere im Browser dann "dieselbe Seite" wie die App, aber der Host bleibt ihr eigener Name."""
+    h = (request.headers.get("Host") or "").strip().lower()
+    m = re.fullmatch(r"(\[[0-9a-f:.]+\]|[^:\[\]/@\s]+)(?::\d{1,5})?", h)
+    name = m.group(1).strip("[]").rstrip(".") if m else ""
+    if name == "localhost" or name.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
+
+
 @app.before_request
 def guard():
     if request.path in ("/login", "/_domain_ok", "/sso") or request.path.startswith(("/files/", "/hook/", "/static/logo/")):
@@ -5848,6 +5863,9 @@ def guard():
         if request.path.startswith("/api/"):
             abort(401)
         return redirect("/login")
+    elif not TOKEN and not local_host_header():  # ohne Passwort nur unter der eigenen Adresse dieses Rechners
+        abort(403, "Without a password Hyperstead only answers on this computer: open http://localhost:<port>. "
+                   "To use another address, set APP_TOKEN (at least 12 characters) in .env and restart.")
     # CSRF: schreibende API-Aufrufe brauchen einen eigenen Header (loest Browser-Preflight aus)
     if request.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
         if request.headers.get("X-PCL") != "1":

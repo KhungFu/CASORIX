@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Local version: no access through foreign host names, tests on GitHub
+- Without a login (`APP_TOKEN` empty) the app only answers when the `Host` header names this computer (`localhost`, `*.localhost`, 127.0.0.0/8, `::1`), otherwise 403 (DNS rebinding). Cloud accounts and installations with a password are unchanged. Tests `tests/test_host_pruefung.py`.
+- GitHub Actions `.github/workflows/tests.yml`: pytest on every pull request and on main (read-only token, no secrets, pinned actions).
+
 ### UI fixes: logo, shop menu, profile links, remove customer (branch fix/ui-navigation)
 - Logo now links to the start page: instance UI and instance login/register pages -> `/`, portal pages -> `/`, operator area (Verwalter) -> `/admin`.
 - Left menu (group "Account", cloud only): new entry "Design shop" (opens the shop in a new tab). The profile menu got "Design shop" and "Plan and payment".
