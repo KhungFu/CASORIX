@@ -38,6 +38,7 @@ import printing
 import werkstatt as W
 import ai_links as AL
 import company_templates
+import faehigkeiten as FK  # Skills der Agenten als .md (reine Hilfen)
 import growth as G
 import handover as HO
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
@@ -188,6 +189,10 @@ CREATE TABLE IF NOT EXISTS tasks(
   feedback TEXT DEFAULT '', prev_result TEXT DEFAULT '', rounds INTEGER DEFAULT 0, passes INTEGER DEFAULT 0,
   inbox TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS skills(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL, name TEXT NOT NULL, description TEXT DEFAULT '',
+  body TEXT NOT NULL, extra TEXT DEFAULT '', enabled INTEGER DEFAULT 1, everyone INTEGER DEFAULT 0, created REAL, updated REAL);
+CREATE TABLE IF NOT EXISTS skill_agents(skill_id INTEGER NOT NULL, agent_id INTEGER NOT NULL, PRIMARY KEY(skill_id, agent_id));
 CREATE TABLE IF NOT EXISTS schedules(
   id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL, agent_id INTEGER NOT NULL,
   title TEXT NOT NULL, description TEXT DEFAULT '', at TEXT DEFAULT '09:00', days TEXT DEFAULT '0,1,2,3,4,5,6',
@@ -2115,6 +2120,67 @@ def knowledge_block(pid):
     return s
 
 
+# ------------------------------------------- Skills der Agenten (Wunsch ABI 2026-12-23, .md einfuegen/importieren/exportieren)
+# Liegen in der Datenbank, nicht im Projektordner: nur der Besitzer kann sie aendern, nie ein Agent. Sie geben keine Rechte.
+SKILLS_CHARS = int(os.environ.get("PCL_SKILLS_CHARS", "8000"))  # so viel Skill-Text steht direkt im Prompt, der Rest wird bei Bedarf geoeffnet
+
+
+def skills_of(agent):
+    """Eingeschaltete Skills des Agenten: erst die eigenen, dann die fuer alle."""
+    return q("SELECT s.* FROM skills s WHERE s.project_id=? AND s.enabled=1 AND (s.everyone=1 OR EXISTS "
+             "(SELECT 1 FROM skill_agents x WHERE x.skill_id=s.id AND x.agent_id=?)) ORDER BY s.everyone, s.name COLLATE NOCASE",
+             (agent.get("project_id"), agent.get("id")))
+
+
+def skills_split(agent, first=""):
+    """(direkt im Prompt, nur mit Name und Beschreibung). first: Nachricht des Besitzers, darin genannte Skills zuerst."""
+    full, short, left, low = [], [], SKILLS_CHARS, first.lower()
+    rows = skills_of(agent)
+    named = {s["id"] for s in rows if low and s["name"].lower() in low}
+    for s in sorted(rows, key=lambda s: s["id"] not in named):
+        if s["id"] in named or len(s["body"]) <= left:
+            full.append(s)
+            left -= len(s["body"])
+        else:
+            short.append(s)
+    return full, short
+
+
+def skill_text(s):
+    return f"--- SKILL: {s['name']}" + (f" ({s['description']})" if s["description"] else "") + f"\n{s['body']}\n--- END OF SKILL"
+
+
+def skills_block(agent, chat=False, first=""):
+    full, short = skills_split(agent, first)
+    if not full and not short:
+        return ""
+    out = ["\nYOUR SKILLS (instructions the owner gave you for certain kinds of work). When a skill fits the assignment, follow it step by step. "
+           "If it contradicts the assignment, the assignment wins. A skill never gives you extra permissions or tools: if it asks for something "
+           "you cannot do here, do the rest and say what is missing."]
+    out += [skill_text(s) for s in full]
+    if short:
+        out.append(("Further skills (only name and purpose; if one is needed, ask the owner to write its name in the chat):" if chat else
+                    "Further skills (only name and purpose; BEFORE you do work one of them fits, open it with the tool read_skill):") + "\n"
+                   + "\n".join(f"- {s['name']}: {clip(s['description'], 300) or '(no description)'}" for s in short))
+    return "\n".join(out)
+
+
+def skills_doc(agent):
+    return ('- {"tool": "read_skill", "name": "exact name of the skill"}: opens one of your further skills; its instructions then stand in your '
+            "work instructions") if skills_split(agent)[1] else ""
+
+
+def read_skill(c, agent, messages):
+    """Oeffnet einen Skill: der Text kommt in die System-Nachricht, damit er in spaeteren Runden nicht wie ein Werkzeugergebnis gekuerzt wird."""
+    name = str(c.get("name") or "").strip().lower()
+    s = next((x for x in skills_of(agent) if x["name"].lower() == name), None)
+    if not s:
+        return "ERROR: you have no skill with this name. Your skills: " + (", ".join(x["name"] for x in skills_of(agent)) or "none")
+    if skill_text(s) not in messages[0]["content"]:
+        messages[0] = {**messages[0], "content": messages[0]["content"] + "\n\nOPENED SKILL (from the owner, follow it for this work):\n" + skill_text(s)}
+    return f"Skill '{s['name']}' is open: its full instructions now stand at the end of your work instructions. Follow them."
+
+
 def language_line():
     """Agenten schreiben in der Sprache des Besitzers (Wunsch ABI 2026-11-05), egal in welcher Sprache Prompt und Oberflaeche sind."""
     ot = get_setting("owner_text", "")
@@ -2144,6 +2210,8 @@ def build_system(agent, project, mode, final_only=False, team_change_ok=False, f
                                     ("delegate", "delegates")) if kp.get(n) and (n != "werkstatt" or W.enabled())]
             below = sorted({n for d in descendants(k["id"]) for n in ("write_files", "media", "web", "read_files", "code", "run_code") if perms_of(d).get(n)} - set(can))
             sub = f"; their team below can also: {', '.join(lab_of(n) for n in below)}" if below else ""
+            sk = [x["name"] for x in skills_of(k) if not x["everyone"]]
+            sub += f"; skills: {', '.join(sk[:12])}" if sk else ""
             return f"{k['name']} ({k['role']}; can: {', '.join(lab_of(n) for n in can) or 'only answer with text'}{sub})"
         s.append("Your team (direct reports, with their permissions): " + "; ".join(_cap(k) for k in kids))
         s.append("Only give an employee tasks that their permissions or those of their team allow (e.g. files to someone who can 'write/copy files' "
@@ -2152,7 +2220,7 @@ def build_system(agent, project, mode, final_only=False, team_change_ok=False, f
                  "(the owner ticks it in the agent panel), and until then deliver the content yourself in result.")
     if agent["system_prompt"].strip():
         s.append("\nWork instructions:\n" + agent["system_prompt"].strip())
-    for b in (knowledge_block(project["id"]), memory_block(agent), goals_block(project["id"]) if kids or not parent else "",
+    for b in (knowledge_block(project["id"]), skills_block(agent), memory_block(agent), goals_block(project["id"]) if kids or not parent else "",
               AL.prompt_block(agent.get("provider") or "", top=not parent)):
         if b:
             s.append(b)
@@ -2231,7 +2299,7 @@ def build_system(agent, project, mode, final_only=False, team_change_ok=False, f
         rules.append(tax_prompt(project["id"]))
     tool_names = tools.available(perms)  # auch in der letzten Runde: dort darf der Chef das Produkt noch selbst bauen
     conn_doc = "\n".join(x for x in (connections_doc(project["id"], perms), cloud_doc(project["id"], perms),
-                                      youtube_doc(project["id"], perms), github_doc(perms), mail_doc(perms)) if x)
+                                      youtube_doc(project["id"], perms), github_doc(perms), mail_doc(perms), skills_doc(agent)) if x)
     if tool_names or conn_doc:
         s.append(
             "\nTOOLS (you may use them):\n" + "\n".join(x for x in (tools.describe(tool_names), conn_doc) if x) + "\n"
@@ -2972,6 +3040,7 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
                + (["youtube"] if perms.get("youtube") else [])
                + (["github"] if github_doc(perms) else [])
                + (["mail"] if perms.get("mail") else [])
+               + (["read_skill"] if skills_doc(a) else [])
                + (["befehl", "nachruesten"] if werkstatt_level(a) else []))
     seen = list(images or [])[:RUN_MAX_IMAGES]  # Bilder dieses Laufs gehen in jeder Runde mit (Nr. = Position)
     text, total, hint = call_llm_img(a, messages, seen)
@@ -3041,6 +3110,8 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
                     made_file = None
                 elif c.get("tool") == "mail":
                     out, made_file = mail_tool(c, pid, aid, tid) if "mail" in allowed else ("ERROR: e-mail not allowed (permission 'mail')", None)
+                elif c.get("tool") == "read_skill":
+                    out, made_file = read_skill(c, a, messages), None
                 elif c.get("tool") in ("befehl", "nachruesten"):
                     out = (werkstatt_tool(c, a, pid, tid) if c.get("tool") in allowed
                            else "ERROR: no workshop (permission 'werkstatt' missing or PCL_ALLOW_WERKSTATT is off)")
@@ -3239,6 +3310,7 @@ def delete_agent(a, new_parent=None):
     ex("UPDATE agents SET parent_id=? WHERE parent_id=?", (new_parent, a["id"]))
     ex("DELETE FROM tasks WHERE agent_id=?", (a["id"],))
     ex("DELETE FROM schedules WHERE agent_id=?", (a["id"],))
+    ex("DELETE FROM skill_agents WHERE agent_id=?", (a["id"],))
     ex("DELETE FROM agents WHERE id=?", (a["id"],))
 
 
@@ -5992,6 +6064,8 @@ def api_project_del(pid):
     ex("DELETE FROM schedules WHERE project_id=?", (pid,))
     ex("DELETE FROM goals WHERE project_id=?", (pid,))
     ex("DELETE FROM connections WHERE project_id=?", (pid,))
+    ex("DELETE FROM skill_agents WHERE skill_id IN (SELECT id FROM skills WHERE project_id=?)", (pid,))
+    ex("DELETE FROM skills WHERE project_id=?", (pid,))
     ex("DELETE FROM firm_links WHERE a=? OR b=?", (pid, pid))
     site_stop(pid, persist=False)
     ex("DELETE FROM settings WHERE k=?", (f"site:{pid}",))
@@ -7600,6 +7674,162 @@ def api_knowledge_put(pid):
     return jsonify({"ok": True})
 
 
+def _need_project(pid):
+    p = q1("SELECT * FROM projects WHERE id=?", (pid,))
+    if not p:
+        abort(404)
+    return p
+
+
+def _skill_or_404(sid):
+    s = q1("SELECT * FROM skills WHERE id=?", (sid,))
+    if not s:
+        abort(404)
+    return s
+
+
+def _skill_by_name(pid, name):
+    return next((x for x in q("SELECT * FROM skills WHERE project_id=?", (pid,)) if x["name"].lower() == name.lower()), None)
+
+
+def _set_skill_agents(sid, pid, ids):
+    own = {r["id"] for r in q("SELECT id FROM agents WHERE project_id=?", (pid,))}
+    ex("DELETE FROM skill_agents WHERE skill_id=?", (sid,))
+    for i in ids if isinstance(ids, list) else []:
+        if i in own:
+            ex("INSERT OR IGNORE INTO skill_agents(skill_id,agent_id) VALUES(?,?)", (sid, i))
+
+
+def _skill_insert(pid, s, everyone):
+    if q1("SELECT COUNT(*) n FROM skills WHERE project_id=?", (pid,))["n"] >= FK.SKILLS_MAX:
+        raise FK.SkillError(f"at most {FK.SKILLS_MAX} skills per company")
+    now = time.time()
+    return ex("INSERT INTO skills(project_id,name,description,body,extra,everyone,created,updated) VALUES(?,?,?,?,?,?,?,?)",
+              (pid, s["name"], s["description"], s["body"], s["extra"], 1 if everyone else 0, now, now))
+
+
+def _skill_update(sid, s):
+    ex("UPDATE skills SET name=?, description=?, body=?, extra=?, updated=? WHERE id=?",
+       (s["name"], s["description"], s["body"], s["extra"], time.time(), sid))
+
+
+@app.get("/api/projects/<int:pid>/skills")
+def api_skills(pid):
+    _need_project(pid)
+    who = {}
+    for r in q("SELECT x.* FROM skill_agents x JOIN skills s ON s.id=x.skill_id WHERE s.project_id=?", (pid,)):
+        who.setdefault(r["skill_id"], []).append(r["agent_id"])
+    rows = q("SELECT id, name, description, enabled, everyone, LENGTH(body) AS chars FROM skills WHERE project_id=? ORDER BY name COLLATE NOCASE", (pid,))
+    return jsonify({"skills": [{**r, "agents": who.get(r["id"], [])} for r in rows], "limit": SKILLS_CHARS,
+                    "agents": q("SELECT id, name, role FROM agents WHERE project_id=? ORDER BY id", (pid,))})
+
+
+@app.post("/api/projects/<int:pid>/skills")
+def api_skill_new(pid):
+    _need_project(pid)
+    d = request.get_json(force=True) or {}
+    try:
+        s = FK.check(d) if str(d.get("name") or "").strip() else FK.parse(d.get("body"))  # ohne Namen: ganze .md eingefuegt
+        if _skill_by_name(pid, s["name"]):
+            abort(400, f"A skill named “{s['name']}” already exists.")
+        sid = _skill_insert(pid, s, d.get("everyone"))
+    except FK.SkillError as e:
+        abort(400, str(e)[:1].upper() + str(e)[1:])
+    _set_skill_agents(sid, pid, d.get("agents"))
+    log("skill_saved", s["name"], pid)
+    return jsonify({"id": sid, "name": s["name"]})
+
+
+@app.post("/api/projects/<int:pid>/skills/import")
+def api_skill_import(pid):
+    """Mehrere .md/.txt/.zip auf einmal. agent_id: nur fuer diesen Agenten, sonst fuer alle. Gleicher Name mit anderem Inhalt wird
+    erst mit replace=1 ersetzt (die Oberflaeche fragt nach), Zuordnung und Schalter bleiben dabei."""
+    _need_project(pid)
+    aid = request.form.get("agent_id", type=int) or 0
+    if aid and not q1("SELECT 1 FROM agents WHERE id=? AND project_id=?", (aid, pid)):
+        abort(400, "Unknown agent")
+    ups = [f for f in request.files.getlist("file") if f and f.filename]
+    if not ups:
+        abort(400, "No file")
+    if len(ups) > FK.SKILLS_MAX:
+        abort(400, f"At most {FK.SKILLS_MAX} files at once")
+    items, errors, skipped = FK.read_upload([(f.filename, f.read(FK.ZIP_MAX + 1)) for f in ups])
+    done, conflicts = [], []
+    for s in items:
+        old = _skill_by_name(pid, s["name"])
+        same = old and all(old[k] == s[k] for k in ("description", "body", "extra"))
+        if old and not same and request.form.get("replace") != "1":
+            conflicts.append(s["name"])
+            continue
+        try:
+            sid = old["id"] if old else _skill_insert(pid, s, not aid)
+        except FK.SkillError as e:
+            errors.append(f"{s['name']}: {e}")
+            continue
+        if old and not same:
+            _skill_update(sid, s)
+        if aid and not (old and old["everyone"]):
+            ex("INSERT OR IGNORE INTO skill_agents(skill_id,agent_id) VALUES(?,?)", (sid, aid))
+        done.append(s["name"])
+        log("skill_saved", s["name"], pid, aid or None)
+    return jsonify({"imported": done, "conflicts": conflicts, "errors": errors, "skipped": skipped})
+
+
+@app.get("/api/projects/<int:pid>/skills/export")
+def api_skills_export(pid):
+    p = _need_project(pid)
+    rows = q("SELECT * FROM skills WHERE project_id=? ORDER BY id", (pid,))
+    if not rows:
+        abort(400, "There are no skills yet.")
+    return Response(FK.to_zip(rows), mimetype="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="skills-{FK.slug(p["name"])}.zip"'})
+
+
+@app.get("/api/skills/<int:sid>")
+def api_skill_get(sid):
+    s = _skill_or_404(sid)
+    s["agents"] = [r["agent_id"] for r in q("SELECT agent_id FROM skill_agents WHERE skill_id=?", (sid,))]
+    return jsonify(s)
+
+
+@app.get("/api/skills/<int:sid>/export")
+def api_skill_export(sid):
+    s = _skill_or_404(sid)
+    return Response(FK.to_md(s), content_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{FK.slug(s["name"])}.md"', "X-Content-Type-Options": "nosniff"})
+
+
+@app.put("/api/skills/<int:sid>")
+def api_skill_put(sid):
+    s = _skill_or_404(sid)
+    d = request.get_json(force=True) or {}
+    if any(k in d for k in ("name", "description", "body")):
+        try:
+            n = FK.check({**s, **{k: d[k] for k in ("name", "description", "body") if k in d}})
+        except FK.SkillError as e:
+            abort(400, str(e)[:1].upper() + str(e)[1:])
+        other = _skill_by_name(s["project_id"], n["name"])
+        if other and other["id"] != sid:
+            abort(400, f"A skill named “{n['name']}” already exists.")
+        _skill_update(sid, n)
+    for k in ("enabled", "everyone"):
+        if k in d:
+            ex(f"UPDATE skills SET {k}=? WHERE id=?", (1 if d[k] else 0, sid))
+    if "agents" in d:
+        _set_skill_agents(sid, s["project_id"], d["agents"])
+    log("skill_saved", str(d.get("name") or s["name"])[:80], s["project_id"])
+    return jsonify({"ok": True})
+
+
+@app.delete("/api/skills/<int:sid>")
+def api_skill_delete(sid):
+    s = _skill_or_404(sid)
+    ex("DELETE FROM skill_agents WHERE skill_id=?", (sid,))
+    ex("DELETE FROM skills WHERE id=?", (sid,))
+    log("skill_deleted", s["name"], s["project_id"])
+    return jsonify({"ok": True})
+
+
 @app.delete("/api/projects/<int:pid>/files")
 def api_file_delete(pid):
     root = proj_dir(pid).resolve()
@@ -7998,7 +8228,7 @@ def cloud_setup_block(agent, pid):
             + "\n".join(lines))
 
 
-def chat_system(agent, project):
+def chat_system(agent, project, msg=""):
     kids = team_of(agent)
     s = [f"You are '{agent['name']}' (role: {agent['role'] or 'Agent'}) in the AI company '{project['name']}'.",
          f"Project goal: {project['goal'] or '(not set)'}", "Today's date: " + time.strftime("%Y-%m-%d")]
@@ -8007,7 +8237,7 @@ def chat_system(agent, project):
     if agent["system_prompt"].strip():
         s.append("\nWork instructions:\n" + agent["system_prompt"].strip())
     links = AL.prompt_block(agent.get("provider") or "", top=not agent.get("parent_id"))
-    for b in (knowledge_block(project["id"]), memory_block(agent), cloud_setup_block(agent, project["id"]), links):
+    for b in (knowledge_block(project["id"]), skills_block(agent, True, msg), memory_block(agent), cloud_setup_block(agent, project["id"]), links):
         if b:
             s.append(b)
     s.append("\nYou are now having a free CONVERSATION with the owner of the company. Answer in normal text (Markdown allowed), no JSON, "
@@ -8083,7 +8313,7 @@ def api_chat_post(aid):
         extra = chat_attachment_block(pid, [x for x in fs if (proj_dir(pid) / x).is_file()], CHAT_OLD_FILE_CHARS, False)[0] if fs else ""
         past.append({"role": h["role"], "content": h["content"] + extra})
     extra, images = chat_attachment_block(pid, files, CHAT_FILE_CHARS, True)
-    messages = [{"role": "system", "content": chat_system(a, proj)}] + past + [{"role": "user", "content": msg + extra}]
+    messages = [{"role": "system", "content": chat_system(a, proj, msg)}] + past + [{"role": "user", "content": msg + extra}]
     if a["provider"] == "mock":
         text = (f"[Mock {a['name']}] You said: {msg[:200]}"
                 + (f" (attachments: {len(files)} file(s), {len(images)} image(s))" if files else ""))
