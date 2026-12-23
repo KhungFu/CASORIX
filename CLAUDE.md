@@ -196,6 +196,12 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - `agents.memory`: Agent liefert optional `remember` (max. `REMEMBER_MAX`), `save_memory` haengt datiert an, dedupliziert, kuerzt auf `PCL_MEMORY_CHARS`.
   `memory_block` + `knowledge_block` (Ordner `wissen/`, `.md/.txt` in den Prompt bis `PCL_KNOWLEDGE_CHARS`, Rest als Liste) stehen in `build_system` und `chat_system`.
   API `/api/projects/<id>/knowledge` (GET/PUT `wissen/firmenwissen.md`), Upload mit `?dir=wissen`. Agent-PUT nimmt `memory`.
+- Skills (Wunsch ABI 2026-12-23, mehrere .md auf einmal ablegen; das Wort „Skills“ hat ABI selbst gewaehlt): `faehigkeiten.py` (FK, reine Hilfen: `parse`/`to_md` mit Kopf
+  name/description, andere Kopfzeilen bleiben in `extra`, unsichtbare Zeichen raus, ZIP nur im Speicher: Ordner mit SKILL.md, sonst alle .md). Tabellen `skills` (`everyone`, `enabled`) +
+  `skill_agents`, bewusst NICHT im Projektordner: nur der Besitzer aendert sie. `skills_block` in `build_system`/`chat_system`: bis `PCL_SKILLS_CHARS` direkt, laengere per Werkzeug
+  `read_skill` (haengt den Text an die System-Nachricht, weil Werkzeugergebnisse gekuerzt werden), im Chat durch Nennen des Namens. Chefs sehen die Skills ihrer Leute im Teamlisting.
+  API `/api/projects/<id>/skills[/import|/export]`, `/api/skills/<id>[/export]`; Import mit `agent_id` = nur dieser Agent, gleicher Name -> `conflicts`, erst mit `replace=1` ersetzt.
+  UI `showSkills`/`editSkill`, Ablageflaeche `skillDrop`/`skillWire` (Fenster und Agenten-Panel). Begleitdateien aus ZIPs werden nicht uebernommen. Tests `tests/test_skills.py`.
 - Worker: `start_worker` startet `WORKERS` Threads; `claim_next` setzt unter `_claim_lock` atomar `queued`->`running` (nie zwei Aufgaben je Agent,
   max. eine Ollama-Aufgabe). Nur Worker 0 macht `schedule_tick`/Modellpruefung. `wake_parent` weckt per bedingtem UPDATE genau einmal.
   `run_claimed` setzt bei Ausnahme `failed` statt `running` haengen zu lassen.
@@ -430,6 +436,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - hyperstead-neu hat am 2026-12-20 den ganzen Stand von Hyperstead-Cloud uebernommen (Merge). Lokal (Pi/Laptop) bleibt `PCL_CLOUD` leer: CLI-Abos
   (`claude_cli`/`codex_cli`, OAuth-Token), Ollama, Werkstatt, Drucker, Telegram wie bisher. Cloud-Dateien (portal.py, verwalter.py, Dockerfile, deploy/cloud)
   liegen mit im Repo, laufen lokal aber nicht. Nur-lokal: Ausweich-KI `PCL_KI_AUSWEICH`, Ollama-Knoepfe im Assistenten (`nw_loc_all`/`nw_loc_team`).
+- Danach einzeln uebernommen: Skills (Cloud-PR #118, 2026-12-23). Noch nur in der Cloud: Verlauf/Stopp/Notbremse (#111), Welten mit eigenem Code (#116/#117).
 
 ## Starten und testen
 ```bash

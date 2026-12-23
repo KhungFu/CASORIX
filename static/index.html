@@ -531,6 +531,11 @@ a.btn.pri{color:#fff}
 .task pre,.res pre{user-select:text;-webkit-user-select:text}
 .res pre{padding-top:30px}
 .task pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;max-height:300px;overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}
+.skdrop{display:block;border:2px dashed var(--line);border-radius:12px;padding:18px 12px;text-align:center;cursor:pointer;color:var(--mute);font-size:13px;margin:8px 0}
+.skdrop b{display:block;color:var(--text);font-size:14px;margin-bottom:3px}
+.skdrop.over,.skdrop:hover,.skdrop:focus-within{border-color:var(--accent,#3b82f6);background:var(--panel2)}
+.skdrop input{position:absolute;opacity:0;width:1px;height:1px}
+.skmsg{font-size:12px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}
 .chip{font-size:11px;border-radius:10px;padding:1px 8px;background:var(--chip);color:var(--mute);white-space:nowrap}
 .chip.running{background:rgba(59,130,246,.2);color:#7db0ff}
 .chip.done{background:rgba(34,197,94,.18);color:#6fdc98}
@@ -742,6 +747,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnGroupAI" title="Apply one AI model to several agents">AI for teams</button>
         <button class="side-btn" id="btnModels" title="Review unavailable or outdated AI models">AI models <span class="badge" id="mdbadge" style="display:none">0</span></button>
         <button class="side-btn" id="btnKnow" title="Shared knowledge for all agents in this company">Company knowledge</button>
+        <button class="side-btn" id="btnSkills" title="Give your agents skills as .md files: write, import, export">Skills</button>
         <button class="side-btn" id="btnCoop" title="Partnerships and work shared with other companies">Collaboration</button>
         <button class="side-btn" id="btnKeys" title="Manage encrypted API keys for your AI providers">API keys</button>
       </details>
@@ -1297,6 +1303,9 @@ function drawSettings(a){
     <input type="text" id="f_fallback" value="${esc((pm.fallback||[]).join(', '))}" placeholder="provider/model, e.g. openrouter/deepseek/deepseek-chat, gemini/" title="When this agent's AI has no tokens or credit left, Hyperstead switches it to the first backup that has a key and continues the work at once. The backup reads the handover (goal, done, open, decisions, next step) and carries on from there. Several entries separated by commas; empty = you switch the model yourself.">
     <label>Work instructions – how should it work, what can it do?</label>
     <textarea id="f_sys">${esc(a.system_prompt)}</textarea>
+    <label>🧩 Skills of ${esc(a.name)}</label>
+    <div id="agskills" class="skmsg">loading …</div>
+    ${skillDrop('ag','only for '+esc(a.name))}
     <label>🧠 Memory – what ${esc(a.name)} has remembered from earlier tasks</label>
     <textarea id="f_mem" placeholder="Still empty. The agent notes lasting facts here itself (preferences, decisions, customers). You can change or clear it.">${esc(a.memory||'')}</textarea>
     <label>Permissions</label>
@@ -1352,6 +1361,7 @@ function drawSettings(a){
     el.textContent=r.ok?`✅ works: ${r.model} · ${r.seconds}s · ${r.tokens} tok · answer: “${r.reply}”`:`❌ ${r.error}`;
   };
   loadModels(false);
+  agentSkills(a);
   $('#f_prov').onchange=e=>{ $('#cliwrap').style.display=e.target.value==='cli'?'block':'none'; $('#f_model').value=''; loadModels(false); };
   const kc=()=>{ $('#kidcnt').textContent=document.querySelectorAll('.kidchk:checked').length+' selected'; };
   document.querySelectorAll('.kidchk').forEach(c=>c.onchange=kc); kc();
@@ -2382,6 +2392,90 @@ async function showKnowledge(){
 }
 $('#btnKnow').onclick=showKnowledge;
 
+/* ---------- Skills der Agenten (.md einfuegen, importieren, exportieren) ---------- */
+function skillDrop(id,who){  // Ablageflaeche fuer mehrere .md-Dateien auf einmal, Tippen oeffnet die Dateiauswahl
+  return `<label class="skdrop" id="skdrop_${id}"><b>Drop .md files here</b>or tap to choose. Several files at once, also .zip · ${who}<input type="file" id="skfile_${id}" multiple accept=".md,.markdown,.txt,.zip" aria-label="Choose skill files (.md)"></label><div class="skmsg" id="skmsg_${id}" role="status"></div>`;
+}
+function skillWire(id,agent,done){
+  const z=$('#skdrop_'+id), inp=$('#skfile_'+id), pid=S.pid;
+  const go=async(files,replace)=>{
+    files=[...files]; if(!files.length) return;
+    const say=t=>{ const m=$('#skmsg_'+id); if(m) m.textContent=t; };
+    say('Importing '+files.length+' file(s) …');
+    const fd=new FormData(); files.forEach(f=>fd.append('file',f,f.name)); if(agent) fd.append('agent_id',agent); if(replace) fd.append('replace','1');
+    let r;
+    try{
+      const resp=await fetch('/api/projects/'+pid+'/skills/import',{method:'POST',headers:{'X-PCL':'1'},body:fd});
+      if(resp.status===401){ location.href='/login'; return; }
+      if(resp.status===413) throw new Error('The files are too large.');
+      if(!resp.ok) throw new Error((await resp.text()).slice(0,300)||'Import failed');
+      r=await resp.json();
+    }catch(e){ say('⚠ '+e.message); return; }
+    if(r.conflicts.length && !replace && confirm('Already there with different content:\n\n'+r.conflicts.join('\n')+'\n\nReplace with the new version?')) return go(files,true);
+    await done();
+    say([r.imported.length?'✅ '+r.imported.length+' skill(s) ready: '+r.imported.join(', '):'',
+      r.conflicts.length?'Kept unchanged: '+r.conflicts.join(', '):'',
+      ...r.errors.map(e=>'⚠ '+e), r.skipped?r.skipped+' other file(s) in the ZIP were not imported (only .md skills).':''].filter(Boolean).join('\n'));
+  };
+  inp.onchange=()=>{ const f=[...inp.files]; inp.value=''; go(f); };
+  z.ondragover=e=>{ e.preventDefault(); z.classList.add('over'); };
+  z.ondragleave=()=>z.classList.remove('over');
+  z.ondrop=e=>{ e.preventDefault(); z.classList.remove('over'); go(e.dataTransfer.files); };
+}
+async function agentSkills(a){  // Bereich im Agenten-Panel
+  const draw=async()=>{
+    const r=await api('/projects/'+S.pid+'/skills'); const el=$('#agskills'); if(!el||S.sel!==a.id) return;
+    const mine=r.skills.filter(s=>s.everyone||s.agents.includes(a.id));
+    el.innerHTML=mine.map(s=>`<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1" title="${esc(s.description)}">${esc(s.name)}</span>${s.enabled?'':'<span class="chip">off</span>'}${s.everyone?'<span class="chip">everyone</span>':`<button class="icon-btn" title="Take this skill away from this agent (the skill itself stays)" data-skoff="${s.id}">✕</button>`}</div>`).join('')||'No skills yet.';
+    el.insertAdjacentHTML('beforeend','<button class="btn sm" style="margin-top:4px" id="agskall" title="Open all skills of this company: read, edit, assign, export">All skills</button>');
+    $('#agskall').onclick=showSkills;
+    el.querySelectorAll('[data-skoff]').forEach(b=>b.onclick=async()=>{ const s=mine.find(x=>x.id===+b.dataset.skoff); await api('/skills/'+s.id,'PUT',{agents:s.agents.filter(i=>i!==a.id)}); draw(); });
+  };
+  skillWire('ag',a.id,draw);
+  try{ await draw(); }catch(_){ const el=$('#agskills'); if(el) el.textContent='The skills could not be loaded.'; }
+}
+async function showSkills(){
+  if(!S.pid){ toast('Choose a project first.'); return; }
+  const pid=S.pid; openOv('🧩 Skills'); const body=$('#ovbody');
+  const r=await api('/projects/'+pid+'/skills');
+  const who=s=>s.everyone?'everyone':(r.agents.filter(a=>s.agents.includes(a.id)).map(a=>a.name).join(', ')||'nobody yet');
+  body.innerHTML=`
+    <div style="color:var(--mute);font-size:12px;margin-bottom:8px">A skill is a written guide for one kind of work, e.g. “How we write offers”. Your agents follow it whenever it fits their task. One skill = one <code>.md</code> file. Skills give no extra permissions. Read files from strangers before you use them: your agents will follow them.</div>
+    ${skillDrop('all','for all agents, you can change that below')}
+    <div class="row" style="margin:8px 0"><button class="btn pri" id="sk_new" title="Write a skill or paste a complete .md text">＋ New skill</button>${r.skills.length?`<a class="btn" href="/api/projects/${pid}/skills/export" download title="Download all skills of this company as .md files in one ZIP">⬇ Export all (ZIP)</a>`:''}</div>
+    ${r.skills.map(s=>`<div class="task" style="padding:10px;${s.enabled?'':'opacity:.6'}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1 1 90px;overflow-wrap:anywhere">${esc(s.name)}</b>
+      <label style="display:flex;gap:5px;align-items:center;font-size:12px;margin:0"><input type="checkbox" data-skon="${s.id}" ${s.enabled?'checked':''}> on</label>
+      <button class="btn sm" data-sked="${s.id}" title="Read, edit and assign this skill">Edit</button><a class="btn sm" href="/api/skills/${s.id}/export" download title="Download this skill as a .md file">⬇ .md</a><button class="icon-btn" title="Delete this skill" data-skdel="${s.id}">🗑</button></div>
+      <div style="font-size:12px;color:var(--mute);margin-top:4px;overflow-wrap:anywhere">${esc(s.description)}</div><div style="font-size:12px;margin-top:4px">For: ${esc(who(s))} <span style="color:var(--mute)">· ${s.chars.toLocaleString('en-US')} characters</span></div></div>`).join('')||'<div class="ops-empty">No skills yet.</div>'}`;
+  skillWire('all',0,showSkills);
+  $('#sk_new').onclick=()=>editSkill(0,r.agents);
+  const of=v=>r.skills.find(s=>s.id===+v);
+  body.querySelectorAll('[data-skon]').forEach(c=>c.onchange=async()=>{ await api('/skills/'+c.dataset.skon,'PUT',{enabled:c.checked}); showSkills(); });
+  body.querySelectorAll('[data-sked]').forEach(b=>b.onclick=()=>editSkill(+b.dataset.sked,r.agents));
+  body.querySelectorAll('[data-skdel]').forEach(b=>b.onclick=async()=>{ if(confirm('Delete the skill “'+of(b.dataset.skdel).name+'” for all agents?')){ await api('/skills/'+b.dataset.skdel,'DELETE'); showSkills(); } });
+}
+async function editSkill(id,agents){
+  const pid=S.pid, s=id?await api('/skills/'+id):{name:'',description:'',body:'',everyone:1,agents:[]}, body=$('#ovbody');
+  body.innerHTML=`
+    ${id?'':'<div style="color:var(--mute);font-size:12px">You can also paste a complete .md text into “Instructions” and leave the name empty: name and description are then taken from the text.</div>'}
+    <label for="sk_name">Name</label><input type="text" id="sk_name" maxlength="80" value="${esc(s.name)}" placeholder="e.g. Offer writer">
+    <label for="sk_desc">When should agents use it?</label><input type="text" id="sk_desc" maxlength="1000" value="${esc(s.description)}" placeholder="e.g. For every offer to a customer">
+    <label for="sk_body">Instructions (Markdown)</label><textarea id="sk_body" data-voice style="min-height:280px" placeholder="1. Ask for …&#10;2. Calculate …&#10;3. Write …">${esc(s.body)}</textarea>
+    <label>Who has this skill?</label>
+    <div class="chk"><input type="checkbox" id="sk_all" ${s.everyone?'checked':''}><div>All agents of this company<small>also those hired later</small></div></div>
+    <div id="sk_who">${agents.map(a=>`<label style="display:flex;gap:6px;align-items:center;margin:2px 0;font-size:13px"><input type="checkbox" class="skag" value="${a.id}" ${s.agents.includes(a.id)?'checked':''}> ${esc(a.name)} <span style="color:var(--mute);font-size:11px">${esc(a.role||'')}</span></label>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="sk_save" title="Save the skill. The agents use it from the next task on">Save</button><button class="btn" id="sk_back" title="Back to the list without saving">Back</button></div>`;
+  const w=()=>{ $('#sk_who').style.display=$('#sk_all').checked?'none':''; }; $('#sk_all').onchange=w; w();
+  $('#sk_back').onclick=showSkills;
+  $('#sk_save').onclick=async()=>{
+    const d={name:$('#sk_name').value.trim(),description:$('#sk_desc').value,body:$('#sk_body').value,everyone:$('#sk_all').checked,agents:[...document.querySelectorAll('.skag:checked')].map(c=>+c.value)};
+    await api(id?'/skills/'+id:'/projects/'+pid+'/skills',id?'PUT':'POST',d); toast('Skill saved'); showSkills();
+  };
+}
+$('#btnSkills').onclick=showSkills;
+// Datei knapp neben die Ablageflaeche gefallen: nicht die Seite verlassen (Dateifelder des Browsers bleiben unberuehrt)
+['dragover','drop'].forEach(t=>document.addEventListener(t,e=>{ if(!e.defaultPrevented && [...((e.dataTransfer||{}).types||[])].includes('Files') && !(e.target.matches&&e.target.matches('input[type=file]'))) e.preventDefault(); }));
+
 /* ---------- Eigene API-Schluessel (verschluesselt, Cloud-Modus) ---------- */
 async function showKeys(){
   openOv('🔑 API keys'); const body=$('#ovbody');
@@ -2653,6 +2747,7 @@ const HELP=[
 <li><b>🔀 AI for group:</b> switch several agents to another AI at once.</li>
 <li><b>⚠ Models:</b> shows agents whose model no longer exists at the provider and switches them together.</li>
 <li><b>🧠 Company knowledge:</b> text that all agents of the project always know (company, customers, style, prices). Documents land in the <code>wissen/</code> folder.</li>
+<li><b>🧩 Skills:</b> written guides for one kind of work, one <code>.md</code> file each. Drop several files at once onto the field “Drop .md files here”: in an agent's settings they are for that agent only, under AI team → Skills they are for everyone. There you can also write or paste a skill, switch it off, choose who has it, and export one skill as <code>.md</code> or all as ZIP, e.g. to import them in another company. At the top of a file you can give <code>name</code> and <code>description</code> between two <code>---</code> lines; without them Hyperstead takes the first heading and paragraph. Short skills are always in the agent's mind, long ones it opens when they fit. In the chat, write the name of a long skill to use it. Skills give no extra permissions and agents cannot change them.</li>
 <li><b>Memory:</b> every agent remembers important things from its work by itself (visible and editable at the bottom of the settings).</li></ul>`},
  {id:'auftraege',t:'📬 Tasks, mail and approvals',h:`<ul><li><b>Tasks:</b> In an agent's “Tasks” tab you see all tasks with their status (Queued, Running, Waiting for team, Needs approval, Done, Error). “▶ Start/Again” restarts, “Delete” removes the task including subtasks.</li>
 <li><b>📬 Mail:</b> finished results of the top-level tasks. From here you can also send a new task to the boss.</li>
@@ -2727,7 +2822,7 @@ const HELP=[
 <p>On a phone you cannot point. Turn on the <b>help mode</b> here: then the first tap on a button shows the explanation, only the second tap uses it. A bar appears at the bottom; “Off” ends it.</p>
 <p>ⓘ at the top of a window jumps directly to the matching chapter of this guide.</p>`},
 ];
-const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Company directory','dateien'],['Requests','dateien'],['Taxes','dateien'],['Billing','dateien'],['Account','konto'],['Design','konto'],['Setup guide','start'],['New company','start']];
+const HELP_MAP=[['Approvals','auftraege'],['Mail','auftraege'],['Goals','auftraege'],['Schedule','zeitplan'],['Cloud','dateien'],['Upload','dateien'],['Files','dateien'],['🔌','dateien'],['Operations','betrieb'],['Usage','betrieb'],['History','betrieb'],['Growth','welt'],['models','agenten'],['AI for','agenten'],['Company knowledge','agenten'],['Skills','agenten'],['API keys','agenten'],['template','start'],['Voice','stimmen'],['Collaboration','firmen'],['Website','dateien'],['Company directory','dateien'],['Requests','dateien'],['Taxes','dateien'],['Billing','dateien'],['Account','konto'],['Design','konto'],['Setup guide','start'],['New company','start']];
 function helpFor(title){ if(String(title).startsWith('📖')) return null; const m=HELP_MAP.find(([k])=>String(title).includes(k)); return m?m[1]:null; }
 function showHelp(chapter){
   openOv('📖 Guide'); const body=$('#ovbody');

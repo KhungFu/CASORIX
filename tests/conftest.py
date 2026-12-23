@@ -33,7 +33,7 @@ _hermetic_env()  # load_env() hat beim Import evtl. IMAGE_*/CLAUDE* aus einer .e
 A.tools.canva_bruecke.RUN = None  # Tests starten nie die echte Claude-CLI fuer Canva
 A.init_db()
 TABLES = ("tasks", "agents", "projects", "approvals", "goals", "llm_calls", "usage", "settings", "schedules", "chats", "audit",
-          "connections", "firm_links")
+          "connections", "firm_links", "skills", "skill_agents")
 
 
 @pytest.fixture(autouse=True)
