@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 import agent_tools as T
+import higgsfield_modelle as HF
 from agent_tools import ToolError
 
 POLL = 10
@@ -57,7 +58,8 @@ def keys_of(prov):
         kid, sec = T._env("HIGGSFIELD_API_KEY_ID"), T._env("HIGGSFIELD_API_KEY_SECRET")
         k = f"{kid}:{sec}" if kid and sec else T._env("HIGGSFIELD_API_KEY")
         if ":" not in k:
-            raise ToolError("VIDEO_PROVIDER=higgsfield, but HIGGSFIELD_API_KEY_ID and HIGGSFIELD_API_KEY_SECRET are missing")
+            raise ToolError("The Higgsfield key is missing or incomplete. Both parts belong into ONE field, separated by a colon: key ID:secret "
+                            "(🔑 API keys -> Images, video, voice -> Higgsfield, or in .env HIGGSFIELD_API_KEY_ID and HIGGSFIELD_API_KEY_SECRET)")
         return (k,)
     vals = []
     for k in VIDEO[prov][0]:
@@ -466,18 +468,10 @@ def higgsfield_upload(key, mime, data):
     return d["public_url"]
 
 
-def gen_higgsfield(keys, model, call, root, deadline):
+def higgsfield_run(key, model, body, deadline, what="Video"):
+    """Auftrag abschicken und abwarten, gibt die fertige Antwort zurueck (Bild und Video laufen gleich)."""
     base = T._env("HIGGSFIELD_BASE_URL", "https://api.higgsfield.ai").rstrip("/")
-    h = {"Authorization": "Key " + keys[0]}
-    body = {"prompt": _prompt(call, 7000)}
-    if _seconds(call):
-        body["duration"] = _seconds(call, 2, 30)
-    if _aspect(call):
-        body["aspect_ratio"] = _aspect(call)
-    img = image_input(root, call.get("image"))
-    if img:
-        body["image_url"] = higgsfield_upload(keys[0], img[0], img[1]) if img[1] else img[2]
-    body.update(_extra("higgsfield"))
+    h = {"Authorization": "Key " + key}
     h2 = dict(h, **{"Idempotency-Key": hashlib.sha256(json.dumps(body, sort_keys=True).encode() + str(time.time()).encode()).hexdigest()[:32]})
     d = _json(requests.post(f"{base}/{model.strip('/')}", headers=h2, json=body, timeout=120), "Higgsfield")
     poll = d.get("status_url") or f"{base}/requests/{d.get('request_id')}/status"
@@ -487,8 +481,30 @@ def gen_higgsfield(keys, model, call, root, deadline):
     if d["status"] == "nsfw":
         raise ToolError("Higgsfield rejected the job because of the content check (nsfw)")
     if d["status"] != "completed":
-        raise ToolError(f"Higgsfield: Video {d['status']}: " + T._clip(_errmsg(d), 300))
-    return None, find_url(d), None, None
+        raise ToolError(f"Higgsfield: {what} {d['status']}: " + T._clip(_errmsg(d), 300))
+    return d
+
+
+def gen_higgsfield(keys, model, call, root, deadline):
+    img = image_input(root, call.get("image"))
+    urls = [(higgsfield_upload(keys[0], img[0], img[1]) if img[1] else img[2])] if img else []
+    fields = HF.spec(model.strip("/"))
+    if fields:  # bekanntes Modell: nur Felder schicken, die es annimmt
+        if urls and not fields.get("image"):
+            raise ToolError(f"Higgsfield: {model} cannot use a start image")
+        body, notes = HF.body(fields, _prompt(call, HF.PROMPT_MAX), urls, _aspect(call) or "", _seconds(call), str(call.get("resolution") or "").strip())
+        if notes:
+            call["_info"] = f" Note: {'; '.join(notes)}."
+    else:
+        body = {"prompt": _prompt(call, HF.PROMPT_MAX)}
+        if _seconds(call):
+            body["duration"] = _seconds(call, 2, 30)
+        if _aspect(call):
+            body["aspect_ratio"] = _aspect(call)
+        if urls:
+            body["image_url"] = urls[0]
+    body.update(_extra("higgsfield"))
+    return None, find_url(higgsfield_run(keys[0], model, body, deadline)), None, None
 
 
 def fal_run(key, model, body, deadline, who="fal.ai", prefer=None):
@@ -662,8 +678,11 @@ GEN = {"gemini": gen_gemini, "openai": gen_openai, "openrouter": gen_openrouter,
        "fal": gen_fal, "replicate": gen_replicate, "xai": gen_xai, "vidu": gen_vidu, "pixverse": gen_pixverse, "ltx": gen_ltx}
 
 
-def generate(root, call):
-    provs = providers()
+def generate(root, call, media=None):
+    """media = Higgsfield-Auswahl der Firma: hat sie Videomodelle angehakt, gelten nur diese statt VIDEO_PROVIDER."""
+    call = {k: v for k, v in call.items() if k != "_info"}
+    own = HF.on(media, "video")
+    provs = ["higgsfield"] if own else providers()
     if not provs:
         raise ToolError("Video generation is off (set VIDEO_PROVIDER in .env, e.g. VIDEO_PROVIDER=kling)")
     if not _prompt(call):
@@ -673,8 +692,15 @@ def generate(root, call):
         raise ToolError(f"Provider '{prov}' is not switched on. Possible: {', '.join(provs)}")
     if call.get("continue_id") and prov not in ("gemini", "openai"):
         raise ToolError("continue_id only works with gemini (Omni) or openai (Sora remix)")
-    keys = keys_of(prov)
-    model = model_of(prov, bool(call.get("image")), provs[0])
+    keys, note = keys_of(prov), ""
+    if own:
+        try:
+            mid, note = HF.pick(media, "video", call.get("model"), 1 if call.get("image") else 0)
+        except HF.ChoiceError as e:
+            raise ToolError(str(e))
+        model = HF.endpoint("video", mid, bool(call.get("image")))
+    else:
+        model = model_of(prov, bool(call.get("image")), provs[0])
     deadline = time.time() + int(T._env("PCL_VIDEO_TIMEOUT", "900") or 900)
     data, url, headers, iid = GEN[prov](keys, model, call, root, deadline)
     dst = T._out_path(root, call, "video", "mp4")
@@ -695,7 +721,7 @@ def generate(root, call):
         info = " " + T._describe_probe(p) + "." if p["video"] else ""
     except Exception:  # ffprobe fehlt: Video ist trotzdem da
         info = ""
-    return (f"Video created with {prov} ({model}): {rel} ({dst.stat().st_size // 1024} KB).{info}"
+    return (f"{note}Video created with {prov} ({model}): {rel} ({dst.stat().st_size // 1024} KB).{info}{call.get('_info', '')}"
             + (f" Continue with continue_id: {iid}" if iid else ""))
 
 
