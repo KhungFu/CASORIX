@@ -19,24 +19,24 @@ einmal selbst an. Nach jeder Änderung an `.env` CASORIX neu starten.
 
 ## GitHub (ca. 5 Minuten)
 
-1. **Ablage-Repo anlegen:** github.com → oben rechts **+** → **New repository** → Name z. B. `paperclip-ablage` →
+1. **Ablage-Repo anlegen:** github.com → oben rechts **+** → **New repository** → Name z. B. `casorix-files` →
    **Private** → **Add a README file** anhaken (das Repo darf nicht leer sein) → **Create repository**.
 2. **Token anlegen:** github.com → Profilbild → **Settings** → ganz unten **Developer settings** → **Personal access tokens** →
    **Fine-grained tokens** → **Generate new token**.
    - Name: `CASORIX`, Ablauf: z. B. 1 Jahr.
-   - **Repository access:** *Only select repositories* → `paperclip-ablage`.
+   - **Repository access:** *Only select repositories* → `casorix-files`.
    - **Permissions → Repository permissions → Contents:** *Read and write*.
    - **Generate token**, den Token (beginnt mit `github_pat_`) kopieren. Er wird nur einmal angezeigt.
 3. In `.env`:
    ```
    GITHUB_UPLOAD_TOKEN=github_pat_...
-   GITHUB_UPLOAD_REPO=DEIN-NAME/paperclip-ablage
+   GITHUB_UPLOAD_REPO=DEIN-NAME/casorix-files
    # GITHUB_UPLOAD_BRANCH=main        # leer = Standard-Branch des Repos
-   # GITHUB_UPLOAD_RELEASE=paperclip-ablage   # Release für Dateien über 50 MB
+   # GITHUB_UPLOAD_RELEASE=casorix-files   # Release für Dateien über 50 MB
    ```
 
 Dateien bis 50 MB landen als Datei im Repo (gleicher Name = neue Version, die alte bleibt in der Historie).
-Größere Dateien (Filme) hängt CASORIX an ein Release namens `paperclip-ablage` (bis 2 GB je Datei).
+Größere Dateien (Filme) hängt CASORIX an ein Release namens `casorix-files` (bis 2 GB je Datei; ältere Installationen mit einem Release `paperclip-ablage` legen dort weiter ab).
 
 Bitte **nicht** das Programm-Repo `casorix` (früher `paperclip-lite`) selbst nehmen, sonst landen Ergebnisse zwischen dem Programmcode.
 

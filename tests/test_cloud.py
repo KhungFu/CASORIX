@@ -250,3 +250,19 @@ def test_ceo_chat_knows_cloud_setup(env):
     assert "CLOUD UPLOAD" in txt and "GitHub: ready" in txt and "GDRIVE_CLIENT_ID" in txt and "NEVER" in txt
     assert "ghp_x" not in txt
     assert "CLOUD UPLOAD" not in A.chat_system(A.q1("SELECT * FROM agents WHERE id=?", (kid,)), p)
+
+
+def test_github_release_neuer_name_und_alter_weiter(env, tmp_path):
+    """Standard-Release heisst casorix-files; gibt es nur das alte paperclip-ablage, wird das weiter benutzt."""
+    env.setenv("GITHUB_UPLOAD_TOKEN", "ghp_x")
+    env.setenv("GITHUB_UPLOAD_REPO", "abi/ablage")
+    env.setattr(C, "GITHUB_CONTENTS_MAX", 10)
+    f = tmp_path / "film.mp4"
+    f.write_bytes(b"x" * 100)
+    fake = Fake(env, {("GET", "/releases/tags/casorix-files"): Resp(status=404),
+                      ("GET", "/releases/tags/hyperstead-files"): Resp(status=404),
+                      ("GET", "/releases/tags/paperclip-ablage"): Resp({"id": 3, "assets": []}),
+                      ("POST", "uploads.github.com"): Resp({"browser_download_url": "https://github.com/dl/film.mp4"})})
+    assert C.upload("github", f) == "https://github.com/dl/film.mp4"
+    assert "/releases/3/assets" in fake.find("POST", "uploads.github.com")[0][1]
+    assert not [c for c in fake.find("POST", "/releases") if "uploads" not in c[1]]  # kein neues Release angelegt

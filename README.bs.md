@@ -4,8 +4,6 @@
 
 **A WORLD OF POSSIBILITIES** · The operating system for intelligent companies.
 
-Program se ranije zvao Hyperstead. Postojeće instalacije mogu ostati u starom folderu (`hyperstead` ili `paperclip-lite`). Servis se tamo i dalje zove `hyperstead` dok jednom ne pokrenete `./install.sh --service`.
-
 Tim agenata vještačke inteligencije kao uređivač čvorova, samostalno hostovan, dovoljno lagan za Raspberry Pi.
 Napravite projekat, prevucite agente na površinu, povežite ih (šef → saradnik), podesite AI provajdera, radno uputstvo i prava po čvoru i dodijelite zadatke.
 
@@ -286,6 +284,7 @@ Ova lista se dopunjava pri svakoj promjeni programa. Svaki red kaže šta sistem
 | `PCL_PROXY_KEY` (`.env`, postavlja `start.sh`; Caddy ga šalje kao zaglavlje `X-PCL-Proxy`) | Bez njega (stara instalacija) portal i cloud instance više ne vjeruju nijednom `X-Forwarded-*` (fail-closed): vide samo adresu Caddyja i prijavljuju HTTP umjesto HTTPS. `start.sh` ga postavlja pri sljedećem pokretanju. |
 | `PCL_TRUST_CF` (samo za operatere iza Cloudflarea), `PCL_PROXY_HOST` (postavlja upravitelj), putanja pošte `/api/instance-mail/<oznaka>` portala (Cloud: izolacija I-1/I-2) | Bez `PCL_TRUST_CF=1` zaglavlje `CF-Connecting-IP` se zanemaruje (Caddy ga dodatno uklanja). Korisničke instance ne dobijaju ni `PCL_MAIL_*` ni `PCL_PROXY_KEY`: poštu šalju preko portala (samo svom vlasniku, 30 dnevno) i `X-Forwarded-*` vjeruju samo Caddy kontejneru (`PCL_PROXY_HOST`). Ako `PCL_PROXY_HOST` nedostaje (stara instanca, prije `refresh-instances.sh`): instanca vidi samo adresu Caddyja i javlja HTTP umjesto HTTPS. Bez poštanskog računa u portalu nijedna instanca ne šalje poštu. |
 | `deploy/cloud/doctor.sh` (cloud: provjera pristupa) | Bez datoteke je moguća samo ručna provjera. `bash deploy/cloud/doctor.sh` pokazuje šta radi i šta nedostaje, `--lan` uključuje pristup iz kućne mreže (mijenja `.env`, ponovo pokreće) i ispisuje adresu. Provjerava i da li Caddy dolazi do svake instance kupca (inače „Open CASORIX“ prikazuje HTTP ERROR 502) i po potrebi sam ponovo kači Caddy u mrežu instance. |
+| `GITHUB_UPLOAD_RELEASE` (prazno) | Fajlovi veći od 50 MB idu u izdanje `casorix-files`. Ako repo već ima staro izdanje `paperclip-ablage`, CASORIX ga i dalje koristi. Ništa nije potrebno. Vlastito ime postavite sa `GITHUB_UPLOAD_RELEASE=`. |
 | Stari nazivi od prije promjene imena u CASORIX (folder, servis, kontejneri `hyperstead-…`, `deploy/windows/hyperstead-start.bat`) | Sve radi i dalje. U cloudu `bash deploy/cloud/start.sh` jednom zamjenjuje stare kontejnere, podaci ostaju. Portal i Caddy su i dalje dostupni pod starim nazivom, stara `.env` se ne mora mijenjati. Na Pi-ju `./install.sh --service` prebacuje servis. Na Windowsu stara `.bat` pokreće novu `casorix-start.bat`. |
 | `deploy/cloud/refresh-instances.sh` (cloud: prebacivanje korisničkih instanci na novi kod) | Bez datoteke korisnički kontejneri i nakon novog građenja (`start.sh`) rade sa starim image-om. Skripta prvo pita i ponovo pravi svaku instancu iz `casorix:latest`; volumen podataka, paket i postavke ostaju, zaustavljene instance ostaju zaustavljene. Pojedinačno radi i dugme „Apply settings to instance“ u operaterskom dijelu. |
 | `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (cloud: vlastita Docker mreža `hs-net-<label>` za svaku instancu kupca) | Bez datoteke upravitelj se ne pokreće. Bez imena vrijede `casorix-portal` i `casorix-caddy` (fiksni `container_name` u `docker-compose.yml`); ako se ne poklapaju, portal i Caddy ne mogu doći do instance. Postojeće instance prelaze u svoju mrežu tek s `bash deploy/cloud/refresh-instances.sh`; stara zajednička mreža se nikad ne briše automatski. |
@@ -696,7 +695,7 @@ Radi bez interneta i bez ključeva (dobavljač `mock`, vlastita baza).
   uz to stiže Telegram poruka. Poslije otpremanja link stoji u zadatku.
 - **Podešavanje sa CEO-om:** pitajte glavnog šefa u 💬 Chatu, npr. „Pomozi mi da podesim GitHub”. On zna trenutno stanje svakog servisa i uputstvo i vodi vas korak po korak. Tokene nikad ne pišete u chat, nego ih sami unosite u `.env`.
 - **Telegram:** `/datei` vam šalje fajlove do 50 MB na telefon, samo kada kliknete ili odobrite.
-- GitHub: do 50 MB kao fajl u repou, veći kao prilog izdanju `paperclip-ablage` (do 2 GB). Google Drive: samo folderi i fajlovi koje je
+- GitHub: do 50 MB kao fajl u repou, veći kao prilog izdanju `casorix-files` (do 2 GB). Google Drive: samo folderi i fajlovi koje je
   CASORIX sam napravio (pravo `drive.file`). OneDrive: bilo koji folder. Testirano samo na simuliranim servisima.
 
 ## ▶️ YouTube kanal
