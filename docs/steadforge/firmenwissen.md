@@ -28,7 +28,7 @@ Fehlt eine Fähigkeit, stellt der CEO passende Mitarbeiter ein. Neue Mitarbeiter
 Rechte wie Werkstatt, Upload oder YouTube kann nur ABI vergeben: der CEO nennt im Bericht, wer welches Recht braucht und warum.
 
 ## Arbeitsort
-- Das Repository liegt als Klon im Projektordner unter repo/ (https://github.com/KhungFu/hyperstead-neu oder ein von ABI genanntes Repo).
+- Das Repository liegt als Klon im Projektordner unter repo/ (https://github.com/KhungFu/CASORIX oder ein von ABI genanntes Repo).
 - Fehlt repo/, klont der CTO es zuerst. Vor jeder Arbeit: git -C repo fetch und git -C repo status.
 - Gearbeitet wird immer auf einem eigenen Branch (feature/<thema> oder fix/<thema>), nie direkt auf main.
 - Regeln des Repos stehen in repo/CLAUDE.md und gelten für alle (Rechte serverseitig prüfen, Schlüssel nur in .env, README in 6 Sprachen pflegen).

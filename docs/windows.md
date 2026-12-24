@@ -56,7 +56,7 @@ Mit Git (PowerShell):
 
 ```powershell
 cd $HOME
-git clone https://github.com/KhungFu/hyperstead-neu casorix
+git clone https://github.com/KhungFu/CASORIX casorix
 cd casorix
 ```
 

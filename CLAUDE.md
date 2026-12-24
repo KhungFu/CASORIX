@@ -9,6 +9,8 @@
   unlesbar), Netz `hyperstead-net` (feste Adresse für Guacamole), Volumen `hyperstead-data`, alte Namen als Docker-Alias (`netz.OLD_PORTAL/OLD_PROXY`, compose `aliases`), alte Labels
   (`D.label_of`), `AGENT_OLD`, `RELEASE_OLD`, Route `old_logo`, `window.Hyperstead` neben `window.CASORIX` (Welten der Kunden), Passwortdatei in `backup-offsite.sh`.
   `start.sh` ersetzt die alten Container einmalig. Tests `tests/test_markenname.py`.
+- GitHub-Repos seit 2026-12-24: `KhungFu/CASORIX-Cloud` (Abo-Dienst, früher Hyperstead-Cloud) und `KhungFu/CASORIX` (lokale Version, früher hyperstead-neu). Alte Adressen leitet GitHub weiter,
+  darum nie ein neues Repo unter den alten Namen anlegen.
 
 Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipLite), läuft auf einem Raspberry Pi 4
 (Hostname `dexter`).
@@ -445,7 +447,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   als eigene HTML-`<pre>`-Nachricht (Kopieren per Tipp), ohne zweiten Chat mit ⌨️ in den normalen Chat. Nur bei neuer Post, nicht bei /post. Tests `tests/test_befehlskanal.py`.
 
 ## Lokale Version = dieses Repo ohne PCL_CLOUD (Wunsch ABI 2026-12-20)
-- hyperstead-neu hat am 2026-12-20 den ganzen Stand von CASORIX-Cloud uebernommen (Merge). Lokal (Pi/Laptop) bleibt `PCL_CLOUD` leer: CLI-Abos
+- CASORIX (früher hyperstead-neu) hat am 2026-12-20 den ganzen Stand von CASORIX-Cloud uebernommen (Merge). Lokal (Pi/Laptop) bleibt `PCL_CLOUD` leer: CLI-Abos
   (`claude_cli`/`codex_cli`, OAuth-Token), Ollama, Werkstatt, Drucker, Telegram wie bisher. Cloud-Dateien (portal.py, verwalter.py, Dockerfile, deploy/cloud)
   liegen mit im Repo, laufen lokal aber nicht. Nur-lokal: Ausweich-KI `PCL_KI_AUSWEICH`, Ollama-Knoepfe im Assistenten (`nw_loc_all`/`nw_loc_team`).
 - Danach einzeln uebernommen: Skills (Cloud-PR #118, 2026-12-23). Noch nur in der Cloud: Verlauf/Stopp/Notbremse (#111), Welten mit eigenem Code (#116/#117).

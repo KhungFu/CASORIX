@@ -29,7 +29,7 @@ Moving from one computer to another: stop CASORIX and copy `data.db`, the folder
 ### Raspberry Pi / Linux
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 ./install.sh --service     # venv, dependencies, .env with a random password, systemd service
 nano .env                  # enter API keys, then: sudo systemctl restart casorix
 ```
@@ -43,7 +43,7 @@ More features (video, OCR, compilers, browser): `./install.sh --all`.
 PowerShell in the CASORIX folder:
 
 ```powershell
-git clone https://github.com/KhungFu/hyperstead-neu casorix; cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix; cd casorix
 powershell -ExecutionPolicy Bypass -File install.ps1
 notepad .env
 deploy\windows\casorix-start.bat
@@ -57,7 +57,7 @@ Update later: `git pull`, then restart.
 ### macOS (tested)
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 cp .env.example .env       # set APP_TOKEN=<long password>, add API keys
 ./venv/bin/python app.py   # http://127.0.0.1:8787
