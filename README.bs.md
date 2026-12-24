@@ -29,7 +29,7 @@ Selidba sa jednog računara na drugi: zaustavite CASORIX i kopirajte `data.db`, 
 ### Raspberry Pi / Linux
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 ./install.sh --service     # venv, zavisnosti, .env sa nasumičnom lozinkom, systemd servis
 nano .env                  # unesite API ključeve, zatim: sudo systemctl restart casorix
 ```
@@ -43,7 +43,7 @@ Više funkcija (video, OCR, kompajleri, pregledač): `./install.sh --all`.
 PowerShell u folderu CASORIX:
 
 ```powershell
-git clone https://github.com/KhungFu/hyperstead-neu casorix; cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix; cd casorix
 powershell -ExecutionPolicy Bypass -File install.ps1
 notepad .env
 deploy\windows\casorix-start.bat
@@ -57,7 +57,7 @@ Kasnije ažuriranje: `git pull`, pa ponovo pokrenite.
 ### macOS (testirano)
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 cp .env.example .env       # upišite APP_TOKEN=<duga lozinka>, dodajte API ključeve
 ./venv/bin/python app.py   # http://127.0.0.1:8787

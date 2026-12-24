@@ -41,7 +41,7 @@ Analysieren → Entwickeln → Testen (QA) → Freigabebericht (CEO) → **dein 
    - Windows-Laptop: Git für Windows bringt den Git Credential Manager mit; einmal `git push` in einem beliebigen Repo im Terminal, im Browser anmelden.
    Die GitHub-Verbindung unter ☁️ Cloud (`GITHUB_UPLOAD_TOKEN`) ist nur für Datei-Uploads und reicht dafür **nicht**.
    Agenten sehen die Anmeldung nie: Befehle laufen ohne Schlüssel in der Umgebung, `.env` und `tokens/` sind gesperrt.
-3. Test: im Terminal `gh auth status` (Pi) bzw. `git ls-remote https://github.com/KhungFu/hyperstead-neu` (Windows) muss ohne Fehler laufen.
+3. Test: im Terminal `gh auth status` (Pi) bzw. `git ls-remote https://github.com/KhungFu/CASORIX` (Windows) muss ohne Fehler laufen.
 
 ### 2. In der App
 1. Seitenleiste **＋ New project** → Vorlage **🛠️ Software company (develops CASORIX itself)** → Name `Steadforge Labs` →

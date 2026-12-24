@@ -29,7 +29,7 @@ Bir bilgisayardan diğerine taşıma: CASORIX'i durdurun ve `data.db`, `workspac
 ### Raspberry Pi / Linux
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 ./install.sh --service     # venv, bağımlılıklar, rastgele şifreli .env, systemd hizmeti
 nano .env                  # API anahtarlarını girin, ardından: sudo systemctl restart casorix
 ```
@@ -43,7 +43,7 @@ Daha fazla özellik (video, OCR, derleyiciler, tarayıcı): `./install.sh --all`
 CASORIX klasöründe PowerShell:
 
 ```powershell
-git clone https://github.com/KhungFu/hyperstead-neu casorix; cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix; cd casorix
 powershell -ExecutionPolicy Bypass -File install.ps1
 notepad .env
 deploy\windows\casorix-start.bat
@@ -57,7 +57,7 @@ Sonradan güncelleme: `git pull`, ardından yeniden başlatın.
 ### macOS (test edildi)
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 cp .env.example .env       # APP_TOKEN=<uzun şifre> girin, API anahtarlarını ekleyin
 ./venv/bin/python app.py   # http://127.0.0.1:8787

@@ -6,7 +6,7 @@ Ziel: Verschaffe dir und dem Team einen vollständigen Überblick über CASORIX 
 In diesem Auftrag wird NICHTS veröffentlicht: kein Push, kein Pull Request, kein Merge, kein Release, kein Deployment.
 
 1. Arbeitsort: Der CTO prüft, ob es im Projektordner den Ordner repo/ gibt. Wenn nicht:
-   git clone https://github.com/KhungFu/hyperstead-neu repo
+   git clone https://github.com/KhungFu/CASORIX repo
    Danach git -C repo status und git -C repo log --oneline -5. Lest repo/CLAUDE.md und repo/README.md zuerst.
 2. Bestandsaufnahme (CTO mit Backend und Frontend): Aufbau, wichtigste Module, Datenbank, Rechte-System, Werkzeuge, Schwachstellen,
    technische Schulden, alles, was eine Cloud-Version mit vielen Kunden verhindert (z. B. eine SQLite-Datei für alle, ein Besitzer-Login).

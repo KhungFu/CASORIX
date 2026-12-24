@@ -28,7 +28,7 @@ kopieren ([Beispiel Pi → Windows](docs/windows.md)).
 ### Raspberry Pi / Linux
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 ./install.sh --service     # venv, Abhängigkeiten, Browser, Piper-Stimme, Rust, .env mit Zufallspasswort, systemd-Dienst
 nano .env                  # API-Keys eintragen, danach: sudo systemctl restart casorix
 ```
@@ -44,7 +44,7 @@ Mehr Funktionen (Video, OCR, Compiler, Drucken, Code ausführen): `./install.sh 
 PowerShell im CASORIX-Ordner:
 
 ```powershell
-git clone https://github.com/KhungFu/hyperstead-neu casorix; cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix; cd casorix
 powershell -ExecutionPolicy Bypass -File install.ps1
 notepad .env
 deploy\windows\casorix-start.bat
@@ -58,7 +58,7 @@ Update, Neustart, Autostart: [Betrieb](#betrieb-wer-macht-was-wo-wann-wie).
 ### macOS
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
+git clone https://github.com/KhungFu/CASORIX casorix && cd casorix
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 cp .env.example .env       # APP_TOKEN=<langes Passwort> eintragen, API-Keys ergänzen
 ./venv/bin/python app.py   # http://127.0.0.1:8787

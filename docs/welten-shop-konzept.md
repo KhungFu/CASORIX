@@ -136,8 +136,8 @@ eine feste Gebühr. Die Plattform hat dafür schon `design_fee_pct` und `design_
 
 ## 9. Pakete (klein, je eigener Branch und PR)
 
-Nach Firmenwissen entsteht alles, was in der Instanz läuft, **zuerst lokal in `hyperstead-neu`** und kommt dann als eigenes
-Paket in die Cloud („Übernommen aus hyperstead-neu <Commit>“). Shop, Prüfkette und Rollen gehören nur ins Cloud-Repo.
+Nach Firmenwissen entsteht alles, was in der Instanz läuft, **zuerst lokal in `CASORIX`** und kommt dann als eigenes
+Paket in die Cloud („Übernommen aus CASORIX <Commit>“). Shop, Prüfkette und Rollen gehören nur ins Cloud-Repo.
 
 | Paket | Repo | Inhalt | Fertig, wenn |
 |---|---|---|---|
