@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, quote, unquote, urljoin, urlparse
 import requests
 
 import canva_bruecke  # Canva fuer alle Agenten ueber die Claude-CLI
+import higgsfield_modelle as HF  # Modellverzeichnis und Auswahl je Firma (reine Daten)
 import win_pfade
 
 win_pfade.erweitern()  # Windows: nachinstallierte Programme (winget, Tesseract, Git-Bash ...) ohne neues Fenster finden
@@ -192,14 +193,14 @@ TOOLS = {
 }
 
 
-def available(perms):
-    """Namen der Werkzeuge, die dieser Agent nutzen darf."""
+def available(perms, media=None):
+    """Namen der Werkzeuge, die dieser Agent nutzen darf. media = Higgsfield-Auswahl der Firma (higgsfield_modelle.load) oder None."""
     if not enabled():
         return []
     return [n for n, (right, _) in TOOLS.items()
             if (perms.get(right) or (n == "make_document" and perms.get("write_files"))  # Dokumente bauen gehoert zum Dateien schreiben
                 or (n == "image_generate" and perms.get("media")))  # Bilder erzeugen gehoert auch zu den Medien
-            and (n != "video_generate" or video_enabled())
+            and (n != "video_generate" or video_enabled() or HF.on(media, "video"))
             and (n != "video_ai" or _vp_on("video_ai_enabled"))
             and (n != "sound_generate" or _vp_on("audio_provider"))
             and (n != "site_macro" or bool(macro_sites()))
@@ -210,10 +211,13 @@ def available(perms):
             and (n != "canva_upload" or canva_enabled())]
 
 
-def describe(names):
+def describe(names, media=None):
     out = []
     for n in names:
         out.append("  " + TOOLS[n][1])
+        kind = {"image_generate": "image", "video_generate": "video"}.get(n)
+        if kind and HF.on(media, kind):  # Modelle, die der Besitzer fuer diese Firma angehakt hat
+            out.append(HF.prompt_block(media, kind))
         if n in ("speak", "film") and _env("ELEVENLABS_API_KEY"):
             out.append(TTS_PREMIUM_HINT)
         if n == "video_ai" and _vp().video_ai_mode() == "local":
@@ -661,8 +665,8 @@ def _veo_video(key, model, call, root, deadline):
     return None, uri, None
 
 
-def video_generate(root, call):
-    return _vp().generate(root, call)
+def video_generate(root, call, media=None):
+    return _vp().generate(root, call, media)
 
 
 # ------------------------------------------------- Browser-Makros des Besitzers (MagicLight, Flow ...)
@@ -1186,6 +1190,7 @@ IMAGE_MORE = {
     "dashscope": ("DASHSCOPE_API_KEY", "wan2.2-t2i-flash"),
     "fal": ("FAL_KEY", "fal-ai/flux/schnell"),
     "replicate": ("REPLICATE_API_TOKEN", "black-forest-labs/flux-schnell"),
+    "higgsfield": ("HIGGSFIELD_API_KEY", "alibaba/qwen-image-3/text-to-image"),
 }
 
 
@@ -1200,7 +1205,7 @@ def _more_key(prov):
 def _no_refs(prov, refs):
     if refs:
         raise ToolError(f"IMAGE_PROVIDER={prov} cannot take reference images here. Use openai, gemini, openrouter, "
-                        "seedream, xai, bfl, ideogram, runway or fal for that")
+                        "seedream, xai, bfl, ideogram, runway, higgsfield or fal for that")
 
 
 def _data_url(d, mime):
@@ -1463,10 +1468,30 @@ def _gen_replicate_img(prompt, refs, fmt, call):
     return safe_get(_first_url(d.get("output")) or "", MAX_IMAGE_BYTES)[1]
 
 
+def _gen_higgsfield(prompt, refs, fmt, call, model=None):
+    """model = Auswahl der Firma, sonst HIGGSFIELD_IMAGE_MODEL (gilt fuer alle Firmen)."""
+    vp = _vp()
+    key = vp.keys_of("higgsfield")[0]
+    model = model or _img_model("higgsfield", IMAGE_MORE["higgsfield"][1]).strip("/")
+    name = HF.label("image", model)
+    target = HF.endpoint("image", model, bool(refs))
+    fields = HF.spec(target) or {"aspect": fmt[1]}  # frei eingetragenes Modell: Felder unbekannt, nur das Noetigste schicken
+    most = (fields.get("image") or ("", 0))[1]
+    if len(refs) > most:
+        raise ToolError(f"Higgsfield: {name} takes {'at most ' + str(most) if most else 'no'} reference image(s)")
+    body, notes = HF.body(fields, prompt, [vp.higgsfield_upload(key, mime, d) for _, d, mime in refs], fmt[1])
+    d = vp.higgsfield_run(key, target, body, time.time() + 600, "Image")
+    call["_info"] = f" Model: {name}." + (f" Note: {'; '.join(notes)}." if notes else "")
+    url = _first_url(d.get("images")) or _first_url(d)
+    if not url:
+        raise ToolError(f"Higgsfield ({name}) returned no image")
+    return safe_get(url, MAX_IMAGE_BYTES * 3)[1]
+
+
 IMAGE_MORE_GEN = {"xai": _gen_xai, "together": _gen_together, "deepinfra": _gen_deepinfra, "fireworks": _gen_fireworks,
                   "recraft": _gen_recraft, "seedream": _gen_seedream, "minimax": _gen_minimax_img, "bfl": _gen_bfl,
                   "ideogram": _gen_ideogram, "stability": _gen_stability, "runway": _gen_runway_img, "luma": _gen_luma_img,
-                  "dashscope": _gen_dashscope, "fal": _gen_fal_img, "replicate": _gen_replicate_img}
+                  "dashscope": _gen_dashscope, "fal": _gen_fal_img, "replicate": _gen_replicate_img, "higgsfield": _gen_higgsfield}
 
 
 # ------------------------------------------------------------------ Canva ueber die Claude-CLI (Konnektor aus dem claude.ai-Abo)
@@ -1616,7 +1641,8 @@ def _gen_canva(prompt, refs, fmt, call):
                         "Canva quota is used up. Try again once, then report it to the owner (check: selftest.py links)")
 
 
-def image_generate(root, call):
+def image_generate(root, call, media=None):
+    call = {k: v for k, v in call.items() if k != "_info"}
     prompt = str(call.get("prompt") or "").strip()[:4000]
     if not prompt:
         raise ToolError("prompt missing")
@@ -1627,7 +1653,13 @@ def image_generate(root, call):
     fmt = _img_format(call)
     refs = _ref_images(root, call.get("refs") or call.get("reference_images"))
     _img_target(root, call, "png")  # Pfad vor dem (kostenpflichtigen) Aufruf pruefen
-    prov = _env("IMAGE_PROVIDER", "pollinations").lower()
+    prov, note, model = _env("IMAGE_PROVIDER", "pollinations").lower(), "", None
+    if HF.on(media, "image"):  # diese Firma hat eigene Higgsfield-Modelle angehakt: die gelten statt IMAGE_PROVIDER
+        prov = "higgsfield"
+        try:
+            model, note = HF.pick(media, "image", call.get("model"), len(refs))
+        except HF.ChoiceError as e:
+            raise ToolError(str(e))
     if prov == "canva":
         if not canva_enabled():
             raise ToolError("IMAGE_PROVIDER=canva, but Canva is not connected (owner: PCL_CLAUDE_CONNECTORS=Canva in .env, "
@@ -1639,7 +1671,8 @@ def image_generate(root, call):
            "huggingface": _gen_hf, **IMAGE_MORE_GEN}.get(prov, _gen_pollinations)
     fallback = ""
     try:
-        data = gen(prompt, refs, fmt, call)
+        data = gen(prompt, refs, fmt, call, model) if model else gen(prompt, refs, fmt, call)
+        fallback = note
     except canva_bruecke.CanvaQuota as e:
         data, refs, fallback = _image_fallback(ToolError(f"Canva quota used up: {e}"), prov, gen, prompt, refs, fmt, call)
     except (ToolError, requests.RequestException) as e:
@@ -1658,7 +1691,7 @@ def image_generate(root, call):
     else:
         rel, size = _store_image(root, data, call.get("name"), "generated")
     via = f" with {len(refs)} reference image(s)" if refs else ""
-    return f"{fallback}Image created{via} and saved: {rel} ({size // 1024} KB). Look at it with view_image. Embed it in HTML like this: <img src=\"{rel}\" alt=\"...\">"
+    return f"{fallback}Image created{via} and saved: {rel} ({size // 1024} KB).{call.get('_info', '')} Look at it with view_image. Embed it in HTML like this: <img src=\"{rel}\" alt=\"...\">"
 
 
 def _inside(root, rel):
@@ -3264,13 +3297,13 @@ def _build_epub(out, title, author, blocks, root, cover):
 
 
 # ----------------------------------------------------------------------------- Dispatcher
-def run_tool(call, root, perms):
-    """call: dict {"tool": ..., ...}. Gibt (text, erzeugte_datei_oder_None) zurueck. Wirft nie."""
+def run_tool(call, root, perms, media=None):
+    """call: dict {"tool": ..., ...}. media = Higgsfield-Auswahl der Firma. Gibt (text, erzeugte_datei_oder_None) zurueck. Wirft nie."""
     name = str((call or {}).get("tool", ""))
     spec = TOOLS.get(name)
     if not spec:
-        return f"ERROR: unknown tool '{name}'. Allowed: {', '.join(available(perms)) or 'none'}.", None
-    if name not in available(perms):
+        return f"ERROR: unknown tool '{name}'. Allowed: {', '.join(available(perms, media)) or 'none'}.", None
+    if name not in available(perms, media):
         return f"ERROR: tool '{name}' is not allowed for you.", None
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -3291,9 +3324,9 @@ def run_tool(call, root, perms):
             except canva_bruecke.CanvaError as e:
                 raise ToolError(f"Canva: {e}")
         elif name == "image_generate":
-            out = image_generate(root, call)
+            out = image_generate(root, call, media)
         elif name == "video_generate":
-            out = video_generate(root, call)
+            out = video_generate(root, call, media)
         elif name == "video_ai":
             out = _vp().video_ai(root, call)
         elif name == "sound_generate":

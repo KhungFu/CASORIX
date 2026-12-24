@@ -124,6 +124,10 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   mit `PCL_CLOUD_CLI=1` (setzt `PCL_ALLOW_CLI=1` nach `CLOUD_LOCKED`), immer feste Startzeile (`PCL_CLI_*` ignoriert). Codex-CLI seit 2026-12-13 in
   `CLOUD_EXCLUDED` (Wunsch ABI: nur Claude zum Testen), nicht mehr im Image. Image mit Build-Arg `HS_AI_CLI=1`, Verwalter reicht `PCL_CLOUD_CLI` an Instanzen weiter, Claude-Token per KS
   `CLAUDE_CODE_OAUTH_TOKEN` (Gruppe „AI subscriptions (test)“).
+- Higgsfield-Modelle je Firma (Wunsch ABI 2026-12-24, Karte „Bild und Video, je Firma wählbar“): `higgsfield_modelle.py` (HF, reine Daten: `IMAGE`/`VIDEO` mit Feldern je Endpunkt aus der
+  Higgsfield-Doku, `clean`/`load`/`pick`/`prompt_block`/`body`). `settings higgsfield:<pid>`, `media_cfg(pid)` geht als `media` in `tools.available/describe/run_tool`; angehakt = NUR diese Modelle,
+  `IMAGE_PROVIDER`/`VIDEO_PROVIDER` gelten dort nicht. Viele Modelle lehnen unbekannte Felder ab: Anfragen nur ueber `HF.body`. API `GET/PUT /api/projects/<id>/media_models` (nur Besitzer), UI
+  `showMediaModels` (`#btnMedia`). Neue Modelle: Zeile in `IMAGE`/`VIDEO` mit den Feldern der Modellseite. Tests `tests/test_higgsfield_modelle.py`, nie mit echtem Schluessel geprueft.
 - Weitere Bildanbieter (Wunsch ABI 2026-12-12): `IMAGE_MORE` (Schluessel + Standardmodell) / `IMAGE_MORE_GEN` in agent_tools: xai, together, deepinfra,
   fireworks, recraft, seedream, minimax, bfl (Abfrage nur *.bfl.ai), ideogram, stability, runway, luma, dashscope, fal (`fal_run(prefer=)`), replicate
   (Abfrage nur api.replicate.com). Ohne Referenzbilder -> `_no_refs` vor dem Aufruf. Video zusaetzlich xai, vidu, pixverse (ohne Startbild), ltx. seedance Std. Seedance 2.0 (`dreamina-seedance-2-0-260128`, JSON-Felder ratio/duration/generate_audio, Startbild `role first_frame`), 1.x-Modelle weiter mit --Schaltern im Text.

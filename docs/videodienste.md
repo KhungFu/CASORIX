@@ -27,7 +27,7 @@ die Agenten können mit `"provider": "wan"` einen anderen aus der Liste wählen.
 | `minimax` | MiniMax Hailuo | `MINIMAX_API_KEY` | `MiniMax-Hailuo-2.3` | platform.minimax.io, Guthaben. Hailuo-App-Abo zählt nicht. |
 | `wan` | Alibaba Wan (DashScope / Model Studio) | `DASHSCOPE_API_KEY` | `wan2.2-t2v-plus`, mit Bild `wan2.2-i2v-plus` | Alibaba Cloud Model Studio (international). Derselbe Key wie für Qwen über DashScope. |
 | `seedance` | ByteDance Seedance 2.0 (BytePlus ModelArk) | `ARK_API_KEY` | `dreamina-seedance-2-0-260128` (mit Ton), schneller `dreamina-seedance-2-0-fast-260128` | BytePlus-Konto. Ältere Modelle wie `seedance-1-0-pro-250528` gehen weiter (`SEEDANCE_VIDEO_MODEL`). |
-| `higgsfield` | Higgsfield (MiniMax H3, Kling, Wan, Seedance, Hailuo …) | `HIGGSFIELD_API_KEY_ID` + `HIGGSFIELD_API_KEY_SECRET` | `minimax/h3/text-to-video`, mit Bild `minimax/h3/image-to-video` | Key auf console.higgsfield.ai, API-Credits. Ob Abo-Credits der Web-App für die API gelten, vorher prüfen. |
+| `higgsfield` | Higgsfield (MiniMax H3, Kling, Wan, Seedance, Hailuo …) | `HIGGSFIELD_API_KEY=id:secret` (oder `HIGGSFIELD_API_KEY_ID` + `HIGGSFIELD_API_KEY_SECRET`) | `minimax/h3/text-to-video`, mit Bild `minimax/h3/image-to-video` | Key auf console.higgsfield.ai, API-Credits. Ob Abo-Credits der Web-App für die API gelten, vorher prüfen. |
 | `fal` | fal.ai (Hunderte Modelle: Kling, Wan, Hailuo, Pika, LTX, PixVerse, Vidu …) | `FAL_KEY` | `minimax/h3-max/text-to-video` (MiniMax H3 Max, 0,03 $/s), mit Bild `fal-ai/wan/v2.2-a14b/image-to-video` | fal.ai-Guthaben. |
 | `replicate` | Replicate (viele offene Modelle) | `REPLICATE_API_TOKEN` | `wan-video/wan-2.2-t2v-fast`, mit Bild `…-i2v-fast` | Replicate-Guthaben. Startbild-Feld je Modell: `REPLICATE_IMAGE_FIELD` (Standard `image`). |
 | `xai` | xAI Grok Imagine | `XAI_API_KEY` | `grok-imagine-video-1.5` | API-Guthaben auf console.x.ai. Mit Startbild. |
@@ -37,7 +37,7 @@ die Agenten können mit `"provider": "wan"` einen anderen aus der Liste wählen.
 
 **Modell ändern:** `<ANBIETER>_VIDEO_MODEL`, z. B. `KLING_VIDEO_MODEL=kling-v2-1-master` oder `HIGGSFIELD_VIDEO_MODEL=kling/…`.
 Für Bild-zu-Video gibt es bei wan/higgsfield/fal/replicate eigene Modelle: `<ANBIETER>_I2V_MODEL`. Das alte `VIDEO_MODEL` gilt weiter für den
-ersten Anbieter. Bei Higgsfield ist der Modellname der Pfad aus der Higgsfield-Doku (z. B. `alibaba/wan-3.0/reference-to-video`).
+ersten Anbieter. Bei Higgsfield ist der Modellname der Pfad aus der Higgsfield-Doku (z. B. `alibaba/wan-3.0/text-to-video`, mit Startbild `alibaba/wan-3.0/image-to-video`).
 **Zusatzparameter** für fal, replicate, openrouter und higgsfield (jedes Modell hat andere): `FAL_VIDEO_PARAMS={"num_frames": 81}`
 (je Anbieter) oder `VIDEO_PARAMS=…` (für alle diese Anbieter). Higgsfield lehnt unbekannte Felder ab, dort nur Felder eintragen, die die Modellseite nennt.
 
@@ -50,6 +50,22 @@ nicht unterstützte Angaben werden weggelassen oder auf den nächsten erlaubten 
 
 Die vier unteren Anbieter (xai, vidu, pixverse, ltx) kamen am 2026-12-12 dazu (Wunsch ABI) und sind nur gegen simulierte Antworten
 getestet (`tests/test_bild_video_mehr.py`). Eigene Adressen: `XAI_BASE_URL`, `VIDU_BASE_URL`, `PIXVERSE_BASE_URL`, `LTX_BASE_URL`.
+
+## Higgsfield: Modelle je Firma (Wunsch ABI 2026-12-24)
+
+Menü „AI team“ → „Image & video models“: je Firma die erlaubten Higgsfield-Modelle anhaken und je ein Standardmodell für Bilder und Videos
+wählen. Ist für eine Art etwas angehakt, gelten für diese Firma nur diese Modelle, `IMAGE_PROVIDER` bzw. `VIDEO_PROVIDER` werden dort nicht
+benutzt (sie dürfen auch leer sein). Ist nichts angehakt, bleibt alles wie bisher. Agenten dürfen mit `"model"` ein anderes angehaktes Modell
+wählen, der Server lehnt alle übrigen ab. Nimmt das Standardmodell kein Start- oder Referenzbild, springt das erste angehakte ein, das es kann
+(mit Hinweis im Ergebnis). `IMAGE_FALLBACK` greift weiterhin, wenn ein Bild scheitert.
+
+- Schlüssel: `Key-ID:Secret` in EINEM Feld (🔑 API keys → „Images, video, voice“).
+- Verzeichnis `higgsfield_modelle.py`: Kennungen, Seitenverhältnisse, Längen und Bildfelder aus den Eingabeschemata auf
+  docs.higgsfield.ai/docs/models (Stand 2026-12-24). Es werden nur Felder geschickt, die das Modell annimmt. Passt eine Angabe nicht, nimmt
+  der Server die nächste erlaubte Länge bzw. lässt das Feld weg und schreibt es ins Ergebnis.
+- Für alle Firmen zugleich geht es weiter mit `IMAGE_PROVIDER=higgsfield` + `HIGGSFIELD_IMAGE_MODEL` und `VIDEO_PROVIDER=higgsfield`.
+- Nur gegen simulierte Antworten getestet, nicht mit einem echten Schlüssel. Preise stehen nur bei Higgsfield, der Kostenrahmen zählt Bilder
+  und Videos nicht mit.
 
 ## Bildanbieter (`IMAGE_PROVIDER`)
 

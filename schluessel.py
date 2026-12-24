@@ -51,7 +51,7 @@ GROUPS = [
         ("POLLINATIONS_API_KEY", "Pollinations"), ("ELEVENLABS_API_KEY", "ElevenLabs"), ("FAL_KEY", "fal.ai"),
         ("REPLICATE_API_TOKEN", "Replicate"), ("LUMAAI_API_KEY", "Luma"), ("MINIMAX_API_KEY", "MiniMax (AI and video)"),
         ("DASHSCOPE_API_KEY", "Alibaba DashScope (Qwen and Wan)"), ("CF_API_TOKEN", "Cloudflare token (images)"),
-        ("CF_ACCOUNT_ID", "Cloudflare account ID (images)"), ("ARK_API_KEY", "BytePlus (Seedance)"), ("HIGGSFIELD_API_KEY", "Higgsfield"),
+        ("CF_ACCOUNT_ID", "Cloudflare account ID (images)"), ("ARK_API_KEY", "BytePlus (Seedance)"), ("HIGGSFIELD_API_KEY", "Higgsfield (key ID:secret)"),
         ("KLING_ACCESS_KEY", "Kling access key"), ("KLING_SECRET_KEY", "Kling secret key"),
         # Weitere Bild-/Videoanbieter (Wunsch ABI 2026-12-12); xAI, Together, DeepInfra, Fireworks stehen unter AI providers
         ("RUNWAYML_API_SECRET", "Runway"), ("BFL_API_KEY", "Black Forest Labs (FLUX)"), ("IDEOGRAM_API_KEY", "Ideogram"),
@@ -77,7 +77,7 @@ NAMES = {n: lbl for _, items in GROUPS for n, lbl in items}
 CHOICES = {
     "IMAGE_PROVIDER": ("pollinations", "openai", "gemini", "openrouter", "nvidia", "cloudflare", "hf", "xai", "together", "deepinfra",
                        "fireworks", "recraft", "seedream", "minimax", "bfl", "ideogram", "stability", "runway", "luma", "dashscope",
-                       "fal", "replicate", "canva"),
+                       "fal", "replicate", "higgsfield", "canva"),
     "TTS_ENGINE": ("auto", "piper", "espeak", "elevenlabs", "openai"),
     "AUDIO_PROVIDER": ("elevenlabs", "fal"),
     "AZURE_FOUNDRY_API_STYLE": ("openai", "anthropic"),  # openai = .../openai/v1, anthropic = Claude unter .../anthropic

@@ -41,6 +41,8 @@ import ai_links as AL
 import company_templates
 import faehigkeiten as FK  # Skills der Agenten als .md (reine Hilfen)
 import growth as G
+import higgsfield_modelle as HF  # Higgsfield-Modelle fuer Bild und Video, Auswahl je Firma
+import video_providers as VP
 import handover as HO
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
 
@@ -2298,12 +2300,13 @@ def build_system(agent, project, mode, final_only=False, team_change_ok=False, f
         if pub:
             rules.append(pub)
         rules.append(tax_prompt(project["id"]))
-    tool_names = tools.available(perms)  # auch in der letzten Runde: dort darf der Chef das Produkt noch selbst bauen
+    media = media_cfg(project["id"])
+    tool_names = tools.available(perms, media)  # auch in der letzten Runde: dort darf der Chef das Produkt noch selbst bauen
     conn_doc = "\n".join(x for x in (connections_doc(project["id"], perms), cloud_doc(project["id"], perms),
                                       youtube_doc(project["id"], perms), github_doc(perms), mail_doc(perms), skills_doc(agent)) if x)
     if tool_names or conn_doc:
         s.append(
-            "\nTOOLS (you may use them):\n" + "\n".join(x for x in (tools.describe(tool_names), conn_doc) if x) + "\n"
+            "\nTOOLS (you may use them):\n" + "\n".join(x for x in (tools.describe(tool_names, media), conn_doc) if x) + "\n"
             "These tools are NOT the built-in tools of your environment (which you may not have): you call them by making your "
             "whole answer only the JSON {\"tools\": [...]}; the server runs them. So never say you have no tools. "
             "If you need information or material, answer with {\"tools\": [call, ...]} instead of 'result' (at most 4 per round). "
@@ -3036,7 +3039,7 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
     want: (Endungen, seit, zurueckgebbare Kind-IDs, darf delegieren) = Produkt, das der Auftrag verlangt; fehlt es bei der Endantwort, fordert der Server es einmal ein.
     Gibt (endgueltiger_text, tokens, erzeugte_dateien) zurueck."""
     pid, aid, tid = ids
-    allowed = (tools.available(perms) + (["call_connection"] if connections_doc(pid, perms) else [])
+    allowed = (tools.available(perms, media_cfg(pid)) + (["call_connection"] if connections_doc(pid, perms) else [])
                + (["cloud_upload"] if cloud_doc(pid, perms) else [])
                + (["youtube"] if perms.get("youtube") else [])
                + (["github"] if github_doc(perms) else [])
@@ -3118,7 +3121,7 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
                            else "ERROR: no workshop (permission 'werkstatt' missing or PCL_ALLOW_WERKSTATT is off)")
                     made_file = None
                 else:
-                    out, made_file = tools.run_tool(c, root, perms)
+                    out, made_file = tools.run_tool(c, root, perms, media_cfg(pid))
                     if (c.get("tool") == "film" and str(made_file or "").endswith(".png") and "view_image" in allowed
                             and len(seen) < RUN_MAX_IMAGES):  # Filmvorschau gleich ansehen lassen, wie view_image
                         try:
@@ -6093,7 +6096,7 @@ def api_project_del(pid):
     ex("DELETE FROM skills WHERE project_id=?", (pid,))
     ex("DELETE FROM firm_links WHERE a=? OR b=?", (pid, pid))
     site_stop(pid, persist=False)
-    ex("DELETE FROM settings WHERE k=?", (f"site:{pid}",))
+    ex("DELETE FROM settings WHERE k IN (?,?)", (f"site:{pid}", f"higgsfield:{pid}"))
     was_listed = listing_cfg(pid)["on"]
     ex("DELETE FROM settings WHERE k=?", (f"listing:{pid}",))
     ex("DELETE FROM projects WHERE id=?", (pid,))
@@ -7301,6 +7304,42 @@ def api_coop_put(pid):
     set_setting(f"coop:{pid}", json.dumps(g))
     log("coop_changed", json.dumps(g), pid)
     return jsonify(g)
+
+
+def media_cfg(pid):
+    """Higgsfield-Modelle, die der Besitzer fuer diese Firma angehakt hat (Wunsch ABI 2026-12-24)."""
+    try:
+        return HF.load(json.loads(get_setting(f"higgsfield:{pid}", "") or "{}"))
+    except ValueError:
+        return HF.empty()
+
+
+def media_view(pid):
+    try:
+        ready = bool(VP.keys_of("higgsfield"))
+    except tools.ToolError:
+        ready = False
+    return dict(media_cfg(pid), catalog=HF.catalog(), key=ready, docs=HF.DOCS)
+
+
+@app.get("/api/projects/<int:pid>/media_models")
+def api_media_models_get(pid):
+    if not q1("SELECT 1 FROM projects WHERE id=?", (pid,)):
+        abort(404)
+    return jsonify(media_view(pid))
+
+
+@app.put("/api/projects/<int:pid>/media_models")
+def api_media_models_put(pid):
+    if not q1("SELECT 1 FROM projects WHERE id=?", (pid,)):
+        abort(404)
+    try:
+        cfg = HF.clean(request.get_json(force=True))
+    except HF.ChoiceError as e:
+        abort(400, str(e))
+    set_setting(f"higgsfield:{pid}", json.dumps(cfg))
+    log("media_models_changed", f"{len(cfg['image']['models'])} image model(s), {len(cfg['video']['models'])} video model(s)", pid)
+    return jsonify(media_view(pid))
 
 
 @app.get("/api/projects/<int:pid>/gates")

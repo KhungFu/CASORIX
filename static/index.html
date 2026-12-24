@@ -589,7 +589,7 @@ a.btn.pri{color:#fff}
   .tab{padding:11px 4px;font-size:13px}
   input[type=text],input[type=number],select,textarea{font-size:16px} /* verhindert Auto-Zoom auf iOS */
   #ovbox{width:100vw;max-height:100%;height:100%;border-radius:0}
-  #ov.on{place-items:stretch}
+  #ov.on{place-items:stretch;grid-template-rows:minmax(0,1fr)} /* ohne feste Zeile waechst das Fenster mit dem Inhalt und laesst sich nicht scrollen */
   #chatlog{max-height:calc(100dvh - 300px)}
   .att span{max-width:150px}
   #toast{max-width:94vw;bottom:14px}
@@ -749,6 +749,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnKnow" title="Shared knowledge for all agents in this company">Company knowledge</button>
         <button class="side-btn" id="btnSkills" title="Give your agents skills as .md files: write, import, export">Skills</button>
         <button class="side-btn" id="btnCoop" title="Partnerships and work shared with other companies">Collaboration</button>
+        <button class="side-btn" id="btnMedia" title="Choose which Higgsfield models this company may use for images and videos">Image &amp; video models</button>
         <button class="side-btn" id="btnKeys" title="Manage encrypted API keys for your AI providers">API keys</button>
       </details>
       <details class="side-grp" data-grp="daten">
@@ -2529,6 +2530,37 @@ function keyModelRows(r){
 }
 $('#btnKeys').onclick=showKeys;
 
+/* ---------- Bild- und Videomodelle je Firma ueber Higgsfield (Wunsch ABI 2026-12-24) ---------- */
+async function showMediaModels(){
+  if(!S.pid) return toast('Create a company first');
+  const pid=S.pid; openOv('🎨 Image & video models'); const body=$('#ovbody');
+  const r=await api('/projects/'+pid+'/media_models');
+  const txt={image:{t:'Images',none:'Nothing ticked: images come from the image provider under API keys, as before.',img:'takes reference images'},
+    video:{t:'Videos',none:'Nothing ticked: videos come from the video providers under API keys, as before.',img:'takes a start image'}};
+  const row=(k,m)=>`<div class="task" style="padding:8px 10px;margin-bottom:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <label style="flex:1 1 230px;display:flex;gap:8px;align-items:center;margin:0;min-width:0"><input type="checkbox" data-mm="${k}" value="${esc(m.id)}" ${r[k].models.includes(m.id)?'checked':''} style="width:auto"><span style="min-width:0"><b translate="no">${esc(m.name)}</b><br><small style="color:var(--mute);overflow-wrap:anywhere" translate="no">${esc(m.id)}</small></span></label>
+    <span style="flex:1 1 150px;color:var(--mute);font-size:12px">${m.secs?`<span translate="no">${esc(m.secs)} s</span><br>`:''}${m.images?`<span>${txt[k].img}</span>`:'<span>text only</span>'}</span>
+    <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="radio" name="mm_def_${k}" value="${esc(m.id)}" ${r[k].default===m.id?'checked':''} style="width:auto"><span>Default</span></label></div>`;
+  const sec=k=>`<details class="mm-sec" ${r[k].models.length?'open':''}><summary><b>${txt[k].t}</b> <small id="mm_n_${k}" style="color:var(--mute)"></small></summary><div id="mm_none_${k}" style="color:var(--mute);font-size:12px;margin:6px 0">${txt[k].none}</div>${r.catalog[k].map(m=>row(k,m)).join('')}</details>`;
+  body.innerHTML=`<p style="margin-top:0">Tick the Higgsfield models this company may use and choose one default each. From then on its agents create images or videos only with the ticked models.</p>
+    ${r.key?'':`<div class="task" style="padding:10px;margin-bottom:10px;border-color:var(--bad)">⚠ <b>No complete Higgsfield key.</b> <span>Enter key ID and secret in one field, separated by a colon.</span> <button class="btn sm" id="mm_keys" title="Open the window with your API keys">Open API keys</button></div>`}
+    ${sec('image')}${sec('video')}
+    <div class="row" style="margin:10px 0"><button class="btn pri" id="mm_save" title="Save the models for this company">Save</button></div>
+    <div style="color:var(--mute);font-size:12px"><span>In an agent's settings, “May search, download and generate images” allows images, “May create media &amp; documents” allows images and videos. Every image and video costs credit at Higgsfield.</span> <a href="${esc(r.docs)}" target="_blank" rel="noopener" title="All models with their prices at Higgsfield">Models and prices at Higgsfield</a></div>`;
+  const boxes=k=>[...body.querySelectorAll(`[data-mm="${k}"]`)], radios=k=>[...body.querySelectorAll(`[name="mm_def_${k}"]`)];
+  const sync=k=>{ const on=boxes(k).filter(b=>b.checked).map(b=>b.value); radios(k).forEach(x=>{ if(x.checked&&!on.includes(x.value)) x.checked=false; });
+    if(on.length&&!radios(k).some(x=>x.checked)) radios(k).find(x=>x.value===on[0]).checked=true;
+    $('#mm_n_'+k).textContent='('+on.length+' of '+r.catalog[k].length+')'; $('#mm_none_'+k).style.display=on.length?'none':''; };
+  for(const k of ['image','video']){ sync(k);
+    boxes(k).forEach(b=>b.onchange=()=>sync(k));
+    radios(k).forEach(x=>x.onchange=()=>{ boxes(k).find(b=>b.value===x.value).checked=true; sync(k); }); }  // Standard waehlen hakt das Modell gleich an
+  if($('#mm_keys')) $('#mm_keys').onclick=showKeys;
+  $('#mm_save').onclick=async()=>{ const d={}, b=$('#mm_save'); b.disabled=true;
+    for(const k of ['image','video']) d[k]={models:boxes(k).filter(x=>x.checked).map(x=>x.value),default:(radios(k).find(x=>x.checked)||{}).value||''};
+    try{ await api('/projects/'+pid+'/media_models','PUT',d); toast('Saved'); }catch(e){} b.disabled=false; };  // api() zeigt Fehler schon an
+}
+$('#btnMedia').onclick=showMediaModels;
+
 /* ---------- Firma aus Vorlage ---------- */
 function provOptions(def){ return S.providers.map(p=>`<option value="${p.id}" ${p.id===def?'selected':''}>${esc(p.label)}${p.configured?'':(p.id==='ollama'?' — not reachable':' — no key')}</option>`).join(''); }
 async function wirePicker(id){
@@ -2742,6 +2774,7 @@ const HELP=[
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
 <ul><li><b>Choose an AI:</b> provider and model. “▶ Test” checks whether the AI answers. Keys come from the <code>.env</code> file or from 🔑 API keys.</li>
 <li><b>🔑 API keys:</b> enter your own keys for AI, search, images, video, and voice. They are stored encrypted and never shown again (not even to agents). Choices (e.g. IMAGE_PROVIDER) only accept known services. Under <b>Models for images and video</b> “🔄 Load models” asks the provider for its current models (for example new Seedance versions) and you pick one from the list; empty means the provider's default model. In the cloud version, commands on the server, local AI, printers and the workshop are switched off.</li>
+<li><b>🎨 Image &amp; video models</b> (menu AI team): with a Higgsfield key you tick, for each company, which models it may use for images and videos, and choose one default each. The agents then use only these models. Nothing ticked means everything stays as set under 🔑 API keys. The Higgsfield key has two parts, enter both in one field: <code>key ID:secret</code>.</li>
 <li><b>Permissions:</b> checkboxes decide what the agent may do (delegate, write files, web, images, media, programming, recruiting, publishing, cloud …). The server checks every permission itself.</li>
 <li><b>Team:</b> In the blueprint, drag an agent's bottom dot onto another agent: the second is put under the first. Tapping a line removes the connection. “🗂 Arrange” lays everything out as an org chart. The boss only distributes tasks to their own team.</li>
 <li><b>🔀 AI for group:</b> switch several agents to another AI at once.</li>

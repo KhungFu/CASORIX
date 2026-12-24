@@ -13,6 +13,8 @@ import time
 
 import requests
 
+import higgsfield_modelle as HF
+
 NAME_RE = re.compile(r"^@?[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")  # @ vorn fuer Cloudflare (@cf/...)
 MAX_MODELS = 400
 MAX_BYTES = 8 * 1024 * 1024
@@ -32,6 +34,7 @@ KNOWN = {
         "cloudflare": ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/flux-1-schnell"],
         "hf": ["black-forest-labs/FLUX.1-schnell"],
         "xai": ["grok-imagine-image-2.0"],
+        "higgsfield": HF.ids("image"),
         "together": ["black-forest-labs/FLUX.1-schnell"],
         "deepinfra": ["black-forest-labs/FLUX-1-schnell"],
         "fireworks": ["flux-1-schnell-fp8", "flux-1-dev-fp8", "flux-kontext-pro", "flux-kontext-max"],
@@ -58,7 +61,7 @@ KNOWN = {
         "wan": ["wan2.2-t2v-plus", "wan2.2-i2v-plus"],
         "seedance": ["dreamina-seedance-2-0-260128", "dreamina-seedance-2-5-flash-261115", "dreamina-seedance-2-0-fast-260128",
                      "dreamina-seedance-2-0-mini-260615", "seedance-1-0-pro-250528"],
-        "higgsfield": ["minimax/h3/text-to-video", "minimax/h3/image-to-video"],
+        "higgsfield": HF.ids("video"),
         "fal": ["minimax/h3-max/text-to-video", "fal-ai/wan/v2.2-a14b/image-to-video", "fal-ai/veo3.1/fast"],
         "replicate": ["wan-video/wan-2.2-t2v-fast", "wan-video/wan-2.2-i2v-fast"],
         "xai": ["grok-imagine-video-1.5"],
@@ -73,10 +76,11 @@ IMAGE_KEY = {"pollinations": "POLLINATIONS_API_KEY", "openai": "OPENAI_API_KEY",
              "xai": "XAI_API_KEY", "together": "TOGETHER_API_KEY", "deepinfra": "DEEPINFRA_API_KEY", "fireworks": "FIREWORKS_API_KEY",
              "recraft": "RECRAFT_API_KEY", "seedream": "ARK_API_KEY", "minimax": "MINIMAX_API_KEY", "bfl": "BFL_API_KEY",
              "ideogram": "IDEOGRAM_API_KEY", "stability": "STABILITY_API_KEY", "runway": "RUNWAYML_API_SECRET",
-             "luma": "LUMAAI_API_KEY", "dashscope": "DASHSCOPE_API_KEY", "fal": "FAL_KEY", "replicate": "REPLICATE_API_TOKEN"}
+             "luma": "LUMAAI_API_KEY", "dashscope": "DASHSCOPE_API_KEY", "fal": "FAL_KEY", "replicate": "REPLICATE_API_TOKEN",
+             "higgsfield": "HIGGSFIELD_API_KEY"}
 VIDEO_KEY = {"gemini": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY",
              "runway": "RUNWAYML_API_SECRET", "luma": "LUMAAI_API_KEY", "kling": "KLING_ACCESS_KEY", "minimax": "MINIMAX_API_KEY",
-             "wan": "DASHSCOPE_API_KEY", "seedance": "ARK_API_KEY", "higgsfield": "HIGGSFIELD_API_KEY_ID", "fal": "FAL_KEY",
+             "wan": "DASHSCOPE_API_KEY", "seedance": "ARK_API_KEY", "higgsfield": "HIGGSFIELD_API_KEY", "fal": "FAL_KEY",
              "replicate": "REPLICATE_API_TOKEN", "xai": "XAI_API_KEY", "vidu": "VIDU_API_KEY", "pixverse": "PIXVERSE_API_KEY",
              "ltx": "LTX_API_KEY"}
 
