@@ -34,8 +34,8 @@ class Fake:
 def fake(monkeypatch):
     f = Fake()
     monkeypatch.setattr(D, "call", f)
-    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
-    monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")
+    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "casorix-portal")
+    monkeypatch.setenv("PCL_PROXY_CONTAINER", "casorix-caddy")
     return f
 
 
@@ -75,7 +75,7 @@ def test_remove_network_raises_other_errors(fake):
         D.remove_network("hs-net-c3")
 
 
-@pytest.mark.parametrize("bad", ["bridge", "host", "hyperstead-instances", "hs-net-c1/../x", "hs-net-"])
+@pytest.mark.parametrize("bad", ["bridge", "host", "casorix-instances", "hs-net-c1/../x", "hs-net-"])
 def test_remove_network_only_instance_networks(fake, bad):
     with pytest.raises(ValueError):
         D.remove_network(bad)
@@ -84,7 +84,7 @@ def test_remove_network_only_instance_networks(fake, bad):
 
 def test_connect_and_disconnect_validate_names(fake):
     with pytest.raises(ValueError):
-        D.connect("bridge", "hyperstead-portal")
+        D.connect("bridge", "casorix-portal")
     with pytest.raises(ValueError):
         D.connect("hs-net-c1", "x; rm -rf /")
     with pytest.raises(ValueError):
@@ -94,8 +94,8 @@ def test_connect_and_disconnect_validate_names(fake):
 
 def test_connect_ignores_already_connected(fake):
     fake.fail[("POST", "/networks/hs-net-c1/connect")] = D.DockerError(403, "endpoint with name x already exists in network")
-    fake.joined[("hs-net-c1", "hyperstead-portal")] = ["hyperstead-portal"]
-    D.connect("hs-net-c1", "hyperstead-portal")
+    fake.joined[("hs-net-c1", "casorix-portal")] = ["casorix-portal"]
+    D.connect("hs-net-c1", "casorix-portal")
 
 
 def test_connect_rest_eines_alten_portals_wird_neu_verbunden(fake):
@@ -107,13 +107,13 @@ def test_connect_rest_eines_alten_portals_wird_neu_verbunden(fake):
         if method == "POST" and path == "/networks/hs-net-c1/connect":
             n["i"] += 1
             if n["i"] == 1:
-                raise D.DockerError(403, "endpoint with name hyperstead-portal already exists in network hs-net-c1")
+                raise D.DockerError(403, "endpoint with name casorix-portal already exists in network hs-net-c1")
         return orig(fake, method, path, body, ok, timeout)
     import pytest as _p
     mp = _p.MonkeyPatch()
     mp.setattr(D, "call", call)
     try:
-        D.connect("hs-net-c1", "hyperstead-portal", ["portal"])
+        D.connect("hs-net-c1", "casorix-portal", ["portal"])
     finally:
         mp.undo()
     assert n["i"] == 2
@@ -125,28 +125,28 @@ def test_portal_bekommt_den_namen_aus_portal_internal_url(fake, monkeypatch):
     assert netz.portal_alias() == "portal"
     netz.connect_peers("c1")
     bodies = [c[2] for c in fake.calls if c[0] == "POST" and c[1] == "/networks/hs-net-c1/connect"]
-    assert {"Container": "hyperstead-portal", "EndpointConfig": {"Aliases": ["portal"]}} in bodies
-    assert {"Container": "hyperstead-caddy"} in bodies
-    monkeypatch.setenv("PORTAL_INTERNAL_URL", "http://local.hyperstead-portal:8787")  # so stand es in ABIs .env (2026-12-14)
-    assert netz.portal_alias() == "local.hyperstead-portal"
-    for url in ("http://10.0.0.5:8787", "http://hyperstead-portal:8787", "http://a b:1", "http://-x:1"):
+    assert {"Container": "casorix-portal", "EndpointConfig": {"Aliases": ["portal", "hyperstead-portal"]}} in bodies
+    assert {"Container": "casorix-caddy", "EndpointConfig": {"Aliases": ["hyperstead-caddy"]}} in bodies
+    monkeypatch.setenv("PORTAL_INTERNAL_URL", "http://local.casorix-portal:8787")  # so stand es in ABIs .env (2026-12-14)
+    assert netz.portal_alias() == "local.casorix-portal"
+    for url in ("http://10.0.0.5:8787", "http://casorix-portal:8787", "http://a b:1", "http://-x:1"):
         monkeypatch.setenv("PORTAL_INTERNAL_URL", url)
-        assert netz.portal_alias() in ("", "hyperstead-portal")  # nie eine IP oder ein kaputter Name
+        assert netz.portal_alias() in ("", "casorix-portal")  # nie eine IP oder ein kaputter Name
 
 
 def test_connect_raises_other_errors(fake):
     fake.fail[("POST", "/networks/hs-net-c1/connect")] = D.DockerError(500, "boom")
     with pytest.raises(D.DockerError):
-        D.connect("hs-net-c1", "hyperstead-portal")
+        D.connect("hs-net-c1", "casorix-portal")
 
 
 def test_disconnect_ignores_missing(fake):
     fake.fail[("POST", "/networks/hs-net-c1/disconnect")] = D.DockerError(404, "no such container")
-    D.disconnect("hs-net-c1", "hyperstead-portal")
+    D.disconnect("hs-net-c1", "casorix-portal")
 
 
 def _spec():
-    return {"HostConfig": {"NetworkMode": "hyperstead-instances", "Privileged": False, "CapDrop": ["ALL"], "ReadonlyRootfs": True}}
+    return {"HostConfig": {"NetworkMode": "casorix-instances", "Privileged": False, "CapDrop": ["ALL"], "ReadonlyRootfs": True}}
 
 
 def test_apply_spec_only_own_network():
@@ -175,9 +175,9 @@ def test_two_instances_get_different_networks():
 
 def test_connect_peers_connects_only_portal_and_proxy(fake):
     res = netz.connect_peers("c4")
-    assert res == {"hyperstead-portal": "ok", "hyperstead-caddy": "ok"}
+    assert res == {"casorix-portal": "ok", "casorix-caddy": "ok"}
     conns = [c for c in fake.calls if c[1].endswith("/connect")]
-    assert [c[2]["Container"] for c in conns] == ["hyperstead-portal", "hyperstead-caddy"]
+    assert [c[2]["Container"] for c in conns] == ["casorix-portal", "casorix-caddy"]
     assert all(c[1] == "/networks/hs-net-c4/connect" for c in conns)
 
 
@@ -201,7 +201,7 @@ def test_release_disconnects_then_removes_network(fake):
 
 
 def test_needs_migration_from_shared_network():
-    old = {"NetworkSettings": {"Networks": {"hyperstead-instances": {}}}}
+    old = {"NetworkSettings": {"Networks": {"casorix-instances": {}}}}
     new = {"NetworkSettings": {"Networks": {"hs-net-c9": {}}}}
     assert netz.needs_migration(old, "c9") is True
     assert netz.needs_migration(new, "c9") is False
@@ -249,7 +249,7 @@ def test_provision_proxy_failure_is_hard_error(fake, monkeypatch):
     monkeypatch.setattr(D, "list_managed", lambda: [])
     monkeypatch.setattr(D, "create", lambda *a, **k: None)
     monkeypatch.setattr(D, "start", lambda *a, **k: None)
-    monkeypatch.setattr(netz, "connect_peers", lambda label: {"hyperstead-portal": "ok", "hyperstead-caddy": "boom"})
+    monkeypatch.setattr(netz, "connect_peers", lambda label: {"casorix-portal": "ok", "casorix-caddy": "boom"})
     with pytest.raises(D.DockerError) as e:
         V.provision("c5", "trial", {})
     assert e.value.status == 502 and "proxy not connected" in str(e.value)
@@ -258,13 +258,13 @@ def test_provision_proxy_failure_is_hard_error(fake, monkeypatch):
 def test_provision_portal_failure_is_only_a_warning(fake, monkeypatch):
     monkeypatch.setattr(V, "build_spec", lambda *a, **k: {"HostConfig": {}})
     state = {"made": False}
-    monkeypatch.setattr(D, "inspect", lambda name: {"State": {"Status": "running"}, "Config": {"Labels": {"hyperstead.plan": "trial"}}} if state["made"] else None)
+    monkeypatch.setattr(D, "inspect", lambda name: {"State": {"Status": "running"}, "Config": {"Labels": {"casorix.plan": "trial"}}} if state["made"] else None)
     monkeypatch.setattr(D, "list_managed", lambda: [])
     monkeypatch.setattr(D, "create", lambda *a, **k: state.update(made=True))
     monkeypatch.setattr(D, "start", lambda *a, **k: None)
-    monkeypatch.setattr(netz, "connect_peers", lambda label: {"hyperstead-portal": "boom", "hyperstead-caddy": "ok"})
+    monkeypatch.setattr(netz, "connect_peers", lambda label: {"casorix-portal": "boom", "casorix-caddy": "ok"})
     st = V.provision("c5", "trial", {})
-    assert st["network_warnings"] and "hyperstead-portal" in st["network_warnings"][0]
+    assert st["network_warnings"] and "casorix-portal" in st["network_warnings"][0]
     assert "boom" in st["network_warnings"][0]
     assert V.status("c5")["network_warnings"] == st["network_warnings"]
 
@@ -272,19 +272,19 @@ def test_provision_portal_failure_is_only_a_warning(fake, monkeypatch):
 def test_warnings_are_cleared_after_a_clean_connect(monkeypatch):
     V.NET_WARN["c6"] = ["old"]
     monkeypatch.setattr(D, "inspect", lambda name: {"State": {"Status": "running"}, "Config": {"Labels": {}}})
-    assert V._net_check("c6", {"hyperstead-portal": "ok", "hyperstead-caddy": "ok"}) == []
+    assert V._net_check("c6", {"casorix-portal": "ok", "casorix-caddy": "ok"}) == []
     assert V.status("c6")["network_warnings"] == []
 
 
 def test_reconnect_all_connects_running_and_skips_stopped(monkeypatch):
     f = FakeManaged([("hs-c1", "running"), ("hs-c2", "exited"), ("hs-c3", "running"), ("other", "running")])
     monkeypatch.setattr(D, "call", f)
-    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
-    monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")
+    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "casorix-portal")
+    monkeypatch.setenv("PCL_PROXY_CONTAINER", "casorix-caddy")
     res = netz.reconnect_all()
     assert sorted(res) == ["c1", "c3"]
-    assert _connects(f, "hs-net-c1") == ["hyperstead-portal", "hyperstead-caddy"]
-    assert _connects(f, "hs-net-c3") == ["hyperstead-portal", "hyperstead-caddy"]
+    assert _connects(f, "hs-net-c1") == ["casorix-portal", "casorix-caddy"]
+    assert _connects(f, "hs-net-c3") == ["casorix-portal", "casorix-caddy"]
     assert _connects(f, "hs-net-c2") == []
     assert all(v == "ok" for r in res.values() for v in r.values())
 
@@ -292,13 +292,13 @@ def test_reconnect_all_connects_running_and_skips_stopped(monkeypatch):
 def test_reconnect_all_already_connected_stays_ok(monkeypatch):
     f = FakeManaged([("hs-c1", "running")])
     f.fail[("POST", "/networks/hs-net-c1/connect")] = D.DockerError(403, "endpoint with name hs-c1 already exists in network hs-net-c1")
-    f.joined[("hs-net-c1", "hyperstead-portal")] = ["hyperstead-portal"]
-    f.joined[("hs-net-c1", "hyperstead-caddy")] = ["hyperstead-caddy"]
+    f.joined[("hs-net-c1", "casorix-portal")] = ["casorix-portal", "hyperstead-portal"]
+    f.joined[("hs-net-c1", "casorix-caddy")] = ["casorix-caddy", "hyperstead-caddy"]
     monkeypatch.setattr(D, "call", f)
-    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
-    monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")
+    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "casorix-portal")
+    monkeypatch.setenv("PCL_PROXY_CONTAINER", "casorix-caddy")
     res = netz.reconnect_all()
-    assert res == {"c1": {"hyperstead-portal": "ok", "hyperstead-caddy": "ok"}}
+    assert res == {"c1": {"casorix-portal": "ok", "casorix-caddy": "ok"}}
     assert netz.failed(res["c1"]) == []
 
 
@@ -313,8 +313,8 @@ def test_reconnect_failure_is_recorded_as_warning(monkeypatch):
     f = FakeManaged([("hs-c1", "running")])
     f.fail[("POST", "/networks/hs-net-c1/connect")] = D.DockerError(500, "boom")
     monkeypatch.setattr(D, "call", f)
-    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
-    monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")
+    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "casorix-portal")
+    monkeypatch.setenv("PCL_PROXY_CONTAINER", "casorix-caddy")
     monkeypatch.setattr(D, "inspect", lambda name: {"State": {"Status": "running"}, "Config": {"Labels": {}}})
     V.NET_WARN.pop("c1", None)
     V.reconnect_peers()

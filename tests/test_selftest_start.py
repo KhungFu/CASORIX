@@ -24,7 +24,7 @@ def test_restarts_with_venv_python(tmp_path, monkeypatch):
     fake.write_text("")
     monkeypatch.setattr(S, "in_venv", lambda: False)
     monkeypatch.setattr(S, "venv_python", lambda: fake)
-    monkeypatch.delenv("HYPERSTEAD_SELFTEST_REEXEC", raising=False)
+    monkeypatch.delenv("CASORIX_SELFTEST_REEXEC", raising=False)
     calls = []
 
     def run(cmd, env):
@@ -34,14 +34,14 @@ def test_restarts_with_venv_python(tmp_path, monkeypatch):
     assert S.ensure_venv(["llm"], run=run) == 7
     cmd, env = calls[0]
     assert cmd[0] == str(fake) and cmd[1].endswith("selftest.py") and cmd[2:] == ["llm"]
-    assert env["HYPERSTEAD_SELFTEST_REEXEC"] == "1"
+    assert env["CASORIX_SELFTEST_REEXEC"] == "1"
 
 
 def test_no_restart_when_in_venv_or_no_venv_or_loop(tmp_path, monkeypatch):
     fake = tmp_path / "python"
     fake.write_text("")
     boom = lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not restart"))  # noqa: E731
-    monkeypatch.delenv("HYPERSTEAD_SELFTEST_REEXEC", raising=False)
+    monkeypatch.delenv("CASORIX_SELFTEST_REEXEC", raising=False)
     monkeypatch.setattr(S, "in_venv", lambda: True)
     monkeypatch.setattr(S, "venv_python", lambda: fake)
     assert S.ensure_venv([], run=boom) is None
@@ -49,7 +49,7 @@ def test_no_restart_when_in_venv_or_no_venv_or_loop(tmp_path, monkeypatch):
     monkeypatch.setattr(S, "venv_python", lambda: None)
     assert S.ensure_venv([], run=boom) is None
     monkeypatch.setattr(S, "venv_python", lambda: fake)
-    monkeypatch.setenv("HYPERSTEAD_SELFTEST_REEXEC", "1")
+    monkeypatch.setenv("CASORIX_SELFTEST_REEXEC", "1")
     assert S.ensure_venv([], run=boom) is None
 
 

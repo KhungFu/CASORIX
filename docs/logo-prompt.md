@@ -16,17 +16,17 @@ Davor stand in der Seitenleiste nur ein „H“ auf einem farbigen Quadrat. Das 
 
 | Datei | Zweck |
 |---|---|
-| `static/logo/hyperstead.svg` | Das eigentliche Logo (Vektor, jede Größe scharf), auch Favicon in modernen Browsern |
-| `static/logo/hyperstead-1024.png` | Großes Logo (z. B. für Präsentationen, Profilbild), transparent |
-| `static/logo/hyperstead-512.png` | App-Symbol, transparent |
-| `static/logo/hyperstead-192.png` | Logo in der Seitenleiste, auf der Anmeldeseite und als Symbol auf dem Handy-Startbildschirm |
-| `static/logo/hyperstead-180.png` | Symbol auf iPhone/iPad (Zum Home-Bildschirm), auf dunkler Fläche, weil iOS Transparenz schwarz füllt |
-| `static/logo/hyperstead-32.png` | Symbol im Browser-Tab (ältere Browser) |
+| `static/logo/casorix.svg` | Das eigentliche Logo (Vektor, jede Größe scharf), auch Favicon in modernen Browsern |
+| `static/logo/casorix-1024.png` | Großes Logo (z. B. für Präsentationen, Profilbild), transparent |
+| `static/logo/casorix-512.png` | App-Symbol, transparent |
+| `static/logo/casorix-192.png` | Logo in der Seitenleiste, auf der Anmeldeseite und als Symbol auf dem Handy-Startbildschirm |
+| `static/logo/casorix-180.png` | Symbol auf iPhone/iPad (Zum Home-Bildschirm), auf dunkler Fläche, weil iOS Transparenz schwarz füllt |
+| `static/logo/casorix-32.png` | Symbol im Browser-Tab (ältere Browser) |
 | `docs/logo/logo_png.js` | Erzeugt alle PNGs aus der SVG |
 
 ## PNGs neu erzeugen
 
-Nach jeder Änderung an `static/logo/hyperstead.svg`:
+Nach jeder Änderung an `static/logo/casorix.svg`:
 
 ```bash
 node docs/logo/logo_png.js     # braucht Playwright mit Chromium (wie die UI-Prüfung)

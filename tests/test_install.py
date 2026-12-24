@@ -19,7 +19,7 @@ def test_install_sh_standard_und_update():
     assert 'has --minimal || OPT="$OPT --browser --piper --rust --node "' in s
     assert "git pull --ff-only" in s and "--nach-pull" in s
     assert "rustup\" update stable" in s and "--profile minimal" in s
-    for svc in ("hyperstead", "paperclip-lite"):
+    for svc in ("casorix", "hyperstead", "paperclip-lite"):
         assert svc in s
     # apt darf eingefuegte Terminal-Zeilen nicht verschlucken
     for line in s.splitlines():

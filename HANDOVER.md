@@ -1,7 +1,7 @@
 # CASORIX – Übergabe an einen anderen Claude-Chat
 
 Dieses Dokument fasst Projekt, Stand und Entscheidungen zusammen, damit du ohne den ursprünglichen Chat weiterarbeiten kannst.
-Dazu gehört der Quellcode (`hyperstead-quellcode.zip`, nur versionierte Dateien, keine Zugangsdaten).
+Dazu gehört der Quellcode (`casorix-quellcode.zip`, nur versionierte Dateien, keine Zugangsdaten).
 Sprache der Oberfläche, Doku und der Zusammenarbeit mit dem Besitzer: **Deutsch**, knapp und praktisch.
 
 ## Worum geht es

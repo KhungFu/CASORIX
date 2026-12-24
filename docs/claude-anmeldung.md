@@ -33,7 +33,7 @@ nicht automatisieren. Einmal im Jahr (oder wenn Telegram meldet) also:
 **Raspberry Pi / Linux** (per SSH, als der Benutzer, unter dem CASORIX läuft, nicht mit sudo):
 
 ```bash
-cd ~/hyperstead        # dein CASORIX-Ordner
+cd ~/casorix        # dein CASORIX-Ordner
 ./deploy/claude-erneuern.sh
 ```
 

@@ -57,7 +57,7 @@ def test_veroeffentlichen_und_ausliefern_ohne_login(client, monkeypatch):
     r = _get(client, "reklam-bursa.example")
     assert r.status_code == 200 and b"<h1>Reklam</h1>" in r.data
     assert b'href="/impressum"' in r.data and b'href="/auftrag"' in r.data and b"KI-Agenten" in r.data
-    assert r.data.index(b"data-hyperstead") < r.data.index(b"</body>")
+    assert r.data.index(b"data-casorix") < r.data.index(b"</body>")
     assert _get(client, "www.reklam-bursa.example", "/style.css").data == b"h1{color:red}"
     # App und API sind unter der Kundendomain nicht erreichbar
     assert _get(client, "reklam-bursa.example", "/api/info").status_code == 404
@@ -178,12 +178,12 @@ def test_agent_publish_fragt_besitzer_und_aktualisiert_schnappschuss(client):
 
 
 def test_subdomain_der_plattform(client, monkeypatch):
-    monkeypatch.setattr(A, "PUBLIC_BASE", "sites.hyperstead.example")
+    monkeypatch.setattr(A, "PUBLIC_BASE", "sites.casorix.example")
     pid = _firma(client, domain="")
     client.put(f"/api/projects/{pid}/public", json={"sub": True}, headers=H)
     assert A.public_publish(pid)[0]
-    assert _get(client, "reklam.sites.hyperstead.example").status_code == 200
-    r = client.put(f"/api/projects/{pid}/public", json={"domain": "x.sites.hyperstead.example"}, headers=H)
+    assert _get(client, "reklam.sites.casorix.example").status_code == 200
+    r = client.put(f"/api/projects/{pid}/public", json={"domain": "x.sites.casorix.example"}, headers=H)
     assert r.status_code == 400
 
 
@@ -191,4 +191,4 @@ def test_fusszeile_ohne_body():
     out = PS.inject_footer(b"<p>Hallo</p>", "tr")
     assert out.startswith(b"<p>Hallo</p>") and "Künye".encode() in out
     out = PS.inject_footer(b"<html><BODY>x</BODY></html>", "en")
-    assert out.index(b"data-hyperstead") < out.index(b"</BODY>")
+    assert out.index(b"data-casorix") < out.index(b"</BODY>")

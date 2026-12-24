@@ -12,13 +12,13 @@
 # Container in das eigene Netz hs-net-<label> jeder Instanz (Namen aus PCL_PORTAL_CONTAINER / PCL_PROXY_CONTAINER, Standard wie unten).
 services:
   # Das Portal: oeffentliche Seite der Plattform mit Einrichtungsassistent (Betreiber). Das ist der Standard-Start.
-  hyperstead-portal:
+  casorix-portal:
     build:
       context: ../..
       args:
         HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-CLI ins Image (dazu PCL_CLOUD_CLI=1)
-    image: hyperstead:latest
-    container_name: hyperstead-portal
+    image: casorix:latest
+    container_name: casorix-portal
     command: ["python", "portal.py"]
     env_file: ../../.env
     ports:
@@ -37,16 +37,18 @@ services:
     cpus: 0.5
     environment:
       PORTAL_DB: /data/portal.db
-    networks: [hsnet]
+    networks:
+      hsnet:
+        aliases: [hyperstead-portal]   # alter Name: kann noch in der .env stehen
 
   # Der Verwalter startet je Kunde eine eigene Instanz. Er hat den Docker-Socket und ist NUR im internen Netz erreichbar (kein Port nach aussen).
   # DOCKER_GID = Gruppen-Nummer des Docker-Sockets (stat -c %g /var/run/docker.sock), der Installations-Assistent traegt sie ein.
-  hyperstead-verwalter:
+  casorix-verwalter:
     build:
       context: ../..
       args:
         HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-CLI ins Image (dazu PCL_CLOUD_CLI=1)
-    image: hyperstead:latest
+    image: casorix:latest
     command: ["python", "verwalter.py"]
     env_file: ../../.env
     user: "10001"
@@ -64,8 +66,8 @@ services:
     mem_limit: 256m
     environment:
       PORT: "8790"   # das Image setzt PORT=8787 (fuer Portal/Instanzen); das Portal erwartet den Verwalter auf 8790
-      PCL_PORTAL_CONTAINER: hyperstead-portal
-      PCL_PROXY_CONTAINER: hyperstead-caddy
+      PCL_PORTAL_CONTAINER: casorix-portal
+      PCL_PROXY_CONTAINER: casorix-caddy
     # Eigene Pruefung: die aus dem Image fragt Port 8787 ab, der Verwalter laeuft auf 8790 (sonst dauerhaft "unhealthy")
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8790), 4).close()"]
@@ -73,13 +75,15 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
-    networks: [hsnet]
+    networks:
+      hsnet:
+        aliases: [hyperstead-verwalter]   # alter Name: kann noch in der .env stehen
 
   # Caddy mit automatischem HTTPS fuer Portal und Kunden-Instanzen (nur mit: docker compose --profile proxy up -d)
   caddy:
     profiles: ["proxy"]
     image: caddy:2
-    container_name: hyperstead-caddy
+    container_name: casorix-caddy
     env_file: ../../.env
     ports:
       - "80:80"
@@ -92,13 +96,13 @@ services:
     networks: [hsnet]
 
   # Eine Beispiel-Kunden-Instanz (nur mit: docker compose --profile instanz up). Spaeter startet der Verwalter solche Instanzen selbst.
-  hyperstead:
+  casorix:
     profiles: ["instanz"]
     build:
       context: ../..
       args:
         HS_AI_CLI: "${HS_AI_CLI:-0}"   # vorlaeufig zum Testen: 1 = Claude-CLI ins Image (dazu PCL_CLOUD_CLI=1)
-    image: hyperstead:latest
+    image: casorix:latest
     env_file: ../../.env
     ports:
       - "127.0.0.1:8801:8787"
@@ -117,9 +121,10 @@ services:
 
 networks:
   hsnet:
-    name: hyperstead-net   # Netz von Portal, Verwalter und Caddy. Kunden-Instanzen haengen seit Paket A NICHT mehr hier, sondern je in hs-net-<label>
+    name: hyperstead-net   # Name bleibt: ein neues Netz bekaeme andere Adressen (Guacamole in Caddyfile.simple nutzt 172.18.0.1).
+    # Netz von Portal, Verwalter und Caddy. Kunden-Instanzen haengen seit Paket A NICHT mehr hier, sondern je in hs-net-<label>
 
 volumes:
   portal-data:
   caddy-data:
-  hyperstead-data:
+  hyperstead-data:   # Name bleibt: darin liegen die Daten der Beispiel-Instanz

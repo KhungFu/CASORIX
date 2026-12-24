@@ -919,7 +919,7 @@ def remote_print(t, title, text, remotes=""):
     for i, doc in enumerate(docs):
         try:
             st, groups = _ipp(base, path, 0x0002, [
-                (0x42, "requesting-user-name", "hyperstead"),
+                (0x42, "requesting-user-name", "casorix"),
                 (0x42, "job-name", ((title or "Evening report") + (f" ({i + 1}/{len(docs)})" if len(docs) > 1 else ""))[:100]),
                 (0x49, "document-format", fmt),
             ], data=doc)

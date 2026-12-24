@@ -17,7 +17,7 @@ setv() {  # setv KEY VALUE: Wert in .env setzen oder anhaengen
 if [ "${1:-}" = "--mail" ]; then
   H="${2:-}"; [ -n "$H" ] || { echo "Benutzung: bash deploy/cloud/doctor.sh --mail smtp.deinserver.de"; exit 1; }
   echo "== Mail-Ports von diesem Server zu $H =="
-  "${DC[@]}" exec -T hyperstead-portal python - "$H" <<'PY'
+  "${DC[@]}" exec -T casorix-portal python - "$H" <<'PY'
 import socket, ssl, sys
 h = sys.argv[1]
 for port, mode in ((587, "STARTTLS"), (465, "SSL"), (25, "STARTTLS")):
@@ -39,12 +39,12 @@ fi
 if [ "${1:-}" = "--instances" ]; then
   echo "== Warum startet die Kunden-Instanz nicht? =="
   docker info >/dev/null 2>&1 || { echo "  [FEHLT] Docker laeuft nicht oder du darfst es nicht benutzen"; exit 1; }
-  VS="$("${DC[@]}" ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^hyperstead-verwalter ' | cut -d' ' -f2)"
+  VS="$("${DC[@]}" ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^casorix-verwalter ' | cut -d' ' -f2)"
   if [ "$VS" = "running" ]; then ok "Verwalter laeuft"; else bad "Verwalter laeuft nicht (Status: ${VS:-nicht vorhanden}): ${DC[*]} up -d --build"; fi
-  if docker image inspect hyperstead:latest >/dev/null 2>&1; then ok "Image hyperstead:latest ist da"; else bad "Image hyperstead:latest fehlt: ${DC[*]} build"; fi
-  "${DC[@]}" exec -T hyperstead-portal python - <<'PY'
+  if docker image inspect casorix:latest >/dev/null 2>&1; then ok "Image casorix:latest ist da"; else bad "Image casorix:latest fehlt: ${DC[*]} build"; fi
+  "${DC[@]}" exec -T casorix-portal python - <<'PY'
 import os, requests
-u = os.environ.get("VERWALTER_URL", "http://hyperstead-verwalter:8790")
+u = os.environ.get("VERWALTER_URL", "http://casorix-verwalter:8790")
 try:
     r = requests.get(u + "/instances", timeout=5)
     print(f"  [ok]   Portal erreicht den Verwalter ({u}, Antwort {r.status_code})")
@@ -54,10 +54,10 @@ PY
   echo "  Gruppe des Docker-Sockets: $(stat -c %g /var/run/docker.sock 2>/dev/null)  |  DOCKER_GID in .env: $(grep '^DOCKER_GID=' "$ENVF" | tail -1 | cut -d= -f2-)  (muessen gleich sein)"
   echo
   echo "-- Letzte Zeilen des Verwalters --"
-  "${DC[@]}" logs --tail 25 hyperstead-verwalter 2>&1 | sed 's/^/   /'
+  "${DC[@]}" logs --tail 25 casorix-verwalter 2>&1 | sed 's/^/   /'
   echo
   echo "-- Kunden und Stand ihrer Instanz (aus dem Portal) --"
-  "${DC[@]}" exec -T hyperstead-portal python - <<'PY'
+  "${DC[@]}" exec -T casorix-portal python - <<'PY'
 import sqlite3
 c = sqlite3.connect("/data/portal.db")
 for u, s, n in c.execute("SELECT username, inst, inst_note FROM customers ORDER BY id"):
@@ -73,6 +73,10 @@ if ! docker info >/dev/null 2>&1; then bad "Docker laeuft nicht oder du darfst e
 ok "Docker laeuft"
 if [ ! -f "$ENVF" ]; then bad "Es gibt keine .env im Hauptordner. Erst 'bash deploy/cloud/install-cloud.sh' ausfuehren."; exit 1; fi
 ok ".env gefunden"
+
+if [ -n "$(docker ps -q --filter label=com.docker.compose.service=hyperstead-portal 2>/dev/null)" ]; then
+  bad "Hier laeuft noch das Portal unter dem alten Namen Hyperstead. Einmal umstellen (Daten bleiben): bash deploy/cloud/start.sh"; exit 1
+fi
 
 if [ "${1:-}" = "--lan" ]; then
   setv PORTAL_BIND 0.0.0.0
@@ -91,17 +95,17 @@ else
   ok "PORTAL_BIND=$BIND (von anderen Geraeten erreichbar)"
 fi
 
-STATE="$("${DC[@]}" ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^hyperstead-portal ' | cut -d' ' -f2)"
+STATE="$("${DC[@]}" ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^casorix-portal ' | cut -d' ' -f2)"
 if [ "$STATE" = "running" ]; then ok "Portal-Container laeuft"; else
   bad "Portal-Container laeuft nicht (Status: ${STATE:-nicht vorhanden}). Letzte Zeilen:"
-  "${DC[@]}" logs --tail 15 hyperstead-portal 2>&1 | sed 's/^/        /'
+  "${DC[@]}" logs --tail 15 casorix-portal 2>&1 | sed 's/^/        /'
   echo "        Starten: ${DC[*]} up -d --build"
 fi
 
-PORTMAP="$("${DC[@]}" port hyperstead-portal 8787 2>/dev/null)"
+PORTMAP="$("${DC[@]}" port casorix-portal 8787 2>/dev/null)"
 [ -n "$PORTMAP" ] && echo "  Docker-Port: $PORTMAP"
 
-CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8800/static/logo/hyperstead-32.png 2>/dev/null)"
+CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8800/static/logo/casorix-32.png 2>/dev/null)"
 if [ "$CODE" = "200" ]; then ok "Auf diesem Rechner antwortet das Portal (http://127.0.0.1:8800)"; else bad "Auf diesem Rechner antwortet das Portal NICHT (Antwort: ${CODE:-keine}). Siehe Log oben."; fi
 
 CADDY_MODE=""
@@ -110,14 +114,14 @@ if [ -n "$CADDY_MODE" ]; then
   PH="$(grep '^PORTAL_HOST=' "$ENVF" | tail -1 | cut -d= -f2-)"
   CS="$("${DC[@]}" --profile proxy ps --format '{{.Service}} {{.State}}' 2>/dev/null | grep '^caddy ' | cut -d' ' -f2)"
   if [ "$CS" = "running" ]; then ok "Caddy laeuft (HTTPS fuer $PH)"; else bad "Caddy laeuft nicht (Status: ${CS:-nicht vorhanden}): bash deploy/cloud/start.sh"; fi
-  C="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 --resolve "$PH:443:127.0.0.1" "https://$PH/static/logo/hyperstead-32.png" 2>/dev/null)"
+  C="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 --resolve "$PH:443:127.0.0.1" "https://$PH/static/logo/casorix-32.png" 2>/dev/null)"
   if [ "$C" = "200" ]; then ok "https://$PH antwortet auf diesem Rechner (HTTPS und Zertifikat funktionieren)"; else bad "https://$PH antwortet auf diesem Rechner nicht (Antwort: ${C:-keine}). Caddy-Log: ${DC[*]} --profile proxy logs --tail 30 caddy"; fi
   echo "  (Im Domain-Modus ist http://<IP>:8800 mit Absicht zu: von aussen geht alles ueber Caddy auf Port 443.)"
   IPS=""
 else
 IPS="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | grep -v '^172\.\(1[7-9]\|2[0-9]\|3[01]\)\.' )"
 for ip in $IPS; do
-  c="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ip:8800/static/logo/hyperstead-32.png" 2>/dev/null)"
+  c="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ip:8800/static/logo/casorix-32.png" 2>/dev/null)"
   if [ "$c" = "200" ]; then ok "Im Heimnetz erreichbar:  http://$ip:8800"; else bad "http://$ip:8800 antwortet nicht (Antwort: ${c:-keine})."; fi
 done
 [ -z "$IPS" ] && [ -z "$CADDY_MODE" ] && bad "Keine Netzwerkadresse gefunden (hostname -I). Ist das LAN-Kabel/WLAN verbunden?"
@@ -139,18 +143,18 @@ fi
 
 # Erreichen die Kunden-Instanzen das Portal (Design-Shop, Welten)? Wunsch ABI 2026-12-14: "The design service is not reachable"
 # Fehlt das Portal im Instanznetz (z. B. gerade neu angelegt), haengt doctor.sh es selbst wieder hinein und prueft erneut.
-PORTAL_C="${PCL_PORTAL_CONTAINER:-hyperstead-portal}"
+PORTAL_C="${PCL_PORTAL_CONTAINER:-casorix-portal}"
 portal_check() {
   docker exec "$1" python -c "
 import os, socket, urllib.parse as p, urllib.request as u
-url = os.environ.get('PCL_PORTAL_URL', 'http://hyperstead-portal:8787')
+url = os.environ.get('PCL_PORTAL_URL', 'http://casorix-portal:8787')
 host = p.urlparse(url).hostname or '?'
 try:
     socket.getaddrinfo(host, None)
 except OSError:
     print('NAME ' + host); raise SystemExit
 try:
-    print(u.urlopen(url + '/static/logo/hyperstead-32.png', timeout=5).status)
+    print(u.urlopen(url + '/static/logo/casorix-32.png', timeout=5).status)
 except Exception as e:
     print('ERR ' + host + ': ' + str(e)[:100])
 " 2>&1 | tail -1
@@ -173,9 +177,9 @@ done
 
 # Erreicht Caddy die Kunden-Instanzen? Sonst zeigt "Open CASORIX" HTTP ERROR 502 (ABI 2026-12-19, hs-c4 auf Port 9204).
 # Fehlt Caddy im Instanznetz, haengt doctor.sh ihn selbst wieder hinein und prueft erneut.
-PROXY_C="${PCL_PROXY_CONTAINER:-hyperstead-caddy}"
+PROXY_C="${PCL_PROXY_CONTAINER:-casorix-caddy}"
 caddy_check() {
-  docker exec "$PROXY_C" wget -q -T 5 -O /dev/null "http://$1:8787/static/logo/hyperstead-32.png" >/dev/null 2>&1 && echo 200 && return
+  docker exec "$PROXY_C" wget -q -T 5 -O /dev/null "http://$1:8787/static/logo/casorix-32.png" >/dev/null 2>&1 && echo 200 && return
   docker exec "$PROXY_C" nslookup "$1" >/dev/null 2>&1 || { echo NAME; return; }
   echo ERR
 }
@@ -200,7 +204,7 @@ if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$PROXY_C"; then
   done
 fi
 
-CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
+CODE="$("${DC[@]}" logs casorix-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
 [ -n "$CODE" ] && { echo; echo "Einrichtungscode fuer den Assistenten im Browser: $CODE"; }
 
 PUB="$(curl -4 -s --max-time 5 https://ifconfig.me 2>/dev/null)"

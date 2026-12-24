@@ -1,5 +1,5 @@
 # CASORIX als Cloud-Instanz (ein Container je Kunde, Abo-Dienst). Lokal auf Pi/Laptop wird weiter install.sh benutzt.
-# Bauen:  docker build -t hyperstead:latest .
+# Bauen:  docker build -t casorix:latest .
 # Start:  siehe deploy/cloud/docker-compose.yml und docs/cloud-modus.md
 FROM python:3.12-slim-bookworm
 
@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Vorlaeufig zum Testen (Wunsch ABI 2026-12-12, seit 2026-12-13 nur Claude): Claude-CLI mit ins Image, nur mit
-#   docker build --build-arg HS_AI_CLI=1 -t hyperstead:latest .   (wirkt nur zusammen mit PCL_CLOUD_CLI=1 in der .env)
+#   docker build --build-arg HS_AI_CLI=1 -t casorix:latest .   (wirkt nur zusammen mit PCL_CLOUD_CLI=1 in der .env)
 ARG HS_AI_CLI=0
 RUN if [ "$HS_AI_CLI" = "1" ]; then \
         apt-get update && apt-get install -y --no-install-recommends nodejs npm \
@@ -27,12 +27,12 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN rm -rf .env tokens data.db* workspace .session_secret tests macros/*.json \
-    && useradd --uid 10001 --create-home --shell /usr/sbin/nologin hyperstead \
-    && mkdir -p /data && chown hyperstead:hyperstead /data
+    && useradd --uid 10001 --create-home --shell /usr/sbin/nologin casorix \
+    && mkdir -p /data && chown casorix:casorix /data
 
-USER hyperstead
+USER casorix
 VOLUME /data
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8787/static/logo/hyperstead-32.png',timeout=4).status==200 else 1)"
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8787/static/logo/casorix-32.png',timeout=4).status==200 else 1)"
 CMD ["python", "app.py"]

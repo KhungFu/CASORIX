@@ -328,9 +328,9 @@ def test_studio_nur_hochladen_mit_zip(P):
         z.writestr("readme.txt", "hello")          # keine SVG -> ausgelassen
         z.writestr("__MACOSX/._team.svg", "x")
     buf.seek(0)
-    h = form(k, act="quick", q_motion="1", q_files=(buf, "hyperstead_oekosystem.zip")).get_data(as_text=True)
+    h = form(k, act="quick", q_motion="1", q_files=(buf, "casorix_oekosystem.zip")).get_data(as_text=True)
     v = code_of(h)
-    assert "Please fix this" not in h and v["name"] == "hyperstead oekosystem"
+    assert "Please fix this" not in h and v["name"] == "casorix oekosystem"
     assert v["world"]["layout"] == "tree" and len(v["world"]["levels"]) == 4 and v["background_svg"]
     assert "Growth with points" in h and "The easy way" in h
     # einreichen geht direkt weiter wie immer

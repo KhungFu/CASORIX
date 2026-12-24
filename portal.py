@@ -13,9 +13,10 @@ import secrets
 import sqlite3
 import threading
 import time
+from pathlib import Path
 from urllib.parse import urlparse
 
-from flask import Flask, Response, abort, jsonify, redirect, request, g
+from flask import Flask, Response, abort, jsonify, redirect, request, send_from_directory, g
 from werkzeug.exceptions import HTTPException
 
 import design_review as DR
@@ -38,6 +39,13 @@ import stripe_api as SA
 DB = os.environ.get("PORTAL_DB", "/data/portal.db")
 SESSION_DAYS = 7
 app = Flask(__name__)
+
+
+@app.get("/static/logo/hyperstead<path:rest>")
+def old_logo(rest):
+    """Alte Logo-Adressen von vor der Umbenennung in CASORIX (Lesezeichen, noch nicht erneuerte Instanzen und Skripte)."""
+    return send_from_directory(Path(__file__).resolve().parent / "static" / "logo", "casorix" + rest)
+
 SMALL_BODY = 1024 * 1024                    # Formulare und Webhooks sind klein
 app.config["MAX_CONTENT_LENGTH"] = 52 * 1024 * 1024  # Obergrenze fuer alles (Design-Studio: ZIP bis 50 MB) (auch ohne Content-Length); grosse Koerper nur auf BIG_BODY_PATHS
 BIG_BODY_PATHS = (re.compile(r"/account/requests/[0-9]+/(invoice|files)"), re.compile(r"/api/instance-requests/c[0-9]{1,9}/[0-9]+/files"),
@@ -293,7 +301,7 @@ def state():
 
 # ---------- Seiten ----------
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CASORIX – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
+<title>CASORIX – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/casorix-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/casorix.svg">
 <style>body{margin:0;min-height:100vh;background:#0b0b0c;color:#e8e8ea;font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:16px;box-sizing:border-box}
 .box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(720px,100%);box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 body{grid-template-columns:minmax(0,1fr)}table{display:block;max-width:100%;overflow-x:auto}img{max-width:100%}
@@ -307,7 +315,7 @@ button.sec{background:#27272b}.err{color:#ff8a8a;font-size:14px}.ok{color:#8ad9a
 .steps{display:flex;gap:6px;margin:0 0 14px;padding:0;list-style:none;font-size:12px;color:#9a9aa2;flex-wrap:wrap}
 .steps li{padding:3px 9px;border-radius:99px;border:1px solid #27272b}.steps li.on{border-color:#f97316;color:#f97316}.steps li.dn{color:#8ad9a0}
 small{color:#9a9aa2;display:block;margin-top:10px}.row{display:grid;grid-template-columns:2fr 1fr;gap:8px}code{background:#0b0b0c;padding:1px 5px;border-radius:4px}</style><script src="/static/voice.js" defer></script></head>
-<body><div class="box"><a href="__HOME__" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a>__BODY__</div></body></html>"""
+<body><div class="box"><a href="__HOME__" title="Home" aria-label="Home"><img class="logo" src="/static/logo/casorix-192.png" alt=""></a>__BODY__</div></body></html>"""
 
 
 def home_href():
@@ -392,7 +400,7 @@ def render_setup(msg="", ok="", status=200):
         return request.form.get(name, stored) if (msg and request.method == "POST") else stored
     if not operator():
         body = ('<h1>Set up your CASORIX platform</h1><p>Step 1: create the operator account. You need the setup code from the server log: '
-                '<code>bash deploy/cloud/doctor.sh</code> (run it in the hyperstead-cloud folder on the server; it prints the code) (or the value of <code>PCL_SETUP_CODE</code> in your <code>.env</code>).</p>'
+                '<code>bash deploy/cloud/doctor.sh</code> (run it in the program folder on the server; it prints the code) (or the value of <code>PCL_SETUP_CODE</code> in your <code>.env</code>).</p>'
                 + form("operator", '<label>Setup code</label><input name="code" autocomplete="off">'
                        '<label>User name</label><input name="user" autocomplete="username">'
                        '<label>E-mail address</label><input name="email" type="email" autocomplete="email">'
@@ -444,7 +452,7 @@ _feedback_limit = KO.Limiter()
 FEEDBACK_MAX = 2000  # Zeichen je Feedback-Nachricht
 
 SITE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CASORIX – __TITLE__</title><meta name="description" content="The operating system for intelligent companies. Build and run a company of AI agents in your own CASORIX workspace. Your own instance, your own keys, 30 days free."><meta name="theme-color" content="#091321"><link rel="icon" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
+<title>CASORIX – __TITLE__</title><meta name="description" content="The operating system for intelligent companies. Build and run a company of AI agents in your own CASORIX workspace. Your own instance, your own keys, 30 days free."><meta name="theme-color" content="#091321"><link rel="icon" href="/static/logo/casorix-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/casorix.svg">
 <style>
 :root{color-scheme:dark;--bg:#091321;--card:#101e30;--line:#263b54;--tx:#edf5ff;--mu:#9aadc3;--ac:#55d4e6;--r:18px}*{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:80px}body{margin:0;background:radial-gradient(ellipse at 78% 0%,#18294b 0,transparent 34%),var(--bg);color:var(--tx);font:16px/1.6 system-ui,sans-serif}a{color:var(--ac)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
@@ -466,7 +474,7 @@ footer{margin-top:24px;padding:25px 0;color:var(--mu);font-size:13px;border-top:
 @media(max-width:600px){.w{width:min(100% - 28px,1120px)}nav{gap:10px}nav a:not(.btn){display:none}nav a:not(.btn):last-child,nav a[href="/login"],nav a[href="/account"]{display:inline}header .w{gap:8px}.btn,button{padding:10px 14px}.hero{padding:48px 0 42px}.hero p{font-size:16px}.preview{padding:12px}.preview-body{grid-template-columns:84px 1fr;gap:8px}.preview-side span{font-size:9px;padding:6px}.preview-node{font-size:9px;min-height:53px}.preview-views span{font-size:8px;padding:4px 5px}section{padding:48px 0}.auth{padding:26px 20px}}
 .mnav{display:none}@media(max-width:600px){.mnav{display:block;border-bottom:1px solid #5a779133;background:rgba(9,19,33,.88)}.mnav .w{display:flex;gap:18px;padding:9px 0;font-size:14px;overflow-x:auto}.mnav a{color:var(--mu);text-decoration:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
-</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>CASORIX</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a>__NAV__</nav></div></header><div class="mnav" role="navigation" aria-label="Sections"><div class="w"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a></div></div><main id="main">__BODY__</main><footer><div class="w"><span>© CASORIX · <span translate="no" lang="en">A world of possibilities</span></span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
+</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/casorix-192.png" alt=""><b>CASORIX</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a>__NAV__</nav></div></header><div class="mnav" role="navigation" aria-label="Sections"><div class="w"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a></div></div><main id="main">__BODY__</main><footer><div class="w"><span>© CASORIX · <span translate="no" lang="en">A world of possibilities</span></span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
 
 
 def site(title, body, status=200):

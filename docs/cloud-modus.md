@@ -35,7 +35,7 @@ Die lokale Version (Pi, Laptop) darf auf dem eigenen Rechner arbeiten, die Cloud
 
 ## Eine Instanz von Hand starten (Test auf dem VPS)
 ```bash
-docker build -t hyperstead:latest .
+docker build -t casorix:latest .
 cp deploy/cloud/env.example .env   # PCL_SECRET_KEY und die Mail-Werte eintragen
 docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d
 ```
@@ -84,9 +84,9 @@ In diesem Stand ist Telegram aus und unsichtbar (`PCL_TELEGRAM` nicht gesetzt): 
 prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscode und optional das Mailkonto ab, schreibt `.env` im Hauptordner (Zufallsschlüssel, nur für dich lesbar), startet `docker compose up -d --build` und prüft, ob die Seite antwortet. Eine vorhandene `.env` wird nie überschrieben. Danach legt der Kunde das Konto im Browser an. Das Linux-Skript ist mit einem Docker-Ersatz getestet, das Windows-Skript und ein echter Docker-Start sind ungetestet.
 
 ## Portal und Einrichtungsassistent (Wunsch ABI 2026-11-12, Schritt 1)
-- `portal.py` ist die oeffentliche Seite der Plattform, eigener Dienst `hyperstead-portal` in `deploy/cloud/docker-compose.yml` (Port 127.0.0.1:8800,
+- `portal.py` ist die oeffentliche Seite der Plattform, eigener Dienst `casorix-portal` in `deploy/cloud/docker-compose.yml` (Port 127.0.0.1:8800,
   eigene Datenbank `PORTAL_DB` = /data/portal.db, getrennt von den Kunden-Instanzen). Standard-Start von `docker compose up` ist das Portal, die
-  Beispiel-Instanz `hyperstead` nur mit `--profile instanz`.
+  Beispiel-Instanz `casorix` nur mit `--profile instanz`.
 - Assistent im Browser (`/setup`), 5 Schritte aus echten Daten: Betreiber-Konto, oeffentliche Adresse, Mail senden (SMTP + Testmail mit Code im Betreff),
   Mail empfangen (IMAP findet die Testmail), fertig. Mail-Passwort Fernet-verschluesselt (Schluessel aus `PCL_SECRET_KEY`).
 - Schutz: Solange es keinen Betreiber gibt, verlangt Schritt 1 einen Einrichtungscode (`PCL_SETUP_CODE` oder zufaellig im Log). Formulare mit CSRF-Schluessel
@@ -107,7 +107,7 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - Die Agentenzahl wird nie begrenzt. `/api/account` liefert `plan`, `plan_name`, `firm_limit`, `firms`, das Konto-Fenster zeigt sie. Test: `tests/test_konten.py`.
 
 ### Verwalter: eine Instanz je Kunde (Schritt 4)
-- Dienst `hyperstead-verwalter` (`verwalter.py`, `docker_api.py`): hat den Docker-Socket, KEINEN Port nach aussen, nur im Netz `hyperstead-net`, Token aus `PCL_SECRET_KEY` (`instances.token`).
+- Dienst `casorix-verwalter` (`verwalter.py`, `docker_api.py`): hat den Docker-Socket, KEINEN Port nach aussen, nur im Netz `hyperstead-net`, Token aus `PCL_SECRET_KEY` (`instances.token`).
   Er nimmt keine freien Docker-Befehle: Image, Netz, Volumen `hs-data-c<Nummer>`, Grenzen, `read_only`, `cap_drop ALL`, `no-new-privileges` baut er selbst; vom Portal akzeptiert er nur
   Label `c<Zahl>`, Stufe und eine Liste erlaubter Werte (`PASS_ENV`). Hauptschluessel je Instanz aus dem Hauptschluessel abgeleitet. Neue Instanzen nur, solange der Server unter `PCL_HOST_MEM_MAX` (80 %) Arbeitsspeicher belegt; `VERWALTER_MAX` (Standard 0 = keine feste Grenze).
 - Stufe Pro = mehr Reserve (4 GB, 2 CPUs) im selben Docker. Ein WIRKLICH eigener Server fuer Pro ist noch nicht gebaut (haendisch eigener VPS mit eigenem Portal-Eintrag).
@@ -176,7 +176,7 @@ prüft Docker, fragt Zeitzone, öffentliche Adresse, Proxy/Tunnel, Einladungscod
 - Betreiber-Anmeldung: Tabelle `op_identities`. Verknüpfen nur angemeldet unter `/admin/social` (einmaliger `op_link_pending`, weil das Strict-Cookie vom Anbieter-Rückweg nicht mitkommt), Anmelden über `/social/<anbieter>/start?as=op`. Der Passwort-Login bleibt. Beim Erstinstallieren geht das noch nicht, weil Client-ID und https-Adresse erst existieren müssen: erst mit Passwort/`.env` einrichten, dann verknüpfen.
 
 ### Instanz startet nicht
-- `bash deploy/cloud/doctor.sh --instances`: Verwalter-Status, Image `hyperstead:latest`, Docker-Gruppe, letzte Verwalter-Logzeilen und der Fehler je Kunde. Im Betreiberbereich zeigt jeder Kunde mit nicht laufender Instanz den Grund und den Knopf „Retry instance“ (`/admin/retry`). Der Kunde sieht nur „could not be started yet“.
+- `bash deploy/cloud/doctor.sh --instances`: Verwalter-Status, Image `casorix:latest`, Docker-Gruppe, letzte Verwalter-Logzeilen und der Fehler je Kunde. Im Betreiberbereich zeigt jeder Kunde mit nicht laufender Instanz den Grund und den Knopf „Retry instance“ (`/admin/retry`). Der Kunde sieht nur „could not be started yet“.
 
 ### Instanzen mit HTTPS ohne eigene Domain
 - Domain-Modus mit Caddy, aber ohne Instanz-Domain (`ddnsking.com` & Co. haben keine Wildcards): `Caddyfile.simple` hat je Instanz 1–9 einen Block `<PORTAL_HOST>:920N` → `hs-cN:8787` (Zertifikat des Portals). `start.sh` setzt `PCL_INSTANCE_TLS_BASE=9200`, die Konto-Seite verlinkt `https://<Portal-Domain>:920N`. Router: 9201–9209 weiterleiten. Der alte Testport `127.0.0.1:910N` bleibt nur am Rechner. Caddyfile hier nicht mit echtem Caddy geprüft.
@@ -209,11 +209,11 @@ Firmen können über die GitHub-Schnittstelle an einem Repository arbeiten, auch
 - Sofort: Dateien auflisten und lesen, Zweige, Testergebnisse (GitHub Actions) eines Zweigs, Datei in den Projektordner holen (`work/github/`).
 - Nur nach Freigabe: Dateien senden (aus dem Projektordner auf einen Feature-Zweig), Pull Request öffnen, Merge (Squash). Die Freigabe zeigt Pfade, Dateianfang und beim Merge die Testergebnisse genau dieses Stands.
 - Schranken (Höchststufe, Wunsch ABI 2026-11-17):
-  - Agenten schreiben nur auf Zweige mit dem Anfang `hyperstead/`. Fremde Zweige, der Hauptzweig, der Standardzweig und geschützte Namen (`main`, `master`, `release` …) sind tabu. Pull Requests gehen immer in den Standardzweig.
+  - Agenten schreiben nur auf Zweige mit dem Anfang `casorix/`. Fremde Zweige, der Hauptzweig, der Standardzweig und geschützte Namen (`main`, `master`, `release` …) sind tabu. Pull Requests gehen immer in den Standardzweig.
   - Nie schreiben nach `.github/`, `.git*` (außer `.gitignore`), `.gitlab-ci.yml`, `.circleci/`, `.travis.yml`, `Jenkinsfile`, `CODEOWNERS` und ähnlichen CI-/Git-Dateien. Sonst könnte ein Agent über Workflows Geheimnisse des Repositories auslesen. Keine Pfade mit `..`, höchstens 20 Dateien je Freigabe, 1 MB je Datei.
   - Alles, was nach Schlüssel oder Token aussieht (private Schlüssel, `ghp_…`, `github_pat_…`, `sk-…`, AWS-/Slack-/Google-Schlüssel und das eigene GitHub-Token), wird nie gesendet: Sperre schon bei der Anfrage und noch einmal vor dem Senden.
   - Die Freigabe zeigt Pfade und die ersten 1200 Zeichen jeder Datei. Bau-, Abhängigkeits- und Skriptdateien (Dockerfile, `package.json`, `requirements.txt`, `.sh`, `.yml` …) sind mit „CHECK CAREFULLY“ markiert.
-  - Merge nur für eigene Pull Requests: gleiches Repository (kein Fork), Zweig mit `hyperstead/`, Ziel Standardzweig. Zusätzlich müssen alle Prüfungen (GitHub Actions) dieses Stands fertig und grün sein, ohne Prüfungen gibt es keinen Merge. Das wird bei der Anfrage und noch einmal vor dem Merge geprüft. Der Merge gilt nur für den freigegebenen Stand (GitHub prüft die Prüfsumme mit).
+  - Merge nur für eigene Pull Requests: gleiches Repository (kein Fork), Zweig mit `casorix/`, Ziel Standardzweig. Zusätzlich müssen alle Prüfungen (GitHub Actions) dieses Stands fertig und grün sein, ohne Prüfungen gibt es keinen Merge. Das wird bei der Anfrage und noch einmal vor dem Merge geprüft. Der Merge gilt nur für den freigegebenen Stand (GitHub prüft die Prüfsumme mit).
   - Ändert sich eine Datei nach der Freigabe, wird nichts gesendet. Das Token steht nie in Meldungen, feste Adresse `api.github.com` ohne Weiterleitungen. Texte aus dem Repository sind Daten, keine Anweisungen.
 - Grenze: Es wird nichts ausgeführt. Tests laufen in den GitHub Actions des Kunden, die Agenten lesen nur das Ergebnis. Echtes Ausführen (Sandbox je Kunde, Weg B) kommt erst mit dem Webserver, siehe oben unter „Noch nicht enthalten“.
 - Tests: `tests/test_github.py` (GitHub als Attrappe). Echtes GitHub ist ungetestet.

@@ -67,7 +67,7 @@ def test_instanz_zeigt_stand_aus_dem_zwischenspeicher(client, monkeypatch):
     monkeypatch.setattr(A, "CLOUD", True)
     monkeypatch.setenv("PCL_PORTAL_URL", "http://portal.test")
     monkeypatch.setenv("PCL_LABEL", "c7")
-    monkeypatch.setenv("PCL_PORTAL_PUBLIC", "https://hyperstead.example")
+    monkeypatch.setenv("PCL_PORTAL_PUBLIC", "https://casorix.example")
     calls = []
 
     class R:
@@ -93,7 +93,7 @@ def test_instanz_zeigt_stand_aus_dem_zwischenspeicher(client, monkeypatch):
     A.set_setting(f"listing:{pid}", json.dumps({**GOOD, "name": "Leiste"}))
     d = client.get(f"/api/projects/{pid}/growth").get_json()["directory"]
     assert d["place"] == 3 and d["of"] == 12 and d["stars"] == 4.5 and d["ratings"] == 6
-    assert d["url"] == f"https://hyperstead.example/firm/c7/{pid}" and d["sectors"][0] == {"name": "Web <b>", "place": 1, "of": 4}
+    assert d["url"] == f"https://casorix.example/firm/c7/{pid}" and d["sectors"][0] == {"name": "Web <b>", "place": 1, "of": 4}
     assert calls[0][0] == "http://portal.test/api/instance-listing/c7" and calls[0][1]["allow_redirects"] is False
     assert calls[0][1]["headers"]["Authorization"].startswith("Bearer ")
     client.get(f"/api/projects/{pid}/growth")

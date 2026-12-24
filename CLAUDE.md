@@ -3,10 +3,12 @@
 ## Name (Wunsch ABI 2026-12-24)
 - Das Produkt heißt **CASORIX** (immer Großbuchstaben, früher Hyperstead). Slogan „A world of possibilities“ (nie übersetzen), Beschreibung
   „The operating system for intelligent companies.“. Türkisch: CASORIX'i, CASORIX'te, CASORIX'ten. Logo bleibt das Netz-Hexagon, bis ABI das neue liefert.
-- Technische Namen heißen absichtlich weiter `hyperstead`, NICHT umbenennen: Repos, Ordner, Image/Container/Netz/Volumen/Labels (`hyperstead-portal`, `hs-*`), systemd-Dienst,
-  Logo- und Skriptdateien, `PCL_*`, Cookies, Schlüssel-Ableitung (`hyperstead-portal-v1`), Kunden-DNS (`_hyperstead`, `hyperstead-verify=`), Stripe-Kennungen (`hyperstead_plan`, lookup_key),
-  GitHub-Zweige `hyperstead/`, Release `hyperstead-files`, Standardordner `Hyperstead/<Projekt>` in Drive/OneDrive.
-  Test `tests/test_markenname.py`.
+- Auch die technischen Namen heißen `casorix` (Wunsch ABI 2026-12-24 „egal ob im Code, Website oder GitHub“): Image, Container `casorix-portal|verwalter|caddy`, Labels, systemd-Dienst,
+  Logo- und Skriptdateien, DNS-Beweis `_casorix`/`casorix-verify=`, Stripe-Kennungen, GitHub-Zweige `casorix/`, Release `casorix-files`, Ordner `CASORIX/<Projekt>`.
+- Der alte Name bleibt NUR als Übergang, damit nichts kaputtgeht. Nicht entfernen: Schlüssel-Ableitung `hyperstead-portal-v1`/`hyperstead-keys-v1` (sonst sind alle gespeicherten Schlüssel
+  unlesbar), Netz `hyperstead-net` (feste Adresse für Guacamole), Volumen `hyperstead-data`, alte Namen als Docker-Alias (`netz.OLD_PORTAL/OLD_PROXY`, compose `aliases`), alte Labels
+  (`D.label_of`), `AGENT_OLD`, `RELEASE_OLD`, Route `old_logo`, `window.Hyperstead` neben `window.CASORIX` (Welten der Kunden), Passwortdatei in `backup-offsite.sh`.
+  `start.sh` ersetzt die alten Container einmalig. Tests `tests/test_markenname.py`.
 
 Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipLite), läuft auf einem Raspberry Pi 4
 (Hostname `dexter`).
@@ -273,8 +275,8 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   Dunkle Farbvariablen in `:root` NIE auf sich selbst zeigen lassen (`--edge:var(--edge)` machte die Bauplan-Linien unsichtbar). `untangle`: liegen
   Agenten im Bauplan aufeinander, einmal je Projekt `autoLayout`. Verbinden (Port ziehen, Agent/Karte auf anderen ziehen) immer ueber `connectAsk` (confirm, Zyklus-Pruefung).
 - Atom (`VIEW='atom'`, `#atomsvg`, `drawAtom`/`atomPlace`): Molekuel-Netzwerk (Wunsch ABI 2026-11-04): `atomLayout` = Faecher um den Vorgesetzten + Abstossen/Federn, Saat = Projekt-ID; Kugelgroesse nach Ebene (Wurzel cyan, Ebene 1 `ATOM_MID`, tiefer `ATOM_SMALL`), Staebe `.abond` = parent-Beziehung, mehrere Wurzeln lose verbunden. Steht still, keine Animation, keine Pulsringe; `atomPlace` ist leer.
-- Logo (seit 2026-12-15 Netz-Hexagon, Wunsch ABI „futuristisch, international“; vorher Blender-Molekuel aus PR #10): `static/logo/hyperstead.svg` (Favicon
-  `type=image/svg+xml` in index.html, app.py-Login, portal.py) + `hyperstead-{32,180,192,512,1024}.png` per `node docs/logo/logo_png.js` (180 auf dunkler Flaeche fuer iOS),
+- Logo (seit 2026-12-15 Netz-Hexagon, Wunsch ABI „futuristisch, international“; vorher Blender-Molekuel aus PR #10): `static/logo/casorix.svg` (Favicon
+  `type=image/svg+xml` in index.html, app.py-Login, portal.py) + `casorix-{32,180,192,512,1024}.png` per `node docs/logo/logo_png.js` (180 auf dunkler Flaeche fuer iOS),
   Seitenleiste `.brand img.logo`, `/static/logo/` ohne Anmeldung (guard). Anleitung `docs/logo-prompt.md`, Test `test_logo_svg_netz_hexagon`.
 - Organigramm (Ansicht `VIEW='org'`): `#orgsvg` im `#world`-Transform, drei Arten
   (`ORG.style` baum|gliederung|kreis, localStorage `hs-org`), Layouts liefern nur `nodes`, `orgRender` wendet Verschiebungen `ORG.off` an
@@ -345,7 +347,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   per Name suchen/anlegen, resumable in `DRIVE_CHUNK`), onedrive (Graph `Files.ReadWrite`, bis 4 MB PUT, sonst Upload-Session). Google/Microsoft per
   Geraete-Code (`device_start`/`device_poll`, Poll-Thread in `api_cloud_login`, Status in `_cloud_logins`), Refresh-Token in `tokens/<dienst>.json`
   (`PCL_TOKENS_DIR`, gitignored, chmod 600; Microsoft rotiert das Token bei jedem Refresh).
-- app.py: `cloud_ready()` (+ telegram), `cloud_folders(pid)` = Zielordner je Projekt (`settings cloud:<pid>`, Std. `Hyperstead/<Projekt>`),
+- app.py: `cloud_ready()` (+ telegram), `cloud_folders(pid)` = Zielordner je Projekt (`settings cloud:<pid>`, Std. `CASORIX/<Projekt>`),
   `project_file` (keine Dotpfade), `do_upload`/`start_upload_job` (Thread, `_cloud_jobs`). Werkzeug `cloud_upload` (`cloud_doc`, `request_upload`)
   legt IMMER `approvals.kind='upload'` an (Wunsch ABI), Agent waehlt nur Unterordner. Freigabe startet den Upload im Thread, `approval_add_result`
   haengt den Link an und beendet die Aufgabe erst, wenn kein Upload mehr laeuft. Web: Fenster ☁️ Cloud, Knopf ☁️ je Datei (Ordner aus dem Dialog
@@ -452,7 +454,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 ```bash
 ./install.sh && ./venv/bin/python app.py      # http://127.0.0.1:8787
 ```
-Windows: `install.ps1` + `deploy/windows/hyperstead-start.bat`, Doku `docs/windows.md`. Subprozesse mit `text=True` immer `encoding="utf-8", errors="replace"` (Windows-Standard ist cp1252), `.env` mit `utf-8-sig`, `_run_cli` loest das Programm per `shutil.which` auf (`claude.cmd`). Auf echtem Windows ungetestet.
+Windows: `install.ps1` + `deploy/windows/casorix-start.bat`, Doku `docs/windows.md`. Subprozesse mit `text=True` immer `encoding="utf-8", errors="replace"` (Windows-Standard ist cp1252), `.env` mit `utf-8-sig`, `_run_cli` loest das Programm per `shutil.which` auf (`claude.cmd`). Auf echtem Windows ungetestet.
 Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung weiter per Playwright (nicht im Repo).
 `env_sync.py` (Wunsch ABI 2026-12-13): ergaenzt fehlende Schluessel aus `.env.example`/`deploy/cloud/env.example` (auto = Vorlage mit mehr Treffern), Vorschau ohne `--write`, sonst Sicherung `.env.bak-<zeit>` (600) und nur Anhaengen. Auskommentiert vorhanden = vorhanden, optionale Zeilen bleiben `#`, Geheimnisse (`SECRET`-Muster) immer leer, Ausgabe nur Namen. Nur stdlib. Tests `tests/test_env_sync.py`.
 
@@ -497,13 +499,13 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 
 ## Windows-Voraussetzungen (2026-11-06, Wunsch ABI)
 - `voraussetzungen.py` (nur Windows): `teile()` = Liste aller Zusatzprogramme mit `da()`/`install()` (winget, pip im venv, Downloads nach `tools/`).
-  NIE ohne Rueckfrage installieren (`frage`: j/n/a/x). `install.ps1` ruft es ohne Option (fragt alles), `hyperstead-start.bat` mit `--start`
+  NIE ohne Rueckfrage installieren (`frage`: j/n/a/x). `install.ps1` ruft es ohne Option (fragt alles), `casorix-start.bat` mit `--start`
   (eine Frage, 20 s, Standard n, damit der Autostart nie haengt; mit n Abgelehntes in `.voraussetzungen-nein`). `--liste` zeigt nur.
 - `win_pfade.erweitern()` (Import in agent_tools) liest PATH aus der Registry neu und haengt bekannte Ordner an (WinGet Links/Packages,
   Tesseract, Git\bin, .cargo\bin, npm, JDK, Ruby, Lua, tools\poppler), setzt TESSDATA_PREFIX auf tools\tessdata. Tests `tests/test_voraussetzungen.py`.
 
 ## Portal, Plattform und Design-Shop (Cloud-Repo, Wunsch ABI 2026-11-12/13, Doku `docs/cloud-modus.md`)
-- `portal.py` (eigener Dienst `hyperstead-portal`, eigene DB `PORTAL_DB`): Einrichtungsassistent `/setup` (Einrichtungscode im Log), Startseite mit Preisen (`plans.py`, Platzhalterpreise),
+- `portal.py` (eigener Dienst `casorix-portal`, eigene DB `PORTAL_DB`): Einrichtungsassistent `/setup` (Einrichtungscode im Log), Startseite mit Preisen (`plans.py`, Platzhalterpreise),
   Kundenkonten, `/account`, Betreiberbereich `/admin` (+ `/admin/payments`, `/admin/designs`). `portal_mail.py` testet SMTP/IMAP. Tests `tests/test_portal.py`, `test_zahlung.py`, `test_designs.py`, `test_verwalter.py`.
 - Eine Instanz je Kunde: `verwalter.py` (Docker-Socket, nur internes Netz, Token aus `PCL_SECRET_KEY`, baut Container-Einstellungen selbst, nur Label `c<Zahl>`), `docker_api.py`, `instances.py` (Client + Schluessel-Ableitung).
   Instanz legt das Konto beim Start aus `PCL_OWNER_*` an (`seed_owner`). Firmenlimit `firm_limit()` aus `PCL_PLAN_KEY` (`plans.py`), nur Cloud.
@@ -560,7 +562,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   „Add a world or design yourself“ (JSON/Datei/Bilder-ZIP, owner 0 = „CASORIX“, `design_owner`, gleiche Kette), Bericht je KI (`design_report`).
   Musteranleitung `/designs/guide` (+ `example.json` = `GUIDE_EXAMPLE`, aus den Listen in designs.py gebaut): keine JSON noetig, Dateinamen, Text fuer ChatGPT/Canva, JSON fuer Programmierer, haeufige Fehler.
   Studio sagt nach Bauen/Vorschau „Not submitted yet“. Tests `tests/test_pruefkette.py`, `tests/test_welt_png.py`.
-- Welten vom eigenen Agenten (Wunsch ABI 2026-12-15, Firmenwissen `welt-auftrag-hyperstead-agent.md` im Projektordner von ABI): `PLAN_TOP` kennt `spots`
+- Welten vom eigenen Agenten (Wunsch ABI 2026-12-15, Firmenwissen `welt-auftrag-casorix-agent.md` im Projektordner von ABI): `PLAN_TOP` kennt `spots`
   (Synonyme places/hotspots/positions/slots/pins), `parse_plan` laesst ungueltige Plaetze mit Hinweis weg, `auto_world` uebernimmt sie und waehlt ohne `layout`
   bei >= 2 Plaetzen `scene`. Werkzeug `world_package` (agent_tools, Recht `write_files`): Ordner erste Ebene (keine Dot-/input-Pfade, Grenzen wie `_quick_files`)
   -> `DS.parse_plan` + `DS.auto_world` -> `output/<ordner>.zip`. Hochladen/Freigabe bleibt beim Besitzer. Tests `tests/test_welt_paket.py`, Doku `docs/welt-schema.md`.
@@ -620,7 +622,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 - Portal nach start.sh unbekannt (ABI 2026-12-14, hs-c4 „Name or service not known“, mit echtem Docker 29 nachgestellt): compose legt Portal/Caddy NEU an, der neue Container
   haengt nicht in den hs-net-*-Netzen, und der Verwalter startet oft vorher. Peer-Wache `_peer_loop`/`watch_peers_once` (`PCL_PEER_WATCH` 15 s, nur bei neuer Container-ID/StartedAt
   -> `reconnect_peers`), `_reconnect_loop` verbindet zuerst. `D.connect(net, c, aliases)`: „already exists“ zaehlt nur, wenn `_endpoint_ok` (aktueller Container mit allen Namen),
-  sonst loesen + neu. `netz.portal_alias` = Host aus `PORTAL_INTERNAL_URL` (ABIs .env hatte `local.hyperstead-portal`; jeder gueltige Name ausser IP) als Alias des Portals im Instanznetz. `instance_lock` (RLock + flock `PCL_VERWALTER_LOCK`) um
+  sonst loesen + neu. `netz.portal_alias` = Host aus `PORTAL_INTERNAL_URL` (ABIs .env hatte `local.casorix-portal`; jeder gueltige Name ausser IP) als Alias des Portals im Instanznetz. `instance_lock` (RLock + flock `PCL_VERWALTER_LOCK`) um
   `refresh_image`/`change_plan`, `D.remove` wartet bei 409 bis 30 s. `doctor.sh` nennt den Namen und haengt das Portal selbst ein. Tests in `tests/test_welt_aussuchen.py`, `tests/test_netz_je_instanz.py`.
 - `stripe_api.py`: Webhook-Signatur, Kasse (Abo und Einmalzahlung), Kundenportal. `designs.py` (nur Daten, strenge SVG-Positivliste), `design_review.py` (Pruef-KI, nur klares pass), Freigabe nur nach `ai_pass`.
 - Offen: Welten mit Code (Stufe 3), Stripe Connect/Auszahlung, Steuern, Pro auf eigenem Server, Domain->Container fuer Firmen-Webseiten, Backups der Kundenvolumen, Passwort vergessen. Alles nur gegen Fakes getestet.
@@ -628,8 +630,8 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
 ## GitHub-Werkzeug fuer Firmen (Cloud-Repo, Wunsch ABI 2026-11-17, Doku `docs/cloud-modus.md`)
 - `github_repo.py` (GH) + Recht `github` (Standard aus, nicht in `RECRUIT_PERMS`): Repository des Kunden NUR ueber api.github.com (keine Shell, nichts wird ausgefuehrt, `allow_redirects=False`).
   Schluessel `GITHUB_DEV_TOKEN`/`GITHUB_DEV_REPO` (KS-Gruppe „GitHub development“), genau EIN Repo, der Agent waehlt nie ein anderes.
-- Lesen sofort (`files/read/get/branches/ci`), `push/pr/merge` immer `approvals.kind='github'` (`github_tool`, Ausfuehrung `github_run` im Thread): nur Zweige `hyperstead/…` (`AGENT_PREFIX`), nie Haupt-/Standardzweig/geschuetzte Namen,
-  nie CI-/Git-Dateien (`CI_NAMES`, `.github/`, `.git*`), Geheimnis-Sperre (`find_secret`), Datei-Hash wird nach der Freigabe geprueft, Merge nur fuer eigene PRs (`merge_check`: kein Fork, `hyperstead/`, Standardzweig) mit gruenen Pruefungen (`ci_state`), vor der Anfrage UND vor dem Merge, nur fuer den freigegebenen Stand (`sha`). Tests `tests/test_github.py` (GitHub-Attrappe). Weg B (Sandbox) erst mit Webserver.
+- Lesen sofort (`files/read/get/branches/ci`), `push/pr/merge` immer `approvals.kind='github'` (`github_tool`, Ausfuehrung `github_run` im Thread): nur Zweige `casorix/…` (`AGENT_PREFIX`), nie Haupt-/Standardzweig/geschuetzte Namen,
+  nie CI-/Git-Dateien (`CI_NAMES`, `.github/`, `.git*`), Geheimnis-Sperre (`find_secret`), Datei-Hash wird nach der Freigabe geprueft, Merge nur fuer eigene PRs (`merge_check`: kein Fork, `casorix/`, Standardzweig) mit gruenen Pruefungen (`ci_state`), vor der Anfrage UND vor dem Merge, nur fuer den freigegebenen Stand (`sha`). Tests `tests/test_github.py` (GitHub-Attrappe). Weg B (Sandbox) erst mit Webserver.
 
 ## Firmenverzeichnis mit Rangliste (Cloud-Repo, Wunsch ABI 2026-12-04, Entwurf `docs/punkte-rangliste-entwurf.md` auf Branch `design/punkte-rangliste`)
 - Paket F1: `rangliste.py` (RL, reine Hilfen fuer Instanz UND Portal: `SECTORS`/`LANGS`, `clean_text` ohne Steuer-/Formatzeichen, `clean_profile`, `clean_website`

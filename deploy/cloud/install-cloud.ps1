@@ -69,13 +69,13 @@ if ($LASTEXITCODE -ne 0) { Write-Host "Docker meldet einen Fehler."; exit 1 }
 Write-Host "== Pruefe den Start =="
 $ok = $false
 for ($i = 0; $i -lt 60; $i++) {
-  try { $r = Invoke-WebRequest -UseBasicParsing -Uri "$Url/static/logo/hyperstead-32.png" -TimeoutSec 3; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch { }
+  try { $r = Invoke-WebRequest -UseBasicParsing -Uri "$Url/static/logo/casorix-32.png" -TimeoutSec 3; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch { }
   Start-Sleep -Seconds 2
 }
 if ($ok) {
   Write-Host "CASORIX-Portal laeuft: $Url"
   Write-Host "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
-  Write-Host "  docker compose --env-file .env -f $Compose logs hyperstead-portal   (Zeile 'SETUP CODE')"
+  Write-Host "  docker compose --env-file .env -f $Compose logs casorix-portal   (Zeile 'SETUP CODE')"
   Write-Host "Von aussen erreichbar wird es erst mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 } else {
   Write-Host "CASORIX antwortet noch nicht. Log ansehen:"

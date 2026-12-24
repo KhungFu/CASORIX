@@ -48,13 +48,13 @@ def ensure_venv(argv=None, run=None):
 
     Gibt None zurueck, wenn hier weitergemacht werden soll, sonst den Exit-Code des neuen Laufs.
     """
-    if in_venv() or os.environ.get("HYPERSTEAD_SELFTEST_REEXEC"):
+    if in_venv() or os.environ.get("CASORIX_SELFTEST_REEXEC"):
         return None
     vpy = venv_python()
     if vpy is None:
         return None
     import subprocess
-    env = dict(os.environ, HYPERSTEAD_SELFTEST_REEXEC="1")
+    env = dict(os.environ, CASORIX_SELFTEST_REEXEC="1")
     print(f"(using CASORIX venv: {vpy})")
     sys.stdout.flush()
     return (run or subprocess.call)([str(vpy), str(HERE / "selftest.py"), *(sys.argv[1:] if argv is None else argv)], env=env)

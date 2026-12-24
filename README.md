@@ -4,7 +4,7 @@
 
 **A WORLD OF POSSIBILITIES** · The operating system for intelligent companies.
 
-Früher hieß das Programm Hyperstead. Ordner, Dienst, Container und einige Dateien heißen technisch weiter `hyperstead`, damit bestehende Installationen ohne Umbau weiterlaufen.
+Früher hieß das Programm Hyperstead. Bestehende Installationen dürfen in ihrem alten Ordner (`hyperstead` oder `paperclip-lite`) bleiben. Der Dienst heißt dort weiter `hyperstead`, bis du einmal `./install.sh --service` ausführst.
 
 Ein Agenten-Team als Knoten-Editor, selbst gehostet, leicht genug für den Raspberry Pi.
 Projekt anlegen, Agenten per Drag & Drop auf die Fläche ziehen, verbinden (Chef → Mitarbeiter),
@@ -28,9 +28,9 @@ kopieren ([Beispiel Pi → Windows](docs/windows.md)).
 ### Raspberry Pi / Linux
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead && cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
 ./install.sh --service     # venv, Abhängigkeiten, Browser, Piper-Stimme, Rust, .env mit Zufallspasswort, systemd-Dienst
-nano .env                  # API-Keys eintragen, danach: sudo systemctl restart hyperstead
+nano .env                  # API-Keys eintragen, danach: sudo systemctl restart casorix
 ```
 
 Ohne Dienst: `./install.sh` und dann `./venv/bin/python app.py` → http://127.0.0.1:8787.
@@ -44,13 +44,13 @@ Mehr Funktionen (Video, OCR, Compiler, Drucken, Code ausführen): `./install.sh 
 PowerShell im CASORIX-Ordner:
 
 ```powershell
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead; cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix; cd casorix
 powershell -ExecutionPolicy Bypass -File install.ps1
 notepad .env
-deploy\windows\hyperstead-start.bat
+deploy\windows\casorix-start.bat
 ```
 
-`install.ps1` prüft danach alle Voraussetzungen (Video, Stimme, Browser, OCR, Filmstudio, Bildrechner, Rust, Compiler), zeigt jedes fehlende Teil mit Befehl und Größe und fragt **vor jeder Installation** (j/n, a = alle weiteren ja, x = alle weiteren nein). Ohne „j“ wird nichts installiert. `hyperstead-start.bat` prüft bei jedem Start erneut und stellt eine Frage mit 20 Sekunden Zeit, ohne Antwort startet CASORIX einfach (Autostart hängt nie). Nur anzeigen: `venv\Scripts\python.exe voraussetzungen.py --liste`.
+`install.ps1` prüft danach alle Voraussetzungen (Video, Stimme, Browser, OCR, Filmstudio, Bildrechner, Rust, Compiler), zeigt jedes fehlende Teil mit Befehl und Größe und fragt **vor jeder Installation** (j/n, a = alle weiteren ja, x = alle weiteren nein). Ohne „j“ wird nichts installiert. `casorix-start.bat` prüft bei jedem Start erneut und stellt eine Frage mit 20 Sekunden Zeit, ohne Antwort startet CASORIX einfach (Autostart hängt nie). Nur anzeigen: `venv\Scripts\python.exe voraussetzungen.py --liste`.
 
 Was unter Windows fehlt, Autostart und Parallelbetrieb mit dem Pi: [docs/windows.md](docs/windows.md).
 Update, Neustart, Autostart: [Betrieb](#betrieb-wer-macht-was-wo-wann-wie).
@@ -58,7 +58,7 @@ Update, Neustart, Autostart: [Betrieb](#betrieb-wer-macht-was-wo-wann-wie).
 ### macOS
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead && cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 cp .env.example .env       # APP_TOKEN=<langes Passwort> eintragen, API-Keys ergänzen
 ./venv/bin/python app.py   # http://127.0.0.1:8787
@@ -94,18 +94,18 @@ Anleitung und Drehbuch-Format: [docs/filmstudio.md](docs/filmstudio.md).
 ## Betrieb: wer macht was, wo, wann, wie
 
 **Wer:** alles hier erledigt der Besitzer des Rechners (du), nicht die Agenten. Die Befehle laufen im
-CASORIX-Ordner: auf dem Pi im Terminal (`cd ~/hyperstead`), unter Windows in PowerShell
-(`cd $HOME\hyperstead`, oder wo du den Ordner hingelegt hast).
+CASORIX-Ordner: auf dem Pi im Terminal (`cd ~/casorix`), unter Windows in PowerShell
+(`cd $HOME\casorix`, oder wo du den Ordner hingelegt hast).
 
 ### Kurzübersicht
 
 | Was | Wann | Raspberry Pi / Linux (mit Dienst) | Windows |
 | --- | --- | --- | --- |
-| Starten | nach der Installation, nach einem Neustart ohne Autostart | `sudo systemctl start hyperstead` | Doppelklick `deploy\windows\hyperstead-start.bat` (Fenster offen lassen) |
-| Beenden | vor Umzug, Sicherung, Update | `sudo systemctl stop hyperstead` | Startfenster schließen (oder darin Strg+C) |
-| Neu starten | nach jeder Änderung an `.env`, nach einem Update | `sudo systemctl restart hyperstead` | Startfenster schließen, `hyperstead-start.bat` neu starten |
-| Läuft es? | bei Problemen | `systemctl status hyperstead` | Startfenster offen? Browser: <http://127.0.0.1:8787> |
-| Protokoll ansehen | bei Fehlern | `journalctl -u hyperstead -f` (Strg+C beendet) | steht im Startfenster |
+| Starten | nach der Installation, nach einem Neustart ohne Autostart | `sudo systemctl start casorix` | Doppelklick `deploy\windows\casorix-start.bat` (Fenster offen lassen) |
+| Beenden | vor Umzug, Sicherung, Update | `sudo systemctl stop casorix` | Startfenster schließen (oder darin Strg+C) |
+| Neu starten | nach jeder Änderung an `.env`, nach einem Update | `sudo systemctl restart casorix` | Startfenster schließen, `casorix-start.bat` neu starten |
+| Läuft es? | bei Problemen | `systemctl status casorix` | Startfenster offen? Browser: <http://127.0.0.1:8787> |
+| Protokoll ansehen | bei Fehlern | `journalctl -u casorix -f` (Strg+C beendet) | steht im Startfenster |
 | Aktualisieren | wenn es eine neue Version gibt (z. B. nach einem gemergten Pull Request) | siehe unten | siehe unten |
 | Prüfen | nach Installation, Update, neuen Keys | `python3 selftest.py` | `python selftest.py` |
 | Keys / Einstellungen | neuer Key, anderer Bildanbieter | `nano .env`, dann neu starten | `notepad .env`, dann neu starten |
@@ -116,24 +116,24 @@ CASORIX-Ordner: auf dem Pi im Terminal (`cd ~/hyperstead`), unter Windows in Pow
 **Raspberry Pi / Linux**, im Terminal:
 
 ```bash
-cd ~/hyperstead            # auf älteren Pis: cd ~/paperclip-lite
+cd ~/casorix            # auf älteren Pis: cd ~/paperclip-lite
 ./install.sh --update
 python3 selftest.py
 ```
 
 `./install.sh --update` macht alles in einem Schritt: `git pull`, Python-Pakete aktualisieren, Browser (Chromium), Piper und Rust
 (`rustup update`) aktualisieren bzw. nachinstallieren, ein per `--node` installiertes Node.js auf die neueste LTS bringen und den
-laufenden Dienst neu starten (`hyperstead`, auf älteren Pis noch `paperclip-lite`). `.env` bleibt unverändert. Systempakete von apt
+laufenden Dienst neu starten (`casorix`, auf älteren Pis noch `paperclip-lite`). `.env` bleibt unverändert. Systempakete von apt
 aktualisiert es nicht, dafür `sudo apt update && sudo apt upgrade`.
 
 **Windows**, in PowerShell:
 
-1. `cd $HOME\hyperstead`
+1. `cd $HOME\casorix`
 2. `git pull`
 3. Nur wenn sich Pakete geändert haben (oder im Zweifel): `powershell -ExecutionPolicy Bypass -File install.ps1`
    (die vorhandene `.env` bleibt unverändert).
 4. Das schwarze Startfenster von CASORIX schließen.
-5. `deploy\windows\hyperstead-start.bat` wieder starten (Doppelklick oder in PowerShell eingeben).
+5. `deploy\windows\casorix-start.bat` wieder starten (Doppelklick oder in PowerShell eingeben).
 6. Prüfen: `python selftest.py llm`
 
 Meldet `git pull` „local changes would be overwritten“, hast du eine Datei im Programm selbst geändert.
@@ -143,7 +143,7 @@ sind davon nie betroffen, Git kennt sie nicht.
 ### Automatisch starten
 
 - **Pi:** `./install.sh --service` richtet den Dienst ein, er startet dann bei jedem Hochfahren von selbst.
-- **Windows:** Win+R, `shell:startup` eingeben, dort eine Verknüpfung zu `deploy\windows\hyperstead-start.bat`
+- **Windows:** Win+R, `shell:startup` eingeben, dort eine Verknüpfung zu `deploy\windows\casorix-start.bat`
   ablegen (und zu `bildrechner-start.bat`, falls genutzt). Windows muss sich dafür selbst anmelden
   ([docs/windows.md](docs/windows.md), Abschnitt 4).
 
@@ -199,7 +199,7 @@ Diese Liste wird bei jeder Änderung am Programm ergänzt. Jede Zeile sagt, was 
 | Passwort (`APP_TOKEN`) fehlt und die Adresse ist nicht `localhost` oder `127.0.0.1` | CASORIX antwortet mit „Without a password …“ (403). So kann eine fremde Webseite im Browser nicht heimlich auf die App zugreifen (DNS-Rebinding). Cloud-Konten und Installationen mit Passwort sind nicht betroffen. | `http://localhost:8787` öffnen oder `APP_TOKEN` (mindestens 12 Zeichen) in `.env` setzen und neu starten. |
 | Eine Einstellung in `.env` (Zeile fehlt oder ist mit `#` abgeschaltet) | CASORIX nimmt den Standardwert. Alle Einstellungen mit Erklärung und Standardwert stehen in `.env.example` (ohne echte Werte); eine vorhandene `.env` wird beim Update nicht überschrieben. | Gewünschte Zeile aus `.env.example` in die `.env` kopieren, Wert eintragen, neu starten. |
 | Vorlage für `env_sync.py` (`.env.example` bzw. `deploy/cloud/env.example`) | `env_sync.py` meldet `ERROR: template not found` und ändert nichts. Ohne `--write` ändert das Skript nie etwas; bei `--write` entsteht vorher immer `.env.bak-<Zeit>` (nur für dich lesbar). | Repository aktualisieren (`git pull`) oder die Vorlage mit `--template <Pfad>` angeben. |
-| Windows-Zusatzprogramme (ffmpeg, Piper/edge-tts, Browser, Tesseract + Sprachen, Poppler, Blender, Bildrechner, Rust + Build Tools, Node/TypeScript, Java, Go, GCC, Git-Bash, Ruby, PHP, Lua) | `install.ps1` und `hyperstead-start.bat` zeigen die Liste mit Befehl und fragen vor jeder Installation. Mit „n“ Abgelehntes merkt sich `.voraussetzungen-nein`: der Start fragt danach nicht mehr, `install.ps1` fragt wieder. Hat sich `requirements.txt` seit der letzten Installation geändert, bietet der Start `pip install` an. Neu Installiertes findet CASORIX ohne neues Fenster (PATH wird beim Start ergänzt). Läuft der Bildrechner nicht (`IMAGE_PROVIDER=sdcpp`, lokal), bietet der Start an, ihn zu starten. | Fenster mit „j“ beantworten oder `powershell -ExecutionPolicy Bypass -File install.ps1`. Klappt eine Installation nicht, steht der Befehl zum Nachmachen in der Ausgabe. |
+| Windows-Zusatzprogramme (ffmpeg, Piper/edge-tts, Browser, Tesseract + Sprachen, Poppler, Blender, Bildrechner, Rust + Build Tools, Node/TypeScript, Java, Go, GCC, Git-Bash, Ruby, PHP, Lua) | `install.ps1` und `casorix-start.bat` zeigen die Liste mit Befehl und fragen vor jeder Installation. Mit „n“ Abgelehntes merkt sich `.voraussetzungen-nein`: der Start fragt danach nicht mehr, `install.ps1` fragt wieder. Hat sich `requirements.txt` seit der letzten Installation geändert, bietet der Start `pip install` an. Neu Installiertes findet CASORIX ohne neues Fenster (PATH wird beim Start ergänzt). Läuft der Bildrechner nicht (`IMAGE_PROVIDER=sdcpp`, lokal), bietet der Start an, ihn zu starten. | Fenster mit „j“ beantworten oder `powershell -ExecutionPolicy Bypass -File install.ps1`. Klappt eine Installation nicht, steht der Befehl zum Nachmachen in der Ausgabe. |
 | `data.db` | Wird leer neu angelegt. Firmen, Aufträge und Post sind weg. | Vorher sichern (siehe Betrieb). Nur aus einer Sicherung zurückkopieren. |
 | API-Key in `.env` | Der Anbieter wird im Selbsttest als MISSING gemeldet und von den Agenten nicht benutzt. Ist er gesetzt, aber ungültig: ERROR mit HTTP 401. | Key eintragen oder die Zeile mit `#` abschalten. |
 | Ollama nicht erreichbar oder Modell zu groß | Die Aufgabe scheitert mit „Ollama not reachable“ bzw. „Not enough RAM for this model“; ein fehlendes Modell meldet „`ollama pull …`“. Liefert Ollama `OLLAMA_TIMEOUT` Sekunden lang nichts, bricht die Anfrage mit diesem Hinweis ab, ohne Wiederholung. | `systemctl status ollama`, kleineres Modell ziehen (`ollama pull qwen2.5:1.5b`) und im Agenten wählen, oder `OLLAMA_TIMEOUT` erhöhen. |
@@ -300,8 +300,9 @@ Diese Liste wird bei jeder Änderung am Programm ergänzt. Jede Zeile sagt, was 
 | `PCL_PROXY_KEY` (`.env`, setzt `start.sh`; Caddy schickt ihn als Kopf `X-PCL-Proxy`) | Fehlt er (alte Installation), glauben Portal und Cloud-Instanzen keinem `X-Forwarded-*` mehr (fail-closed): Sie sehen dann nur die Adresse des Caddy und melden HTTP statt HTTPS. `start.sh` setzt ihn beim nächsten Lauf. |
 | `PCL_TRUST_CF` (nur Betreiber hinter Cloudflare), `PCL_PROXY_HOST` (setzt der Verwalter), Mailweg `/api/instance-mail/<Label>` des Portals (Cloud: Isolation I-1/I-2) | Ohne `PCL_TRUST_CF=1` wird der Kopf `CF-Connecting-IP` ignoriert (Caddy entfernt ihn zusätzlich). Kunden-Instanzen bekommen weder `PCL_MAIL_*` noch `PCL_PROXY_KEY`: Sie schicken Mail über das Portal (nur an den eigenen Besitzer, 30 pro Tag) und glauben `X-Forwarded-*` nur dem Caddy-Container (`PCL_PROXY_HOST`). Fehlt `PCL_PROXY_HOST` (alte Instanz, vor `refresh-instances.sh`): Die Instanz sieht nur die Adresse des Caddy und meldet HTTP statt HTTPS. Ohne Mailkonto im Portal verschickt keine Instanz Mail. |
 | `deploy/cloud/doctor.sh` (Cloud: Zugang prüfen) | Ohne die Datei gibt es nur die manuelle Prüfung. `bash deploy/cloud/doctor.sh` zeigt, was läuft und was fehlt, `--lan` schaltet den Zugang aus dem Heimnetz ein (ändert `.env`, startet neu) und nennt die Adresse. Prüft außerdem, ob Caddy jede Kunden-Instanz erreicht (sonst zeigt „Open CASORIX“ HTTP ERROR 502), und hängt Caddy bei Bedarf selbst wieder ins Instanz-Netz. |
-| `deploy/cloud/refresh-instances.sh` (Cloud: Kunden-Instanzen auf neuen Code bringen) | Ohne die Datei laufen Kunden-Container nach einem neuen Bau (`start.sh`) weiter mit dem alten Image. Das Skript fragt nach und erzeugt jede Instanz aus `hyperstead:latest` neu; Datenvolumen, Stufe und Einstellungen bleiben, gestoppte Instanzen bleiben gestoppt. Einzeln geht auch der Knopf „Apply settings to instance“ im Betreiberbereich. |
-| `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (Cloud: eigenes Docker-Netz `hs-net-<Label>` je Kunden-Instanz) | Ohne die Datei startet der Verwalter nicht. Ohne die Namen gelten `hyperstead-portal` und `hyperstead-caddy` (feste `container_name` in `docker-compose.yml`); passen sie nicht, erreichen Portal und Caddy die Instanz nicht. Bestehende Instanzen wechseln erst mit `bash deploy/cloud/refresh-instances.sh` in ihr eigenes Netz; das alte gemeinsame Netz wird nie automatisch gelöscht. |
+| Alte Namen von vor der Umbenennung in CASORIX (Ordner, Dienst, Container `hyperstead-…`, `deploy/windows/hyperstead-start.bat`) | Alles läuft weiter. In der Cloud ersetzt `bash deploy/cloud/start.sh` die alten Container einmalig, die Daten bleiben. Portal und Caddy sind unter dem alten Namen weiter erreichbar, eine alte `.env` muss nicht geändert werden. Auf dem Pi stellt `./install.sh --service` den Dienst um. Unter Windows startet die alte `.bat` die neue `casorix-start.bat`. |
+| `deploy/cloud/refresh-instances.sh` (Cloud: Kunden-Instanzen auf neuen Code bringen) | Ohne die Datei laufen Kunden-Container nach einem neuen Bau (`start.sh`) weiter mit dem alten Image. Das Skript fragt nach und erzeugt jede Instanz aus `casorix:latest` neu; Datenvolumen, Stufe und Einstellungen bleiben, gestoppte Instanzen bleiben gestoppt. Einzeln geht auch der Knopf „Apply settings to instance“ im Betreiberbereich. |
+| `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (Cloud: eigenes Docker-Netz `hs-net-<Label>` je Kunden-Instanz) | Ohne die Datei startet der Verwalter nicht. Ohne die Namen gelten `casorix-portal` und `casorix-caddy` (feste `container_name` in `docker-compose.yml`); passen sie nicht, erreichen Portal und Caddy die Instanz nicht. Bestehende Instanzen wechseln erst mit `bash deploy/cloud/refresh-instances.sh` in ihr eigenes Netz; das alte gemeinsame Netz wird nie automatisch gelöscht. |
 | `PCL_AUTO_REFRESH` (Cloud: Verwalter, Standard 1) | Mit 1 setzt der Verwalter alle 5 Minuten jede Kunden-Instanz, die noch mit einem alten Image läuft, selbst auf das neue Image (Daten und Laufzustand bleiben, kurze Unterbrechung). Mit 0 bleiben Instanzen auf dem alten Stand, bis `bash deploy/cloud/refresh-instances.sh` läuft; neue Welten können dann im App-Menü fehlen. Eine Instanz, die nur angelegt und nie gestartet wurde („created“, z. B. weil `start.sh` den Verwalter mitten im Update neu anlegte), startet der Verwalter selbst; „Open CASORIX“ startet sie ebenfalls. Bewusst gestoppte bleiben aus. | Nach `git pull` reicht `bash deploy/cloud/start.sh`. |
 | `PCL_PEER_WATCH` (Cloud: Verwalter, Standard 15 Sekunden), `PCL_VERWALTER_LOCK` (Sperrdatei, Standard `/tmp/hs-verwalter.lock`) | Legt `start.sh` Portal oder Caddy neu an, hängt der Verwalter sie innerhalb von `PCL_PEER_WATCH` Sekunden wieder in jedes Instanz-Netz, auch unter dem Namen aus `PORTAL_INTERNAL_URL`. Ohne die Sperrdatei (nicht beschreibbar) gilt die Sperre nur im Verwalter selbst; dann können `refresh-instances.sh` und die Selbstreparatur dieselbe Instanz gleichzeitig erneuern, Docker meldet 409 und das Löschen wartet bis zu 30 Sekunden. | Nichts tun; `deploy/cloud/doctor.sh` zeigt den nicht auflösbaren Namen und hängt das Portal selbst wieder ein. |
 | `PCL_HOST_MEM_MAX`, `VERWALTER_MAX` (Cloud: wie viele Kunden ein Server trägt) | Ohne Werte nimmt der Verwalter neue Kunden, solange der Server weniger als 80 % seines Arbeitsspeichers belegt; eine feste Höchstzahl gibt es nicht mehr (früher 50). Ist der Server voll, bekommt ein neuer Kunde keine Instanz, und der Betreiber sieht „The server is full“ im Dashboard und per Mail. Ohne lesbares `/proc/meminfo` (Docker Desktop) gibt es keine Speichergrenze. | Zweiten Server einplanen, sobald das Dashboard „almost full“ meldet. |
@@ -312,7 +313,7 @@ Diese Liste wird bei jeder Änderung am Programm ergänzt. Jede Zeile sagt, was 
 | `server.py`, `waitress`, `PCL_WSGI`, `PCL_HTTP_THREADS` (Webserver für Portal und Instanzen) | Ohne `waitress` (altes Image ohne neues `pip install`) starten Portal und App wie bisher mit dem Testserver von Flask und melden das beim Start. Ohne `server.py` starten sie nicht. `PCL_WSGI=flask` erzwingt den alten Weg, `PCL_HTTP_THREADS` (16) = gleichzeitige Anfragen. | `pip install -r requirements.txt` bzw. `bash deploy/cloud/start.sh`. |
 | `MAIL_SMTP_*` des Kunden (🔑 API keys → Company e-mail) für Benachrichtigungen | Hat der Kunde sein eigenes Postfach eingetragen, gehen seine Benachrichtigungen darüber. Ohne Eintrag oder wenn es scheitert, geht die Mail wie bisher über das Mailkonto der Plattform. | Nichts nötig. |
 | `PCL_RECONNECT_INTERVAL` (Cloud: Verwalter hängt Portal und Caddy regelmäßig erneut in die Instanznetze) | Ohne Wert gelten 300 Sekunden; `0` = nur einmal beim Start des Verwalters. Nach einem Neustart oder Neuanlegen von Caddy oder Portal hängt Docker den neuen Container nicht von selbst in die Netze `hs-net-<Label>`; bis zum nächsten Durchlauf sind die Instanzen über Caddy dann nicht erreichbar. Sofort geht es mit `bash deploy/cloud/start.sh` oder `bash deploy/cloud/refresh-instances.sh`. Scheitert das Verbinden, steht `network_warnings` im Status des Verwalters. |
-| `github_repo.py`, `GITHUB_DEV_TOKEN`, `GITHUB_DEV_REPO` (🔑 API keys → GitHub development, Recht „May work on your GitHub repository“; Cloud und lokal) | Ohne Token und Repository (owner/name) oder ohne das Recht sehen die Agenten das Werkzeug `github` nicht. Mit beidem lesen sie das EINE eingetragene Repository über die GitHub-Schnittstelle (Dateien, Zweige, Testergebnisse der Actions). Dateien senden, Pull Request und Merge laufen nur nach deiner Freigabe, nur auf Zweige `hyperstead/…`, nie auf den Hauptzweig, nie in CI-/Git-Dateien wie `.github/`, nichts, was nach Schlüssel aussieht. Merge nur bei grünen Tests eines eigenen Pull Requests. Nichts wird auf dem Server ausgeführt. Fehlt `github_repo.py`, startet die App nicht. Nimm ein feingranulares Token nur für dieses Repository. |
+| `github_repo.py`, `GITHUB_DEV_TOKEN`, `GITHUB_DEV_REPO` (🔑 API keys → GitHub development, Recht „May work on your GitHub repository“; Cloud und lokal) | Ohne Token und Repository (owner/name) oder ohne das Recht sehen die Agenten das Werkzeug `github` nicht. Mit beidem lesen sie das EINE eingetragene Repository über die GitHub-Schnittstelle (Dateien, Zweige, Testergebnisse der Actions). Dateien senden, Pull Request und Merge laufen nur nach deiner Freigabe, nur auf Zweige `casorix/…`, nie auf den Hauptzweig, nie in CI-/Git-Dateien wie `.github/`, nichts, was nach Schlüssel aussieht. Merge nur bei grünen Tests eines eigenen Pull Requests. Nichts wird auf dem Server ausgeführt. Fehlt `github_repo.py`, startet die App nicht. Nimm ein feingranulares Token nur für dieses Repository. |
 | `deploy/cloud/start.sh`, `Caddyfile.simple`, `CADDYFILE` (Cloud: Einrichtung für Einsteiger) | Ohne `start.sh` geht der Weg über `install-cloud.sh` mit mehr Fragen. `bash deploy/cloud/start.sh` installiert Docker bei Bedarf, stellt drei Fragen (Domain, E-Mail, Instanz-Domain), startet alles und zeigt Adresse, Einrichtungscode und Router-Freigaben. Ohne Domain läuft das Portal per IP-Adresse ohne HTTPS (nur zum Testen). `CADDYFILE` wählt die Caddy-Datei (nur Portal oder Portal und Instanzen). |
 | `firmenpost.py`, `MAIL_IMAP_*`, `MAIL_SMTP_*`, `MAIL_FROM`, `PCL_MAIL_SEND_DAY` (Firmenpost) | Fehlt `firmenpost.py`, startet CASORIX nicht. Ohne die Mail-Zugangsdaten (🔑 API keys → Company e-mail) melden die Agenten, dass Lesen/Senden nicht eingerichtet ist. Falsche Zugangsdaten oder Ports außer 993/143 und 587/465 werden mit einem klaren Satz abgelehnt. Gesendet wird nur nach Freigabe, höchstens `PCL_MAIL_SEND_DAY` (30) am Tag. | Der Kunde trägt sein Postfach in der Oberfläche ein; das Recht „May read and answer e-mail“ setzt er je Agent. |
 | `stripe_api.py` (Cloud: Zahlung mit Stripe) | Fehlt die Datei, startet das Portal nicht. Ohne Stripe-Zugang (Betreiberbereich → Payments: Schlüssel, Webhook-Geheimnis, Preis-Nummern) ist die Zahlung aus: Kunden schicken nur einen Abo-Wunsch, der Betreiber schaltet von Hand frei. Ein Webhook mit falscher Signatur oder zu altem Zeitstempel wird abgelehnt. Bei Kündigung oder ausbleibender Zahlung fällt die Instanz auf die Stufe Test zurück, die Daten bleiben. | Der Betreiber trägt den Stripe-Zugang im Browser ein und testet zuerst im Test-Modus. |
@@ -332,14 +333,14 @@ Diese Liste wird bei jeder Änderung am Programm ergänzt. Jede Zeile sagt, was 
 | Abmelden nur im Profilmenü (`#btnLogout` in `static/index.html`) | Mit Konten (Cloud) steht „Sign out“ nur noch im Profilmenü, nicht mehr in der Seitenleiste. Ohne Konten (lokal mit `APP_TOKEN`) gibt es kein Profilmenü, dann bleibt „Sign out“ in der Seitenleiste unter Account. | Instanz aktualisieren (`git pull`, `start.sh`). Abmelden: Kreis oben rechts → „🚪 Sign out“. |
 | „Nur hochladen“ im Design-Studio (SVG-, PNG-, WebP- oder JPEG-Bilder oder ein ZIP bis 50 MB, CASORIX ordnet die Bilder nach Dateinamen zu) | Ist die ZIP kaputt, größer als 50 MB oder enthält keine Bilder, meldet das Studio genau das; ein zu großes Bild (über 12 MB) wird ausgelassen, der Rest wird trotzdem gebaut. README-, JSON- und Vorschaudateien (`preview`, `cover`) werden übersprungen. Bilder auf einfarbig hellem Grund werden freigestellt, zu große fotoartige Bilder schrittweise verkleinert statt abgelehnt. Erkennt CASORIX eine Rolle nicht, nimmt es ein anderes Bild dafür. | Bilder sinnvoll benennen (z. B. `leitung.png`, `team.png`, `wachstum-01-setzling.png`) und erneut hochladen, oder im Studio die Bilder einzeln tauschen. |
 | `docs/welt-schema.md` (genauer Aufbau einer Design-Datei und Auftrag an eine Bild-KI) | Nur Anleitung, das Programm läuft ohne sie. Fehlt sie, gibt es keine Vorlage für KI-Aufträge. | Aus dem Repository wiederherstellen. |
-| `portal.py`, `portal_mail.py`, `plans.py`, `PORTAL_DB`, `PCL_SETUP_CODE` (Cloud: Portal mit Einrichtungsassistent) | Ohne `PCL_SECRET_KEY` (mindestens 32 Zeichen) startet das Portal nicht und sagt es im Log. Ohne `PCL_SETUP_CODE` erzeugt es bei jedem Start ohne Betreiber einen zufälligen Code im Log (`docker compose logs hyperstead-portal`). Fehlt die Datenbank `PORTAL_DB` (`/data/portal.db`), beginnt der Assistent von vorn. Fehlt `plans.py` oder `portal_mail.py`, startet das Portal nicht (ImportError im Log). | Standard-Start: `docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d`, dann Browser auf Port 8800 und den Assistenten durchgehen. |
+| `portal.py`, `portal_mail.py`, `plans.py`, `PORTAL_DB`, `PCL_SETUP_CODE` (Cloud: Portal mit Einrichtungsassistent) | Ohne `PCL_SECRET_KEY` (mindestens 32 Zeichen) startet das Portal nicht und sagt es im Log. Ohne `PCL_SETUP_CODE` erzeugt es bei jedem Start ohne Betreiber einen zufälligen Code im Log (`docker compose logs casorix-portal`). Fehlt die Datenbank `PORTAL_DB` (`/data/portal.db`), beginnt der Assistent von vorn. Fehlt `plans.py` oder `portal_mail.py`, startet das Portal nicht (ImportError im Log). | Standard-Start: `docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d`, dann Browser auf Port 8800 und den Assistenten durchgehen. |
 | `PCL_TELEGRAM` (Telegram an/aus) | Lokale Version (Pi/Laptop): Telegram ist wie bisher an, sobald `TELEGRAM_BOT_TOKEN` und `TELEGRAM_CHAT_ID` gesetzt sind. Mit `PCL_TELEGRAM=0` ist es aus und unsichtbar (kein Bot, kein 🔑-Eintrag, kein ☁️-Dienst), Meldungen kommen nur in der 📬 Post. Im Cloud-Modus (`PCL_CLOUD=1`) ist Telegram ohne `PCL_TELEGRAM=1` aus. | Lokal nichts tun. In der Cloud nur bei Bedarf `PCL_TELEGRAM=1` setzen und die beiden Telegram-Schlüssel eintragen. |
 | `TELEGRAM_CMD_CHAT_ID` (zweiter Chat nur für Befehle, optional) | Ohne: Befehle, die du selbst ausführen musst, kommen als eigene Nachricht „⌨️ COMMAND for you“ in denselben Chat wie die Post. Die Post selbst bleibt wie bisher. | Gruppe mit dir und dem Bot anlegen, dort `/start` schreiben, die genannte ID eintragen, neu starten. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (Druck per E-Mail, Cloud: unter 🔑 API keys › E-mail printing) | Ohne sie kein Druck per E-Mail. Entfernte Drucker per Adresse und CUPS-Host gehen trotzdem. Cloud: nur öffentliche Mail-Server auf den Ports 25/465/587/2525. | Zugangsdaten des Mail-Kontos eintragen ([docs/cloud-modus.md](docs/cloud-modus.md)). |
 | Python-Paket `cryptography` | Das Fenster 🔑 API keys meldet, dass das Paket fehlt, und speichert nichts. Schlüssel in `.env` funktionieren weiter. | `./venv/bin/pip install -r requirements.txt` (Windows: `venv\Scripts\pip install -r requirements.txt`). |
 | `growth.py` (Programmdatei) | CASORIX startet nicht (Fehler beim Import). | `git pull` erneut ausführen, die Datei gehört zum Programm. |
 | Welt eines Projekts nie gewählt | Das Projekt zeigt die Welt Weltall mit ihren Stufen und Begriffen. | Nichts zu tun. Die Welten Weltall und Atom werden im Grafik-Menü nicht mehr angeboten. |
-| Logo-Dateien in `static/logo/` (`hyperstead.svg` + PNGs) | Seitenleiste und Anmeldeseite zeigen ein leeres Bildfeld, der Browser-Tab zeigt kein Symbol. Fehlt nur `hyperstead.svg`, nimmt der Browser das PNG-Symbol. Alles andere läuft normal. | `git pull` erneut ausführen. Die PNGs lassen sich aus der SVG mit `node docs/logo/logo_png.js` neu erzeugen ([Anleitung](docs/logo-prompt.md)). |
+| Logo-Dateien in `static/logo/` (`casorix.svg` + PNGs) | Seitenleiste und Anmeldeseite zeigen ein leeres Bildfeld, der Browser-Tab zeigt kein Symbol. Fehlt nur `casorix.svg`, nimmt der Browser das PNG-Symbol. Alles andere läuft normal. | `git pull` erneut ausführen. Die PNGs lassen sich aus der SVG mit `node docs/logo/logo_png.js` neu erzeugen ([Anleitung](docs/logo-prompt.md)). |
 | Frühere Welt (Gilde, Tycoon, Gizmo-Stadt) in einem Projekt gespeichert | Das Projekt zeigt automatisch das Weltall. Punkte, Stufe und Ränge bleiben gleich, nur Namen und Symbole ändern sich. | Nichts zu tun. |
 | Keine KI-Aufrufe heute (Betriebszentrale, 💶 in der Leiste) | Zeigt 0 $ bzw. „no calls“. | Nichts zu tun. Kosten sind Schätzungen, eigene Preise per `PCL_PRICES` in `.env`. |
 | Tabelle `firm_links` (ältere `data.db`) | Wird beim Start automatisch angelegt, leer: in Stadt und Kosmos gibt es dann noch keine Zusammenarbeit. | Nichts. |
@@ -409,10 +410,10 @@ In `.env` ergänzen: `TRUST_PROXY=1`, danach Dienst neu starten.
 ```bash
 # cloudflared installieren (siehe developers.cloudflare.com/cloudflare-one/connections/connect-networks)
 cloudflared tunnel login
-cloudflared tunnel create hyperstead
-cloudflared tunnel route dns hyperstead agents.deine-domain.de
+cloudflared tunnel create casorix
+cloudflared tunnel route dns casorix agents.deine-domain.de
 # ~/.cloudflared/config.yml:  ingress: - hostname: agents.deine-domain.de  service: http://127.0.0.1:8787
-cloudflared tunnel run hyperstead
+cloudflared tunnel run casorix
 ```
 
 Zusätzlich dringend empfohlen: **Cloudflare Access** (E-Mail-Login) davor schalten.
@@ -582,7 +583,7 @@ Jedes Gerät merkt sich, welche Kategorien offen sind.
 
 **Telegram einrichten (ca. 2 Minuten):**
 1. In Telegram `@BotFather` → `/newbot` → Token kopieren → `.env`: `TELEGRAM_BOT_TOKEN=…`
-2. `sudo systemctl restart hyperstead`, dem neuen Bot `/start` schreiben → er nennt deine Chat-ID.
+2. `sudo systemctl restart casorix`, dem neuen Bot `/start` schreiben → er nennt deine Chat-ID.
 3. `.env`: `TELEGRAM_CHAT_ID=…` eintragen, Dienst neu starten. Im Web unter „Post“ gibt es eine Testnachricht.
 4. Optional ein zweiter Chat nur für Befehle: in Telegram eine Gruppe mit dir und dem Bot anlegen, dort `/start` schreiben, die genannte ID als `TELEGRAM_CMD_CHAT_ID=…` eintragen, neu starten. Jeder Befehl aus der Post (Codeblöcke `bash`/`powershell` und das Feld `owner_commands` der Agenten) kommt dann einzeln zum Kopieren dorthin. Ohne diese Zeile kommen die Befehle als eigene Nachricht „⌨️“ in den normalen Chat. Der Befehls-Chat steuert nichts.
 
@@ -705,7 +706,7 @@ Läuft ohne Internet und ohne Keys (Anbieter `mock`, eigene Datenbank).
   `ONEDRIVE_CLIENT_ID`), Schritt für Schritt in [docs/cloud.md](docs/cloud.md). Bei Google und Microsoft meldest du dich danach im Fenster
   **☁️ Cloud** an: Es zeigt einen Code, den du am Handy auf der Seite von Google bzw. Microsoft eingibst (klappt ohne HTTPS).
   Die Anmeldung liegt in `tokens/` neben `.env`, nie in der Datenbank.
-- **Zielordner:** je Projekt und Dienst im Fenster ☁️ Cloud (Standard `Hyperstead/<Projektname>`). Agenten dürfen nur einen
+- **Zielordner:** je Projekt und Dienst im Fenster ☁️ Cloud (Standard `CASORIX/<Projektname>`). Agenten dürfen nur einen
   Unterordner darunter wählen, z. B. wenn du ihn im Auftrag nennst.
 - **Selbst hochladen:** 📁 Dateien → ☁️ neben der Datei → Ziel und Ordner wählen. Du bekommst den Link.
 - **Agenten:** Recht **„May upload to the cloud“** (setzt nur du). Werkzeug `cloud_upload`; jeder Upload wartet unter ✋ Approvals,

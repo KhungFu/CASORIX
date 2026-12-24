@@ -175,7 +175,7 @@ def test_skripte_rufen_pruefung_auf():
     ps = (ROOT / "install.ps1").read_text(encoding="utf-8")
     assert "voraussetzungen.py" in ps and ".requirements.sha256" in ps
     assert all(ord(c) < 128 for c in ps)  # Windows PowerShell 5.1 liest .ps1 ohne BOM als ANSI
-    bat = (ROOT / "deploy" / "windows" / "hyperstead-start.bat").read_bytes()
+    bat = (ROOT / "deploy" / "windows" / "casorix-start.bat").read_bytes()
     assert b"voraussetzungen.py --start" in bat and b"\r\n" in bat
     assert bat.index(b"voraussetzungen.py --start") < bat.index(b"app.py")
 

@@ -8,7 +8,7 @@ import time
 
 import requests
 
-URL = os.environ.get("VERWALTER_URL", "http://hyperstead-verwalter:8790").rstrip("/")
+URL = os.environ.get("VERWALTER_URL", "http://casorix-verwalter:8790").rstrip("/")
 
 
 def token():

@@ -224,7 +224,7 @@ def footer_html(lang, form=True):
     links = [f'<a href="/impressum">{_e(x["imprint"])}</a>', f'<a href="/datenschutz">{_e(x["privacy"])}</a>']
     if form:
         links.insert(0, f'<a href="/auftrag">{_e(x["order"])}</a>')
-    return ('\n<footer data-hyperstead="legal" style="all:initial;display:block;box-sizing:border-box;width:100%;padding:14px 16px;'
+    return ('\n<footer data-casorix="legal" style="all:initial;display:block;box-sizing:border-box;width:100%;padding:14px 16px;'
             'background:#1d1d1f;color:#e8e8ea;font:13px/1.5 system-ui,sans-serif;text-align:center">'
             + ' &middot; '.join(x.replace('<a ', '<a style="color:#fdba74;font:inherit" ') for x in links)
             + f'<div style="margin-top:6px;opacity:.8">{_e(x["ai"])}</div></footer>\n')

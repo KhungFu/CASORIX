@@ -4,7 +4,7 @@
 }
 
 {$PORTAL_HOST} {
-	reverse_proxy hyperstead-portal:8787 {
+	reverse_proxy casorix-portal:8787 {
 		header_up X-PCL-Proxy {$PCL_PROXY_KEY}
 		header_up -CF-Connecting-IP
 	}

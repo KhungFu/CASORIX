@@ -84,8 +84,8 @@ def test_atom_steht_still_und_logo():
     assert "atomTick" not in HTML and "startAtom" not in HTML
     root = os.path.join(os.path.dirname(__file__), "..")
     for n in (32, 180, 192, 512, 1024):
-        assert os.path.isfile(os.path.join(root, "static", "logo", f"hyperstead-{n}.png"))
-    assert 'rel="icon"' in HTML and "/static/logo/hyperstead-192.png" in HTML
+        assert os.path.isfile(os.path.join(root, "static", "logo", f"casorix-{n}.png"))
+    assert 'rel="icon"' in HTML and "/static/logo/casorix-192.png" in HTML
     app = open(os.path.join(root, "app.py"), encoding="utf-8").read()
     assert '"/static/logo/"' in app
 
@@ -130,13 +130,13 @@ def test_logo_svg_netz_hexagon(client):
     """Neues Logo (Wunsch ABI 2026-12-15, Variante A Netz-Hexagon): SVG ohne Skript/Fremdbezug, ueberall als Favicon, ohne Anmeldung abrufbar."""
     import xml.etree.ElementTree as ET
     root = os.path.join(os.path.dirname(__file__), "..")
-    src = open(os.path.join(root, "static", "logo", "hyperstead.svg"), encoding="utf-8").read()
+    src = open(os.path.join(root, "static", "logo", "casorix.svg"), encoding="utf-8").read()
     ET.fromstring(src)  # gueltiges XML
     low = src.lower()
     assert "<script" not in low and "href" not in low and "<text" not in low  # sprachneutral, nichts nachladen
-    link = '<link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">'
+    link = '<link rel="icon" type="image/svg+xml" href="/static/logo/casorix.svg">'
     assert link in HTML
     for f in ("app.py", "portal.py"):
         assert open(os.path.join(root, f), encoding="utf-8").read().count(link) >= 2
-    r = client.get("/static/logo/hyperstead.svg")
+    r = client.get("/static/logo/casorix.svg")
     assert r.status_code == 200 and "svg" in r.headers.get("Content-Type", "")

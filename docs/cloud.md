@@ -10,7 +10,7 @@ CASORIX kann fertige Dateien aus einem Projekt hochladen:
   Telegram nimmt Dateien bis 50 MB.
 
 Das Fenster **☁️ Cloud** in der Seitenleiste zeigt, welcher Dienst bereit ist, und legt den **Zielordner je Projekt** fest
-(Standard: `Hyperstead/<Projektname>`). Nennst du einem Agenten im Auftrag einen Ordner, legt er ihn darunter an.
+(Standard: `CASORIX/<Projektname>`). Nennst du einem Agenten im Auftrag einen Ordner, legt er ihn darunter an.
 Beim Hochladen von Hand gilt der Ordner, den du im Dialog eintippst.
 
 Alle Zugangsdaten stehen in `.env`. Die Anmeldung bei Google und Microsoft speichert CASORIX in `tokens/`
@@ -38,7 +38,7 @@ einmal selbst an. Nach jeder Änderung an `.env` CASORIX neu starten.
 Dateien bis 50 MB landen als Datei im Repo (gleicher Name = neue Version, die alte bleibt in der Historie).
 Größere Dateien (Filme) hängt CASORIX an ein Release namens `paperclip-ablage` (bis 2 GB je Datei).
 
-Bitte **nicht** das Programm-Repo `hyperstead` (früher `paperclip-lite`) selbst nehmen, sonst landen Ergebnisse zwischen dem Programmcode.
+Bitte **nicht** das Programm-Repo `casorix` (früher `paperclip-lite`) selbst nehmen, sonst landen Ergebnisse zwischen dem Programmcode.
 
 ## Google Drive (ca. 10 Minuten, einmalig)
 

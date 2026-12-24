@@ -125,8 +125,8 @@ def test_cloud_instanz_traut_nur_der_adresse_des_proxy(monkeypatch):
     monkeypatch.setattr(A, "TRUST_PROXY", True)
     monkeypatch.setattr(A, "CLOUD", True)
     monkeypatch.delenv("PCL_PROXY_KEY", raising=False)
-    monkeypatch.setenv("PCL_PROXY_HOST", "hyperstead-caddy")
-    monkeypatch.setattr(A, "_proxy_addrs", lambda host: frozenset({"172.20.0.2"}) if host == "hyperstead-caddy" else frozenset())
+    monkeypatch.setenv("PCL_PROXY_HOST", "casorix-caddy")
+    monkeypatch.setattr(A, "_proxy_addrs", lambda host: frozenset({"172.20.0.2"}) if host == "casorix-caddy" else frozenset())
     h = {"X-Forwarded-For": "203.0.113.7", "X-Forwarded-Proto": "https"}
     with A.app.test_request_context("/", headers=h, environ_base={"REMOTE_ADDR": "172.20.0.2"}):
         assert A.client_ip() == "203.0.113.7" and A.is_https()  # echter Caddy
@@ -175,12 +175,12 @@ def test_instanz_env_ohne_mailzugang_und_ohne_proxy_schluessel(V):
                                           "PCL_MAIL_PORT": "587", "PCL_MAIL_OAUTH_CLIENT_ID": "i", "PCL_MAIL_OAUTH_CLIENT_SECRET": "s",
                                           "PCL_MAIL_OAUTH_REFRESH": "r", "PCL_PROXY_KEY": "k" * 20, "PCL_TZ": "Europe/Berlin"}))
     assert not [k for k in e if k.startswith("PCL_MAIL")] and "PCL_PROXY_KEY" not in e
-    assert e["PCL_TZ"] == "Europe/Berlin" and e["PCL_PROXY_HOST"] == "hyperstead-caddy" and e["TRUST_PROXY"] == "1"
+    assert e["PCL_TZ"] == "Europe/Berlin" and e["PCL_PROXY_HOST"] == "casorix-caddy" and e["TRUST_PROXY"] == "1"
 
 
 def test_proxy_host_kommt_aus_dem_betreiber_nicht_aus_portal_eingaben(V, monkeypatch):
     e = _env(V.build_spec("c1", "trial", {"PCL_PROXY_HOST": "evil.example"}))
-    assert e["PCL_PROXY_HOST"] == "hyperstead-caddy"
+    assert e["PCL_PROXY_HOST"] == "casorix-caddy"
     monkeypatch.setenv("PCL_PROXY_CONTAINER", "mein-caddy")
     assert _env(V.build_spec("c1", "trial", {}))["PCL_PROXY_HOST"] == "mein-caddy"
 
@@ -286,7 +286,7 @@ def test_instanz_sendet_mail_ueber_das_portal(monkeypatch):
     for k in ("PCL_MAIL_HOST", "PCL_MAIL_PASSWORD"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("PCL_CLOUD", "1")
-    monkeypatch.setenv("PCL_PORTAL_URL", "http://hyperstead-portal:8787")
+    monkeypatch.setenv("PCL_PORTAL_URL", "http://casorix-portal:8787")
     monkeypatch.setenv("PCL_LABEL", "c7")
     monkeypatch.setenv("PCL_SECRET_KEY", "i" * 40)
     assert KO.mail_cfg() is None and KO.mail_available()
@@ -296,7 +296,7 @@ def test_instanz_sendet_mail_ueber_das_portal(monkeypatch):
         status_code = 200
     monkeypatch.setattr(requests, "post", lambda url, json=None, timeout=0, headers=None: seen.update(url=url, json=json, headers=headers) or R())
     KO.send_mail("anna@example.com", "Hi", "Text")
-    assert seen["url"] == "http://hyperstead-portal:8787/api/instance-mail/c7" and seen["json"]["to"] == "anna@example.com"
+    assert seen["url"] == "http://casorix-portal:8787/api/instance-mail/c7" and seen["json"]["to"] == "anna@example.com"
     assert seen["headers"]["Authorization"] == "Bearer " + IN.mail_token("i" * 40)
     R.status_code = 403
     with pytest.raises(KO.AccountError):
@@ -309,7 +309,7 @@ def test_instanz_sendet_mail_ueber_das_portal(monkeypatch):
 def test_ohne_portal_oder_lokal_kein_mailweg(monkeypatch):
     import konten as KO
     monkeypatch.delenv("PCL_MAIL_HOST", raising=False)
-    monkeypatch.setenv("PCL_PORTAL_URL", "http://hyperstead-portal:8787")
+    monkeypatch.setenv("PCL_PORTAL_URL", "http://casorix-portal:8787")
     monkeypatch.setenv("PCL_LABEL", "c7")
     monkeypatch.setenv("PCL_SECRET_KEY", "i" * 40)
     monkeypatch.setenv("PCL_CLOUD", "0")
@@ -349,7 +349,7 @@ def test_caddyfiles_schicken_instanzen_keinen_proxy_schluessel():
     gefunden = 0
     for f in _caddyfiles():
         for ziel, body in _reverse_proxies(f.read_text(encoding="utf-8")):
-            if ziel.startswith("hyperstead-portal"):
+            if ziel.startswith("casorix-portal"):
                 continue  # nur das Portal selbst glaubt dem Schluessel (portal.py)
             gefunden += 1
             assert "X-PCL-Proxy" not in body and "PCL_PROXY_KEY" not in body, f"{f.name}: Instanz-Block {ziel} schickt den Proxy-Schluessel"
@@ -368,5 +368,5 @@ def test_caddyfiles_schluessel_nur_zum_portal():
         text = f.read_text(encoding="utf-8")
         code = "\n".join(l for l in text.splitlines() if not l.strip().startswith("#"))
         mit = sum(1 for l in code.splitlines() if re.search(r"X-PCL-Proxy|PCL_PROXY_KEY", l))
-        portal = sum(1 for ziel, body in _reverse_proxies(text) if ziel.startswith("hyperstead-portal") and "X-PCL-Proxy" in body)
+        portal = sum(1 for ziel, body in _reverse_proxies(text) if ziel.startswith("casorix-portal") and "X-PCL-Proxy" in body)
         assert mit == portal, f"{f.name}: Schluessel ausserhalb des Portal-Blocks"

@@ -2,7 +2,7 @@
 """Windows: Voraussetzungen pruefen und fehlende Teile NUR NACH RUECKFRAGE nachinstallieren.
 
     venv\\Scripts\\python.exe voraussetzungen.py            # pruefen, Liste zeigen, vor jeder Installation fragen (install.ps1)
-    venv\\Scripts\\python.exe voraussetzungen.py --start    # beim Start (hyperstead-start.bat): eine Frage mit 20 s Zeit,
+    venv\\Scripts\\python.exe voraussetzungen.py --start    # beim Start (casorix-start.bat): eine Frage mit 20 s Zeit,
                                                          #   ohne Antwort startet CASORIX einfach (Autostart haengt nie)
     venv\\Scripts\\python.exe voraussetzungen.py --liste    # nur zeigen, nichts fragen, nichts installieren
 
@@ -510,16 +510,16 @@ def in_venv():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Voraussetzungen pruefen und nach Rueckfrage nachinstallieren (Windows)")
-    ap.add_argument("--start", action="store_true", help="Modus fuer hyperstead-start.bat (eine Frage, 20 s Zeit)")
+    ap.add_argument("--start", action="store_true", help="Modus fuer casorix-start.bat (eine Frage, 20 s Zeit)")
     ap.add_argument("--liste", action="store_true", help="nur zeigen, nichts installieren")
     a = ap.parse_args(argv)
     if not WIN:
         print("voraussetzungen.py ist fuer Windows. Auf dem Pi/Linux: ./install.sh (bzw. ./install.sh --update)")
         return 0
     vpy = HERE / "venv" / "Scripts" / "python.exe"
-    if not in_venv() and vpy.exists() and not os.environ.get("HYPERSTEAD_VORAUS_REEXEC"):
+    if not in_venv() and vpy.exists() and not os.environ.get("CASORIX_VORAUS_REEXEC"):
         return subprocess.call([str(vpy), __file__, *(argv if argv is not None else sys.argv[1:])],
-                               env=dict(os.environ, HYPERSTEAD_VORAUS_REEXEC="1"))
+                               env=dict(os.environ, CASORIX_VORAUS_REEXEC="1"))
     os.system("")  # Farben/Steuerzeichen in cmd.exe
     for k, v in env_lesen().items():
         os.environ.setdefault(k, v)

@@ -10,7 +10,7 @@ Modell: FLUX.2 klein 4B (Apache 2.0, auch kommerziell nutzbar), auf 4 Bit verkle
 ## Was du brauchst
 
 - Windows 10/11, 64 Bit, mindestens 8 GB RAM, etwa 6 GB freier Platz auf `C:`
-- CASORIX-Ordner auf dem Laptop (für das Einrichtungsskript), z. B. `C:\Users\<Name>\hyperstead` (ältere Installationen: `paperclip-lite`)
+- CASORIX-Ordner auf dem Laptop (für das Einrichtungsskript), z. B. `C:\Users\<Name>\casorix` (ältere Installationen: `paperclip-lite`)
 - Laptop am Strom, Energiesparen aus
 
 Wichtig: Auf der GitHub-Seite von stable-diffusion.cpp **nicht** die Ordner (`assets`, `docs`, `examples`) anklicken.
@@ -23,7 +23,7 @@ von selbst.
 2. Diese Zeilen eingeben, jeweils mit Enter:
 
    ```powershell
-   cd $HOME\hyperstead
+   cd $HOME\casorix
    git pull
    powershell -ExecutionPolicy Bypass -File deploy\windows\bildrechner-einrichten.ps1
    ```
@@ -66,7 +66,7 @@ C:\bildrechner\
    SDCPP_URL=http://127.0.0.1:1234
    ```
 
-5. CASORIX neu starten (Startfenster schließen, `deploy\windows\hyperstead-start.bat`) und prüfen:
+5. CASORIX neu starten (Startfenster schließen, `deploy\windows\casorix-start.bat`) und prüfen:
    `venv\Scripts\python.exe selftest.py web`. Das erzeugt zwei Testbilder und dauert mehrere Minuten.
 
 Meldet die Startdatei „sd-server.exe fehlt“ oder „Modelldatei fehlt“: Schritt 1 wiederholen.
@@ -125,7 +125,7 @@ IMAGE_STYLE=farbige Buntstiftzeichnung auf Pastellflaeche, sichtbare Strichstruk
 # IMAGE_FALLBACK=pollinations
 ```
 
-Dann `sudo systemctl restart hyperstead` und `./venv/bin/python selftest.py web`.
+Dann `sudo systemctl restart casorix` und `./venv/bin/python selftest.py web`.
 Der Selbsttest erzeugt ein Bild und eins mit Referenz, das dauert entsprechend.
 
 ## 7. Bildrechner nur als Ersatz (wenn der Hauptanbieter ausfällt)
@@ -140,7 +140,7 @@ IMAGE_FALLBACK=sdcpp                 # oder sdcpp,pollinations: ist auch der Lap
 ```
 
 Der Bildrechner bekommt dieselben Referenzbilder, das Ergebnis beginnt mit „NOTE: switched to your own image computer (sdcpp)“.
-Ist er aus, steht der Grund in der Meldung. Unter Windows bietet `hyperstead-start.bat` auch in diesem Fall an, ihn zu starten.
+Ist er aus, steht der Grund in der Meldung. Unter Windows bietet `casorix-start.bat` auch in diesem Fall an, ihn zu starten.
 CASORIX neu starten, damit die `.env` gilt.
 
 Weitere Schalter: `SDCPP_SIZE` (längste Bildseite, Standard 1024; 768 ist etwa doppelt so schnell),

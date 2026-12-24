@@ -22,16 +22,16 @@ einem echten Windows-Rechner.
 
 1. Auf dem Laptop CASORIX beenden (Fenster schließen). Die Testdaten werden gleich überschrieben:
    bei Bedarf `data.db` und `workspace` vorher umbenennen.
-2. Auf dem Pi: `sudo systemctl stop hyperstead`
+2. Auf dem Pi: `sudo systemctl stop casorix`
 3. Vom Pi in den CASORIX-Ordner des Laptops kopieren: `data.db`, den ganzen Ordner `workspace/` und `.env`.
    Am einfachsten in PowerShell auf dem Laptop (Benutzer und Pfad auf dem Pi anpassen):
 
    ```powershell
-   cd $HOME\hyperstead
+   cd $HOME\casorix
    # auf dem Pi liegt eine ältere Installation oft noch in ~/paperclip-lite, dann den Pfad hier anpassen
-   scp pi@dexter:~/hyperstead/data.db .
-   scp pi@dexter:~/hyperstead/.env .
-   scp -r pi@dexter:~/hyperstead/workspace .
+   scp pi@dexter:~/casorix/data.db .
+   scp pi@dexter:~/casorix/.env .
+   scp -r pi@dexter:~/casorix/workspace .
    ```
 
 4. In der kopierten `.env` prüfen:
@@ -40,8 +40,8 @@ einem echten Windows-Rechner.
      stellen (Menü „⚠ Modelle“).
    - `SDCPP_URL=http://127.0.0.1:1234`.
    - `PCL_ALLOW_SHELL`: Freigegebene Befehle laufen jetzt in `cmd.exe`, Linux-Befehle gehen dort nicht.
-5. Laptop starten (`deploy\windows\hyperstead-start.bat`) und prüfen: Firmen, Aufträge, Post und Telegram da?
-6. Erst dann auf dem Pi abschalten: `sudo systemctl disable hyperstead`. Die Daten auf dem Pi bleiben als
+5. Laptop starten (`deploy\windows\casorix-start.bat`) und prüfen: Firmen, Aufträge, Post und Telegram da?
+6. Erst dann auf dem Pi abschalten: `sudo systemctl disable casorix`. Die Daten auf dem Pi bleiben als
    Sicherung liegen.
 7. Wer von außen über die alte Adresse (DDNS/Router-Weiterleitung) kam: im Router die Weiterleitung von Port 8787
    auf die IP des Laptops umstellen.
@@ -56,11 +56,11 @@ Mit Git (PowerShell):
 
 ```powershell
 cd $HOME
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead
-cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix
+cd casorix
 ```
 
-Ohne Git: auf GitHub (angemeldet) **Code → Download ZIP**, entpacken, z. B. nach `C:\hyperstead`. Eine ältere Installation im Ordner `paperclip-lite` darf dort bleiben.
+Ohne Git: auf GitHub (angemeldet) **Code → Download ZIP**, entpacken, z. B. nach `C:\casorix`. Eine ältere Installation im Ordner `paperclip-lite` darf dort bleiben.
 
 ## 2. Installieren
 
@@ -103,7 +103,7 @@ Nur anzeigen, nichts installieren: `venv\Scripts\python.exe voraussetzungen.py -
 
 ## 3. Starten
 
-Doppelklick auf `deploy\windows\hyperstead-start.bat` (oder `venv\Scripts\python.exe app.py`).
+Doppelklick auf `deploy\windows\casorix-start.bat` (oder `venv\Scripts\python.exe app.py`).
 Dann im Browser: <http://127.0.0.1:8787>
 
 Die Startdatei prüft vorher dieselben Voraussetzungen. Fehlt etwas, zeigt sie die Liste und fragt einmal:
@@ -125,7 +125,7 @@ powercfg /change standby-timeout-ac 0
 
 Aufruf dann über `http://<IP des Laptops>:8787` (IP mit `ipconfig`). Von unterwegs am sichersten über Tailscale.
 
-Autostart: Win+R, `shell:startup`, Verknüpfungen zu `deploy\windows\hyperstead-start.bat` und (falls genutzt)
+Autostart: Win+R, `shell:startup`, Verknüpfungen zu `deploy\windows\casorix-start.bat` und (falls genutzt)
 `C:\bildrechner\bildrechner-start.bat` hineinlegen. Der Laptop muss dafür angemeldet starten: Windows-Anmeldung
 ohne Passwort (netplwiz) oder automatische Anmeldung einrichten, sonst startet nach einem Stromausfall nichts.
 

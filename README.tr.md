@@ -4,7 +4,7 @@
 
 **A WORLD OF POSSIBILITIES** · The operating system for intelligent companies.
 
-Programın eski adı Hyperstead'di. Mevcut kurulumlar değişiklik gerektirmeden çalışmaya devam etsin diye klasör, hizmet, kapsayıcılar ve bazı dosyalar teknik olarak `hyperstead` adını taşımaya devam eder.
+Programın eski adı Hyperstead'di. Mevcut kurulumlar eski klasörlerinde (`hyperstead` veya `paperclip-lite`) kalabilir. Bir kez `./install.sh --service` çalıştırana kadar hizmetin adı orada `hyperstead` olarak kalır.
 
 Düğüm editörü olarak bir yapay zekâ ajan ekibi; kendi sunucunuzda çalışır ve Raspberry Pi için yeterince hafiftir.
 Proje oluşturun, ajanları sürükleyip alana bırakın, bağlayın (patron → çalışan), her düğüm için yapay zekâ sağlayıcısını, çalışma talimatını ve yetkileri ayarlayın ve görev atayın.
@@ -29,9 +29,9 @@ Bir bilgisayardan diğerine taşıma: CASORIX'i durdurun ve `data.db`, `workspac
 ### Raspberry Pi / Linux
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead && cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
 ./install.sh --service     # venv, bağımlılıklar, rastgele şifreli .env, systemd hizmeti
-nano .env                  # API anahtarlarını girin, ardından: sudo systemctl restart hyperstead
+nano .env                  # API anahtarlarını girin, ardından: sudo systemctl restart casorix
 ```
 
 Hizmet olmadan: `./install.sh` ve sonra `./venv/bin/python app.py` → http://127.0.0.1:8787.
@@ -43,13 +43,13 @@ Daha fazla özellik (video, OCR, derleyiciler, tarayıcı): `./install.sh --all`
 CASORIX klasöründe PowerShell:
 
 ```powershell
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead; cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix; cd casorix
 powershell -ExecutionPolicy Bypass -File install.ps1
 notepad .env
-deploy\windows\hyperstead-start.bat
+deploy\windows\casorix-start.bat
 ```
 
-`install.ps1` ardından tüm gereksinimleri denetler (video, ses, tarayıcı, OCR, film stüdyosu, görüntü sunucusu, Rust, derleyiciler), eksik her parçayı komutu ve boyutuyla gösterir ve **her kurulumdan önce sorar** (j/n = evet/hayır, a = sonrakilerin hepsine evet, x = sonrakilerin hepsine hayır). “j” olmadan hiçbir şey kurulmaz. `hyperstead-start.bat` her başlatmada yeniden denetler ve 20 saniye süreli tek bir soru sorar; yanıt gelmezse CASORIX yine başlar (otomatik başlatma asla takılmaz). Yalnızca göstermek için: `venv\Scripts\python.exe voraussetzungen.py --liste`.
+`install.ps1` ardından tüm gereksinimleri denetler (video, ses, tarayıcı, OCR, film stüdyosu, görüntü sunucusu, Rust, derleyiciler), eksik her parçayı komutu ve boyutuyla gösterir ve **her kurulumdan önce sorar** (j/n = evet/hayır, a = sonrakilerin hepsine evet, x = sonrakilerin hepsine hayır). “j” olmadan hiçbir şey kurulmaz. `casorix-start.bat` her başlatmada yeniden denetler ve 20 saniye süreli tek bir soru sorar; yanıt gelmezse CASORIX yine başlar (otomatik başlatma asla takılmaz). Yalnızca göstermek için: `venv\Scripts\python.exe voraussetzungen.py --liste`.
 
 Windows'ta eksik olanlar, otomatik başlatma ve Pi ile paralel çalışma: [docs/windows.md](docs/windows.md).
 Sonradan güncelleme: `git pull`, ardından yeniden başlatın.
@@ -57,7 +57,7 @@ Sonradan güncelleme: `git pull`, ardından yeniden başlatın.
 ### macOS (test edildi)
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead && cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 cp .env.example .env       # APP_TOKEN=<uzun şifre> girin, API anahtarlarını ekleyin
 ./venv/bin/python app.py   # http://127.0.0.1:8787
@@ -92,18 +92,18 @@ Kılavuz ve senaryo biçimi (Almanca): [docs/filmstudio.md](docs/filmstudio.md).
 
 ## İşletim: kim neyi, nerede, ne zaman, nasıl yapar
 
-**Kim:** Bunların hepsini bilgisayarın sahibi (siz) yapar, ajanlar değil. Komutlar CASORIX klasöründe çalışır: Pi'de terminalde (`cd ~/hyperstead`), Windows'ta PowerShell'de
-(`cd $HOME\hyperstead`, ya da klasörü nereye koyduysanız orada).
+**Kim:** Bunların hepsini bilgisayarın sahibi (siz) yapar, ajanlar değil. Komutlar CASORIX klasöründe çalışır: Pi'de terminalde (`cd ~/casorix`), Windows'ta PowerShell'de
+(`cd $HOME\casorix`, ya da klasörü nereye koyduysanız orada).
 
 ### Kısa genel bakış
 
 | Ne | Ne zaman | Raspberry Pi / Linux (hizmetle) | Windows |
 | --- | --- | --- | --- |
-| Başlatma | kurulumdan sonra, otomatik başlatma olmadan yeniden başlatmadan sonra | `sudo systemctl start hyperstead` | `deploy\windows\hyperstead-start.bat` dosyasına çift tıklayın (pencereyi açık bırakın) |
-| Durdurma | taşımadan, yedeklemeden, güncellemeden önce | `sudo systemctl stop hyperstead` | başlatma penceresini kapatın (ya da içinde Ctrl+C) |
-| Yeniden başlatma | `.env` her değiştiğinde, güncellemeden sonra | `sudo systemctl restart hyperstead` | başlatma penceresini kapatın, `hyperstead-start.bat` dosyasını yeniden çalıştırın |
-| Çalışıyor mu? | sorun olduğunda | `systemctl status hyperstead` | başlatma penceresi açık mı? Tarayıcı: <http://127.0.0.1:8787> |
-| Günlüğe bakma | hatalarda | `journalctl -u hyperstead -f` (Ctrl+C ile çıkılır) | başlatma penceresinde görünür |
+| Başlatma | kurulumdan sonra, otomatik başlatma olmadan yeniden başlatmadan sonra | `sudo systemctl start casorix` | `deploy\windows\casorix-start.bat` dosyasına çift tıklayın (pencereyi açık bırakın) |
+| Durdurma | taşımadan, yedeklemeden, güncellemeden önce | `sudo systemctl stop casorix` | başlatma penceresini kapatın (ya da içinde Ctrl+C) |
+| Yeniden başlatma | `.env` her değiştiğinde, güncellemeden sonra | `sudo systemctl restart casorix` | başlatma penceresini kapatın, `casorix-start.bat` dosyasını yeniden çalıştırın |
+| Çalışıyor mu? | sorun olduğunda | `systemctl status casorix` | başlatma penceresi açık mı? Tarayıcı: <http://127.0.0.1:8787> |
+| Günlüğe bakma | hatalarda | `journalctl -u casorix -f` (Ctrl+C ile çıkılır) | başlatma penceresinde görünür |
 | Güncelleme | yeni bir sürüm olduğunda (ör. birleştirilmiş bir pull request'ten sonra) | aşağıya bakın | aşağıya bakın |
 | Kontrol | kurulumdan, güncellemeden, yeni anahtarlardan sonra | `python3 selftest.py` | `python selftest.py` |
 | Anahtarlar / ayarlar | yeni anahtar, başka görsel sağlayıcısı | `nano .env`, sonra yeniden başlatın | `notepad .env`, sonra yeniden başlatın |
@@ -114,21 +114,21 @@ Kılavuz ve senaryo biçimi (Almanca): [docs/filmstudio.md](docs/filmstudio.md).
 **Raspberry Pi / Linux**, terminalde:
 
 ```bash
-cd ~/hyperstead
+cd ~/casorix
 git pull
 ./install.sh               # yalnızca requirements.txt değiştiyse gerekir; .env değişmez
-sudo systemctl restart hyperstead
+sudo systemctl restart casorix
 python3 selftest.py llm     # yapay zekâ sağlayıcılarının yanıt verdiğini kısaca kontrol edin
 ```
 
 **Windows**, PowerShell'de:
 
-1. `cd $HOME\hyperstead`
+1. `cd $HOME\casorix`
 2. `git pull`
 3. Yalnızca paketler değiştiyse (ya da emin değilseniz): `powershell -ExecutionPolicy Bypass -File install.ps1`
    (mevcut `.env` değişmez).
 4. CASORIX'in siyah başlatma penceresini kapatın.
-5. `deploy\windows\hyperstead-start.bat` dosyasını yeniden başlatın (çift tıklayın ya da PowerShell'e yazın).
+5. `deploy\windows\casorix-start.bat` dosyasını yeniden başlatın (çift tıklayın ya da PowerShell'e yazın).
 6. Kontrol: `python selftest.py llm`
 
 `git pull` „local changes would be overwritten“ diyorsa, programın bir dosyasını kendiniz değiştirmişsiniz demektir.
@@ -138,7 +138,7 @@ bundan asla etkilenmez, çünkü Git bunları bilmez.
 ### Otomatik başlatma
 
 - **Pi:** `./install.sh --service` hizmeti kurar; böylece her açılışta kendiliğinden başlar.
-- **Windows:** Win+R tuşlarına basın, `shell:startup` yazın ve oraya `deploy\windows\hyperstead-start.bat` dosyasının bir kısayolunu koyun
+- **Windows:** Win+R tuşlarına basın, `shell:startup` yazın ve oraya `deploy\windows\casorix-start.bat` dosyasının bir kısayolunu koyun
   (kullanıyorsanız `bildrechner-start.bat` dosyasının da). Bunun için Windows'un kendiliğinden oturum açması gerekir
   ([docs/windows.md](docs/windows.md), bölüm 4).
 
@@ -192,7 +192,7 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | Şifre (`APP_TOKEN`) yok ve adres `localhost` ya da `127.0.0.1` değil | CASORIX “Without a password …” (403) yanıtını verir. Böylece yabancı bir web sitesi tarayıcı üzerinden uygulamaya gizlice erişemez (DNS rebinding). Bulut hesapları ve şifreli kurulumlar etkilenmez. | `http://localhost:8787` adresini açın ya da `.env` içinde `APP_TOKEN` (en az 12 karakter) belirleyip yeniden başlatın. |
 | `.env` içindeki bir ayar (satır yok ya da `#` ile kapalı) | CASORIX varsayılan değeri kullanır. Tüm ayarlar açıklamaları ve varsayılan değerleriyle `.env.example` dosyasında (gerçek değerler olmadan) yer alır; güncelleme mevcut bir `.env` dosyasının üzerine yazmaz. | İstediğiniz satırı `.env.example` dosyasından `.env` dosyasına kopyalayın, değeri girin, yeniden başlatın. |
 | `env_sync.py` için şablon (`.env.example` ya da `deploy/cloud/env.example`) | `env_sync.py` `ERROR: template not found` bildirir ve hiçbir şeyi değiştirmez. `--write` olmadan betik hiçbir şeyi değiştirmez; `--write` ile önce her zaman `.env.bak-<zaman>` oluşturulur (yalnızca sizin okuyabileceğiniz). | Depoyu güncelleyin (`git pull`) ya da şablonu `--template <yol>` ile belirtin. |
-| Windows ek programları (ffmpeg, Piper/edge-tts, tarayıcı, Tesseract + diller, Poppler, Blender, görüntü sunucusu, Rust + Build Tools, Node/TypeScript, Java, Go, GCC, Git Bash, Ruby, PHP, Lua) | `install.ps1` ve `hyperstead-start.bat` listeyi komutlarla gösterir ve her kurulumdan önce sorar. “n” ile reddedilenler `.voraussetzungen-nein` dosyasında tutulur: başlatma artık sormaz, `install.ps1` yeniden sorar. `requirements.txt` son kurulumdan beri değiştiyse başlatma `pip install` önerir. Yeni kurulan programlar yeni pencere açmadan bulunur (PATH başlangıçta genişletilir). Görüntü sunucusu çalışmıyorsa (`IMAGE_PROVIDER=sdcpp`, yerel) başlatma onu çalıştırmayı önerir. | Pencerede “j” ile yanıtlayın ya da `powershell -ExecutionPolicy Bypass -File install.ps1` çalıştırın. Bir kurulum olmazsa, elle yapmak için komut çıktıda yazar. |
+| Windows ek programları (ffmpeg, Piper/edge-tts, tarayıcı, Tesseract + diller, Poppler, Blender, görüntü sunucusu, Rust + Build Tools, Node/TypeScript, Java, Go, GCC, Git Bash, Ruby, PHP, Lua) | `install.ps1` ve `casorix-start.bat` listeyi komutlarla gösterir ve her kurulumdan önce sorar. “n” ile reddedilenler `.voraussetzungen-nein` dosyasında tutulur: başlatma artık sormaz, `install.ps1` yeniden sorar. `requirements.txt` son kurulumdan beri değiştiyse başlatma `pip install` önerir. Yeni kurulan programlar yeni pencere açmadan bulunur (PATH başlangıçta genişletilir). Görüntü sunucusu çalışmıyorsa (`IMAGE_PROVIDER=sdcpp`, yerel) başlatma onu çalıştırmayı önerir. | Pencerede “j” ile yanıtlayın ya da `powershell -ExecutionPolicy Bypass -File install.ps1` çalıştırın. Bir kurulum olmazsa, elle yapmak için komut çıktıda yazar. |
 | `data.db` | Boş olarak yeniden oluşturulur. Şirketler, görevler ve gönderiler kaybolur. | Önce yedekleyin (İşletim bölümüne bakın). Yalnızca bir yedekten geri kopyalayın. |
 | `.env` içindeki API anahtarı | Sağlayıcı selbsttest'te MISSING olarak gösterilir ve ajanlar kullanmaz. Girilmiş ama geçersizse: HTTP 401 ile ERROR. | Anahtarı girin ya da satırı `#` ile kapatın. |
 | Ollama erişilemiyor veya model çok büyük | Görev „Ollama not reachable“ ya da „Not enough RAM for this model“ ile başarısız olur; eksik model „`ollama pull …`“ bildirir. Ollama `OLLAMA_TIMEOUT` saniye boyunca hiçbir şey göndermezse istek bu uyarıyla, tekrarlanmadan durur. | `systemctl status ollama`, daha küçük bir model çekin (`ollama pull qwen2.5:1.5b`) ve ajanda seçin ya da `OLLAMA_TIMEOUT` değerini artırın. |
@@ -281,8 +281,9 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | `PCL_PROXY_KEY` (`.env`, `start.sh` ayarlar; Caddy bunu `X-PCL-Proxy` başlığı olarak gönderir) | Yoksa (eski kurulum) portal ve bulut örnekleri hiçbir `X-Forwarded-*` değerine artık güvenmez (fail-closed): yalnızca Caddy adresini görür ve HTTPS yerine HTTP bildirir. `start.sh` bir sonraki çalıştırmada ayarlar. |
 | `PCL_TRUST_CF` (yalnızca Cloudflare arkasındaki işletmeciler), `PCL_PROXY_HOST` (yönetici ayarlar), portalın posta yolu `/api/instance-mail/<etiket>` (Cloud: yalıtım I-1/I-2) | `PCL_TRUST_CF=1` yoksa `CF-Connecting-IP` başlığı yok sayılır (Caddy onu ayrıca kaldırır). Müşteri örnekleri ne `PCL_MAIL_*` ne de `PCL_PROXY_KEY` alır: Postayı portal üzerinden gönderirler (yalnızca kendi sahiplerine, günde 30) ve `X-Forwarded-*` başlıklarına yalnızca Caddy kapsayıcısından (`PCL_PROXY_HOST`) güvenirler. `PCL_PROXY_HOST` yoksa (eski örnek, `refresh-instances.sh` çalışmadan önce): Örnek yalnızca Caddy adresini görür ve HTTPS yerine HTTP bildirir. Portalda posta hesabı yoksa hiçbir örnek posta göndermez. |
 | `deploy/cloud/doctor.sh` (bulut: erişim kontrolü) | Dosya olmadan yalnızca elle kontrol mümkündür. `bash deploy/cloud/doctor.sh` neyin çalıştığını ve neyin eksik olduğunu gösterir, `--lan` ev ağından erişimi açar (`.env` değişir, yeniden başlar) ve adresi söyler. Ayrıca Caddy'nin her müşteri örneğine ulaşıp ulaşmadığını kontrol eder (aksi halde „Open CASORIX“ HTTP ERROR 502 gösterir) ve gerekirse Caddy'yi örnek ağına kendisi yeniden bağlar. |
-| `deploy/cloud/refresh-instances.sh` (bulut: müşteri örneklerini yeni koda geçirme) | Dosya yoksa müşteri kapsayıcıları yeni bir derlemeden (`start.sh`) sonra da eski imajla çalışmaya devam eder. Betik önce sorar ve her örneği `hyperstead:latest` imajından yeniden oluşturur; veri birimi, paket ve ayarlar korunur, durdurulmuş örnekler durdurulmuş kalır. Tek tek yapmak için işletmeci alanındaki "Apply settings to instance" düğmesi de kullanılabilir. |
-| `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (bulut: her müşteri örneği için kendi Docker ağı `hs-net-<label>`) | Dosya yoksa yönetici başlamaz. Adlar yoksa `hyperstead-portal` ve `hyperstead-caddy` geçerlidir (`docker-compose.yml` içinde sabit `container_name`); uyuşmazlarsa portal ve Caddy örneğe ulaşamaz. Mevcut örnekler yalnızca `bash deploy/cloud/refresh-instances.sh` ile kendi ağlarına geçer; eski ortak ağ asla otomatik silinmez. |
+| CASORIX adından önceki eski adlar (klasör, hizmet, `hyperstead-…` kapsayıcıları, `deploy/windows/hyperstead-start.bat`) | Her şey çalışmaya devam eder. Bulutta `bash deploy/cloud/start.sh` eski kapsayıcıları bir kez değiştirir, veriler kalır. Portal ve Caddy eski adla da erişilebilir, eski `.env` dosyasını değiştirmek gerekmez. Pi'de `./install.sh --service` hizmeti yeni ada geçirir. Windows'ta eski `.bat` yeni `casorix-start.bat` dosyasını başlatır. |
+| `deploy/cloud/refresh-instances.sh` (bulut: müşteri örneklerini yeni koda geçirme) | Dosya yoksa müşteri kapsayıcıları yeni bir derlemeden (`start.sh`) sonra da eski imajla çalışmaya devam eder. Betik önce sorar ve her örneği `casorix:latest` imajından yeniden oluşturur; veri birimi, paket ve ayarlar korunur, durdurulmuş örnekler durdurulmuş kalır. Tek tek yapmak için işletmeci alanındaki "Apply settings to instance" düğmesi de kullanılabilir. |
+| `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (bulut: her müşteri örneği için kendi Docker ağı `hs-net-<label>`) | Dosya yoksa yönetici başlamaz. Adlar yoksa `casorix-portal` ve `casorix-caddy` geçerlidir (`docker-compose.yml` içinde sabit `container_name`); uyuşmazlarsa portal ve Caddy örneğe ulaşamaz. Mevcut örnekler yalnızca `bash deploy/cloud/refresh-instances.sh` ile kendi ağlarına geçer; eski ortak ağ asla otomatik silinmez. |
 | `PCL_AUTO_REFRESH` (bulut: yönetici, varsayılan 1) | 1 ise yönetici, eski imajla çalışan her müşteri örneğini 5 dakikada bir kendisi yeni imaja geçirir (veriler ve çalışma durumu kalır, kısa kesinti). 0 ise örnekler `bash deploy/cloud/refresh-instances.sh` çalışana kadar eski sürümde kalır; yeni dünyalar o zaman uygulama menüsünde görünmeyebilir. Yalnızca oluşturulup hiç başlatılmamış bir örneği („created“, örneğin `start.sh` yöneticiyi güncellemenin ortasında yeniden oluşturduğu için) yönetici kendisi başlatır; „Open CASORIX“ da başlatır. Bilerek durdurulanlar kapalı kalır. | `git pull` sonrası `bash deploy/cloud/start.sh` yeterlidir. |
 | `PCL_PEER_WATCH` (bulut: yönetici, varsayılan 15 saniye), `PCL_VERWALTER_LOCK` (kilit dosyası, varsayılan `/tmp/hs-verwalter.lock`) | `start.sh` portalı veya Caddy'yi yeniden oluşturduğunda yönetici onları `PCL_PEER_WATCH` saniye içinde her örnek ağına, `PORTAL_INTERNAL_URL` içindeki adla da, yeniden bağlar. Kilit dosyası olmadan (yazılamıyorsa) kilit yalnızca yöneticinin içinde geçerlidir; o zaman `refresh-instances.sh` ve kendi kendini onarma aynı örneği aynı anda yenileyebilir, Docker 409 döndürür ve silme 30 saniyeye kadar bekler. | Bir şey yapmaya gerek yok; `deploy/cloud/doctor.sh` çözülemeyen adı gösterir ve portalı kendisi yeniden bağlar. |
 | `PCL_HOST_MEM_MAX`, `VERWALTER_MAX` (bulut: bir sunucunun kaç müşteri taşıdığı) | Değerler olmadan yönetici, sunucu belleğinin %80'inden azını kullandığı sürece yeni müşteri alır; sabit bir üst sınır artık yok (önceden 50). Sunucu dolduğunda yeni müşteri örnek almaz, operatör panoda ve e-postayla „The server is full“ görür. Okunabilir `/proc/meminfo` yoksa (Docker Desktop) bellek sınırı yoktur. | Pano „almost full“ dediğinde ikinci bir sunucu planlayın. |
@@ -293,7 +294,7 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | `server.py`, `waitress`, `PCL_WSGI`, `PCL_HTTP_THREADS` (portal ve örnekler için web sunucusu) | `waitress` olmadan (yeni `pip install` yapılmamış eski imaj) portal ve uygulama eskisi gibi Flask test sunucusuyla başlar ve bunu başlangıçta bildirir. `server.py` olmadan başlamazlar. `PCL_WSGI=flask` eski yolu zorlar, `PCL_HTTP_THREADS` (16) = aynı anda istek sayısı. | `pip install -r requirements.txt` veya `bash deploy/cloud/start.sh`. |
 | Müşterinin `MAIL_SMTP_*` değerleri (🔑 API keys → Company e-mail) bildirimler için | Müşteri kendi posta kutusunu girdiyse bildirimleri onun üzerinden gider. Giriş yoksa veya başarısız olursa e-posta eskisi gibi platformun posta hesabıyla gider. | Gerek yok. |
 | `PCL_RECONNECT_INTERVAL` (bulut: yönetici portalı ve Caddy'yi örnek ağlarına düzenli aralıklarla yeniden bağlar) | Değer yoksa 300 saniye geçerlidir; `0` = yalnızca yöneticinin başlangıcında bir kez. Caddy veya portal yeniden başlatıldığında ya da yeniden oluşturulduğunda Docker yeni kapsayıcıyı `hs-net-<label>` ağlarına kendiliğinden bağlamaz; bir sonraki tura kadar örneklere Caddy üzerinden ulaşılamaz. Hemen çözmek için `bash deploy/cloud/start.sh` veya `bash deploy/cloud/refresh-instances.sh` çalıştırılır. Bağlantı başarısız olursa yöneticinin durumunda `network_warnings` görünür. |
-| `github_repo.py`, `GITHUB_DEV_TOKEN`, `GITHUB_DEV_REPO` (🔑 API keys → GitHub development, "May work on your GitHub repository" yetkisi; bulut ve yerel) | Token ve depo (owner/name) yoksa ya da yetki verilmediyse ajanlar `github` aracını görmez. İkisi de varsa ajanlar girilen TEK depoyu GitHub arayüzü üzerinden okur (dosyalar, dallar, Actions test sonuçları). Dosya gönderme, pull request ve birleştirme yalnızca senin onayından sonra çalışır, yalnızca `hyperstead/…` dallarına yazar; asla ana dala, `.github/` gibi CI/Git dosyalarına ve anahtara benzeyen hiçbir şeye yazmaz. Birleştirme yalnızca kendi pull request'inde ve testler yeşilse çalışır. Sunucuda hiçbir şey çalıştırılmaz. `github_repo.py` yoksa uygulama başlamaz. Yalnızca bu depo için ince ayarlı (fine-grained) bir token kullan. |
+| `github_repo.py`, `GITHUB_DEV_TOKEN`, `GITHUB_DEV_REPO` (🔑 API keys → GitHub development, "May work on your GitHub repository" yetkisi; bulut ve yerel) | Token ve depo (owner/name) yoksa ya da yetki verilmediyse ajanlar `github` aracını görmez. İkisi de varsa ajanlar girilen TEK depoyu GitHub arayüzü üzerinden okur (dosyalar, dallar, Actions test sonuçları). Dosya gönderme, pull request ve birleştirme yalnızca senin onayından sonra çalışır, yalnızca `casorix/…` dallarına yazar; asla ana dala, `.github/` gibi CI/Git dosyalarına ve anahtara benzeyen hiçbir şeye yazmaz. Birleştirme yalnızca kendi pull request'inde ve testler yeşilse çalışır. Sunucuda hiçbir şey çalıştırılmaz. `github_repo.py` yoksa uygulama başlamaz. Yalnızca bu depo için ince ayarlı (fine-grained) bir token kullan. |
 | `deploy/cloud/start.sh`, `Caddyfile.simple`, `CADDYFILE` (bulut: yeni başlayanlar için kurulum) | `start.sh` olmadan yol, daha çok soru soran `install-cloud.sh`'tır. `bash deploy/cloud/start.sh` gerekirse Docker'ı kurar, üç soru sorar (alan adı, e-posta, örnek alan adı), her şeyi başlatır ve adresi, kurulum kodunu ve yönlendirici port yönlendirmelerini gösterir. Alan adı olmadan portal IP adresiyle HTTPS olmadan çalışır (yalnızca test için). `CADDYFILE` Caddy dosyasını seçer (yalnızca portal ya da portal ve örnekler). |
 | `firmenpost.py`, `MAIL_IMAP_*`, `MAIL_SMTP_*`, `MAIL_FROM`, `PCL_MAIL_SEND_DAY` (şirket postası) | `firmenpost.py` eksikse CASORIX başlamaz. Posta erişim bilgileri (🔑 API keys → Company e-mail) olmadan ajanlar okuma/göndermenin kurulmadığını bildirir. Yanlış bilgiler veya 993/143 ve 587/465 dışındaki portlar açık bir cümleyle reddedilir. Posta yalnızca onaydan sonra gönderilir, günde en fazla `PCL_MAIL_SEND_DAY` (30). | Müşteri posta kutusunu arayüzde girer ve „May read and answer e-mail“ iznini ajan başına verir. |
 | `stripe_api.py` (bulut: Stripe ile ödeme) | Dosya eksikse portal başlamaz. Stripe erişimi olmadan (işletmeci alanı → Payments: anahtar, webhook gizli anahtarı, fiyat kimlikleri) ödeme kapalıdır: müşteriler yalnızca paket isteği gönderir, işletmeci elle açar. Yanlış imzalı veya çok eski zaman damgalı webhook reddedilir. Abonelik iptal edilir veya ödenmezse örnek Deneme kademesine döner, veriler korunur. | İşletmeci Stripe bilgilerini tarayıcıda girer ve önce test modunda dener. |
@@ -313,7 +314,7 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | Çıkış yalnızca profil menüsünde (`static/index.html` içinde `#btnLogout`) | Hesaplarla (bulut) “Sign out” yalnızca profil menüsündedir, artık kenar çubuğunda değildir. Hesap yoksa (yerelde `APP_TOKEN` ile) profil menüsü yoktur, bu durumda “Sign out” kenar çubuğunda Account altında kalır. | Örneği güncelleyin (`git pull`, `start.sh`). Çıkış: sağ üstteki daire → “🚪 Sign out”. |
 | Tasarım stüdyosunda „Sadece yükle“ (SVG, PNG, WebP veya JPEG resimleri ya da 50 MB'a kadar bir ZIP, CASORIX resimleri dosya adına göre atar) | ZIP bozuksa, 50 MB'tan büyükse veya resim içermiyorsa stüdyo tam olarak bunu bildirir; çok büyük bir resim (12 MB üstü) atlanır, geri kalanı yine de oluşturulur. README, JSON ve önizleme dosyaları (`preview`, `cover`) atlanır. Düz açık zemindeki resimler dekupe edilir, çok büyük fotoğraf benzeri resimler reddedilmek yerine adım adım küçültülür. CASORIX bir rolü tanımazsa onun yerine başka bir resim kullanır. | Resimleri anlaşılır adlandırın (ör. `lead.png`, `team.png`, `stage-01-fidan.png`) ve yeniden yükleyin ya da stüdyoda resimleri tek tek değiştirin. |
 | `docs/welt-schema.md` (tasarım dosyasının tam yapısı ve bir resim yapay zekası için görev metni) | Yalnızca kılavuzdur, program onsuz da çalışır. Eksikse yapay zekâ görevleri için şablon yoktur. | Depodan geri yükleyin. |
-| `portal.py`, `portal_mail.py`, `plans.py`, `PORTAL_DB`, `PCL_SETUP_CODE` (bulut: kurulum sihirbazlı portal) | `PCL_SECRET_KEY` (en az 32 karakter) olmadan portal başlamaz ve bunu günlükte söyler. `PCL_SETUP_CODE` olmadan, işletmeci yokken her başlangıçta günlükte rastgele bir kod üretir (`docker compose logs hyperstead-portal`). `PORTAL_DB` veritabanı (`/data/portal.db`) yoksa sihirbaz baştan başlar. `plans.py` veya `portal_mail.py` eksikse portal başlamaz (günlükte ImportError). | Standart başlatma: `docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d`, sonra tarayıcıda 8800 portunu açın ve sihirbazı tamamlayın. |
+| `portal.py`, `portal_mail.py`, `plans.py`, `PORTAL_DB`, `PCL_SETUP_CODE` (bulut: kurulum sihirbazlı portal) | `PCL_SECRET_KEY` (en az 32 karakter) olmadan portal başlamaz ve bunu günlükte söyler. `PCL_SETUP_CODE` olmadan, işletmeci yokken her başlangıçta günlükte rastgele bir kod üretir (`docker compose logs casorix-portal`). `PORTAL_DB` veritabanı (`/data/portal.db`) yoksa sihirbaz baştan başlar. `plans.py` veya `portal_mail.py` eksikse portal başlamaz (günlükte ImportError). | Standart başlatma: `docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d`, sonra tarayıcıda 8800 portunu açın ve sihirbazı tamamlayın. |
 | `PCL_TELEGRAM` (Telegram açık/kapalı) | Yerel sürüm (Pi/dizüstü): `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` girildiğinde Telegram eskisi gibi açıktır. `PCL_TELEGRAM=0` ile kapalı ve gizlidir (bot yok, 🔑 girdisi yok, ☁️ hizmeti yok), bildirimler yalnızca 📬 Mail'e gelir. Bulut modunda (`PCL_CLOUD=1`) Telegram, `PCL_TELEGRAM=1` olmadan kapalıdır. | Yerelde bir şey yapmanıza gerek yok. Bulutta yalnızca gerekirse `PCL_TELEGRAM=1` ayarlayın ve iki Telegram anahtarını girin. |
 | `TELEGRAM_CMD_CHAT_ID` (yalnızca komutlar için ikinci sohbet, isteğe bağlı) | Olmadan: kendinizin çalıştırması gereken komutlar, postayla aynı sohbete ayrı bir „⌨️ COMMAND for you“ mesajı olarak gelir. Postanın kendisi eskisi gibi kalır. | Sizinle ve botla bir grup oluşturun, orada `/start` yazın, bildirilen kimliği girin, yeniden başlatın. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (e-posta ile yazdırma, bulut: 🔑 API keys › E-mail printing altında) | Bunlar olmadan e-posta ile yazdırma olmaz. Adresle uzak yazıcılar ve CUPS sunucusu yine çalışır. Bulut: yalnızca 25/465/587/2525 portlarındaki herkese açık posta sunucuları. | Posta hesabının bilgilerini girin ([docs/cloud-modus.md](docs/cloud-modus.md)). |
@@ -324,7 +325,7 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | `werkstatt.py` (program dosyası) | CASORIX başlamaz (içe aktarma hatası). | `git pull` komutunu yeniden çalıştırın, dosya programın parçasıdır. |
 | `growth.py` (program dosyası) | CASORIX başlamaz (içe aktarma hatası). | `git pull` komutunu yeniden çalıştırın, dosya programın parçasıdır. |
 | Bir projenin dünyası hiç seçilmemiş | Proje, aşamaları ve terimleriyle uzay dünyasını gösterir. | Yapılacak bir şey yok. Grafik seçimindeki ⚛️ Atom, Atom dünyasına geçirir, 🌌 Weltall geri döndürür. |
-| `static/logo/` içindeki logo dosyaları (`hyperstead.svg` + PNG'ler) | Kenar çubuğu ve giriş sayfası boş bir resim alanı gösterir, tarayıcı sekmesinde simge görünmez. Yalnızca `hyperstead.svg` eksikse tarayıcı PNG simgesini kullanır. Geri kalan her şey normal çalışır. | `git pull` komutunu tekrar çalıştırın. PNG'ler SVG'den `node docs/logo/logo_png.js` ile yeniden oluşturulabilir ([kılavuz](docs/logo-prompt.md), Almanca). |
+| `static/logo/` içindeki logo dosyaları (`casorix.svg` + PNG'ler) | Kenar çubuğu ve giriş sayfası boş bir resim alanı gösterir, tarayıcı sekmesinde simge görünmez. Yalnızca `casorix.svg` eksikse tarayıcı PNG simgesini kullanır. Geri kalan her şey normal çalışır. | `git pull` komutunu tekrar çalıştırın. PNG'ler SVG'den `node docs/logo/logo_png.js` ile yeniden oluşturulabilir ([kılavuz](docs/logo-prompt.md), Almanca). |
 | Bir projede kayıtlı eski dünya (Lonca, Tycoon, Gizmo Şehri) | Proje otomatik olarak uzayı gösterir. Puanlar, aşama ve rütbeler aynı kalır, yalnızca adlar ve simgeler değişir. | Yapılacak bir şey yok. |
 | Bugün yapay zekâ çağrısı yok (operasyon merkezi, çubukta 💶) | 0 $ veya „no calls“ gösterir. | Yapılacak bir şey yok. Maliyetler tahminidir, kendi fiyatlarınızı `.env` içinde `PCL_PRICES` ile belirleyin. |
 | `firm_links` tablosu (eski `data.db`) | Başlangıçta otomatik ve boş oluşturulur: şehir ve kozmosta henüz iş birliği görünmez. | Hiçbir şey. |
@@ -394,10 +395,10 @@ Tailscale'i telefonunuza/dizüstünüze de kurun, sonra gösterilen `https://dex
 ```bash
 # cloudflared kurun (bkz. developers.cloudflare.com/cloudflare-one/connections/connect-networks)
 cloudflared tunnel login
-cloudflared tunnel create hyperstead
-cloudflared tunnel route dns hyperstead agents.sizin-alaniniz.de
+cloudflared tunnel create casorix
+cloudflared tunnel route dns casorix agents.sizin-alaniniz.de
 # ~/.cloudflared/config.yml:  ingress: - hostname: agents.sizin-alaniniz.de  service: http://127.0.0.1:8787
-cloudflared tunnel run hyperstead
+cloudflared tunnel run casorix
 ```
 
 Buna ek olarak şiddetle önerilir: önüne **Cloudflare Access** (e-posta girişi) koyun.
@@ -560,7 +561,7 @@ Her cihaz hangi kategorilerin açık olduğunu hatırlar.
 
 **Telegram'ı kurma (yaklaşık 2 dakika):**
 1. Telegram'da `@BotFather` → `/newbot` → belirteci kopyalayın → `.env`: `TELEGRAM_BOT_TOKEN=…`
-2. `sudo systemctl restart hyperstead`, yeni bota `/start` yazın → sohbet kimliğinizi size söyler.
+2. `sudo systemctl restart casorix`, yeni bota `/start` yazın → sohbet kimliğinizi size söyler.
 3. `.env`: `TELEGRAM_CHAT_ID=…` girin, hizmeti yeniden başlatın. Web'de „Post“ altında bir test mesajı vardır.
 4. İsteğe bağlı, yalnızca komutlar için ikinci bir sohbet: Telegram'da sizinle ve botla bir grup oluşturun, orada `/start` yazın, bildirilen kimliği `TELEGRAM_CMD_CHAT_ID=…` olarak girin, yeniden başlatın. Postadaki her komut (`bash`/`powershell` kod blokları ve ajanların `owner_commands` alanı) oraya tek tek, kopyalamaya hazır gelir. Bu satır olmadan komutlar normal sohbete ayrı bir „⌨️“ mesajı olarak gelir. Komut sohbeti hiçbir şeyi yönetmez.
 
@@ -682,7 +683,7 @@ maliyet doğabilir; belirteçleri düğümde ajan başına görürsünüz.
   `ONEDRIVE_CLIENT_ID`), adım adım [docs/cloud.md](docs/cloud.md) içinde (Almanca). Google ve Microsoft için ardından **☁️ Cloud**
   penceresinde oturum açarsınız: bir kod gösterir, bu kodu telefonunuzda Google ya da Microsoft sayfasına girersiniz (HTTPS olmadan çalışır).
   Oturum `.env` dosyasının yanındaki `tokens/` klasöründe durur, asla veritabanında değil.
-- **Hedef klasör:** ☁️ Cloud penceresinde proje ve hizmet başına (varsayılan `Hyperstead/<proje adı>`). Ajanlar yalnızca bunun altında
+- **Hedef klasör:** ☁️ Cloud penceresinde proje ve hizmet başına (varsayılan `CASORIX/<proje adı>`). Ajanlar yalnızca bunun altında
   bir alt klasör seçebilir, örneğin siz görevde bir klasör adı verdiğinizde.
 - **Kendiniz yükleme:** 📁 Dosyalar → dosyanın yanındaki ☁️ → hedef ve klasör seçin. Bağlantıyı alırsınız.
 - **Ajanlar:** **"Buluta yükleyebilir"** yetkisi (yalnızca siz verirsiniz). Araç `cloud_upload`; her yükleme ✋ Onaylar altında bekler,
