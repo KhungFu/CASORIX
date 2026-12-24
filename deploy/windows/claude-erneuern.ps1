@@ -1,12 +1,12 @@
-﻿# Claude-CLI (dein Abo) fuer Hyperstead pruefen, aktualisieren und bei Bedarf neu anmelden (Windows 10/11).
+﻿# Claude-CLI (dein Abo) fuer CASORIX pruefen, aktualisieren und bei Bedarf neu anmelden (Windows 10/11).
 #
-# Aufruf in PowerShell im Hyperstead-Ordner, als der Windows-Benutzer, unter dem Hyperstead laeuft:
+# Aufruf in PowerShell im CASORIX-Ordner, als der Windows-Benutzer, unter dem CASORIX laeuft:
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\claude-erneuern.ps1            pruefen, aktualisieren, bei Bedarf neu anmelden
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\claude-erneuern.ps1 -Pruefen   nur pruefen, Exitcode 0 = ok, 1 = Anmeldung noetig, 2 = claude fehlt
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\claude-erneuern.ps1 -Neu       sofort ein neues Langzeit-Token holen
 #
 # Das Langzeit-Token aus "claude setup-token" gilt ein Jahr. Es landet in tokens\claude-oauth-token.txt (nur fuer dich lesbar).
-# Hyperstead liest die Datei bei jedem Aufruf, ein Neustart ist nicht noetig.
+# CASORIX liest die Datei bei jedem Aufruf, ein Neustart ist nicht noetig.
 param(
   [switch]$Pruefen,
   [switch]$Neu
@@ -25,7 +25,7 @@ function Ok($t) { if (-not $Pruefen) { Write-Host "   ok: $t" -ForegroundColor G
 function Warnung($t) { Write-Host "   $t" -ForegroundColor Yellow }
 
 function Teste {
-  # Wie Hyperstead: ohne API-Keys in der Umgebung (sonst rechnet claude ueber den Key statt ueber das Abo ab)
+  # Wie CASORIX: ohne API-Keys in der Umgebung (sonst rechnet claude ueber den Key statt ueber das Abo ab)
   $alt = @{ K = $env:ANTHROPIC_API_KEY; A = $env:ANTHROPIC_AUTH_TOKEN; T = $env:CLAUDE_CODE_OAUTH_TOKEN }
   Remove-Item Env:ANTHROPIC_API_KEY, Env:ANTHROPIC_AUTH_TOKEN -ErrorAction SilentlyContinue
   if ((Test-Path $TokFile) -and (Get-Item $TokFile).Length -gt 0) {
@@ -46,7 +46,7 @@ function Teste {
 function TokenAlter {
   if (Test-Path $TokFile) {
     $tage = [int]((Get-Date) - (Get-Item $TokFile).LastWriteTime).TotalDays
-    Ok "Langzeit-Token ist $tage Tage alt (gilt 365 Tage, Hyperstead warnt per Telegram 30 Tage vorher)"
+    Ok "Langzeit-Token ist $tage Tage alt (gilt 365 Tage, CASORIX warnt per Telegram 30 Tage vorher)"
   }
 }
 
@@ -74,7 +74,7 @@ if (-not $Pruefen) {
 }
 
 # 3. Funktioniert claude -p?
-Schritt "3/4 claude -p testen (wie Hyperstead)"
+Schritt "3/4 claude -p testen (wie CASORIX)"
 if (-not $Neu -and (Teste)) {
   Ok "claude -p antwortet"
   TokenAlter
@@ -111,7 +111,7 @@ Ok "gespeichert in $TokFile (nur fuer dich lesbar)"
 
 if (Teste) {
   Ok "claude -p antwortet mit dem neuen Token"
-  Write-Host ""; Write-Host "Fertig. Hyperstead nutzt das Token ab dem naechsten Aufruf, ohne Neustart." -ForegroundColor Green
+  Write-Host ""; Write-Host "Fertig. CASORIX nutzt das Token ab dem naechsten Aufruf, ohne Neustart." -ForegroundColor Green
   exit 0
 }
 Warnung "Auch mit dem neuen Token kommt keine Antwort:"

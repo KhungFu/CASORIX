@@ -1,4 +1,4 @@
-# Hyperstead als Cloud-Instanz (ein Container je Kunde, Abo-Dienst). Lokal auf Pi/Laptop wird weiter install.sh benutzt.
+# CASORIX als Cloud-Instanz (ein Container je Kunde, Abo-Dienst). Lokal auf Pi/Laptop wird weiter install.sh benutzt.
 # Bauen:  docker build -t hyperstead:latest .
 # Start:  siehe deploy/cloud/docker-compose.yml und docs/cloud-modus.md
 FROM python:3.12-slim-bookworm

@@ -1,4 +1,4 @@
-"""Verwalter (Cloud, Wunsch ABI 2026-11-12): startet je Kunde eine eigene, abgeschottete Hyperstead-Instanz als Docker-Container.
+"""Verwalter (Cloud, Wunsch ABI 2026-11-12): startet je Kunde eine eigene, abgeschottete CASORIX-Instanz als Docker-Container.
 Eigener Dienst mit dem Docker-Socket, NUR im internen Netz erreichbar und nur mit Token. Er nimmt keine freien Docker-Befehle an: Image, Netz, Volumen,
 Grenzen und Sicherheitsoptionen baut er selbst. Das Portal darf nur Label (c<Nummer>), Stufe und eine Liste erlaubter Werte schicken."""
 import hmac
@@ -217,7 +217,7 @@ class instance_lock:
 
 # "created" = angelegt, aber nie gestartet. Das passiert, wenn start.sh den Verwalter mitten in einer Erneuerung neu anlegt (zwischen
 # create und start). So eine Instanz soll laufen, sie wurde nie bewusst gestoppt (das waere "exited"). Sonst blieb sie fuer immer aus und
-# "Open Hyperstead" zeigte HTTP ERROR 502 (ABI 2026-12-19, hs-c4).
+# "Open CASORIX" zeigte HTTP ERROR 502 (ABI 2026-12-19, hs-c4).
 # Eine gestoppte Instanz ist nach dem Erneuern bei Docker ebenfalls "created"; sie traegt darum das Label STOPPED_LABEL und bleibt aus.
 STOPPED_LABEL = "hyperstead.stopped"
 

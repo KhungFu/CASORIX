@@ -1,7 +1,7 @@
 # Werkzeuge der eigenen KI (Canva, Drive, eigene MCP-Server)
 
 Agenten mit dem Anbieter „Claude (CLI, your subscription)“ oder „ChatGPT (Codex CLI, your subscription)“ laufen über das
-Programm `claude` bzw. `codex` auf dem Rechner, auf dem Hyperstead läuft. Diese Programme können eigene Verbindungen
+Programm `claude` bzw. `codex` auf dem Rechner, auf dem CASORIX läuft. Diese Programme können eigene Verbindungen
 (MCP-Server, bei Claude auch die Konnektoren aus deinem claude.ai-Abo wie Canva) nutzen. Standardmäßig sind sie für Claude
 **aus**. Hier schaltest du sie gezielt ein. Zugangsdaten gehören nur in `.env` bzw. `tokens/` (beides nie im Repo), nie in den Chat.
 
@@ -14,12 +14,12 @@ Programm `claude` bzw. `codex` auf dem Rechner, auf dem Hyperstead läuft. Diese
    PCL_CLAUDE_CONNECTORS=Canva
    ```
 
-3. Hyperstead neu starten und prüfen: `python selftest.py links` (Windows: `venv\Scripts\python selftest.py links`).
+3. CASORIX neu starten und prüfen: `python selftest.py links` (Windows: `venv\Scripts\python selftest.py links`).
 
 Mit Konnektoren läuft `claude` ohne `--strict-mcp-config`. Erlaubt sind aber nur die eingetragenen Konnektoren und die
 Server aus `tokens/claude-mcp.json`, andere Werkzeuge werden abgelehnt (Ausnahme: Werkstatt Stufe 3 erlaubt ohnehin alles).
 
-### Welche Anmeldung nimmt Hyperstead? (seit 2026-12-20)
+### Welche Anmeldung nimmt CASORIX? (seit 2026-12-20)
 
 Das Langzeit-Token aus `claude setup-token` (`tokens/claude-oauth-token.txt`, siehe [claude-anmeldung.md](claude-anmeldung.md))
 darf nur Antworten erzeugen (Bereich `user:inference`). claude.ai-Konnektoren wie Canva brauchen den Bereich `user:mcp_servers`,
@@ -27,7 +27,7 @@ den nur die normale Anmeldung hat (`claude` starten → `/login`, liegt in `~/.c
 hat es in der CLI Vorrang, darum meldete der Pi „NOT AVAILABLE“, obwohl `/mcp` in einer normalen `claude`-Sitzung Canva als
 verbunden zeigte.
 
-Hyperstead entscheidet darum selbst (`PCL_CLAUDE_AUTH` in `.env`, Standard `auto`):
+CASORIX entscheidet darum selbst (`PCL_CLAUDE_AUTH` in `.env`, Standard `auto`):
 
 | Wert | Verhalten |
 | --- | --- |
@@ -35,16 +35,16 @@ Hyperstead entscheidet darum selbst (`PCL_CLAUDE_AUTH` in `.env`, Standard `auto
 | `token` | Immer das Langzeit-Token (altes Verhalten, keine claude.ai-Konnektoren). |
 | `login` | Nie das Token, immer die normale Anmeldung (z. B. auf dem Mac, wo die Anmeldung im Schlüsselbund liegt). |
 
-Einrichten auf dem Pi (als der Benutzer, unter dem Hyperstead läuft):
+Einrichten auf dem Pi (als der Benutzer, unter dem CASORIX läuft):
 
 ```
 cd ~/paperclip-lite && claude
 ```
 
-In Claude `/login` (falls noch nicht angemeldet), dann `/mcp` prüfen, mit `/exit` beenden. Hyperstead neu starten und
+In Claude `/login` (falls noch nicht angemeldet), dann `/mcp` prüfen, mit `/exit` beenden. CASORIX neu starten und
 `python3 selftest.py links`. Der Selbsttest zeigt jetzt zusätzlich die Zeile „Claude sign-in“ mit der benutzten Anmeldung.
 
-Die normale Anmeldung erneuert sich selbst, kann aber ablaufen. Dann meldet Hyperstead die Konnektoren als „NOT AVAILABLE“,
+Die normale Anmeldung erneuert sich selbst, kann aber ablaufen. Dann meldet CASORIX die Konnektoren als „NOT AVAILABLE“,
 arbeitet mit dem Token weiter, und du meldest dich wieder mit `claude` → `/login` an.
 
 ### Ausweg ohne normale Anmeldung: Canva als eigener MCP-Server
@@ -57,7 +57,7 @@ claude
 ```
 
 In Claude `/mcp` eingeben, `canva` wählen, „Authenticate“, im Browser bei Canva anmelden, Claude mit `/exit` beenden.
-`PCL_CLAUDE_CONNECTORS=Canva` bleibt in `.env`. Hyperstead erlaubt dann auch den Server `canva` (Werkzeuge `mcp__canva__…`).
+`PCL_CLAUDE_CONNECTORS=Canva` bleibt in `.env`. CASORIX erlaubt dann auch den Server `canva` (Werkzeuge `mcp__canva__…`).
 Ungeprüft, weil es nur auf dem Gerät geht.
 
 ## 2. Eigene MCP-Server
@@ -86,7 +86,7 @@ command = "npx"
 args = ["-y", "@modelcontextprotocol/server-filesystem", "/home/pi/bilder"]
 ```
 
-Hyperstead liest nur die Namen und nennt sie dem Agenten. Ob sie laufen, prüft Hyperstead bei Codex nicht.
+CASORIX liest nur die Namen und nennt sie dem Agenten. Ob sie laufen, prüft CASORIX bei Codex nicht.
 
 ## Was der CEO davon sieht
 
@@ -103,7 +103,7 @@ Hyperstead liest nur die Namen und nennt sie dem Agenten. Ob sie laufen, prüft 
 
 Bilder kommen schon länger als echtes Bild beim Modell an: im Chat per 📎 oder wenn der Dateiname aus `input/` in der Nachricht
 steht, in Aufträgen, wenn der Pfad `input/…` genannt wird, sonst über das Werkzeug `view_image`. Neu: Erwähnt der Besitzer im Chat
-ein Bild („Bild“, „Referenzbild“, „Foto“, „image“, „resim“, „görsel“ …), ohne eines anzuhängen, schickt Hyperstead das
+ein Bild („Bild“, „Referenzbild“, „Foto“, „image“, „resim“, „görsel“ …), ohne eines anzuhängen, schickt CASORIX das
 **neueste Bild aus `input/`** automatisch mit und sagt dem Agenten, dass es automatisch gewählt wurde.
 
 ## Canva für alle Agenten
@@ -118,11 +118,11 @@ IMAGE_FALLBACK=openrouter
 PCL_CANVA_DESIGN=D…            # ID des Arbeitsdesigns
 ```
 
-- **Arbeitsdesign:** Canva gibt erzeugte Bilder nur als Vorschau mit 200 px heraus. Darum legt Hyperstead jedes Bild als Hintergrund auf
+- **Arbeitsdesign:** Canva gibt erzeugte Bilder nur als Vorschau mit 200 px heraus. Darum legt CASORIX jedes Bild als Hintergrund auf
   eine Seite eines Arbeitsdesigns und exportiert sie in voller Größe (1536×1536, 1280×1920 oder 1920×1280). Das Design braucht genau drei leere
   Seiten in dieser Reihenfolge: 2048×2048, 1664×2496, 2496×1664. Die ID (`D…`) steht in der Adresse des Designs. Bitte nicht löschen.
 - **Ausweichen:** `IMAGE_FALLBACK` greift bei Canva nur, wenn das Kontingent leer ist (bei Canva oder im Claude-Abo). Danach fragt
-  Hyperstead Canva eine Stunde lang nicht. Andere Fehler kosten kein Guthaben, der Agent bekommt den Grund gemeldet.
+  CASORIX Canva eine Stunde lang nicht. Andere Fehler kosten kein Guthaben, der Agent bekommt den Grund gemeldet.
 - **Werkzeug `canva`** (Recht `images`): Jeder Agent kann Designs suchen, lesen, neu anlegen, kopieren, in der Größe ändern und exportieren.
   Bestehende Designs ändern, teilen oder veröffentlichen kann er darüber nicht.
 - **Verbrauch:** Jeder Aufruf zählt auf das Claude-Abo (Modell `PCL_CANVA_MODEL`, Standard `haiku`). Es entsteht ein Bild nach dem anderen,
@@ -132,11 +132,11 @@ PCL_CANVA_DESIGN=D…            # ID des Arbeitsdesigns
 
 ## Bilder über Canva ohne Arbeitsdesign (nur Claude-CLI-Agenten)
 
-Canva erreicht nur die Claude-CLI, nicht der Hyperstead-Server selbst. Darum erzeugt ein Claude-CLI-Agent die Bilder mit seinem
-Canva-Konnektor, und Hyperstead hilft mit zwei Werkzeugen (Recht `images`, sichtbar nur mit `PCL_CLAUDE_CONNECTORS=Canva`):
+Canva erreicht nur die Claude-CLI, nicht der CASORIX-Server selbst. Darum erzeugt ein Claude-CLI-Agent die Bilder mit seinem
+Canva-Konnektor, und CASORIX hilft mit zwei Werkzeugen (Recht `images`, sichtbar nur mit `PCL_CLAUDE_CONNECTORS=Canva`):
 
 1. Agent ruft Canva `create-upload-url` auf (einmal nutzbarer Upload-Link).
-2. `canva_upload {"path": "input/referenz.jpg", "upload_url": "…"}`: Hyperstead schickt das Referenzbild roh an Canva und gibt
+2. `canva_upload {"path": "input/referenz.jpg", "upload_url": "…"}`: CASORIX schickt das Referenzbild roh an Canva und gibt
    die Antwort mit der Media-ID zurück. Erlaubt sind nur https-Links von `canva.com`, `canva-api.com`, `canva.cn`; weitere Hosts
    mit `PCL_CANVA_UPLOAD_HOSTS=` in `.env`, falls Canva den Upload über einen anderen Host schickt (die Fehlermeldung nennt ihn).
 3. Canva `generate-image` mit dem Prompt und `imageReferences` = Media-ID, dann `get-generate-image-job` bis `SUCCESS`.

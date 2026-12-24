@@ -1,4 +1,4 @@
-# KI-Videodienste in Hyperstead
+# KI-Videodienste in CASORIX
 
 Agenten mit dem Recht **Medien & Dokumente erstellen** können über diese Werkzeuge Videos und Ton erzeugen:
 

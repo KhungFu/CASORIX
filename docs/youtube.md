@@ -1,12 +1,12 @@
-# YouTube-Kanal mit Hyperstead verwalten
+# YouTube-Kanal mit CASORIX verwalten
 
-Hyperstead bereitet deine Uploads vor, rechnet den Veröffentlichungsplan, wertet deine Zahlen aus und lädt ein Video
+CASORIX bereitet deine Uploads vor, rechnet den Veröffentlichungsplan, wertet deine Zahlen aus und lädt ein Video
 erst hoch, wenn du es **einzeln freigegeben** hast. Es nutzt dafür nur die offizielle **YouTube Data API v3**, kein
 Browser-Skript und keine automatische Anmeldung.
 
-## Was du selbst machst und was Hyperstead macht
+## Was du selbst machst und was CASORIX macht
 
-| Schritt | Du | Hyperstead |
+| Schritt | Du | CASORIX |
 | --- | --- | --- |
 | Google-Konto und Kanäle | Kanäle anlegen (z. B. Deutsch, Englisch, Türkisch), Name, Logo, Banner hochladen, Telefonnummer bestätigen | Schreibt Kanalname, Kanalbeschreibung und Bildideen, wenn du es beauftragst |
 | Google-Cloud-Projekt (einmal) | Projekt anlegen, API einschalten, Zugang erzeugen (Anleitung unten) | – |
@@ -15,9 +15,9 @@ Browser-Skript und keine automatische Anmeldung.
 | Vorbereiten | `youtube/REVIEW.md` lesen | Je Folge und Sprache ein Paket in `youtube/packages/`, dazu `youtube/schedule.csv` (Terminliste) |
 | Hochladen | **Jedes Video einzeln freigeben** (✋ Approvals) oder selbst mit `python youtube_channel.py upload …` | Lädt nur das freigegebene Video hoch, immer **privat**, mit Termin. YouTube schaltet es zum Termin öffentlich |
 | Untertitel | Sind ins Video eingebrannt. Zusätzliche `.srt` lädst du in YouTube Studio hoch | Liefert `.srt` aus dem Filmstudio |
-| Zahlen | In YouTube Studio → Analytics → Erweiterter Modus → Export „Tabellendaten (CSV)“, Datei in Hyperstead hochladen | Werkzeug `analyze` schreibt `youtube/reports/analysis-<datum>.md` |
+| Zahlen | In YouTube Studio → Analytics → Erweiterter Modus → Export „Tabellendaten (CSV)“, Datei in CASORIX hochladen | Werkzeug `analyze` schreibt `youtube/reports/analysis-<datum>.md` |
 
-Fremde Videos, die dir gefallen: Hyperstead lädt sie **nie** herunter und lädt sie nie neu hoch. Gib den Agenten den Link,
+Fremde Videos, die dir gefallen: CASORIX lädt sie **nie** herunter und lädt sie nie neu hoch. Gib den Agenten den Link,
 sie beschreiben die Machart (Aufbau, Länge, Schnitt, Pointe). Eigene Kopien entstehen nicht.
 
 ## Rhythmus
@@ -32,17 +32,17 @@ Diese Uhrzeiten sind Annahmen, keine YouTube-Empfehlung. Sobald es Zahlen gibt, 
 
 ## Einrichtung (einmal)
 
-1. **Google-Cloud-Projekt:** [console.cloud.google.com](https://console.cloud.google.com/) → Neues Projekt, z. B. „Hyperstead YouTube“.
+1. **Google-Cloud-Projekt:** [console.cloud.google.com](https://console.cloud.google.com/) → Neues Projekt, z. B. „CASORIX YouTube“.
 2. **API einschalten:** APIs & Dienste → Bibliothek → „YouTube Data API v3“ → Aktivieren.
 3. **OAuth-Zustimmungsbildschirm:** Nutzertyp „Extern“, App-Name, deine E-Mail. Unter „Testnutzer“ dein Google-Konto eintragen.
 4. **Zugang erzeugen:** Anmeldedaten → OAuth-Client-ID → Anwendungstyp **„Desktop-App“**. Client-ID und Client-Secret in die
-   `.env` von Hyperstead:
+   `.env` von CASORIX:
    ```
    YOUTUBE_CLIENT_ID=…apps.googleusercontent.com
    YOUTUBE_CLIENT_SECRET=…
    ```
-   Danach Hyperstead neu starten.
-5. **Kanäle anmelden** (auf dem Rechner, auf dem Hyperstead läuft, im Hyperstead-Ordner):
+   Danach CASORIX neu starten.
+5. **Kanäle anmelden** (auf dem Rechner, auf dem CASORIX läuft, im CASORIX-Ordner):
    ```
    python youtube_channel.py login de
    python youtube_channel.py login en
@@ -128,11 +128,11 @@ Video 9:16 und 45–60 s (per `ffprobe`), Termin nicht in der Vergangenheit.
 
 1. YouTube Studio → Analytics → **Erweiterter Modus** → Zeitraum wählen → oben rechts Export → **„Tabellendaten (CSV)“**.
    Bei mehreren Kanälen je Kanal eine Datei.
-2. Die CSV in Hyperstead hochladen (📁 Files → `input/`).
+2. Die CSV in CASORIX hochladen (📁 Files → `input/`).
 3. Auftrag an den Kanal-Agenten, z. B. „Werte input/Tabellendaten.csv aus“. Das Werkzeug `analyze` erkennt
    englische, deutsche und (soweit bekannt) türkische Spaltennamen und schreibt `youtube/reports/analysis-<datum>.md`.
 
-Die Hinweise im Bericht sind Faustregeln, keine Aussagen von YouTube. Echte Kanalstatistiken holt Hyperstead nie selbst ab.
+Die Hinweise im Bericht sind Faustregeln, keine Aussagen von YouTube. Echte Kanalstatistiken holt CASORIX nie selbst ab.
 **Ungetestet:** die genauen Spaltennamen des deutschen und türkischen Studio-Exports. Passt eine Spalte nicht, steht im Bericht
 „Columns found“. Schick mir dann die erste Zeile der CSV.
 

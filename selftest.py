@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Hyperstead Selbsttest: prueft auf dem echten Rechner (Pi), ob alles funktioniert, was die Agenten brauchen.
+"""CASORIX Selbsttest: prueft auf dem echten Rechner (Pi), ob alles funktioniert, was die Agenten brauchen.
 
     python selftest.py            # alles pruefen (Windows; auf dem Pi: python3 selftest.py)
     python selftest.py web        # nur Gruppe: web | browser | run | llm | links | telegram | media | ocr | code | film
 
-Wird das Skript mit dem normalen System-Python gestartet, wechselt es selbst ins Hyperstead-venv
+Wird das Skript mit dem normalen System-Python gestartet, wechselt es selbst ins CASORIX-venv
 (venv\\Scripts\\python.exe bzw. ./venv/bin/python). Fehlt das venv, sagt es, wie man es anlegt.
 
 Jede Zeile: OK / MISSING (optional) / ERROR, bei Problemen mit konkretem Hinweis. Es werden keine Keys ausgegeben.
@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 
 
 def venv_python(root=HERE, windows=os.name == "nt"):
-    """Pfad zum Python im Hyperstead-venv (oder None, wenn es keins gibt)."""
+    """Pfad zum Python im CASORIX-venv (oder None, wenn es keins gibt)."""
     p = root / "venv" / ("Scripts/python.exe" if windows else "bin/python")
     return p if p.exists() else None
 
@@ -32,14 +32,14 @@ def in_venv():
 
 
 def missing_venv_hint(windows=os.name == "nt", missing="requests"):
-    head = f"Python package '{missing}' is missing (no Hyperstead venv yet, or it is out of date).\n"
+    head = f"Python package '{missing}' is missing (no CASORIX venv yet, or it is out of date).\n"
     if windows:
         return (head +
-                "  Run in PowerShell in the Hyperstead folder:\n"
+                "  Run in PowerShell in the CASORIX folder:\n"
                 "    powershell -ExecutionPolicy Bypass -File install.ps1\n"
                 "  Then again:  python selftest.py")
     return (head +
-            "  Run in the Hyperstead folder:  ./install.sh  (or ./install.sh --update)\n"
+            "  Run in the CASORIX folder:  ./install.sh  (or ./install.sh --update)\n"
             "  Then again:  python3 selftest.py")
 
 
@@ -55,7 +55,7 @@ def ensure_venv(argv=None, run=None):
         return None
     import subprocess
     env = dict(os.environ, HYPERSTEAD_SELFTEST_REEXEC="1")
-    print(f"(using Hyperstead venv: {vpy})")
+    print(f"(using CASORIX venv: {vpy})")
     sys.stdout.flush()
     return (run or subprocess.call)([str(vpy), str(HERE / "selftest.py"), *(sys.argv[1:] if argv is None else argv)], env=env)
 
@@ -255,7 +255,7 @@ def group_telegram():
     cid = sorted(A.TG_CHATS)[0]
 
     def send():
-        r = requests.post(f"{A.TG_API}/bot{A.TG_TOKEN}/sendMessage", json={"chat_id": cid, "text": "Hyperstead Selbsttest: Telegram funktioniert."}, timeout=15).json()
+        r = requests.post(f"{A.TG_API}/bot{A.TG_TOKEN}/sendMessage", json={"chat_id": cid, "text": "CASORIX Selbsttest: Telegram funktioniert."}, timeout=15).json()
         if not r.get("ok"):
             raise RuntimeError(r.get("description", "Senden fehlgeschlagen"))
         return "test message sent"
@@ -396,7 +396,7 @@ def group_rust():
     print("\nBuild Rust programs (tool rust_project, permission 'Run code')")
     import rust_builder as R
     if not R.cargo_path():
-        line("warn", "cargo", fix("not found: curl https://sh.rustup.rs -sSf | sh (then restart Hyperstead)",
+        line("warn", "cargo", fix("not found: curl https://sh.rustup.rs -sSf | sh (then restart CASORIX)",
                                   "not found: install.ps1 offers it (asks first) (Rust + Build Tools)"))
         return
     line("ok", "cargo", R.cargo_path())
@@ -467,7 +467,7 @@ def group_links():
             why = ("PCL_CLAUDE_AUTH=token in .env" if mode == "token" else
                    f"no normal sign-in found ({L.claude_home() / '.credentials.json'})")
             line("fail", "Claude sign-in", f"long-lived token is used ({why}); it cannot load claude.ai connectors"
-                 "  -> as this user run 'claude', then /login, then restart Hyperstead (see docs/ki-verbindungen.md)")
+                 "  -> as this user run 'claude', then /login, then restart CASORIX (see docs/ki-verbindungen.md)")
         elif L.AUTH["used"]:
             line("ok", "Claude sign-in", "used: " + L.AUTH["used"] + (" (normal sign-in, so claude.ai connectors can load)"
                                                                   if L.AUTH["used"] == "login" and cfg["connectors"] else ""))
@@ -484,7 +484,7 @@ GROUPS = {"web": group_web, "browser": group_browser, "run": group_run, "llm": g
 
 if __name__ == "__main__":
     wanted = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
-    print("Hyperstead self-test")
+    print("CASORIX self-test")
     for g in wanted:
         GROUPS[g]()
     print(f"\nResult: {RES['ok']} OK, {RES['warn']} missing/optional, {RES['fail']} errors")

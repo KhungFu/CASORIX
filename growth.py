@@ -1,4 +1,4 @@
-"""Hyperstead: Welten und Wachstum.
+"""CASORIX: Welten und Wachstum.
 
 Eine Welt ist nur ein Paket aus Begriffen, Symbolen, Farben und Stufennamen fuer die Oberflaeche.
 Die KI-Agenten sehen nie Spielbegriffe, ihre Prompts bleiben neutral (Auftrag, Bericht, Team).

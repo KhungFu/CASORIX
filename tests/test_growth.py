@@ -1,4 +1,4 @@
-"""Hyperstead: Welten, Punkte, Stufen, Raenge und Anwerbe-Grenzen."""
+"""CASORIX: Welten, Punkte, Stufen, Raenge und Anwerbe-Grenzen."""
 import app as A
 import growth as G
 from conftest import drain, make_agent, make_project, make_task

@@ -143,7 +143,7 @@ def needs_root_blocked(cmd):
         return ""
     if not no_new_privs() and os.environ.get("PCL_WERKSTATT_SUDO", "0") == "1":
         return ""  # Besitzer sagt: passwortfreies sudo ist eingerichtet und erlaubt
-    return ("ERROR: sudo/apt cannot work here: Hyperstead runs as a service without root rights (NoNewPrivileges). "
+    return ("ERROR: sudo/apt cannot work here: CASORIX runs as a service without root rights (NoNewPrivileges). "
             "Do NOT request sudo or apt. Node.js without sudo: request `bash " + str(NODE_SCRIPT) + "` (installs Node.js LTS into "
             "~/.local, then node/npm/npx are available). npm packages go into the project folder (npm install remotion @remotion/cli). "
             "If a system library is really missing, write in result exactly which `sudo apt install ...` the owner must run himself in a terminal.")
@@ -159,7 +159,7 @@ def clean_env(root=None):
     extra = []
     if root:
         extra.append(str(Path(root) / "node_modules" / ".bin"))
-    if not IS_WIN:  # Node.js aus deploy/node-ohne-sudo.sh, auch wenn Hyperstead von Hand ohne ~/.local/bin im PATH startet
+    if not IS_WIN:  # Node.js aus deploy/node-ohne-sudo.sh, auch wenn CASORIX von Hand ohne ~/.local/bin im PATH startet
         lb = Path.home() / ".local" / "bin"
         if lb.is_dir() and str(lb) not in env.get("PATH", "").split(os.pathsep):
             extra.append(str(lb))

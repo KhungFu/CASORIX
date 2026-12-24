@@ -1,6 +1,6 @@
 # Cloud-Modus (Abo-Dienst, Schritt 1)
 
-Ziel (Wunsch ABI 2026-11-12): Hyperstead als Abo-Dienst im Web anbieten. Jeder Kunde bekommt eine **eigene, abgeschottete Instanz**
+Ziel (Wunsch ABI 2026-11-12): CASORIX als Abo-Dienst im Web anbieten. Jeder Kunde bekommt eine **eigene, abgeschottete Instanz**
 (eigener Container, eigene Datenbank, eigener Hauptschlüssel, eigenes Passwort). Ein Fehler im Programm kann so nie Daten eines anderen
 Kunden zeigen. Die lokale Version auf Pi und Laptop bleibt unverändert (ohne `PCL_CLOUD`).
 
@@ -31,7 +31,7 @@ Die lokale Version (Pi, Laptop) darf auf dem eigenen Rechner arbeiten, die Cloud
 - Er liegt **nicht** im Datenordner `/data`, sondern in der Instanz-Einstellung (später verwaltet das Kundenportal ihn).
   Wer nur ein Backup von `/data` hat, kann die API-Schlüssel nicht lesen.
 - Geht er verloren, sind die gespeicherten Schlüssel unlesbar. Der Kunde muss sie dann neu eintragen; alle anderen Daten bleiben.
-- Lokal (ohne Cloud-Modus) erzeugt Hyperstead selbst einen Schlüssel in `tokens/.schluessel-master`.
+- Lokal (ohne Cloud-Modus) erzeugt CASORIX selbst einen Schlüssel in `tokens/.schluessel-master`.
 
 ## Eine Instanz von Hand starten (Test auf dem VPS)
 ```bash
@@ -50,7 +50,7 @@ CPU- und Prozessgrenze. Port nur auf `127.0.0.1`: davor kommt in Schritt 3 ein R
 - Rechtliches vor dem Verkauf: Impressum, Datenschutzerklärung, AVV (Auftragsverarbeitungsvertrag) für Kunden, AGB, Server in der EU.
   Das muss ein Anwalt bzw. Datenschutzberater prüfen.
 
-Ideen aus dem Plan der Hyperstead-Firma (ZIP vom 2026-11-11): Bedrohungsanalyse (STRIDE), DSGVO-Datenliste und Release-Checkliste dienen
+Ideen aus dem Plan der CASORIX-Firma (ZIP vom 2026-11-11): Bedrohungsanalyse (STRIDE), DSGVO-Datenliste und Release-Checkliste dienen
 als Anforderungen. Deren Code (gemeinsame Datenbank für alle Kunden, Mandant per Kopfzeile) wurde bewusst nicht übernommen.
 
 ## Drucken in der Cloud-Version
@@ -73,7 +73,7 @@ In diesem Stand ist Telegram aus und unsichtbar (`PCL_TELEGRAM` nicht gesetzt): 
 
 - **Registrierung** unter `/register`: Benutzername, E-Mail, Passwort (mindestens 10 Zeichen, keine Allerweltspasswörter). Nur der **erste** Benutzer einer Instanz kann sich registrieren (eine Instanz = ein Kunde), danach ist die Seite zu. Passwörter liegen nur als scrypt-Hash in der Tabelle `accounts` der Instanz.
 - **Schutz:** Limit je IP (5 Versuche je Stunde mit Mailbestätigung, 3 je Tag ohne), Honigtopf-Feld, optional Einladungscode `PCL_SIGNUP_CODE`, Sperre 10 Minuten nach 5 falschen Anmeldungen, gleiche Rechenzeit bei unbekanntem Benutzer.
-- **E-Mail-Bestätigung:** Mit `PCL_MAIL_HOST` (Mailkonto der Plattform) schickt Hyperstead einen Link (24 Stunden gültig, nur der Hash steht in der Datenbank, einmal nutzbar). Ohne Mailserver gibt es keine Bestätigung, dafür das schärfere Limit. Der Link nimmt `PCL_BASE_URL`, sonst die Adresse des Aufrufs.
+- **E-Mail-Bestätigung:** Mit `PCL_MAIL_HOST` (Mailkonto der Plattform) schickt CASORIX einen Link (24 Stunden gültig, nur der Hash steht in der Datenbank, einmal nutzbar). Ohne Mailserver gibt es keine Bestätigung, dafür das schärfere Limit. Der Link nimmt `PCL_BASE_URL`, sonst die Adresse des Aufrufs.
 - **Testzeit:** `PCL_TRIAL_DAYS` (Standard 30) ab Registrierung. Danach antwortet die API mit 402 (außer `/api/info`, `/api/account`), die Daten bleiben. Freischalten mit `PCL_PLAN=active` in `.env` (später durch die Bezahlung).
 - **Passwort ändern** unter 👤 Account; alle anderen Sitzungen sind danach abgemeldet.
 - **Nicht gebaut:** Passwort vergessen per Mail, mehrere Benutzer je Instanz, Anmeldeseite, die Instanzen automatisch anlegt.

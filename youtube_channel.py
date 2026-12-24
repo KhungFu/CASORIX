@@ -684,7 +684,7 @@ def login_loopback(lang, open_browser=True, port=0):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
-            self.wfile.write("<p>Hyperstead: you can close this window now.</p>".encode())
+            self.wfile.write("<p>CASORIX: you can close this window now.</p>".encode())
 
         def log_message(self, *a):
             pass

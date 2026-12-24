@@ -1,12 +1,12 @@
-# USt-Nummern wie bei Shopify, angepasst an Hyperstead
+# USt-Nummern wie bei Shopify, angepasst an CASORIX
 
-Wunsch ABI 2026-11-12: Shopify hat ein bewährtes System für Steuernummern. Hyperstead übernimmt es, angepasst an eine Plattform,
+Wunsch ABI 2026-11-12: Shopify hat ein bewährtes System für Steuernummern. CASORIX übernimmt es, angepasst an eine Plattform,
 auf der Kunden Firmen mit KI-Agenten betreiben. Code: `steuer.py` (Prüfungen), app.py-Abschnitt „USt-Nummern“, Oberfläche 🧾 Taxes
 und 🧾 Billing profile, Tests `tests/test_steuern.py`.
 
 ## Was Shopify macht (nachgeschlagen am 2026-11-12)
 
-| Shopify | Quelle | In Hyperstead |
+| Shopify | Quelle | In CASORIX |
 |---|---|---|
 | Händler in der EU geben im Rechnungsprofil ihre USt-IdNr. an **oder** bestätigen, dass sie keine haben. Shopify prüft die Nummer über VIES, bis dahin steht sie auf „pending“. | [Billing taxes EU/Ireland/Switzerland/Türkiye](https://help.shopify.com/en/manual/your-account/manage-billing/billing-charges/types-of-charges/taxes/billing-taxes-eu-ireland-switzerland-turkey) | 🧾 Billing profile: in Europa Pflichtwahl „Enter VAT number“ oder „I don't have one“, Status pending → verified/invalid, „pending“ wird alle `PCL_TAX_RECHECK_HOURS` (6) Stunden erneut geprüft. Im Cloud-Modus ist es ein Schritt im Setup guide. |
 | Türkei: 10-stellige Vergi Numarası im Rechnungsprofil. | gleiche Seite | Art „Türkiye: Vergi Kimlik Numarası“, Prüfung über die Prüfziffer (VIES deckt die Türkei nicht ab). |
@@ -15,7 +15,7 @@ und 🧾 Billing profile, Tests `tests/test_steuern.py`.
 | Shopify Payments verlangt bei der Identitätsprüfung die Registernummer der Firma, Auszahlungen ruhen bis zur Prüfung. | [EU verification](https://help.shopify.com/en/manual/payments/shopify-payments/onboarding/eu-verification), [Account holds](https://help.shopify.com/en/manual/payments/shopify-payments/payouts/account-holds) | **Noch nicht gebaut**: kommt erst mit Shop/Stripe Connect (dort prüft Stripe selbst). |
 
 Nicht belegt in Shopifys eigener Hilfe: wie genau die türkische Befreiung auf Shopify-Rechnungen geprüft wird, und dass Shopify selbst Reverse Charge anwendet
-(nur Drittquellen). Darum zeigt Hyperstead für die VKN „check digit correct“ und nicht mehr.
+(nur Drittquellen). Darum zeigt CASORIX für die VKN „check digit correct“ und nicht mehr.
 
 ## Prüfung der Nummern
 
@@ -41,4 +41,4 @@ Nicht belegt in Shopifys eigener Hilfe: wie genau die türkische Befreiung auf S
 - `settings tax:<pid>` = {regs: [{country, kind local|oss|micro|vkn|other, number, status, name, note, checked}], none}
 - API: `GET/PUT /api/billing`, `GET/PUT /api/projects/<id>/taxes` (`recheck: true` je Eintrag fragt erneut).
 
-Keine Steuerberatung: Hyperstead rechnet keine Steuersätze aus und meldet nichts an Behörden.
+Keine Steuerberatung: CASORIX rechnet keine Steuersätze aus und meldet nichts an Behörden.

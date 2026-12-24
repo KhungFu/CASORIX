@@ -108,7 +108,7 @@ def test_betreiber_stellt_welt_selbst_ein(P):
     assert [x["owner"] for x in rows] == [0, 0] and rows[1]["name"] == "Admin World"
     assert all(x["status"] == "ai_pass" for x in rows)  # gleiche Kette wie bei Kunden, live erst nach Approve
     h = op.get("/admin/designs").get_data(as_text=True)
-    assert "by Hyperstead" in h and 'value="approve"' in h
+    assert "by CASORIX" in h and 'value="approve"' in h
     r = op.post("/admin/designs", data={"_csrf": tok(op, "/admin/designs"), "act": "add", "json": '{"name": "x", "evil": 1}'}, content_type="multipart/form-data")
     assert "Not accepted" in r.get_data(as_text=True)
 

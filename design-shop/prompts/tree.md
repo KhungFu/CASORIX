@@ -1,10 +1,10 @@
 # Tree — Grafik-Prompt
 
-**Ziel:** freundliches Natur-Thema „Firma als Baum“ für Hyperstead. Die Grafiken stehen als SVG direkt im Design-JSON (`catalog/tree.json`).
+**Ziel:** freundliches Natur-Thema „Firma als Baum“ für CASORIX. Die Grafiken stehen als SVG direkt im Design-JSON (`catalog/tree.json`).
 Gebaut mit einem kleinen Python-Skript aus Grundformen (kein Bildgenerator), damit es sicher durch die Prüfung kommt.
 
 ## Prompt
-Erstelle zwei zusammengehörige, ruhige Vektorgrafiken für eine Arbeits-App namens Hyperstead. Motiv: ein großer, runder Laubbaum auf einer Abendwiese.
+Erstelle zwei zusammengehörige, ruhige Vektorgrafiken für eine Arbeits-App namens CASORIX. Motiv: ein großer, runder Laubbaum auf einer Abendwiese.
 Farben: dunkles Waldgrün, warmes Rindenbraun, frisches Blattgrün, ein schwacher warmer Abendschein. Keine Schrift, keine Buchstaben, keine fremden Logos, keine Personen, keine Knöpfe.
 
 1. **Background SVG:** breit (16:10), dunkler Verlaufshimmel mit wenigen Sternpunkten, zwei weiche Hügel, rechts ein großer Baum (Stamm, drei Äste,

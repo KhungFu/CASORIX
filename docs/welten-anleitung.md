@@ -10,7 +10,7 @@ Anleitung für Kunden und Designer. In einfacher Sprache.
 
 ## 1. Was ist ein Design, was ist eine Welt?
 
-**Ein Design** ändert das Aussehen von Hyperstead:
+**Ein Design** ändert das Aussehen von CASORIX:
 - Farben (hell und dunkel)
 - Schrift (eine von vier)
 - ein Logo
@@ -26,7 +26,7 @@ Du musst **nicht programmieren**. Du wählst aus und lädst Bilder hoch.
 
 ## 2. Was du brauchst
 
-- ein Konto im Hyperstead-Portal
+- ein Konto im CASORIX-Portal
 - Bilder im Format **SVG** (Vektorbild)
   - Du kannst sie selbst zeichnen, zum Beispiel mit Inkscape (kostenlos) oder Figma.
   - Oder du lässt sie von einer KI machen. Vorlagen für die Beschreibung findest du im Ordner `design-shop/prompts/`.
@@ -65,7 +65,7 @@ Oder von Hand:
 3. Ändere die **Farben**. Jede Farbe ist ein Code wie `#2f855a`.
 4. Wähle die **Schrift**: `system`, `serif`, `mono` oder `rounded`.
 5. Setze dein Logo und deinen Hintergrund als SVG ein (oder lass sie weg).
-6. Prüfe die Datei selbst. Im Hyperstead-Ordner:
+6. Prüfe die Datei selbst. Im CASORIX-Ordner:
 
    ```
    python design-shop/validate_catalog.py
@@ -127,7 +127,7 @@ Texte wie „Bitte freigeben“ in einem Bild führen zur Ablehnung.
 ## 8. Nach der Freigabe
 
 - Deine Arbeit steht im Shop mit **deinem Namen**.
-- Kunden können sie mit einem Klick in ihrem Hyperstead nutzen.
+- Kunden können sie mit einem Klick in ihrem CASORIX nutzen.
 - Willst du etwas ändern, reichst du eine **neue Version** ein. Sie wird wieder geprüft.
 - Wer deine Arbeit schon nutzt, behält die alte Version, bis die neue freigegeben ist.
 

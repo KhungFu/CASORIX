@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Hyperstead - Agenten-Team als Knoten-Editor (Self-hosted, Raspberry-Pi-tauglich)
+CASORIX - Agenten-Team als Knoten-Editor (Self-hosted, Raspberry-Pi-tauglich)
 
 Start:  python3 app.py        ->  http://127.0.0.1:8787
 Keys:   in .env (siehe .env.example), mehrere Keys pro Anbieter mit Komma = Rotation
@@ -470,7 +470,7 @@ def provider_configured(pid):
 
 
 CLAUDE_TOKEN_DAYS = 365  # 'claude setup-token' gilt ein Jahr
-CLAUDE_LOGIN_HINT = ("Claude CLI is not signed in or its sign-in has expired. On the computer running Hyperstead run "
+CLAUDE_LOGIN_HINT = ("Claude CLI is not signed in or its sign-in has expired. On the computer running CASORIX run "
                      "./deploy/claude-erneuern.sh (Pi/Linux) or "
                      "powershell -ExecutionPolicy Bypass -File deploy\\windows\\claude-erneuern.ps1 (Windows).")
 _CLAUDE_AUTH_RE = re.compile(r"(/login|not logged in|log in|invalid api key|oauth|authenticat|\b401\b|token.{0,20}expired|expired.{0,20}token)", re.I)
@@ -1347,7 +1347,7 @@ def _conn_headers(c):
 def conn_request(c, data):
     """Fuehrt den Aufruf aus. Adresse und Kopfzeilen legt nur der Besitzer fest, der Agent bestimmt nur data."""
     data = data if isinstance(data, (dict, list)) else ({"text": str(data)} if data not in (None, "") else {})
-    kw = {"headers": {"User-Agent": "Hyperstead", **_conn_headers(c)}, "timeout": CONN_TIMEOUT, "allow_redirects": False, "stream": True}
+    kw = {"headers": {"User-Agent": "CASORIX", **_conn_headers(c)}, "timeout": CONN_TIMEOUT, "allow_redirects": False, "stream": True}
     if c["method"] == "GET":
         kw["params"] = {str(k): v if isinstance(v, (str, int, float)) else json.dumps(v, ensure_ascii=False)
                         for k, v in (data.items() if isinstance(data, dict) else [])}
@@ -3241,7 +3241,7 @@ def recruit_team(boss, project, items, notes):
                        "reports": str(it.get("reports_to") or "").strip().lower(),
                        "tools": {str(x) for x in tl if str(x) in RECRUIT_PERMS}
                        | tools_for_role(name, it.get("role"), it.get("system_prompt"))})
-    if growth_limits_on(project["id"]):  # Hyperstead: wie gross die Fuehrung selbst anwerben darf, haengt von der Stufe ab
+    if growth_limits_on(project["id"]):  # CASORIX: wie gross die Fuehrung selbst anwerben darf, haengt von der Stufe ab
         gi = project_growth(project["id"])
         if gi["team_limit"] is not None:
             have = q1("SELECT COUNT(*) c FROM agents WHERE project_id=?", (project["id"],))["c"]
@@ -3699,7 +3699,7 @@ def set_setting(k, v):
     ex("INSERT OR REPLACE INTO settings(k,v) VALUES(?,?)", (k, str(v)))
 
 
-# ------------------------------------------------------- Welten und Wachstum (Hyperstead)
+# ------------------------------------------------------- Welten und Wachstum (CASORIX)
 GROWTH_EVENTS = ("task_done", "task_failed", "inbox_closed", "inbox_rework")
 
 
@@ -3831,7 +3831,7 @@ def model_check_and_notify():
     lines = [f"• {p} / {m}: {', '.join(n[:3])}{' …' if len(n) > 3 else ''} ({len(n)})" for (p, m), n in groups.items()]
     log("model_gone", "; ".join(f"{p}/{m}" for (p, m) in groups))
     tg_notify("⚠️ Model no longer available – these agents can no longer work:\n" + "\n".join(lines)
-              + "\n\nIn Hyperstead: menu “⚠ Models” → switch to another one.")
+              + "\n\nIn CASORIX: menu “⚠ Models” → switch to another one.")
 
 
 def inbox_arrived(t):
@@ -3979,7 +3979,7 @@ def tr(text):
     if not a:
         return text
     try:
-        out, _ = call_llm(a, [{"role": "system", "content": f"You translate system notices of the app Hyperstead into {lang}. Keep emojis, line "
+        out, _ = call_llm(a, [{"role": "system", "content": f"You translate system notices of the app CASORIX into {lang}. Keep emojis, line "
                                                             "breaks, names, numbers, #numbers, paths, URLs, commands (starting with / or $), code and "
                                                             "quoted titles unchanged. Answer with the translation only."},
                               {"role": "user", "content": text}])
@@ -4034,16 +4034,16 @@ _notify_limit = KO.Limiter()
 def notify_mail(text):
     """Cloud ohne Telegram: dieselbe Meldung als E-Mail an den Besitzer (Adresse des Kontos). Hoechstens 20 je Stunde, nie mit Fehler nach aussen.
     Hat der Kunde sein eigenes Postfach eingetragen (MAIL_SMTP_* unter API keys, wie in einer Mail-App), geht die Mail darueber
-    (Wunsch ABI 2026-12-14: Hyperstead stellt nur die Schnittstelle); sonst und bei Fehler ueber das Mailkonto der Plattform."""
+    (Wunsch ABI 2026-12-14: CASORIX stellt nur die Schnittstelle); sonst und bei Fehler ueber das Mailkonto der Plattform."""
     own = FM.can_send()
     if not (ACCOUNTS and (own or KO.mail_available())) or get_setting("notify_email") == "0":
         return
     acc = acc_first()
     if not acc or not acc["verified"] or not _notify_limit.hit("n", 20, 3600):
         return
-    lines = str(text).strip().splitlines() or ["Hyperstead"]
-    subject = "Hyperstead: " + re.sub(r"\s+", " ", lines[0])[:90]
-    body = clip("\n".join(lines), 3000) + "\n\n—\nYou receive this because notifications by e-mail are on. Turn them off in Hyperstead under Account."
+    lines = str(text).strip().splitlines() or ["CASORIX"]
+    subject = "CASORIX: " + re.sub(r"\s+", " ", lines[0])[:90]
+    body = clip("\n".join(lines), 3000) + "\n\n—\nYou receive this because notifications by e-mail are on. Turn them off in CASORIX under Account."
 
     def go():
         if own:
@@ -4148,7 +4148,7 @@ def tg_notify_post(tid, chats=None):
         tg_notify_commands(tid, res, t["title"])
 
 
-HELP_DE = ("Hyperstead – how it works:\n"
+HELP_DE = ("CASORIX – how it works:\n"
            "• Just write = new assignment to the boss (with “@Name text” to a specific agent)\n"
            "• Reply to a mail message = rework the assignment (your text is the instruction)\n"
            "• Reply “ok” or button ✅ = mark as done\n"
@@ -4389,10 +4389,10 @@ def tg_handle(u):
     if chat not in TG_CHATS:
         if cmd == "/start":
             if chat in TG_CMD_CHATS:
-                return tg_send_now(chat, "✅ This chat is the command channel: commands for you arrive here. Control Hyperstead in the main chat.")
+                return tg_send_now(chat, "✅ This chat is the command channel: commands for you arrive here. Control CASORIX in the main chat.")
             tg_send_now(chat, f"Your chat ID is {chat}.\nEnter it in .env: TELEGRAM_CHAT_ID={chat}\n"
                               f"(For a second chat only for commands: TELEGRAM_CMD_CHAT_ID={chat})\n"
-                              "Then restart Hyperstead.")
+                              "Then restart CASORIX.")
         elif _tg_denied.get(chat, 0) < 5:
             _tg_denied[chat] = _tg_denied.get(chat, 0) + 1
             log("telegram_denied", f"unknown chat {chat}")
@@ -4989,7 +4989,7 @@ def _acct_fail(ident, now):
     _fails["u:" + ident] = f
 
 LOGIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hyperstead – Login</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CASORIX – Login</title>
 <link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#e8e8ea;
 font:15px system-ui,sans-serif}form{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(340px,90vw)}
@@ -4997,7 +4997,7 @@ font:15px system-ui,sans-serif}form{background:#111113;border:1px solid #27272b;
 input{width:100%;box-sizing:border-box;margin:10px 0;padding:10px;border-radius:8px;border:1px solid #27272b;background:#0b0b0c;color:inherit;font:inherit}
 button{width:100%;padding:10px;border:0;border-radius:8px;background:#f97316;color:#fff;font:inherit;cursor:pointer}
 .err{color:#ff8a8a;font-size:13px;min-height:18px}</style></head><body>
-<form method="post" action="/login"><a href="/" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a><b>Hyperstead</b>
+<form method="post" action="/login"><a href="/" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a><b>CASORIX</b>
 <input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password">
 <div class="err">__MSG__</div><button>Sign in</button></form></body></html>"""
 
@@ -5009,7 +5009,7 @@ def login_page(msg="", status=200):
 # ---- Konten (Cloud-Version): Registrierung, Bestaetigung, Anmeldung, 30 Tage Test (konten.py, Wunsch ABI 2026-11-12)
 _reg_limit, _login_limit, _resend_limit = KO.Limiter(), KO.Limiter(), KO.Limiter()
 AUTH_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hyperstead – __TITLE__</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CASORIX – __TITLE__</title>
 <link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#e8e8ea;
 font:15px system-ui,sans-serif}form,.box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(360px,90vw)}
@@ -5018,7 +5018,7 @@ input{width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:8
 button{width:100%;padding:10px;border:0;border-radius:8px;background:#f97316;color:#fff;font:inherit;cursor:pointer;margin-top:6px}
 .err{color:#ff8a8a;font-size:13px;min-height:18px}.ok{color:#8ad9a0;font-size:13px}a{color:#f97316}.hp{position:absolute;left:-9999px}
 small{color:#9a9aa2;display:block;margin-top:10px}</style></head><body>__BODY__</body></html>"""
-_HEAD = '<a href="/" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a><b>Hyperstead</b>'
+_HEAD = '<a href="/" title="Home" aria-label="Home"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""></a><b>CASORIX</b>'
 
 
 def auth_page(title, body, status=200):
@@ -5154,8 +5154,8 @@ def register():
     if not mail_on:
         return _set_session(redirect("/"), q1("SELECT * FROM accounts WHERE id=?", (aid,)))
     try:
-        KO.send_mail(email, "Confirm your Hyperstead account",
-                     f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\n"
+        KO.send_mail(email, "Confirm your CASORIX account",
+                     f"Welcome to CASORIX.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\n"
                      "If you did not register, ignore this message.")
     except Exception as e:  # Konto wieder loeschen, damit man es erneut versuchen kann
         ex("DELETE FROM accounts WHERE id=?", (aid,))
@@ -5189,7 +5189,7 @@ def resend():
             tok, th = KO.new_token()
             ex("UPDATE accounts SET vtoken=?, vexp=? WHERE id=?", (th, time.time() + KO.VERIFY_HOURS * 3600, acc["id"]))
             try:
-                KO.send_mail(acc["email"], "Confirm your Hyperstead account", f"Confirm your e-mail address:\n{base_url()}/verify?t={tok}\n")
+                KO.send_mail(acc["email"], "Confirm your CASORIX account", f"Confirm your e-mail address:\n{base_url()}/verify?t={tok}\n")
             except Exception as e:
                 log("account_mail_failed", type(e).__name__)
     return _login_form(ok="If the account exists and is not confirmed yet, we sent a new link.")
@@ -5301,7 +5301,7 @@ def sso():
     _sso_used[nonce] = now + 300
     log("sso_login", client_ip())
     # Absichtlich eine Seite statt Redirect: das Cookie ist SameSite=Strict und kaeme nach dem Sprung vom Portal sonst nicht mit.
-    return _set_session(Response('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>Hyperstead</title><p><a href="/">Continue</a></p>', mimetype="text/html"), acc)
+    return _set_session(Response('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>CASORIX</title><p><a href="/">Continue</a></p>', mimetype="text/html"), acc)
 
 
 def _portal_call(method, path, body=None):
@@ -5344,7 +5344,7 @@ def portal_reason(exc, url, status=0):
         why = "no answer in time (the portal is busy or the network is blocked)"
     else:
         why = exc.__class__.__name__
-    return (f"The design service at {host} is not reachable: {why}. Hyperstead repairs the connection by itself within a minute; "
+    return (f"The design service at {host} is not reachable: {why}. CASORIX repairs the connection by itself within a minute; "
             "if it stays like this, the operator can run deploy/cloud/refresh-instances.sh.")
 
 
@@ -5390,7 +5390,7 @@ def api_design():
                         out["name"] = str(d["name"])[:60]
                     _design_cache["sig"] = sig
         except DS.DesignError as e:
-            out, err = {}, f"The active design does not fit this version of Hyperstead: {str(e)[:200]}"
+            out, err = {}, f"The active design does not fit this version of CASORIX: {str(e)[:200]}"
         except Exception as e:
             out, err = {}, portal_reason(e, url)
         if err:
@@ -5864,7 +5864,7 @@ def guard():
             abort(401)
         return redirect("/login")
     elif not TOKEN and not local_host_header():  # ohne Passwort nur unter der eigenen Adresse dieses Rechners
-        abort(403, "Without a password Hyperstead only answers on this computer: open http://localhost:<port>. "
+        abort(403, "Without a password CASORIX only answers on this computer: open http://localhost:<port>. "
                    "To use another address, set APP_TOKEN (at least 12 characters) in .env and restart.")
     # CSRF: schreibende API-Aufrufe brauchen einen eigenen Header (loest Browser-Preflight aus)
     if request.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -6150,7 +6150,7 @@ def listing_payload():
 def listing_sync():
     """Volle Liste an das Portal melden. Gibt (ok, text) zurueck, Fehler stoeren nie die eigentliche Arbeit."""
     if not listing_available():
-        return False, "The directory is only available in Hyperstead Cloud."
+        return False, "The directory is only available in CASORIX Cloud."
     url, label = os.environ["PCL_PORTAL_URL"].rstrip("/"), os.environ["PCL_LABEL"].strip()
     with _listing_lock:
         try:
@@ -6237,7 +6237,7 @@ def api_listing_put(pid):
         abort(404)
     prof, err = RL.clean_profile(request.get_json(force=True) or {})
     if prof["on"] and not listing_available():
-        return jsonify({"error": "The directory is only available in Hyperstead Cloud."}), 400
+        return jsonify({"error": "The directory is only available in CASORIX Cloud."}), 400
     if err:
         return jsonify({"error": "Missing: " + ", ".join(err) + "."}), 400
     set_setting(f"listing:{pid}", json.dumps(prof))
@@ -6383,7 +6383,7 @@ def api_request_act(rid, action):
     if action not in ("forward", "reply", "decline", "invoice", "files-in", "files-out"):
         abort(404)
     if not listing_available():
-        return jsonify({"error": "Requests are only available in Hyperstead Cloud."}), 400
+        return jsonify({"error": "Requests are only available in CASORIX Cloud."}), 400
     b = request.get_json(silent=True) or {}
     if action in ("files-in", "files-out"):
         res, err = request_files_in(rid) if action == "files-in" else request_files_out(rid, b.get("paths"))
@@ -6872,7 +6872,7 @@ def api_printers_setup():
 
 def test_page_text(printer):
     import platform
-    return ("HYPERSTEAD  -  TEST PAGE\n" + "=" * 60 + "\n\n"
+    return ("CASORIX  -  TEST PAGE\n" + "=" * 60 + "\n\n"
             f"Printer:  {printer}\nComputer: {platform.node() or '?'}\nTime:     {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n"
             "If you are holding this page, it is the right printer.\n"
             "Special characters: ä ö ü Ä Ö Ü ß  -  Türkçe: ç ğ ı İ ş  -  Srpski/Hrvatski: č ć đ š ž\n\n"
@@ -6886,7 +6886,7 @@ def api_printers_test():
     names, _ = printing.list_printers(remote_printers())
     if not name or name not in names:
         abort(400, "This printer does not exist (any more). ↻ Search again and choose from the list.")
-    ok, msg = printing.print_text(name, "Hyperstead Testseite", test_page_text(name), WORKSPACE / ".druck", remote_printers())
+    ok, msg = printing.print_text(name, "CASORIX Testseite", test_page_text(name), WORKSPACE / ".druck", remote_printers())
     log("print_test" if ok else "print_failed", f"Testseite -> {name}: {msg}"[:400])
     if not ok:
         abort(400, msg)
@@ -7245,7 +7245,7 @@ def api_connection_test(cid):
     c = q1("SELECT * FROM connections WHERE id=?", (cid,))
     if not c:
         abort(404)
-    ok, out = conn_request(c, (request.get_json(force=True) or {}).get("data") or {"test": True, "from": "Hyperstead"})
+    ok, out = conn_request(c, (request.get_json(force=True) or {}).get("data") or {"test": True, "from": "CASORIX"})
     log("connection_test", f"{c['name']}: {out.splitlines()[0] if out else ''}", c["project_id"])
     return jsonify({"ok": ok, "output": out[:3000]})
 
@@ -7551,7 +7551,7 @@ def api_inbox_rework(tid):
 def api_telegram_test():
     if not (TG_TOKEN and TG_CHATS):
         abort(400, "Telegram is not set up (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env).")
-    tg_notify("✅ Hyperstead is connected. Write me an assignment or /help.")
+    tg_notify("✅ CASORIX is connected. Write me an assignment or /help.")
     return jsonify({"ok": True})
 
 
@@ -8211,13 +8211,13 @@ def chat_attachment_block(pid, files, limit, with_images):
 CLOUD_GUIDE = {
     "github": ("1) github.com: + -> New repository, name e.g. paperclip-ablage, Private, tick 'Add a README file', Create. "
                "2) Profile picture -> Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token: "
-               "name Hyperstead, Repository access 'Only select repositories' = the storage repo, Permissions -> Contents: Read and write. "
+               "name CASORIX, Repository access 'Only select repositories' = the storage repo, Permissions -> Contents: Read and write. "
                "3) In .env: GITHUB_UPLOAD_TOKEN=github_pat_... and GITHUB_UPLOAD_REPO=owner/paperclip-ablage. Do NOT use the program repo hyperstead (formerly paperclip-lite)."),
-    "gdrive": ("1) console.cloud.google.com: new project Hyperstead. 2) APIs & Services -> Library -> enable Google Drive API. "
+    "gdrive": ("1) console.cloud.google.com: new project CASORIX. 2) APIs & Services -> Library -> enable Google Drive API. "
                "3) OAuth consent screen: External, app name, e-mail; then under Audience 'Publish app' (otherwise the sign-in expires "
                "after 7 days). 4) Clients -> Create client, type 'TVs and Limited Input devices'. 5) In .env: GDRIVE_CLIENT_ID and "
                "GDRIVE_CLIENT_SECRET. 6) Restart, window ☁️ Cloud -> Google Drive -> Sign in, enter the code at google.com/device."),
-    "onedrive": ("1) entra.microsoft.com: App registrations -> New registration, name Hyperstead, 'Personal Microsoft accounts only'. "
+    "onedrive": ("1) entra.microsoft.com: App registrations -> New registration, name CASORIX, 'Personal Microsoft accounts only'. "
                  "2) Authentication -> 'Allow public client flows' = Yes. 3) Application (client) ID in .env: ONEDRIVE_CLIENT_ID. "
                  "4) Restart, ☁️ Cloud -> OneDrive -> Sign in, enter the code."),
     "telegram": "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env (create the bot with @BotFather, send /start to the bot, it tells you the chat ID).",
@@ -8239,8 +8239,8 @@ def cloud_setup_block(agent, pid):
     fold = cloud_folders(pid)
     return ("\nCLOUD UPLOAD (current state). If the owner asks about it, guide them step by step through the setup: always name only ONE "
             "step, wait for their feedback, on errors ask what exactly is on the screen. NEVER ask them to write tokens, "
-            "keys or passwords into the chat: they enter those themselves into the .env file (in the Hyperstead folder, e.g. Pi: ~/hyperstead/.env or "
-            "~/paperclip-lite/.env for older installations) and then restart Hyperstead. Whether it worked is shown in the window ☁️ Cloud "
+            "keys or passwords into the chat: they enter those themselves into the .env file (in the CASORIX folder, e.g. Pi: ~/hyperstead/.env or "
+            "~/paperclip-lite/.env for older installations) and then restart CASORIX. Whether it worked is shown in the window ☁️ Cloud "
             "(or ask them, then you see the state here next time). Target folders of this project: "
             + ", ".join(f"{CLOUD_LABELS[k]} {v or 'top level'}" for k, v in fold.items()) + ". Detailed guide: docs/cloud.md.\n"
             + "\n".join(lines))
@@ -8522,7 +8522,7 @@ if __name__ == "__main__":
                  "or shorter than 12 characters. Set a long password in .env.")
     if exposed and ALLOW_SHELL:
         print("WARNING: PCL_ALLOW_SHELL=1 with a reachable app - whoever has the password can approve commands.")
-    print(f"Hyperstead is running on http://{host}:{port}  (login: {'on' if TOKEN else 'off'}, "
+    print(f"CASORIX is running on http://{host}:{port}  (login: {'on' if TOKEN else 'off'}, "
           f"shell: {'on' if ALLOW_SHELL else 'off'}, Telegram: {'on' if TG_TOKEN and TG_CHATS else 'off'})")
     import server
     server.serve(app, host, port)

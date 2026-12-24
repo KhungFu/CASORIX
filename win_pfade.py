@@ -1,12 +1,12 @@
 """Windows: Programme finden, die nachinstalliert wurden, ohne dass PATH stimmt und ohne neues Fenster.
 
 winget, Tesseract, Git, Rust, Node, Ruby usw. legen ihre Programme in eigene Ordner. Manche tragen sich gar nicht in PATH
-ein (Tesseract von UB Mannheim, Git-Bash), andere erst fuer NEUE Fenster. Hyperstead sucht ueberall mit shutil.which,
+ein (Tesseract von UB Mannheim, Git-Bash), andere erst fuer NEUE Fenster. CASORIX sucht ueberall mit shutil.which,
 deshalb ergaenzt dieses Modul beim Start einmal den PATH des laufenden Prozesses:
 
 1. PATH frisch aus der Registry (System + Benutzer), damit gerade Installiertes ohne neues Fenster gefunden wird.
 2. Bekannte Installationsordner (Liste unten), nur wenn sie existieren.
-3. Hyperstead-eigene Ordner tools/ (Poppler) und tools/tessdata (OCR-Sprachen, setzt TESSDATA_PREFIX).
+3. CASORIX-eigene Ordner tools/ (Poppler) und tools/tessdata (OCR-Sprachen, setzt TESSDATA_PREFIX).
 
 Auf Linux/Pi haengt es nur ~/.cargo/bin und ~/.local/bin an (`_linux_ordner`). Wird von agent_tools.py beim Import aufgerufen (also auch von app.py und selftest.py).
 """

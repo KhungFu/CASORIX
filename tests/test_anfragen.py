@@ -91,7 +91,7 @@ def test_anfrage_nur_text_und_maskiert(P):
     assert "Requests (1 new)" in als(P, 1).get("/account").get_data(as_text=True)
     # fremder Absender-Eintrag wird nicht uebernommen
     senden(P, c, **{"from": "c1:1"})
-    assert P.q_all("SELECT from_name FROM requests ORDER BY id")[-1]["from_name"] == "Hyperstead customer u2"
+    assert P.q_all("SELECT from_name FROM requests ORDER BY id")[-1]["from_name"] == "CASORIX customer u2"
     # zu kurz / ohne Betreff
     assert senden(P, c, body="kurz").status_code == 400
     assert senden(P, c, subject="").status_code == 400

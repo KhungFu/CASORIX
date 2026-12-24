@@ -306,7 +306,7 @@ def _package(root, src, crate, build, files, name, rel, test_out, no_tests, rust
         host = "unknown"
     exe = ", ".join(b.name for b in bins) or "(none, library only)"
     readme = (f"{name}\n{'=' * len(name)}\n\n"
-                f"Built and tested by Hyperstead on {time.strftime('%Y-%m-%d %H:%M')}.\n"
+                f"Built and tested by CASORIX on {time.strftime('%Y-%m-%d %H:%M')}.\n"
                 f"Program in program/: {exe}\nFor system: {host}\n"
                 + ("Tests: none present.\n" if no_tests else "Tests: all passed (see TEST_REPORT.txt).\n") +
                 "\nStart: run the program in program/ (Windows: double-click, or in PowerShell .\\program\\name.exe).\n"

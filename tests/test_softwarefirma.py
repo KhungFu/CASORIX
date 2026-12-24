@@ -1,4 +1,4 @@
-"""Firmenvorlage 'softwarefirma' (Steadforge Labs, entwickelt Hyperstead selbst) und Freigaberegel fuer Veroeffentlichungen."""
+"""Firmenvorlage 'softwarefirma' (Steadforge Labs, entwickelt CASORIX selbst) und Freigaberegel fuer Veroeffentlichungen."""
 import json
 import app as A
 import company_templates as CT

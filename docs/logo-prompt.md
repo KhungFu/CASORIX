@@ -1,4 +1,4 @@
-# Logo von Hyperstead
+# Logo von CASORIX
 
 Seit dem 15. Dezember 2026 (Wunsch ABI: „futuristisch und international“) zeigt das Logo ein **Netz-Hexagon**:
 ein „H“ aus vernetzten Knoten in einem Sechseck, mit einem Farbverlauf von Cyan nach Violett.

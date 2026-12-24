@@ -5,12 +5,12 @@
 #   bash deploy/node-ohne-sudo.sh --remotion -> zusaetzlich pruefen, ob die Systembibliotheken fuer Remotions Chrome da sind
 #   NODE_VERSION=v22.11.0 bash deploy/node-ohne-sudo.sh  -> bestimmte Version statt der neuesten LTS
 #
-# Als DERSELBE Benutzer starten, unter dem Hyperstead laeuft (nicht mit sudo). Der Dienst hat ~/.local/bin schon im PATH.
+# Als DERSELBE Benutzer starten, unter dem CASORIX laeuft (nicht mit sudo). Der Dienst hat ~/.local/bin schon im PATH.
 # Braucht nur curl (oder wget), tar und python3. Laedt von nodejs.org und prueft die SHA256-Pruefsumme.
 set -euo pipefail
 
 if [ "$(id -u)" = "0" ]; then
-  echo "Bitte nicht als root/mit sudo starten: Node.js soll im Ordner des Hyperstead-Benutzers landen."; exit 1
+  echo "Bitte nicht als root/mit sudo starten: Node.js soll im Ordner des CASORIX-Benutzers landen."; exit 1
 fi
 
 case "$(uname -m)" in

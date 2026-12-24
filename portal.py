@@ -1,4 +1,4 @@
-"""Hyperstead-Portal (Cloud, Wunsch ABI 2026-11-12): die oeffentliche Seite der Plattform mit Einrichtungsassistent fuer den Betreiber.
+"""CASORIX-Portal (Cloud, Wunsch ABI 2026-11-12): die oeffentliche Seite der Plattform mit Einrichtungsassistent fuer den Betreiber.
 Schritt 1: Betreiber-Konto, oeffentliche Adresse, Mailkonto mit Sende- und Empfangstest. Danach folgen Preisseite/Registrierung (Schritt 2),
 Verwalter der Kunden-Instanzen (Schritt 4). Eigene Datenbank (PORTAL_DB), getrennt von den Kunden-Instanzen. Start: python portal.py"""
 import base64
@@ -293,7 +293,7 @@ def state():
 
 # ---------- Seiten ----------
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hyperstead – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
+<title>CASORIX – __TITLE__</title><link rel="icon" type="image/png" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>body{margin:0;min-height:100vh;background:#0b0b0c;color:#e8e8ea;font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:16px;box-sizing:border-box}
 .box{background:#111113;border:1px solid #27272b;border-radius:14px;padding:28px;width:min(720px,100%);box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 body{grid-template-columns:minmax(0,1fr)}table{display:block;max-width:100%;overflow-x:auto}img{max-width:100%}
@@ -391,7 +391,7 @@ def render_setup(msg="", ok="", status=200):
         """Nach einem Fehler die getippten Werte behalten (sonst steht wieder der alte gespeicherte Wert da)."""
         return request.form.get(name, stored) if (msg and request.method == "POST") else stored
     if not operator():
-        body = ('<h1>Set up your Hyperstead platform</h1><p>Step 1: create the operator account. You need the setup code from the server log: '
+        body = ('<h1>Set up your CASORIX platform</h1><p>Step 1: create the operator account. You need the setup code from the server log: '
                 '<code>bash deploy/cloud/doctor.sh</code> (run it in the hyperstead-cloud folder on the server; it prints the code) (or the value of <code>PCL_SETUP_CODE</code> in your <code>.env</code>).</p>'
                 + form("operator", '<label>Setup code</label><input name="code" autocomplete="off">'
                        '<label>User name</label><input name="user" autocomplete="username">'
@@ -407,7 +407,7 @@ def render_setup(msg="", ok="", status=200):
             put("setup_done", "1")
         return redirect("/admin")
     if cur == "address":
-        body = ("<h1>Public address</h1><p>The address under which customers reach your platform, for example <code>https://hyperstead.example.com</code>. "
+        body = ("<h1>Public address</h1><p>The address under which customers reach your platform, for example <code>https://casorix.example.com</code>. "
                 "It is used in e-mail links. HTTPS comes from Caddy or a tunnel in front of this server.</p>"
                 + form("address", f'<label>Address</label><input name="base" placeholder="https://" value="{e(V("base", get("base_url")))}" autocomplete="url">'
                        f'<label>Domain for customer instances (optional)</label><input name="idom" placeholder="apps.example.com" value="{e(V("idom", get("instance_domain")))}">'
@@ -444,7 +444,7 @@ _feedback_limit = KO.Limiter()
 FEEDBACK_MAX = 2000  # Zeichen je Feedback-Nachricht
 
 SITE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hyperstead – __TITLE__</title><meta name="description" content="Build and run a company of AI agents in your own Hyperstead workspace. Your own instance, your own keys, 30 days free."><meta name="theme-color" content="#091321"><link rel="icon" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
+<title>CASORIX – __TITLE__</title><meta name="description" content="The operating system for intelligent companies. Build and run a company of AI agents in your own CASORIX workspace. Your own instance, your own keys, 30 days free."><meta name="theme-color" content="#091321"><link rel="icon" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <style>
 :root{color-scheme:dark;--bg:#091321;--card:#101e30;--line:#263b54;--tx:#edf5ff;--mu:#9aadc3;--ac:#55d4e6;--r:18px}*{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:80px}body{margin:0;background:radial-gradient(ellipse at 78% 0%,#18294b 0,transparent 34%),var(--bg);color:var(--tx);font:16px/1.6 system-ui,sans-serif}a{color:var(--ac)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
@@ -466,7 +466,7 @@ footer{margin-top:24px;padding:25px 0;color:var(--mu);font-size:13px;border-top:
 @media(max-width:600px){.w{width:min(100% - 28px,1120px)}nav{gap:10px}nav a:not(.btn){display:none}nav a:not(.btn):last-child,nav a[href="/login"],nav a[href="/account"]{display:inline}header .w{gap:8px}.btn,button{padding:10px 14px}.hero{padding:48px 0 42px}.hero p{font-size:16px}.preview{padding:12px}.preview-body{grid-template-columns:84px 1fr;gap:8px}.preview-side span{font-size:9px;padding:6px}.preview-node{font-size:9px;min-height:53px}.preview-views span{font-size:8px;padding:4px 5px}section{padding:48px 0}.auth{padding:26px 20px}}
 .mnav{display:none}@media(max-width:600px){.mnav{display:block;border-bottom:1px solid #5a779133;background:rgba(9,19,33,.88)}.mnav .w{display:flex;gap:18px;padding:9px 0;font-size:14px;overflow-x:auto}.mnav a{color:var(--mu);text-decoration:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
-</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>HYPERSTEAD</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a>__NAV__</nav></div></header><div class="mnav" role="navigation" aria-label="Sections"><div class="w"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a></div></div><main id="main">__BODY__</main><footer><div class="w"><span>© Hyperstead · Your company, your workspace.</span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
+</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="w"><a href="/" title="Home" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img src="/static/logo/hyperstead-192.png" alt=""><b>CASORIX</b></a><nav aria-label="Main navigation"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a>__NAV__</nav></div></header><div class="mnav" role="navigation" aria-label="Sections"><div class="w"><a href="/#features">Platform</a><a href="/#pricing">Pricing</a><a href="/designs">Designs</a><a href="/ranking">Companies</a></div></div><main id="main">__BODY__</main><footer><div class="w"><span>© CASORIX · <span translate="no" lang="en">A world of possibilities</span></span><span>Prices in euro per month, excluding VAT where it applies. <a href="/admin/login">Operator</a></span></div></footer></body></html>"""
 
 
 def site(title, body, status=200):
@@ -529,13 +529,14 @@ def home():
         return redirect("/setup")
     feats = "".join(f'<div class="card"><h3>{e(a)}</h3><p>{e(b)}</p></div>' for a, b in PL.FEATURES)
     return site("Run a company of AI agents", f'''<div class="w">
-<div class="hero"><div><span class="eyebrow">Your AI company workspace</span><h1>Build a team.<br><span>Run a company.</span></h1>
+<div class="hero"><div><span class="eyebrow" translate="no" lang="en">A world of possibilities</span><h1>Build a team.<br><span>Run a company.</span></h1>
+<p><b>The operating system for intelligent companies.</b></p>
 <p>Bring AI agents together around real work. Give your company a goal, organize teams, review progress and keep everything in one workspace.</p>
 <div class="actions"><a class="btn" href="/register">Start your {KO.TRIAL_DAYS}-day free trial <span aria-hidden="true">→</span></a><a class="btn sec" href="/#pricing">Explore plans</a></div>
 <div class="trust">Your own instance · Your own AI keys · No card needed to start</div></div>
-<div class="preview" aria-label="Illustration of the Hyperstead workspace"><div class="preview-top"><i class="preview-dot"></i><i class="preview-dot"></i><i class="preview-dot"></i><span class="preview-name">HYPERSTEAD / WORKSPACE</span></div>
+<div class="preview" aria-label="Illustration of the CASORIX workspace"><div class="preview-top"><i class="preview-dot"></i><i class="preview-dot"></i><i class="preview-dot"></i><span class="preview-name">CASORIX / WORKSPACE</span></div>
 <div class="preview-body"><div class="preview-side"><span>Projects</span><span>Work</span><span>AI team</span><span>Workspace</span><span>Insights</span></div>
-<div class="preview-main"><div class="preview-label">Your company · Team structure</div><div class="preview-org"><div class="preview-node main"><b>H</b>CEO</div><div class="preview-node"><b>R</b>Research</div><div class="preview-node"><b>D</b>Development</div><div class="preview-node"><b>M</b>Marketing</div></div><div class="preview-views"><span>Tree</span><span>Outline</span><span>Circle</span><span>Blueprint</span><span>City</span><span>Cosmos</span><span>Molecule</span></div></div></div></div></div>
+<div class="preview-main"><div class="preview-label">Your company · Team structure</div><div class="preview-org"><div class="preview-node main"><b>C</b>CEO</div><div class="preview-node"><b>R</b>Research</div><div class="preview-node"><b>D</b>Development</div><div class="preview-node"><b>M</b>Marketing</div></div><div class="preview-views"><span>Tree</span><span>Outline</span><span>Circle</span><span>Blueprint</span><span>City</span><span>Cosmos</span><span>Molecule</span></div></div></div></div></div>
 <section id="features"><h2>One workspace for the whole company</h2><p class="sub">Plan work, coordinate your AI team and understand what is happening — without losing sight of the company as a whole.</p><div class="grid">{feats}</div><div class="views" aria-label="Seven company visualization modes"><span>Tree</span><span>Outline</span><span>Circle</span><span>Blueprint</span><span>City</span><span>Cosmos</span><span>Molecule</span></div></section>
 <section id="pricing" class="section-alt"><div class="pricing-head"><div><h2>Simple, transparent pricing</h2><p class="sub">Start with a trial. Choose the company capacity that fits your work.</p></div><span class="pill">All core features included</span></div>{plan_cards()}
 <p class="note">{e(PL.SHARED_NOTE)} {e(PL.PRICE_NOTE)} {"You can cancel any time." if stripe_cfg() else "Online payment is not switched on yet: after your trial we activate your plan by hand."}</p></section></div>''')
@@ -604,7 +605,7 @@ def reg_form(msg="", user="", email="", plan=""):
              f'<input type="password" name="password" placeholder="Password (at least {KO.PW_MIN} characters)" autocomplete="new-password" autofocus required>'
              f'<input class="hp" name="website" tabindex="-1" autocomplete="off"><div class="err">{e(msg)}</div><button class="go">Continue</button></form>'
              f'<p class="links">{e(note)} <a href="/login">Back</a></p>')
-    return auth_card("Create your account", "Choose a password. You are in your own Hyperstead a moment later.", inner, 400 if msg else 200)
+    return auth_card("Create your account", "Choose a password. You are in your own CASORIX a moment later.", inner, 400 if msg else 200)
 
 
 @app.post("/auth/email")
@@ -663,8 +664,8 @@ def register():
         r.delete_cookie("pcl_next")
         return r
     try:
-        PM.send(cfg_send(), email, "Confirm your Hyperstead account",
-                f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\nIf you did not register, ignore this message.")
+        PM.send(cfg_send(), email, "Confirm your CASORIX account",
+                f"Welcome to CASORIX.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n\nIf you did not register, ignore this message.")
     except PM.MailError:
         ex("DELETE FROM customers WHERE id=?", (cid,))
         return reg_form("The confirmation e-mail could not be sent. Please try again later.", user, email, f.get("plan", ""))
@@ -866,8 +867,8 @@ def social_callback(prov):
                       0 if need_mail else 1, th if need_mail else "", time.time() + KO.VERIFY_HOURS * 3600, time.time()))
             if need_mail:
                 try:
-                    PM.send(cfg_send(), email, "Confirm your Hyperstead account",
-                            f"Welcome to Hyperstead.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n")
+                    PM.send(cfg_send(), email, "Confirm your CASORIX account",
+                            f"Welcome to CASORIX.\n\nPlease confirm your e-mail address (valid {KO.VERIFY_HOURS} hours):\n{base_url()}/verify?t={tok}\n")
                 except PM.MailError:
                     ex("DELETE FROM customers WHERE id=?", (cid,))
                     return resp(_social_fail("The confirmation e-mail could not be sent. Please try again later."))
@@ -878,7 +879,7 @@ def social_callback(prov):
         return resp(_social_fail("Please confirm your e-mail address first (open the link we sent you)."))
     # Absichtlich eine Seite statt Redirect: das Kunden-Cookie ist SameSite=Strict. Nach dem Sprung von Google gilt ein Redirect als fremde Anfrage,
     # das Cookie kaeme nicht mit und der Kunde stuende wieder auf der Anmeldeseite.
-    r = set_cu(page("Signing in", '<meta http-equiv="refresh" content="0;url=/open"><h1>Signed in</h1><p><a href="/open">Continue to your Hyperstead</a></p>'), cu)
+    r = set_cu(page("Signing in", '<meta http-equiv="refresh" content="0;url=/open"><h1>Signed in</h1><p><a href="/open">Continue to your CASORIX</a></p>'), cu)
     r.delete_cookie("pcl_oas")
     return r
 
@@ -946,8 +947,8 @@ def forgot():
         tok_, th = KO.new_token()
         ex("UPDATE customers SET rtoken=?, rexp=? WHERE id=?", (th, time.time() + RESET_HOURS * 3600, cu["id"]))
         try:
-            PM.send(cfg_send(), cu["email"], "Reset your Hyperstead password",
-                    f"Somebody asked to reset the password of your Hyperstead account (valid {RESET_HOURS} hour).\n\n{base_url()}/reset?t={tok_}\n\nIf this was not you, ignore this message. Your password stays as it is.")
+            PM.send(cfg_send(), cu["email"], "Reset your CASORIX password",
+                    f"Somebody asked to reset the password of your CASORIX account (valid {RESET_HOURS} hour).\n\n{base_url()}/reset?t={tok_}\n\nIf this was not you, ignore this message. Your password stays as it is.")
         except PM.MailError:
             pass
     return site("Check your e-mail", '<div class="form"><h1>Check your e-mail</h1><p>If an account with this address exists, we sent a link to reset the password.</p></div>')
@@ -1005,7 +1006,7 @@ def feedback():
     sent = False
     if op and op["email"] and cfg:
         try:
-            PM.send(cfg, op["email"], f"Hyperstead feedback #{fid}",
+            PM.send(cfg, op["email"], f"CASORIX feedback #{fid}",
                     f"New feedback from the form.\n\nFrom: {mail or '(no e-mail given)'}\nTime: {time.strftime('%Y-%m-%d %H:%M', time.gmtime())} UTC\n\n{text}")
             sent = True
         except Exception:  # jede Mailstoerung (auch Verbindungsfehler ausserhalb von MailError): Nachricht bleibt gespeichert
@@ -1111,17 +1112,17 @@ def instance_link(cu):
 def inst_html(cu):
     if cu["inst"] == "running":
         if instance_link(cu):
-            return '<p>Your own Hyperstead is running.</p><p><a class="btn" href="/open">Open Hyperstead</a></p><p class="note">You are signed in automatically.</p>'
-        return "<p>Your own Hyperstead is running. The address will be shown here as soon as the operator has set it up.</p>"
+            return '<p>Your own CASORIX is running.</p><p><a class="btn" href="/open">Open CASORIX</a></p><p class="note">You are signed in automatically.</p>'
+        return "<p>Your own CASORIX is running. The address will be shown here as soon as the operator has set it up.</p>"
     if cu["inst_note"]:
-        return ("<p>Your own Hyperstead could not be started yet. The operator can see the reason and fixes it. "
+        return ("<p>Your own CASORIX could not be started yet. The operator can see the reason and fixes it. "
                 "Reload this page in a few minutes to try again.</p>")
-    return "<p>Your own Hyperstead is being prepared. Reload this page in a minute.</p>"
+    return "<p>Your own CASORIX is being prepared. Reload this page in a minute.</p>"
 
 
 def wake_instance(cu):
     """Vor dem Oeffnen: Instanz, die nur angelegt und nie gestartet ist ("created", z. B. Verwalter mitten im Update neu angelegt), jetzt
-    starten. Sonst zeigte "Open Hyperstead" HTTP ERROR 502 (ABI 2026-12-19). Bewusst gestoppte ("exited") bleiben aus. Wirft nie."""
+    starten. Sonst zeigte "Open CASORIX" HTTP ERROR 502 (ABI 2026-12-19). Bewusst gestoppte ("exited") bleiben aus. Wirft nie."""
     try:
         if (IN.status(cu["id"]) or {}).get("state") == "created":
             IN.create(cu["id"], cu["plan"], instance_env(cu))  # Verwalter startet eine vorhandene "created"-Instanz (provision)
@@ -1147,7 +1148,7 @@ def open_instance():
         return redirect(f"{url}/sso?t={tok}")
     if cu["inst_note"] or not IN.enabled():
         return redirect("/account")  # dort steht der Grund (oder dass der Betreiber es noch einrichten muss)
-    return page("Starting", '<meta http-equiv="refresh" content="3"><div class="form"><h1>Starting your Hyperstead</h1>'
+    return page("Starting", '<meta http-equiv="refresh" content="3"><div class="form"><h1>Starting your CASORIX</h1>'
                 '<p>This takes about a minute the first time. You will be taken there automatically.</p></div>', 200)
 
 
@@ -1352,7 +1353,7 @@ def apply_live():
     try:
         raw = q1("SELECT v FROM settings WHERE k='site_live'")
         if raw:
-            PL.apply(json.loads(raw["v"]))
+            PL.apply(json.loads(raw["v"].replace("Hyperstead", "CASORIX")))  # vor der Umbenennung (2026-12-24) gespeicherte Texte
     except Exception:
         pass
 
@@ -1374,7 +1375,7 @@ def site_form_values(src):
 def site_page(msg="", err="", status=200):
     raw = q1("SELECT v FROM settings WHERE k='site_draft'")
     try:
-        cfg = PL.normalize(json.loads(raw["v"])) if raw else PL.current()
+        cfg = PL.normalize(json.loads(raw["v"].replace("Hyperstead", "CASORIX"))) if raw else PL.current()
     except Exception:
         cfg = PL.current()
     cfg["fee_pct"] = cfg["fee_pct"] if raw else fee_pct()
@@ -1507,7 +1508,7 @@ def watch_tick(now=None):
     op, cfg = operator(), cfg_send()
     if new and op and op["email"] and cfg:
         try:
-            PM.send(cfg, op["email"], "Hyperstead: " + probs[new[0]][:80],
+            PM.send(cfg, op["email"], "CASORIX: " + probs[new[0]][:80],
                     "\n\n".join(probs[k] for k in new) + f"\n\nDashboard: {(get('base_url') or '').rstrip('/')}/admin")
             for k in new:
                 sent[k] = now
@@ -2085,10 +2086,10 @@ def run_review(did):
 CUSTOMER_STATUS = {"review": ("Received: the automatic safety check is running.", ""),
                    "needs_ai": ("Received: waiting for the automatic safety check.", ""),
                    "ai_unknown": ("Received: the check is not finished yet. We look at it.", ""),
-                   "ai_pass": ("Passed the automatic safety check. Hyperstead gives the final OK next.", "ok"),
+                   "ai_pass": ("Passed the automatic safety check. CASORIX gives the final OK next.", "ok"),
                    "ai_fail": ("Not accepted: it did not pass the automatic safety check. Nothing was published. Please change it and upload it again.", "err"),
                    "approved": ("Live in the shop.", "ok"),
-                   "rejected": ("Not accepted by Hyperstead. Nothing was published. You can change it and submit it again.", "err"),
+                   "rejected": ("Not accepted by CASORIX. Nothing was published. You can change it and submit it again.", "err"),
                    "withdrawn": ("Withdrawn by you.", "")}
 DESIGN_NEWS = ("ai_pass", "ai_fail", "approved", "rejected")  # Staende, die als neue Nachricht zaehlen
 REJECT_DAYS = 14  # Wunsch ABI 2026-12-13: nach "Nein" 14 Tage Zeit zum Aendern, dann wird die Einreichung geloescht
@@ -2236,7 +2237,7 @@ def design_rasters(d):
 def design_owner(d):
     """Name des Designers; owner 0 = vom Betreiber selbst eingestellt (Verwaltungsseite)."""
     if not d["owner"]:
-        return "Hyperstead"
+        return "CASORIX"
     own = q1("SELECT username FROM customers WHERE id=?", (d["owner"],))
     return own["username"] if own else "?"
 
@@ -2265,9 +2266,9 @@ def may_use_design(cu, d):
 
 VIEW_TXT = {"rotate": "Visitors may turn the world around (off: the world always stays straight)",
             "tilt": "Visitors may tilt the world back (off: the world is always seen flat from above)"}
-WORLD_HOWTO = ("Open your Hyperstead, click the view menu at the top (the button left of the zoom) and choose "
+WORLD_HOWTO = ("Open your CASORIX, click the view menu at the top (the button left of the zoom) and choose "
                "MODERN → ✨ {name} (all companies). It shows up within about two minutes, or at once after reloading the page. "
-               "Right after an update of Hyperstead it can take up to five minutes more.")
+               "Right after an update of CASORIX it can take up to five minutes more.")
 
 
 @app.after_request
@@ -2317,12 +2318,12 @@ def designs_list():
         ("Build or upload", "Open the design studio. Upload your SVG pictures or a ZIP, or start from an example. No code needed."),
         ("Name and price", "Write a name and a short description. Give it away for free or set a price."),
         ("We check it", "Two AIs check every upload for safety, then we approve it by hand. You see the status under My designs."),
-        ("In the shop", "Approved designs and worlds appear here. Every Hyperstead customer can use or buy them."),
+        ("In the shop", "Approved designs and worlds appear here. Every CASORIX customer can use or buy them."),
     ], 1))
-    return site("Designs", f'''<div class="w"><section><div class="pricing-head"><div><h2>Design shop</h2><p class="sub">Worlds and looks for your Hyperstead, made by the community. Every upload is checked by AI and approved by us before it appears here.</p></div>
+    return site("Designs", f'''<div class="w"><section><div class="pricing-head"><div><h2>Design shop</h2><p class="sub">Worlds and looks for your CASORIX, made by the community. Every upload is checked by AI and approved by us before it appears here.</p></div>
 <div class="actions"><a class="btn" href="/designs/upload">Upload your world</a><a class="btn sec" href="/designs/guide">How to make a world</a><a class="btn sec" href="/account/designs">My designs</a></div></div>
 <nav aria-label="Filter" class="actions" style="margin-bottom:18px">{tabs}</nav><div class="grid">{cards}</div></section>
-<section id="how"><h2>How uploading works</h2><p class="sub">Like a market for indicators or themes, only without code: you upload pictures and texts, Hyperstead does the rest.</p><div class="grid">{steps}</div>
+<section id="how"><h2>How uploading works</h2><p class="sub">Like a market for indicators or themes, only without code: you upload pictures and texts, CASORIX does the rest.</p><div class="grid">{steps}</div>
 <div class="card" style="margin-top:18px"><h3>For designers: make your world come alive</h3><p>Which pictures you need, how to name them, how they move and grow,
 a settings file <code>world.json</code> to control every picture, ready-made ideas (desert oasis, cosmos, forest of birds, harbour town) and a text for ChatGPT or Canva.</p>
 <a class="btn sec" href="/designs/guide">Open the designer guide</a></div>
@@ -2337,8 +2338,8 @@ def designs_upload():
     if customer_from_cookie():
         return redirect("/account/designs/studio")
     nxt = "/account/designs/studio"
-    return site("Upload your world", f'''<div class="w"><section><h2>Upload your world</h2><p class="sub">To upload a world or a look you need a Hyperstead account. It is free for 30 days.
-After signing in you go straight to the design studio: drop your SVG files or a ZIP there, Hyperstead sorts them by itself.</p>
+    return site("Upload your world", f'''<div class="w"><section><h2>Upload your world</h2><p class="sub">To upload a world or a look you need a CASORIX account. It is free for 30 days.
+After signing in you go straight to the design studio: drop your SVG files or a ZIP there, CASORIX sorts them by itself.</p>
 <div class="actions"><a class="btn" href="/login?next={nxt}">Sign in or create a free account</a><a class="btn sec" href="/designs/guide">How to make a world</a><a class="btn sec" href="/designs">Back to the shop</a></div></section></div>''')
 
 
@@ -2384,8 +2385,8 @@ def guide_terms():
     body = "".join(f'<tr><th colspan="3" style="text-align:left;padding-top:12px">{e(h)} <span class="sub">({e(sub)})</span></th></tr>'
                    + "".join(f"<tr><td><code>{e(k)}</code></td><td>{e(t)}</td><td class=\"sub\">{o}</td></tr>" for k, t, o in items) for h, sub, items in rows)
     return (f'<h2 id="terms" style="margin-top:26px">The terms: one list for every world</h2>'
-            f'<p>Every world, every file and every message in Hyperstead uses only these words. They are neutral, so they fit a harbour as well as a forest or the cosmos: '
-            f'your own names (Town, Oasis, Planet …) go into <code>words</code>. Common other words in the right column are understood and translated to the term; Hyperstead tells you when it did that.</p>'
+            f'<p>Every world, every file and every message in CASORIX uses only these words. They are neutral, so they fit a harbour as well as a forest or the cosmos: '
+            f'your own names (Town, Oasis, Planet …) go into <code>words</code>. Common other words in the right column are understood and translated to the term; CASORIX tells you when it did that.</p>'
             f'<table><tr><th>Term</th><th>Meaning</th><th>Also understood</th></tr>{body}</table>')
 
 
@@ -2399,7 +2400,7 @@ def designs_guide():
     role_rows = "".join(f'<tr><td><b>{r}</b>{" (required)" if r in DS.FIGURES_NEEDED else ""}</td><td>{e(GUIDE_ROLE_TXT[r])}</td>'
                         f'<td><code>{e(", ".join(roles[r][:6]))}</code></td></tr>' for r in order)
     pts = ", ".join(str(p) for p in DS.AUTO_POINTS)
-    prompt = ("Create single PNG pictures for a Hyperstead world. Every picture on a transparent or plain white background, square, "
+    prompt = ("Create single PNG pictures for a CASORIX world. Every picture on a transparent or plain white background, square, "
               "same style and light from the top left, no text or letters in the pictures. Name the files exactly like this: "
               "lead-palace.png (main building of a company), team-bazaar.png (a department), member-house.png (a small house for one employee), "
               "messenger-boat.png (a boat or bird travelling between companies), background-city.png (wide scenery 16:9, may be fully painted), "
@@ -2413,8 +2414,8 @@ def designs_guide():
     return site("Designer guide: how to make a world", f'''<div class="w"><section><h2>Designer guide: how to make a world</h2>
 <nav class="actions" aria-label="Contents" style="margin-bottom:12px"><a class="btn sec" href="#terms">The terms</a><a class="btn sec" href="#way-a">Just pictures</a><a class="btn sec" href="#settings">world.json</a><a class="btn sec" href="#alive">Make it alive</a><a class="btn sec" href="#way-b">JSON for programmers</a></nav>
 <p class="sub">A guide for designers, programmers and AI image tools such as ChatGPT or Canva. Good pictures from any program can be used, and the world grows with the reward points of each company.</p>
-<div class="card"><h3>Do I need a JSON file?</h3><p><b>No.</b> The easy way needs only pictures with the right file names (way A). Hyperstead builds the JSON file itself.
-A JSON file is only for programmers who want to set every detail by hand (way B). A settings file made by a chatbot often uses other words: Hyperstead translates them to the terms below and tells you how it read them.</p></div>
+<div class="card"><h3>Do I need a JSON file?</h3><p><b>No.</b> The easy way needs only pictures with the right file names (way A). CASORIX builds the JSON file itself.
+A JSON file is only for programmers who want to set every detail by hand (way B). A settings file made by a chatbot often uses other words: CASORIX translates them to the terms below and tells you how it read them.</p></div>
 {terms_html}
 <h2 id="way-a" style="margin-top:26px">Way A: just pictures (recommended)</h2>
 <ol><li>Make the pictures (SVG, PNG, WebP or JPEG). PNG pictures on a plain white or grey ground are cut out by themselves. No text inside the pictures.</li>
@@ -2441,13 +2442,13 @@ Without this file everything works as before.</p>
 <tr><td>lead, team, member, messenger</td><td><code>motion</code> (same choices as above)</td></tr>
 <tr><td>stage</td><td><code>name</code>, <code>points</code> (give every stage its points; they must rise)</td></tr>
 <tr><td>building</td><td><code>name</code>, <code>points</code>, <code>place</code>, <code>size</code>, <code>count</code>, <code>sectors</code>, <code>motion</code> ({e(", ".join(DS.BUILD_MOTIONS))})</td></tr></table>
-<p>As soon as the file names a stage or a building, Hyperstead adds no automatic growth of its own: the world grows exactly as the file says.
+<p>As soon as the file names a stage or a building, CASORIX adds no automatic growth of its own: the world grows exactly as the file says.
 Use the <a href="#terms">terms</a>. Other words are translated to them (for example <code>city</code> → <code>grid</code>, <code>dock</code> → <code>pause</code>, <code>assets</code> → <code>pictures</code>, a path like <code>assets/palm.png</code> → <code>palm.png</code>).
-Things Hyperstead does not know (for example <code>palette</code>) and file names that are not in the ZIP are left out. After “Build my world” the studio lists exactly how it read your file. The finished world goes through the same check as every other.</p>
+Things CASORIX does not know (for example <code>palette</code>) and file names that are not in the ZIP are left out. After “Build my world” the studio lists exactly how it read your file. The finished world goes through the same check as every other.</p>
 <p><a class="btn sec" href="/designs/guide/world.json">Download this example</a></p>
 <pre style="white-space:pre-wrap;overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px">{e(json.dumps(GUIDE_PLAN, ensure_ascii=False, indent=1))}</pre>
 <h2 style="margin-top:26px">How a world moves and grows</h2>
-<p>A world is not a film: it shows each company, and it changes with what the company really does. These are the things Hyperstead can do today. You choose them in the studio (or in the JSON under <code>motion</code>, <code>levels</code> and <code>buildings</code>).</p>
+<p>A world is not a film: it shows each company, and it changes with what the company really does. These are the things CASORIX can do today. You choose them in the studio (or in the JSON under <code>motion</code>, <code>levels</code> and <code>buildings</code>).</p>
 <table><tr><th>What</th><th>How it works</th><th>Options</th></tr>
 <tr><td><b>Motion of the pictures</b></td><td>Lead, teams and members can move all the time (off when the viewer has switched motion off).</td><td>lead: {e(", ".join(DS.MOTIONS["lead"]))}; team and member: {e(", ".join(DS.MOTIONS["team"]))} (circle = circles its lead or team)</td></tr>
 <tr><td><b>Messenger</b></td><td>Travels on a route between two companies that are partners. More work between them = more and faster messengers; quiet partners = one slow one. No partners = no messenger.</td><td>{e(", ".join(DS.MOTIONS["messenger"]))} (pause = stops at both ends, like a ship in a port or a caravan at an oasis)</td></tr>
@@ -2520,7 +2521,7 @@ def designs_guide_plan():
 @app.get("/designs/guide/example.json")
 def designs_guide_example():
     return Response(json.dumps(GUIDE_EXAMPLE, ensure_ascii=False, indent=2), mimetype="application/json",
-                    headers={"Content-Disposition": 'attachment; filename="hyperstead-world-example.json"', "X-Content-Type-Options": "nosniff"})
+                    headers={"Content-Disposition": 'attachment; filename="casorix-world-example.json"', "X-Content-Type-Options": "nosniff"})
 
 
 def q_all(sql, a=()):
@@ -2752,7 +2753,7 @@ def account_design_resubmit(did):
         abort(409)
     audit(f"customer:{cu['id']}", "design_resubmitted", f"#{did}")
     threading.Thread(target=run_review, args=(did,), daemon=True).start()
-    return _designs_page(cu, "", "Received. The AI check starts now, then Hyperstead decides again.")
+    return _designs_page(cu, "", "Received. The AI check starts now, then CASORIX decides again.")
 
 
 @app.post("/account/designs/<int:did>/withdraw")
@@ -2930,7 +2931,7 @@ def studio_quick(form):
     """"Nur hochladen": Bilder/ZIP -> fertiges Design mit Welt. Name aus dem Feld oder dem ZIP, Farben vom Studio, Kulisse auch als App-Hintergrund."""
     files, probs, plan_raw = _quick_files()
     plan, notes = None, []
-    g.term_notes = notes  # wie Hyperstead andere Woerter zugeordnet hat (Hinweise, kein Fehler), Anzeige im Studio
+    g.term_notes = notes  # wie CASORIX andere Woerter zugeordnet hat (Hinweise, kein Fehler), Anzeige im Studio
     if plan_raw is not None:
         try:
             plan = DS.parse_plan(plan_raw, notes)
@@ -3272,7 +3273,7 @@ def design_studio():
     err_html = ('<div class="err"><b>Please fix this:</b><ul>' + "".join(f"<li>{e(p)}</li>" for p in probs[:12]) + "</ul></div>") if probs else ""
     ok_html = f'<div class="ok">{e(ok)} <a href="/account/designs">See your submissions</a></div>' if ok else ""
     tn = getattr(g, "term_notes", None) or []
-    note_html = ('<div class="ok"><b>How Hyperstead read your settings file</b> (see <a href="/designs/guide#terms">the terms</a>):<ul>'
+    note_html = ('<div class="ok"><b>How CASORIX read your settings file</b> (see <a href="/designs/guide#terms">the terms</a>):<ul>'
                  + "".join(f"<li>{e(n)}</li>" for n in tn[:20]) + "</ul></div>") if tn else ""
     if not ok and v and request.method == "POST" and request.form.get("act") in ("quick", "start", "code", "preview"):  # noch nicht eingereicht: klar sagen
         ok_html = ('<div class="ok"><b>Not submitted yet.</b> Check the preview, change what you like, then press <b>“Submit to the shop”</b> at the bottom of the form. '
@@ -3338,14 +3339,14 @@ def design_studio():
 <label>Layout (where the pictures stand)</label><select name="w_layout" {SEL}>{lay_opts}</select>
 {fig_rows}{mot_rows}{view_rows}{word_rows}</details>{growth_box}'''
     return site("Design studio", f'''<div class="w"><section><h2>Design studio</h2>
-<p class="sub">Build your own Hyperstead world without writing code: choose an example, write the name and the text for the shop, pick colours, add a logo, a background and pictures for your world, choose layout and motion, set a price and submit.
+<p class="sub">Build your own CASORIX world without writing code: choose an example, write the name and the text for the shop, pick colours, add a logo, a background and pictures for your world, choose layout and motion, set a price and submit.
 Every design is checked by two AIs and approved by us before it appears in the <a href="/designs">shop</a>. Paid designs: we keep {fee} %.</p>
 <form method="post" action="/account/designs/studio" enctype="multipart/form-data" style="margin-bottom:18px;border:2px solid var(--accent);border-radius:12px;padding:14px">{tok_}
 <h3 style="margin-top:0">⚡ The easy way: just upload your pictures</h3>
-<p class="note" style="margin-top:0">Choose your pictures (SVG, PNG, WebP or JPEG) or one ZIP with them (up to {QUICK_ZIP_MAX // 1024 // 1024} MB). PNG pictures on a plain white or grey ground are cut out by themselves; files called preview or cover are left out. Hyperstead does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it. You do not need a JSON file. <a href="/designs/guide">Guide: file names, text for ChatGPT or Canva, JSON for programmers</a>.</p>
+<p class="note" style="margin-top:0">Choose your pictures (SVG, PNG, WebP or JPEG) or one ZIP with them (up to {QUICK_ZIP_MAX // 1024 // 1024} MB). PNG pictures on a plain white or grey ground are cut out by themselves; files called preview or cover are left out. CASORIX does the rest: it finds out from the file names which picture is the lead, a team, a member, the messenger, the background and the growth stages (e.g. <i>lead.svg</i>, <i>team.svg</i>, <i>member.svg</i>, <i>bird.svg</i>, <i>background.svg</i>, <i>stage-01-seedling.svg</i>, <i>stage-02-young-tree.svg</i>; German and Turkish names work too). Missing pictures are filled in from the others, and the world grows with the points by itself. Afterwards you see everything below and can still change it. You do not need a JSON file. <a href="/designs/guide">Guide: file names, text for ChatGPT or Canva, JSON for programmers</a>.</p>
 <label>Your pictures (SVG, PNG, WebP or JPEG) or a ZIP, optionally with a settings file <i>world.json</i> (roles, motion and growth for each picture, see the guide)</label><input type="file" name="q_files" multiple accept=".svg,.png,.webp,.jpg,.jpeg,.zip,.json,image/svg+xml,image/png,image/webp,image/jpeg,application/zip,application/json">
 <label>Name of your world (optional)</label><input name="q_name" maxlength="50" placeholder="e.g. Ecosystem">
-<label>Layout</label><select name="q_layout" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"><option value="">Let Hyperstead choose</option>{"".join(f'<option value="{k}">{e(t)}</option>' for k, t in DS.LAYOUTS.items())}</select>
+<label>Layout</label><select name="q_layout" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin:6px 0"><option value="">Let CASORIX choose</option>{"".join(f'<option value="{k}">{e(t)}</option>' for k, t in DS.LAYOUTS.items())}</select>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_motion" value="1" checked style="width:auto"> With motion (things sway, circle and travel; untick for a calm world)</label>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_rotate" value="1" style="width:auto"> {e(VIEW_TXT["rotate"])}</label>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="q_tilt" value="1" style="width:auto"> {e(VIEW_TXT["tilt"])}</label>
@@ -3653,8 +3654,8 @@ def directory():
     scope = f"in {e(RL.SECTORS[sector])}" if sector else "in all industries"
     ents = "".join(_dir_entry(x, place_of(x), n_scope) for x in show) or "<p>No companies found.</p>"
     month = time.strftime("%B %Y", time.gmtime(WT.month_start(WT.month_key())))
-    body = (f'{DIR_CSS}<div class="w dir"><h1>Companies on Hyperstead</h1>'
-            f'<p class="sub">{total} companies listed, {n_rated} rated in {month}' + (f' · places 1 to {n_scope} {scope}' if n_scope else "") + '. Each company is run by a Hyperstead customer with a team of AI agents; '
+    body = (f'{DIR_CSS}<div class="w dir"><h1>Companies on CASORIX</h1>'
+            f'<p class="sub">{total} companies listed, {n_rated} rated in {month}' + (f' · places 1 to {n_scope} {scope}' if n_scope else "") + '. Each company is run by a CASORIX customer with a team of AI agents; '
             f'the customer is the provider and responsible for its offer.</p>'
             f'<form method="get" action="/ranking" role="search"><input name="q" value="{e(qs)}" placeholder="Search name or service" aria-label="Search">'
             f'<select name="sector" aria-label="Industry">{opt(RL.SECTORS, sector, "All industries")}</select>'
@@ -3678,8 +3679,8 @@ def directory_how():
             '<ul><li>Customer ratings come only from other customers after a real order through the platform that was paid. Ratings of the last 6 months count. '
             f'A few ratings are pulled to the middle ({BW.PRIOR_N} imagined ratings of {BW.PRIOR_MEAN:g} stars), so one 5-star rating does not beat everyone. '
             'As long as a company has no ratings (or no requests), that part is shared out over the other criteria.</li>'
-            '<li>Accepted work, reliability and activity come from the company\'s own Hyperstead: only top-level assignments done with a real AI model and '
-            'accepted by the owner count, the same assignment only once within 7 days and at most 10 per day. Hyperstead receives only these numbers, '
+            '<li>Accepted work, reliability and activity come from the company\'s own CASORIX: only top-level assignments done with a real AI model and '
+            'accepted by the owner count, the same assignment only once within 7 days and at most 10 per day. CASORIX receives only these numbers, '
             'never the content.</li>'
             '<li>Response counts requests from other customers that were answered, forwarded to the team or declined within 48 hours.</li>'
             f'<li>Companies with fewer than {WT.MIN_ACCEPTED} accepted assignments in a month are not rated that month and appear without a place.</li>'
@@ -3717,8 +3718,8 @@ def directory_firm(label, pid):
             + (f'<p class="dnote">Monthly results: {e(med)}</p>' if med else "") +
             f'<p style="white-space:pre-line;overflow-wrap:anywhere">{e(x["about"])}</p><h3>Services</h3><ul>{services}</ul>{web}'
             f'{_firm_ratings(x, customer_from_cookie())}'
-            '<p class="dnote">This company works with AI agents. It is run by a Hyperstead customer, who is the provider and responsible for its offer. '
-            'Hyperstead only hosts the listing.</p>'
+            '<p class="dnote">This company works with AI agents. It is run by a CASORIX customer, who is the provider and responsible for its offer. '
+            'CASORIX only hosts the listing.</p>'
             f'</div></div>{_request_form(x, customer_from_cookie())}</div>')
     return _dir_resp(x["name"], body)
 
@@ -3737,7 +3738,7 @@ def _firm_ratings(x, cu):
                     for g in rows)
     return (f'<h3>Customer ratings</h3><p><span class="stars">{BW.STARS[max(1, min(5, round(BW.plain_mean(allst))))]}</span> '
             f'<b>{BW.plain_mean(allst):.1f}</b> of 5 · {len(allst)} rating{"s" if len(allst) != 1 else ""}</p>'
-            '<p class="dnote">Only customers who ordered through Hyperstead and paid the invoice can rate. Texts are checked before they appear '
+            '<p class="dnote">Only customers who ordered through CASORIX and paid the invoice can rate. Texts are checked before they appear '
             '(no insults, no personal data, no advertising). Every rating can be reported.</p>' + items)
 
 
@@ -3878,7 +3879,7 @@ def request_block_reason(cu, to):
 def _request_form(x, cu, msg="", vals=None):
     why = request_block_reason(cu, x)
     if why == "signin":
-        return '<div class="card"><h3>Send a request</h3><p class="dnote">Signed-in Hyperstead customers can send this company a request. <a href="/login">Sign in</a></p></div>'
+        return '<div class="card"><h3>Send a request</h3><p class="dnote">Signed-in CASORIX customers can send this company a request. <a href="/login">Sign in</a></p></div>'
     if why == "own":
         return '<div class="card"><p class="dnote">This is your company. Requests to it appear under <a href="/account/requests">Account → Requests</a>.</p></div>'
     if why:
@@ -3931,7 +3932,7 @@ def directory_request(label, pid):
         return again(err)
     own = {o["key"]: o for o in _own_listings(cu)}
     src = own.get(vals["from"])
-    from_name = src["name"] if src else f'Hyperstead customer {cu["username"]}'
+    from_name = src["name"] if src else f'CASORIX customer {cu["username"]}'
     now = time.time()
     if (q1("SELECT COUNT(*) n FROM requests WHERE sender=? AND created>?", (cu["id"], now - 86400))["n"] >= RL.REQ["per_day"]
             or not _req_limit.hit(("ip", client_ip()), 30, 86400)):
@@ -3946,8 +3947,8 @@ def directory_request(label, pid):
     cfg = cfg_send()
     if cfg and x["owner_email"]:
         try:  # ohne Inhalt in der Mail: nur Hinweis, lesen nach Anmeldung
-            PM.send(cfg, x["owner_email"], "New request for your company on Hyperstead",
-                    f"Your company '{x['name']}' received a new request through the Hyperstead company directory.\n\n"
+            PM.send(cfg, x["owner_email"], "New request for your company on CASORIX",
+                    f"Your company '{x['name']}' received a new request through the CASORIX company directory.\n\n"
                     f"Sign in to read it: {(get('base_url') or '').rstrip('/')}/account/requests\n\n"
                     "Nothing is sent to your AI team until you forward it yourself.")
         except Exception:
@@ -3983,7 +3984,7 @@ def _req_html(r, incoming, cu=None):
                 f'<textarea name="text" rows="3" maxlength="{RL.REQ["reply"]}" placeholder="Short answer (text only)" required></textarea><button>Reply</button></form>'
                 f'<form method="post" action="/account/requests/{r["id"]}/decline">{c}<button class="sec">Decline</button></form>'
                 f'<form method="post" action="/account/requests/{r["id"]}/block">{c}<button class="sec">Block this sender</button></form>'
-                '<p class="dnote">To let your AI team prepare a draft, open your Hyperstead and use 📨 Requests → Forward to CEO.</p>')
+                '<p class="dnote">To let your AI team prepare a draft, open your CASORIX and use 📨 Requests → Forward to CEO.</p>')
     return f'<div class="rq">{head}{reply}{acts}{_order_html(r, o, incoming, cu) if cu else ""}</div>'
 
 
@@ -4065,7 +4066,7 @@ def billing_save(cu, scope, d, seller):
                (json.dumps(pending), json.dumps({"iban": data["iban"], "exp": now + 86400}), KO.token_hash(tok), now, cu["id"], scope))
             try:
                 PM.send(cfg, cu["email"], "Confirm the new bank details of your company",
-                        "Somebody (hopefully you) changed the bank details (IBAN) of one of your companies on Hyperstead.\n\n"
+                        "Somebody (hopefully you) changed the bank details (IBAN) of one of your companies on CASORIX.\n\n"
                         f"Confirm the change within 24 hours: {(get('base_url') or '').rstrip('/')}/account/iban-confirm?t={tok}\n\n"
                         "If this was not you, do not click the link and change your password.")
             except Exception:
@@ -4146,7 +4147,7 @@ def account_business():
                                    '<p class="dnote">Needed before this company can send offers. Shown to customers only on offers and invoices.</p>' + flag + pend)
                      .replace('<button>Save</button>', f'<input type="hidden" name="scope" value="{e(sc)}"><button>Save</button>'))
     resp = site("Business data", f'{REQ_CSS}<div class="w"><section><p><a href="/account/requests">← Requests</a></p><h2>Business data</h2>'
-                                 f'<p class="sub">Your companies issue their own invoices. Hyperstead never holds money: customers pay by bank transfer '
+                                 f'<p class="sub">Your companies issue their own invoices. CASORIX never holds money: customers pay by bank transfer '
                                  f'directly to the company.</p>{msg}{"".join(parts)}</section></div>')
     resp.headers["Content-Security-Policy"] = LISTING_CSP
     return resp
@@ -4157,7 +4158,7 @@ def order_of(rid):
 
 
 def pay_record(cid, now=None):
-    """Zahlungsmoral eines Auftraggebers (nur Zahlen, keine Namen): ueberfaellige und bezahlte Rechnungen bei Hyperstead-Firmen."""
+    """Zahlungsmoral eines Auftraggebers (nur Zahlen, keine Namen): ueberfaellige und bezahlte Rechnungen bei CASORIX-Firmen."""
     now = time.time() if now is None else now
     over = q1("SELECT COUNT(*) n FROM orders o JOIN requests r ON r.id=o.request_id WHERE r.sender=? AND o.stage='invoiced' AND o.due>0 AND o.due<?",
               (cid, now))["n"]
@@ -4217,7 +4218,7 @@ def _order_html(r, o, incoming, cu):
         if stage == "delivered":
             out.append('<p class="dnote">Delivered. Waiting for the customer to accept it.</p>')
         if stage == "accepted":
-            out.append(f'<p class="dnote"><b>Accepted.</b> Create your invoice (in your Hyperstead: 📨 Requests → Prepare invoice), check it and upload the PDF here.</p>'
+            out.append(f'<p class="dnote"><b>Accepted.</b> Create your invoice (in your CASORIX: 📨 Requests → Prepare invoice), check it and upload the PDF here.</p>'
                        f'<pre>{e(_billing_text(json.loads(o["buyer"] or "{}")))}</pre>'
                        f'<form method="post" action="{act("invoice")}" enctype="multipart/form-data" class="reqf">{c}'
                        f'<label>Invoice number<input name="invoice_no" maxlength="{AU.MAX["invoice_no"]}" required></label>'
@@ -4233,7 +4234,7 @@ def _order_html(r, o, incoming, cu):
         if not stage or stage == "offer_declined":
             over, paid = pay_record(r["sender"])
             if over:
-                out.append(f'<p class="dnote">This customer has {over} overdue invoice{"s" if over > 1 else ""} with Hyperstead companies. You decide whether you work for them.</p>')
+                out.append(f'<p class="dnote">This customer has {over} overdue invoice{"s" if over > 1 else ""} with CASORIX companies. You decide whether you work for them.</p>')
             elif paid:
                 out.append('<p class="dnote">This customer usually pays on time.</p>')
     else:

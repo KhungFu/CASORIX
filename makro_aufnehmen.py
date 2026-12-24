@@ -3,7 +3,7 @@
     ./venv/bin/python makro_aufnehmen.py <name> <https-Adresse>      (auf einem Rechner mit Bildschirm, am Pi: im Desktop ueber Guacamole)
 
 1. Fenster: nur anmelden, dann schliessen. Gespeichert wird nur die Anmeldung (macros/<name>.json), getippte Passwoerter nie.
-2. Fenster: einen Auftrag von Hand durchklicken. Ins Textfeld genau HYPERSTEAD schreiben (dort steht spaeter der Text des Agenten), starten,
+2. Fenster: einen Auftrag von Hand durchklicken. Ins Textfeld genau CASORIX schreiben (dort steht spaeter der Text des Agenten), starten,
    warten, herunterladen, Fenster schliessen. Daraus entsteht macros/<name>.py."""
 import ast
 import os
@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-MARK = "HYPERSTEAD"
+MARK = "CASORIX"
 DIR = Path(__file__).resolve().parent / "macros"
 
 KOPF = '''"""Aufgenommen mit makro_aufnehmen.py. Neu aufnehmen, wenn die Seite sich aendert."""
@@ -83,7 +83,7 @@ def umbauen(code):
 
 
 class _Prompt(ast.NodeTransformer):
-    """"HYPERSTEAD" nur in Eingaben durch PROMPT ersetzen, Klicks auf Elemente mit diesem Text bleiben lesbar (has_text=PROMPT)."""
+    """"CASORIX" nur in Eingaben durch PROMPT ersetzen, Klicks auf Elemente mit diesem Text bleiben lesbar (has_text=PROMPT)."""
 
     def visit_Constant(self, n):
         return ast.Name("PROMPT", ast.Load()) if n.value == MARK else n

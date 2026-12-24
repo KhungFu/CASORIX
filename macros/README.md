@@ -19,7 +19,7 @@ cd ~/paperclip-lite
 ```
 
 1. Erstes Fenster: nur anmelden, dann das Browserfenster schließen. Gespeichert wird die Anmeldung, nicht dein Passwort.
-2. Zweites Fenster: einen Auftrag von Hand durchklicken. Ins Textfeld genau `HYPERSTEAD` schreiben (dort setzt Hyperstead später den
+2. Zweites Fenster: einen Auftrag von Hand durchklicken. Ins Textfeld genau `CASORIX` schreiben (dort setzt CASORIX später den
    Text des Agenten ein), starten, warten, herunterladen, Fenster schließen.
 
 Danach steht das Werkzeug `site_macro` allen Agenten mit dem Recht „Medien“ sofort zur Verfügung (`PCL_MACROS=1` nötig). Findet das

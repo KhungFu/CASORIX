@@ -96,7 +96,7 @@ def _ensure(root, top, folder=""):
         return f
     f.parent.mkdir(parents=True, exist_ok=True)
     head = (f"# HANDOVER: assignment #{top['id']} - {_clip(top.get('title'), 200)}\n\n"
-            "Saved by Hyperstead after every step. Every AI model that works on this assignment (any provider) reads this file "
+            "Saved by CASORIX after every step. Every AI model that works on this assignment (any provider) reads this file "
             "first and continues from the last entry. Do not start over and do not redo finished steps.\n\n"
             f"Assignment:\n{_clip(top.get('description'), 3000) or '(no description)'}\n\n"
             f"Where to work (at the start):\n{workplace_text(root, folder)}\n\n{STATE_HEAD}\n(none yet)\n\n{LOG_HEAD}\n")

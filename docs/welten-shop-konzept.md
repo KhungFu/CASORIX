@@ -12,7 +12,7 @@ Drei Bedingungen von ABI:
 
 1. **Leicht für Laien.** Eine Welt entsteht durch Auswählen und Hochladen, nicht durch Programmieren.
 2. **Sicher.** Keine Einreichung darf das System, andere Instanzen oder andere Kunden gefährden.
-3. **Sichtbar.** Die Welten sollen Hyperstead bekannter und attraktiver machen.
+3. **Sichtbar.** Die Welten sollen CASORIX bekannter und attraktiver machen.
 
 ## 2. Was es heute schon gibt (wird weiterverwendet)
 
@@ -59,7 +59,7 @@ Autoren liefern eigenes JavaScript (auch in einem abgeschotteten iframe oder als
   schließt das bewusst aus („Eigene Welten mit Code gibt es NICHT“).
 
 **Empfehlung: B als Grundlage, A für neue Anordnungen und unsere eigenen Vorlage-Welten, C nicht.**
-Die Antwort des Hyperstead-CEO (eigene Layout-Sprache „HLS“ mit Ausdrücken wie `max(8, nodes.count()/3)`) geht in die
+Die Antwort des CASORIX-CEO (eigene Layout-Sprache „HLS“ mit Ausdrücken wie `max(8, nodes.count()/3)`) geht in die
 richtige Richtung, ist aber noch zu nah an Programmieren. Der Baukasten hat **keine Formeln**, nur Auswahl und Bilder.
 
 ## 4. So einfach wird es für Laien
@@ -80,7 +80,7 @@ richtige Richtung, ist aber noch zu nah an Programmieren. Der Baukasten hat **ke
 - Die Instanz prüft jedes Paket **vor jeder Anzeige erneut** (wie `revalidate_for_use`). Texte werden nur als Text
   eingesetzt, nie als HTML.
 - Eine Welt ändert nur das **Aussehen**. Sie sieht keine Firmendaten außer dem, was die Anordnung ihr zum Zeichnen gibt,
-  und sie kann nichts senden. Klicks, Rechte und Daten bleiben bei Hyperstead.
+  und sie kann nichts senden. Klicks, Rechte und Daten bleiben bei CASORIX.
 - Jede Instanz ist ein eigener Container mit eigener Datenbank (Cloud-Architektur). Eine fehlerhafte Welt kann
   höchstens die Anzeige in einer Instanz stören. Der Kunde kann jederzeit auf „Standard“ zurückschalten.
 - Gesperrte Welten werden sofort für alle abgeschaltet (Status `disabled`), Instanzen fallen dann auf den Standard zurück.
@@ -124,7 +124,7 @@ die Gründe einer Ablehnung in einfachen Sätzen.
 ## 7. Bekanntheit und Attraktivität
 
 - **Galerie** im öffentlichen Shop mit großen Vorschaubildern und Autorname (mit Link zum Autorprofil).
-- **Teilen-Bild:** Jede veröffentlichte Welt bekommt ein Vorschaubild für soziale Netze („Gebaut mit Hyperstead“).
+- **Teilen-Bild:** Jede veröffentlichte Welt bekommt ein Vorschaubild für soziale Netze („Gebaut mit CASORIX“).
 - **Welt der Woche** auf der Startseite.
 - **Kostenlose Welten zuerst.** Viele gute Gratis-Welten locken mehr Menschen als wenige teure.
 - Später: Wettbewerb „Baue deine Firmenwelt“ (nur mit ABIs ok, keine Veröffentlichung ohne ok).

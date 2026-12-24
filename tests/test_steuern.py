@@ -1,4 +1,4 @@
-"""USt-Nummern wie bei Shopify, angepasst an Hyperstead (Wunsch ABI 2026-11-12): steuer.py + API + Agenten-Regel. VIES nur gemockt."""
+"""USt-Nummern wie bei Shopify, angepasst an CASORIX (Wunsch ABI 2026-11-12): steuer.py + API + Agenten-Regel. VIES nur gemockt."""
 import json
 
 import pytest

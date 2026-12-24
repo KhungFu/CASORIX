@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hyperstead Installer (Raspberry Pi / Debian / Ubuntu / MX Linux)
+# CASORIX Installer (Raspberry Pi / Debian / Ubuntu / MX Linux)
 #   ./install.sh            -> venv + Abhaengigkeiten + .env mit zufaelligem Passwort, dazu automatisch
 #                              Browser (Chromium), Piper-Stimme, Rust (cargo) und Node.js (ohne sudo). Schon Vorhandenes wird uebersprungen.
 #   ./install.sh --update   -> neue Version holen (git pull) und ALLES aktualisieren: Python-Pakete, Browser, Piper,
@@ -149,7 +149,7 @@ if has --piper; then
   fi
 fi
 
-# Rust (cargo) fuer das Werkzeug rust_project: rustup OHNE sudo nach ~/.cargo. Hyperstead findet cargo dort auch ohne PATH.
+# Rust (cargo) fuer das Werkzeug rust_project: rustup OHNE sudo nach ~/.cargo. CASORIX findet cargo dort auch ohne PATH.
 if has --rust; then
   CB="${CARGO_HOME:-$HOME/.cargo}/bin"
   if [ "$(id -u)" = "0" ]; then
@@ -216,7 +216,7 @@ elif has --update; then
       break
     fi
   done
-  [ -n "$RESTARTED" ] || echo "Kein laufender Dienst gefunden. Hyperstead selbst neu starten (Startfenster schliessen und neu starten)."
+  [ -n "$RESTARTED" ] || echo "Kein laufender Dienst gefunden. CASORIX selbst neu starten (Startfenster schliessen und neu starten)."
   echo
   echo "Update fertig. Pruefen:  python3 selftest.py"
 else

@@ -1,4 +1,4 @@
-"""Designs (Themes) fuer Hyperstead-Instanzen (Wunsch ABI 2026-11-12). Ein Design ist NUR DATEN: Farben, Schriftart aus fester Liste und optional SVG-Grafiken
+"""Designs (Themes) fuer CASORIX-Instanzen (Wunsch ABI 2026-11-12). Ein Design ist NUR DATEN: Farben, Schriftart aus fester Liste und optional SVG-Grafiken
 (Logo, Hintergrund). Kein Skript, kein Netz, keine Links nach aussen. Alles andere wird abgelehnt, nicht "repariert". Eigene Welten mit Code (Stufe 3) gibt es NICHT.
 Reine Hilfen ohne Flask und ohne Datenbank."""
 import base64
@@ -648,7 +648,7 @@ def revalidate_for_use(stored_json):
     return css_for(validate(stored_json))
 
 
-# ---------- "Nur hochladen" (Wunsch ABI 2026-12-04: fuer Laien, Kunde laedt nur Bilder/ZIP hoch, Hyperstead macht den Rest) ----------
+# ---------- "Nur hochladen" (Wunsch ABI 2026-12-04: fuer Laien, Kunde laedt nur Bilder/ZIP hoch, CASORIX macht den Rest) ----------
 # Rolle aus dem Dateinamen (en/de/tr), Reihenfolge/Punkte fest gerechnet, kein Zufall. Alles danach geht durch validate wie jedes Design.
 AUTO_ROLES = (
     ("scenery", ("scenery", "kulisse", "background", "hintergrund", "arkaplan", "backdrop", "landscape", "landschaft")),
@@ -684,7 +684,7 @@ def _auto_label(name, drop=()):
     return label if WORD_RE.match(label) and not WORD_BLOCK.search(label) else "Picture"
 
 
-PLAN_NAMES = ("world.json", "hyperstead.json", "hyperstead-world.json")  # Einstelldatei im ZIP (Wunsch ABI 2026-12-13)
+PLAN_NAMES = ("world.json", "casorix.json", "casorix-world.json", "hyperstead.json", "hyperstead-world.json")  # Einstelldatei im ZIP (Wunsch ABI 2026-12-13)
 PLAN_ROLES = ROLES
 PLAN_TOP = ("name", "description", "layout", "words", "motion", "pictures", "spots", "view")  # spots = Plaetze im Gemaelde (Anordnung scene, Wunsch ABI 2026-12-15)
 PLAN_PIC = {"lead": ("motion",), "team": ("motion",), "member": ("motion",), "messenger": ("motion",), "scenery": (), "ground": (), "skip": (),
@@ -762,7 +762,7 @@ def parse_plan(text, notes=None):
             if lay != out["layout"]:
                 say(f"layout '{str(out['layout'])[:30]}' means '{lay}'.")
         else:
-            say(f"layout '{str(out['layout'])[:30]}' is unknown, Hyperstead chooses one. Layouts: {', '.join(LAYOUTS)}.")
+            say(f"layout '{str(out['layout'])[:30]}' is unknown, CASORIX chooses one. Layouts: {', '.join(LAYOUTS)}.")
     if "words" in out:
         res["words"] = {}
         for k0, v in (out["words"].items() if isinstance(out["words"], dict) else ()):

@@ -1,4 +1,4 @@
-# Eine Kunden-Instanz von Hyperstead im Cloud-Modus (Beispiel, Schritt 1 des Abo-Dienstes).
+# Eine Kunden-Instanz von CASORIX im Cloud-Modus (Beispiel, Schritt 1 des Abo-Dienstes).
 # Spaeter legt das Kundenportal solche Instanzen automatisch an (Schritt 2/3).
 #
 #   bash deploy/cloud/install-cloud.sh          # Assistent (Windows: deploy\cloud\install-cloud.ps1), oder von Hand:

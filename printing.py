@@ -502,7 +502,7 @@ def setup_printer(printer):
         err = (r.stderr or r.stdout or "").strip()[:300]
         hint = ""
         if "forbidden" in err.lower() or "not authorized" in err.lower() or "unauthorized" in err.lower():
-            hint = " Hyperstead's user may not change printers. Run it once yourself in a terminal:"
+            hint = " CASORIX's user may not change printers. Run it once yourself in a terminal:"
         else:
             hint = " If the printer does not support driverless printing, pick a model driver (docs/drucken.md). Command:"
         return False, f"Could not set up the printer: {err}.{hint} sudo " + " ".join(
@@ -623,7 +623,7 @@ def _ipp(base, path, op, attrs, data=b""):
     except urllib.error.HTTPError as e:
         # "426 Upgrade Required": der Drucker (z. B. Epson) nimmt IPP nur verschluesselt an. Einmal per TLS (ipps)
         # versuchen, MIT Zertifikatspruefung. Klappt das nicht (selbst signiert), bleibt der 426-Fehler: dann druckt
-        # Hyperstead ueber die CUPS-Warteschlange desselben Druckers (siehe _cups_queue_for) oder erklaert den Weg.
+        # CASORIX ueber die CUPS-Warteschlange desselben Druckers (siehe _cups_queue_for) oder erklaert den Weg.
         if e.code != 426 or not base.startswith("http://"):
             raise
         tls = "https://" + base[len("http://"):]
@@ -682,7 +682,7 @@ def _ipp_error(addr, e):
     if isinstance(e, urllib.error.HTTPError) and e.code == 426:
         return (f"{addr} answers, but only accepts encrypted IPP (426 Upgrade Required) with its own certificate. "
                 "Set the printer up in CUPS (sudo lpadmin -p NAME -E -v ipps://PRINTER-IP/ipp/print -m everywhere) and "
-                "Hyperstead prints through that queue; from Windows print through the Pi (Pi address as remote printer).")
+                "CASORIX prints through that queue; from Windows print through the Pi (Pi address as remote printer).")
     if "certificate" in msg.lower():
         return f"{addr}: the printer's certificate is not trusted ({msg}). Use ipp:// instead of ipps://."
     return (f"Cannot reach {addr} ({msg}). Is the printer on and in the same network or reachable from the internet, "
@@ -724,7 +724,7 @@ def _direct_path(e):
 
 def _cups_queue_for(e):
     """Lokale CUPS-Warteschlange, deren Geraeteadresse (lpstat -v) auf denselben Drucker zeigt, sonst ''.
-    CUPS spricht auch mit Druckern, die nur verschluesseltes IPP annehmen (426) - Hyperstead nimmt dann diesen Weg."""
+    CUPS spricht auch mit Druckern, die nur verschluesseltes IPP annehmen (426) - CASORIX nimmt dann diesen Weg."""
     if cloud() or is_windows() or e.get("kind") not in ("host", "url"):
         return ""
     try:
@@ -843,7 +843,7 @@ def text_pdf(title, text):
         font = "PclMono"
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
-    c.setTitle(title or "Hyperstead")
+    c.setTitle(title or "CASORIX")
     w, h = A4
     margin, lh = 50, size * 1.35
     y = h - margin
@@ -911,7 +911,7 @@ def remote_print(t, title, text, remotes=""):
         elif "text/plain" in fmts:
             docs, fmt = [text.encode("utf-8")], "text/plain"
         else:
-            return False, (f"{label} only accepts {', '.join(fmts[:6])}. Hyperstead can send PDF, JPEG or text. "
+            return False, (f"{label} only accepts {', '.join(fmts[:6])}. CASORIX can send PDF, JPEG or text. "
                            "Add this printer in Windows (with its driver) or print via a computer with CUPS.")
     except Exception as e:  # noqa: BLE001 - PDF/Bild-Erzeugung (reportlab/Pillow fehlt o. ae.)
         return False, f"Could not prepare the printout: {e}"
@@ -942,7 +942,7 @@ def remote_status(t, out):
     a = t["entry"]["addr"]
     if t["type"] == "mail":
         ok, why = smtp_config()
-        out["lines"] += [f"E-mail printer: {a}", "Hyperstead sends the printout as a PDF attachment."]
+        out["lines"] += [f"E-mail printer: {a}", "CASORIX sends the printout as a PDF attachment."]
         if ok:
             out["lines"].append(f"SMTP: {why}")
         else:
@@ -1027,8 +1027,8 @@ def mail_print(to, title, text):
     msg = EmailMessage()
     msg["From"] = os.environ.get("SMTP_FROM", "").strip() or user
     msg["To"] = to
-    msg["Subject"] = (title or "Hyperstead printout")[:120]
-    msg.set_content("Printout from Hyperstead (PDF attached).")
+    msg["Subject"] = (title or "CASORIX printout")[:120]
+    msg.set_content("Printout from CASORIX (PDF attached).")
     fname = re.sub(r"[^A-Za-z0-9_.-]+", "-", (title or "printout"))[:60].strip("-") or "printout"
     msg.add_attachment(pdf, maintype="application", subtype="pdf", filename=fname + ".pdf")
     try:

@@ -1,11 +1,11 @@
 # Firmenwissen – Steadforge Labs
 
 ## Wer wir sind
-Steadforge Labs ist die Firma, die Hyperstead weiterentwickelt. Eigentümer und letzte Freigabeinstanz ist ABI.
-Sprache mit ABI: immer Deutsch (Berichte, Fragen, Dateien für ABI). Code, Oberfläche und Agenten-Prompts in Hyperstead bleiben Englisch.
+Steadforge Labs ist die Firma, die CASORIX weiterentwickelt. Eigentümer und letzte Freigabeinstanz ist ABI.
+Sprache mit ABI: immer Deutsch (Berichte, Fragen, Dateien für ABI). Code, Oberfläche und Agenten-Prompts in CASORIX bleiben Englisch.
 
 ## Vision
-Hyperstead wird vom lokalen KI-Büro (Raspberry Pi, Windows-Laptop) zu einer sicheren SaaS-Plattform im Web:
+CASORIX wird vom lokalen KI-Büro (Raspberry Pi, Windows-Laptop) zu einer sicheren SaaS-Plattform im Web:
 Kunden registrieren sich, wählen ein Abo, tragen ihre eigenen API-Schlüssel ein und bauen eigene Firmen mit Agenten auf,
 die zusammenarbeiten. Die lokale Version bleibt vollständig nutzbar (eine Codebasis, zwei Betriebsarten).
 
@@ -50,7 +50,7 @@ Nur nach ausdrücklichem OK von ABI für den konkreten Stand (Branch + Commit):
 - Release erstellen oder ändern,
 - Deployment auf einen Server.
 Ein OK gilt nur für den genannten Stand. Für jeden neuen Stand braucht es ein neues OK.
-Hyperstead setzt das zusätzlich technisch durch: git push, gh pr merge, gh release und Deployments laufen in der Werkstatt immer als Antrag,
+CASORIX setzt das zusätzlich technisch durch: git push, gh pr merge, gh release und Deployments laufen in der Werkstatt immer als Antrag,
 den ABI bestätigen muss.
 
 ## Freigabebericht (vor jedem OK, auf Deutsch)

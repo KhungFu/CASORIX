@@ -1,4 +1,4 @@
-"""Hyperstead: Monatswertung des Firmenverzeichnisses (Paket F3, Entwurf docs/punkte-rangliste-entwurf.md Abschnitt 4).
+"""CASORIX: Monatswertung des Firmenverzeichnisses (Paket F3, Entwurf docs/punkte-rangliste-entwurf.md Abschnitt 4).
 
 Reine Rechnung, ohne Datenbank: Instanz und Portal benutzen sie. Die Instanz zaehlt nur Rohzahlen, das Portal prueft sie
 (Grenzen) und rechnet den Wert selbst. Nach aussen wird NUR der Platz gezeigt, nie die Zahl.

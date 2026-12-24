@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # Liest os.environ.get("X"), os.getenv("X"), os.environ["X"], _env("X"), T._env("X"), _env_secs("X")
 READ = re.compile(r"""(?:environ\.get|getenv|\b_env|_env_secs)\(\s*["']([A-Z][A-Z0-9_]{2,})["']|environ\[\s*["']([A-Z][A-Z0-9_]{2,})["']\s*\]""")
 
-# Werte, die kein Besitzer eintraegt: vom System, von Hyperstead selbst an Unterprozesse/Instanzen gesetzt, oder nur fuer Tests.
+# Werte, die kein Besitzer eintraegt: vom System, von CASORIX selbst an Unterprozesse/Instanzen gesetzt, oder nur fuer Tests.
 INTERN = {
     "DISPLAY", "COMSPEC", "WINDIR", "CARGO_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR",          # Betriebssystem / Werkzeuge
     "HYPERSTEAD_SELFTEST_REEXEC", "HYPERSTEAD_VORAUS_REEXEC",             # Neustart im venv
