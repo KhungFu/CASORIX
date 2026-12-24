@@ -124,15 +124,15 @@ def test_verwalter_port_in_compose_passt_zum_portal():
     import re
     import instances
     compose = open("deploy/cloud/docker-compose.yml", encoding="utf-8").read()
-    block = compose.split("hyperstead-verwalter:")[1].split("\n  caddy:")[0]
+    block = compose.split("casorix-verwalter:")[1].split("\n  caddy:")[0]
     port = re.search(r'PORT:\s*"?(\d+)"?', block)
-    assert port and f":{port.group(1)}" in instances.URL.replace("hyperstead-verwalter", "")
+    assert port and f":{port.group(1)}" in instances.URL.replace("casorix-verwalter", "")
 
 
 def test_verwalter_healthcheck_prueft_seinen_port():
     """Der Verwalter laeuft auf 8790; die Image-Pruefung (8787) meldete ihn dauerhaft als unhealthy (Pi, 2026-12-04)."""
     import re
     compose = open("deploy/cloud/docker-compose.yml", encoding="utf-8").read()
-    block = compose.split("  hyperstead-verwalter:", 1)[1].split("\n  # Caddy", 1)[0]
+    block = compose.split("  casorix-verwalter:", 1)[1].split("\n  # Caddy", 1)[0]
     assert re.search(r'PORT: "(\d+)"', block).group(1) == "8790"
     assert "healthcheck:" in block and "8790" in block.split("healthcheck:", 1)[1]

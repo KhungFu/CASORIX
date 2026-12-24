@@ -16,7 +16,9 @@ import plans as PL
 
 app = Flask(__name__)
 LABEL_RE = re.compile(r"^c[0-9]{1,9}$")
-IMAGE = os.environ.get("PCL_INSTANCE_IMAGE", "hyperstead:latest")
+IMAGE = os.environ.get("PCL_INSTANCE_IMAGE", "casorix:latest")
+if IMAGE == "hyperstead:latest":  # alter Standardwert in der .env: dieses Image wird nicht mehr gebaut
+    IMAGE = "casorix:latest"
 MAX_INSTANCES = int(os.environ.get("VERWALTER_MAX", "0") or 0)  # feste Obergrenze, 0 = keine (Stufe 1: Grenze ist der Speicher, PCL_HOST_MEM_MAX)
 # Neue Kunden nur, solange der Server weniger als so viel Prozent seines Arbeitsspeichers belegt (Wunsch ABI 2026-12-14: neuer Server erst, wenn der Speicher voll ist). 0 = aus.
 HOST_MEM_MAX = max(0, min(99, int(os.environ.get("PCL_HOST_MEM_MAX", "80") or 0)))
@@ -59,7 +61,7 @@ def build_spec(label, plan_key, env_in):
         env["PCL_PLAN"] = "active"  # bezahlte Stufe: kein Testende (die Zahlung prueft der Betreiber)
     env.update({"PCL_CLOUD": "1", "PCL_PLAN_KEY": plan["key"], "PCL_SECRET_KEY": instance_key(label), "TRUST_PROXY": "1",
                 "HOST": "0.0.0.0", "PORT": "8787", "PCL_LABEL": label, "PCL_PROXY_HOST": netz.proxy_name(),
-                "PCL_PORTAL_URL": os.environ.get("PORTAL_INTERNAL_URL", "http://hyperstead-portal:8787")})
+                "PCL_PORTAL_URL": os.environ.get("PORTAL_INTERNAL_URL", "http://casorix-portal:8787")})
     if os.environ.get("PCL_CLOUD_CLI", "0") == "1":  # vorlaeufig zum Testen: Claude-/Codex-CLI in den Instanzen (Wunsch ABI 2026-12-12)
         env["PCL_CLOUD_CLI"] = "1"
     port = instances.instance_port(int(label[1:]))
@@ -67,7 +69,7 @@ def build_spec(label, plan_key, env_in):
     spec = {
         "Image": IMAGE,
         "Env": [f"{k}={v}" for k, v in sorted(env.items())],
-        "Labels": {"hyperstead.managed": "1", "hyperstead.label": label, "hyperstead.plan": plan["key"]},
+        "Labels": {"casorix.managed": "1", "casorix.label": label, "casorix.plan": plan["key"]},
         "HostConfig": {
             "Mounts": [{"Type": "volume", "Source": "hs-data-" + label, "Target": "/data"}],
             "Memory": res["mem"], "MemorySwap": res["mem"], "NanoCpus": int(res["cpu"] * 1e9), "PidsLimit": res["pids"],
@@ -103,7 +105,7 @@ def status(label):
     i = D.inspect(cname(label))
     if not i:
         return {"label": label, "state": "missing", "network_warnings": []}
-    return {"label": label, "state": i["State"].get("Status", "unknown"), "plan": i["Config"].get("Labels", {}).get("hyperstead.plan", ""),
+    return {"label": label, "state": i["State"].get("Status", "unknown"), "plan": D.label_of(i["Config"].get("Labels"), "plan", ""),
             "network_warnings": list(NET_WARN.get(label, []))}
 
 
@@ -219,14 +221,14 @@ class instance_lock:
 # create und start). So eine Instanz soll laufen, sie wurde nie bewusst gestoppt (das waere "exited"). Sonst blieb sie fuer immer aus und
 # "Open CASORIX" zeigte HTTP ERROR 502 (ABI 2026-12-19, hs-c4).
 # Eine gestoppte Instanz ist nach dem Erneuern bei Docker ebenfalls "created"; sie traegt darum das Label STOPPED_LABEL und bleibt aus.
-STOPPED_LABEL = "hyperstead.stopped"
+STOPPED_LABEL = "casorix.stopped"
 
 
 def should_run(i):
     i = i or {}
     st = (i.get("State") or {}).get("Status")
     if st == "created":
-        return ((i.get("Config") or {}).get("Labels") or {}).get(STOPPED_LABEL) != "1"
+        return D.label_of((i.get("Config") or {}).get("Labels"), "stopped") != "1"
     return st in ("running", "restarting")
 
 
@@ -263,7 +265,7 @@ def _refresh_image(label):
     if not i:
         raise D.DockerError(404, "no such instance")
     labels = i["Config"].get("Labels") or {}
-    plan_key = labels.get("hyperstead.plan") or PL.TRIAL_KEY
+    plan_key = D.label_of(labels, "plan") or PL.TRIAL_KEY
     env = dict(e.split("=", 1) for e in i["Config"].get("Env", []) if "=" in e)
     keep = {k: v for k, v in env.items() if k in PASS_ENV}
     was_running = should_run(i)
@@ -319,7 +321,7 @@ def reconnect_peers():
 
 
 # Portal/Caddy werden bei start.sh (docker compose up) NEU angelegt. Ein neuer Container haengt nicht in den hs-net-<label>-Netzen, die
-# Instanzen kennen den Namen "hyperstead-portal" dann nicht mehr ("Name or service not known", ABI 2026-12-14). Der Verwalter startet
+# Instanzen kennen den Namen "casorix-portal" dann nicht mehr ("Name or service not known", ABI 2026-12-14). Der Verwalter startet
 # dabei oft VOR dem neuen Portal (kein depends_on). Darum schaut er alle PCL_PEER_WATCH Sekunden nach, ob Portal oder Proxy eine neue
 # Container-ID haben, und haengt sie dann sofort wieder in alle Instanznetze. Kostet sonst nur zwei Docker-Abfragen.
 PEER_WATCH = max(5, int(os.environ.get("PCL_PEER_WATCH", "15") or 15))
@@ -488,7 +490,7 @@ VOL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 def portal_volume():
     """Name des Datenvolumens des Portals (Konten, Zahlungen, Designs), aus dem Portal-Container gelesen.
     None = kein Portal-Container auf diesem Rechner (nichts zu sichern), "" = Portal ohne Datenvolumen (Fehler)."""
-    name = os.environ.get("PCL_PORTAL_CONTAINER", "hyperstead-portal").strip()
+    name = os.environ.get("PCL_PORTAL_CONTAINER", "casorix-portal").strip()
     i = D.inspect(name) if name else None
     if not i:
         return None
@@ -505,7 +507,7 @@ def backup_spec(label, volume=None):
            f'ls -1t /backup/{label}-*.tgz | tail -n +{BACKUP_KEEP + 1} | xargs -r rm -f')
     return {
         "Image": IMAGE, "Entrypoint": ["sh", "-c"], "Cmd": [cmd], "User": "0",
-        "Labels": {"hyperstead.backup": "1"},
+        "Labels": {"casorix.backup": "1"},
         "HostConfig": {
             "Mounts": [{"Type": "volume", "Source": volume or "hs-data-" + label, "Target": "/data", "ReadOnly": True},
                        {"Type": "volume", "Source": BACKUP_VOLUME, "Target": "/backup"}],
@@ -561,7 +563,7 @@ def backup_all():
                 if vol is None:
                     pass
                 elif vol:
-                    backup_one("portal", container=os.environ.get("PCL_PORTAL_CONTAINER", "hyperstead-portal").strip(), volume=vol)
+                    backup_one("portal", container=os.environ.get("PCL_PORTAL_CONTAINER", "casorix-portal").strip(), volume=vol)
                     res["portal"] = "ok"
                 else:
                     res["portal"] = "error: portal volume not found"
@@ -655,7 +657,7 @@ def backup_purge_spec(label):
     """Hilfs-Container: loescht NUR die Sicherungen dieses einen Labels (Dateien <label>-*.tgz) im Sicherungsvolumen. Kein Netz, keine Rechte."""
     return {
         "Image": IMAGE, "Entrypoint": ["sh", "-c"], "Cmd": [f'rm -f /backup/{label}-*.tgz'], "User": "0",
-        "Labels": {"hyperstead.backup": "1"},
+        "Labels": {"casorix.backup": "1"},
         "HostConfig": {
             "Mounts": [{"Type": "volume", "Source": BACKUP_VOLUME, "Target": "/backup"}],
             "NetworkMode": "none", "ReadonlyRootfs": True, "CapDrop": ["ALL"], "CapAdd": ["DAC_OVERRIDE"],
@@ -692,7 +694,7 @@ def purge(label, no_backup=False, drop_all_backups=False):
     i = D.inspect(name)
     if i:
         lab = i.get("Config", {}).get("Labels", {}) or {}
-        if lab.get("hyperstead.managed") != "1" or lab.get("hyperstead.label") != label:
+        if D.label_of(lab, "managed") != "1" or D.label_of(lab, "label") != label:
             raise D.DockerError(409, "container is not a managed instance with this label")
     if not no_backup and not drop_all_backups:
         try:

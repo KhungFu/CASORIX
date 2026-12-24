@@ -193,23 +193,24 @@ if [ -n "${SYS_CHROMIUM:-}" ] && ! grep -q '^PCL_BROWSER_PATH=' .env; then
 fi
 
 if has --service; then
-  # Umzug vom alten Dienstnamen (PaperclipLite) auf hyperstead: alten Dienst stoppen und entfernen
-  if [ -f /etc/systemd/system/paperclip-lite.service ]; then
-    echo "Alter Dienst paperclip-lite gefunden - wird durch hyperstead ersetzt."
-    sudo systemctl disable --now paperclip-lite || true
-    sudo rm -f /etc/systemd/system/paperclip-lite.service
-  fi
-  sed -e "s|__USER__|$(id -un)|g" -e "s|__DIR__|${DIR}|g" -e "s|__HOME__|${HOME}|g" deploy/hyperstead.service \
-    | sudo tee /etc/systemd/system/hyperstead.service >/dev/null
+  # Umzug von den alten Dienstnamen (Hyperstead, PaperclipLite) auf casorix: alten Dienst stoppen und entfernen
+  for old in hyperstead paperclip-lite; do
+    [ -f "/etc/systemd/system/$old.service" ] || continue
+    echo "Alter Dienst $old gefunden - wird durch casorix ersetzt."
+    sudo systemctl disable --now "$old" || true
+    sudo rm -f "/etc/systemd/system/$old.service"
+  done
+  sed -e "s|__USER__|$(id -un)|g" -e "s|__DIR__|${DIR}|g" -e "s|__HOME__|${HOME}|g" deploy/casorix.service \
+    | sudo tee /etc/systemd/system/casorix.service >/dev/null
   sudo systemctl daemon-reload
-  sudo systemctl enable --now hyperstead
+  sudo systemctl enable --now casorix
   sleep 2
-  systemctl --no-pager --lines=5 status hyperstead || true
-  echo "Dienst laeuft. Logs: journalctl -u hyperstead -f"
+  systemctl --no-pager --lines=5 status casorix || true
+  echo "Dienst laeuft. Logs: journalctl -u casorix -f"
 elif has --update; then
-  # Laufenden Dienst neu starten, damit die neue Version gilt (auf aelteren Pis heisst er noch paperclip-lite)
+  # Laufenden Dienst neu starten, damit die neue Version gilt (aeltere Installationen: hyperstead oder paperclip-lite)
   RESTARTED=""
-  for svc in hyperstead paperclip-lite; do
+  for svc in casorix hyperstead paperclip-lite; do
     if systemctl is-active --quiet "$svc" 2>/dev/null; then
       echo "Dienst $svc wird neu gestartet ..."
       sudo systemctl restart "$svc" </dev/null && RESTARTED="$svc" || echo "Neustart ging nicht: sudo systemctl restart $svc"

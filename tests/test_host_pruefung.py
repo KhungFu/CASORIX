@@ -23,8 +23,8 @@ def test_eigene_adresse_geht(client, host):
 
 def test_mit_passwort_entscheidet_die_anmeldung(client, monkeypatch):
     monkeypatch.setattr(A, "TOKEN", "ein-langes-passwort")
-    assert client.get("/api/info", headers={"Host": "hyperstead.example"}).status_code == 401
-    assert client.get("/", headers={"Host": "hyperstead.example"}).status_code == 302
+    assert client.get("/api/info", headers={"Host": "casorix.example"}).status_code == 401
+    assert client.get("/", headers={"Host": "casorix.example"}).status_code == 302
 
 
 def test_token_adressen_pruefen_sich_selbst(client):

@@ -160,16 +160,16 @@ def test_fehler_nennt_grund_statt_nur_not_reachable(monkeypatch):
     import requests
     import app as A
     monkeypatch.setattr(A, "CLOUD", True)
-    monkeypatch.setenv("PCL_PORTAL_URL", "http://hyperstead-portal:8787")
+    monkeypatch.setenv("PCL_PORTAL_URL", "http://casorix-portal:8787")
     monkeypatch.setenv("PCL_LABEL", "c4")
     monkeypatch.setenv("PCL_SECRET_KEY", "i" * 40)
     A.app.testing = True
     c = A.app.test_client()
-    fehler = {"e": requests.ConnectionError("HTTPConnectionPool: Failed to resolve 'hyperstead-portal' ([Errno -3] Temporary failure in name resolution)")}
+    fehler = {"e": requests.ConnectionError("HTTPConnectionPool: Failed to resolve 'casorix-portal' ([Errno -3] Temporary failure in name resolution)")}
     monkeypatch.setattr(A.requests, "request", lambda *a, **k: (_ for _ in ()).throw(fehler["e"]))
     r = c.get("/api/designs", headers={"X-PCL": "1"})
     msg = r.get_json()["error"]
-    assert r.status_code == 502 and "hyperstead-portal" in msg and "not connected" in msg and "refresh-instances.sh" in msg
+    assert r.status_code == 502 and "casorix-portal" in msg and "not connected" in msg and "refresh-instances.sh" in msg
     fehler["e"] = requests.ConnectionError("[Errno 111] Connection refused")
     assert "refused" in c.get("/api/designs").get_json()["error"]
     fehler["e"] = requests.Timeout("Read timed out")
@@ -210,7 +210,7 @@ def test_verwalter_zieht_alte_instanz_ins_eigene_netz(monkeypatch):
 
 
 def test_neues_portal_kommt_sofort_wieder_ins_instanznetz(monkeypatch):
-    """ABI 2026-12-14: nach start.sh kannte hs-c4 den Namen hyperstead-portal nicht mehr (Portal neu angelegt, nicht im Instanznetz).
+    """ABI 2026-12-14: nach start.sh kannte hs-c4 den Namen casorix-portal nicht mehr (Portal neu angelegt, nicht im Instanznetz).
     Die Peer-Wache merkt die neue Container-ID und haengt Portal/Proxy sofort wieder in alle laufenden Instanznetze."""
     import importlib
     import sys
@@ -223,15 +223,15 @@ def test_neues_portal_kommt_sofort_wieder_ins_instanznetz(monkeypatch):
     for n in ("inspect", "create", "start", "stop", "remove", "ensure_network", "ensure_instance_network", "connect", "disconnect", "remove_network", "list_managed", "wait", "ensure_volume", "remove_volume"):
         monkeypatch.setattr(D, n, getattr(f, n))
     V.provision("c4", "trial", {})
-    ids = {"hyperstead-portal": "a1", "hyperstead-caddy": "b1"}
+    ids = {"casorix-portal": "a1", "casorix-caddy": "b1"}
     orig = f.inspect
     monkeypatch.setattr(D, "inspect", lambda n: {"Id": ids[n], "State": {"StartedAt": "t"}} if n in ids else orig(n))
     assert V.watch_peers_once() is True  # erster Blick: verbinden
     f.log.clear()
     assert V.watch_peers_once() is False and f.log == []  # nichts geaendert: keine Docker-Arbeit
-    ids["hyperstead-portal"] = "a2"  # start.sh hat das Portal neu angelegt
+    ids["casorix-portal"] = "a2"  # start.sh hat das Portal neu angelegt
     assert V.watch_peers_once() is True
-    assert ("connect", "hs-net-c4", "hyperstead-portal") in f.log
+    assert ("connect", "hs-net-c4", "casorix-portal") in f.log
 
 
 def test_entfernen_wartet_bei_409_statt_abzubrechen(monkeypatch):

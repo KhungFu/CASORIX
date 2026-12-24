@@ -15,6 +15,12 @@ VOLUME_RE = re.compile(r"^hs-data-c[0-9]{1,9}$")
 CONTAINER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 
 
+def label_of(labels, key, default=None):
+    """Label casorix.<key>. Container von vor der Umbenennung (2026-12-24) tragen noch hyperstead.<key>, bis der Verwalter sie erneuert."""
+    labels = labels or {}
+    return labels.get("casorix." + key, labels.get("hyperstead." + key, default))
+
+
 class DockerError(Exception):
     def __init__(self, status, msg):
         super().__init__(f"Docker {status}: {msg}")
@@ -145,7 +151,7 @@ def ensure_instance_network(label):
             raise
         call("POST", "/networks/create", {
             "Name": name, "Driver": "bridge", "Internal": False, "CheckDuplicate": True,
-            "Labels": {"hyperstead.managed": "1", "hyperstead.label": label},
+            "Labels": {"casorix.managed": "1", "casorix.label": label},
         })
     return name
 
@@ -215,7 +221,7 @@ def disconnect(net, container):
 
 
 def image_id(name):
-    """ID des lokalen Images (z. B. hyperstead:latest) oder "" wenn es fehlt."""
+    """ID des lokalen Images (z. B. casorix:latest) oder "" wenn es fehlt."""
     import urllib.parse
     try:
         return (call("GET", "/images/" + urllib.parse.quote(name, safe="") + "/json") or {}).get("Id", "")
@@ -226,8 +232,11 @@ def image_id(name):
 
 
 def list_managed():
-    """Namen aller vom Verwalter angelegten Container (Label hyperstead.managed=1), auch gestoppte."""
-    flt = json.dumps({"label": ["hyperstead.managed=1"]})
+    """Namen aller vom Verwalter angelegten Container (Label casorix.managed=1), auch gestoppte."""
     import urllib.parse
-    res = call("GET", "/containers/json?all=1&filters=" + urllib.parse.quote(flt)) or []
-    return [(c["Names"][0].lstrip("/"), c.get("State", "")) for c in res]
+    res = {}
+    for name in ("casorix.managed=1", "hyperstead.managed=1"):  # alter Name: Instanzen, die noch nicht erneuert sind
+        flt = json.dumps({"label": [name]})
+        for c in call("GET", "/containers/json?all=1&filters=" + urllib.parse.quote(flt)) or []:
+            res[c["Names"][0].lstrip("/")] = c.get("State", "")
+    return list(res.items())

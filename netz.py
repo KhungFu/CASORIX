@@ -13,7 +13,7 @@ _NAME_RE = re.compile(r"^hs-(c[0-9]{1,9})$")
 def peers():
     """Containernamen von Portal und Proxy (leer = nicht verbinden). ASSUMPTION: Standardnamen wie in docker-compose.yml."""
     out = []
-    for var, default in (("PCL_PORTAL_CONTAINER", "hyperstead-portal"), ("PCL_PROXY_CONTAINER", "hyperstead-caddy")):
+    for var, default in (("PCL_PORTAL_CONTAINER", "casorix-portal"), ("PCL_PROXY_CONTAINER", "casorix-caddy")):
         v = os.environ.get(var, default).strip()
         if v and v not in out:
             out.append(v)
@@ -23,13 +23,17 @@ def peers():
 _HOST_RE = re.compile(r"^(?=.{1,190}$)[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)*$")
 
 
+# Namen von vor der Umbenennung (2026-12-24). Noch nicht erneuerte Instanzen suchen Portal und Proxy darunter, auch eine alte .env nennt sie.
+OLD_PORTAL, OLD_PROXY = "hyperstead-portal", "hyperstead-caddy"
+
+
 def portal_alias():
     """Name, unter dem die Instanzen das Portal suchen (Host aus PORTAL_INTERNAL_URL, denselben Wert gibt build_spec den Instanzen als
     PCL_PORTAL_URL). Das Portal bekommt diesen Namen im Instanznetz zusaetzlich, damit ein anderer Name in .env die Instanzen nicht vom
-    Portal trennt (ABI 2026-12-14: .env hatte "local.hyperstead-portal", Docker kannte nur "hyperstead-portal"). Gilt nur im eigenen
+    Portal trennt (ABI 2026-12-14: .env hatte "local.casorix-portal", Docker kannte nur "casorix-portal"). Gilt nur im eigenen
     Instanznetz (dort sind nur Instanz, Portal, Caddy). Nie IP-Adressen. '' = kein zusaetzlicher Name."""
     from urllib.parse import urlparse
-    host = (urlparse(os.environ.get("PORTAL_INTERNAL_URL", "http://hyperstead-portal:8787")).hostname or "").lower()
+    host = (urlparse(os.environ.get("PORTAL_INTERNAL_URL", "http://casorix-portal:8787")).hostname or "").lower()
     if not _HOST_RE.fullmatch(host) or re.fullmatch(r"[0-9.]+", host):
         return ""
     return host
@@ -52,13 +56,11 @@ def connect_peers(label):
     """Nach dem Start: Portal und Proxy ins Instanznetz haengen. -> {containername: 'ok' | Fehlertext}."""
     net = D.network_name(label)
     res = {}
-    portal = os.environ.get("PCL_PORTAL_CONTAINER", "hyperstead-portal").strip()
+    portal = os.environ.get("PCL_PORTAL_CONTAINER", "casorix-portal").strip()
     for p in peers():
         try:
-            if p == portal and portal_alias() not in ("", p):
-                D.connect(net, p, [portal_alias()])
-            else:
-                D.connect(net, p)
+            names = [portal_alias(), OLD_PORTAL] if p == portal else [OLD_PROXY]
+            D.connect(net, p, list(dict.fromkeys(a for a in names if a and a != p)))
             res[p] = "ok"
         except (D.DockerError, ValueError) as e:
             res[p] = str(e)
@@ -72,7 +74,7 @@ def failed(res):
 
 def proxy_name():
     """Containername des Proxys (Caddy) aus der Umgebung, '' = nicht konfiguriert."""
-    return os.environ.get("PCL_PROXY_CONTAINER", "hyperstead-caddy").strip()
+    return os.environ.get("PCL_PROXY_CONTAINER", "casorix-caddy").strip()
 
 
 def reconnect_all():

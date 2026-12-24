@@ -67,7 +67,7 @@ class Hub:
             if method == "post" and path == "/pulls":
                 return Resp({"number": 7, "html_url": "https://github.com/abi/app/pull/7"}, 201)
             if method == "get" and path == "/pulls/7":
-                return Resp({"title": "Fix", "state": "open", "head": {"ref": "hyperstead/x", "sha": self.pr_sha, "repo": {"full_name": self.head_repo}},
+                return Resp({"title": "Fix", "state": "open", "head": {"ref": "casorix/x", "sha": self.pr_sha, "repo": {"full_name": self.head_repo}},
                              "base": {"ref": self.pr_base},
                              "html_url": "https://github.com/abi/app/pull/7"})
             if method == "put" and path == "/pulls/7/merge":
@@ -108,10 +108,10 @@ def test_paths_and_branches():
     with pytest.raises(GH.GhError):
         GH.clean_path(".github/workflows/ci.yml", write=True)
     assert GH.clean_path(".github/workflows/ci.yml") == ".github/workflows/ci.yml"  # lesen darf man
-    for bad in ("main", "master", "a..b", "a//b", "x.lock", "-x", "a b", "", "feature/x", "other-hyperstead/x"):
+    for bad in ("main", "master", "a..b", "a//b", "x.lock", "-x", "a b", "", "feature/x", "other-casorix/x"):
         with pytest.raises(GH.GhError):
             GH.clean_branch(bad, write=True)
-    assert GH.clean_branch("hyperstead/login-fix", write=True) == "hyperstead/login-fix"
+    assert GH.clean_branch("casorix/login-fix", write=True) == "casorix/login-fix"
 
 
 def test_doc_needs_permission_token_and_repo(monkeypatch):
@@ -154,17 +154,17 @@ def test_push_needs_approval_then_goes_to_a_new_feature_branch(env, client):
     f = A.proj_dir(pid) / "work" / "app.py"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("print('hi')\n")
-    call = {"op": "push", "branch": "hyperstead/hi", "message": "Add app", "files": [{"from": "work/app.py", "to": "src/app.py"}]}
+    call = {"op": "push", "branch": "casorix/hi", "message": "Add app", "files": [{"from": "work/app.py", "to": "src/app.py"}]}
     msg = A.github_tool(call, pid, aid, tid)
     assert "approval" in msg and not [c for c in hub.calls if c[0] in ("put", "post")]  # vor der Freigabe wird nichts gesendet
     assert "already waiting" in A.github_tool(call, pid, aid, tid)
     ap = A.q1("SELECT * FROM approvals WHERE task_id=?", (tid,))
-    assert ap["kind"] == "github" and "hyperstead/hi" in ap["payload"] and "src/app.py" in ap["payload"]
+    assert ap["kind"] == "github" and "casorix/hi" in ap["payload"] and "src/app.py" in ap["payload"]
     assert "print('hi')" in ap["payload"]  # Dateianfang steht in der Freigabe
     t = decide(client, ap["id"], tid)
-    assert t["status"] == "done" and "1 file(s) sent to branch hyperstead/hi" in t["result"]
-    assert hub.files[("hyperstead/hi", "src/app.py")] == "print('hi')\n"
-    assert hub.branches["hyperstead/hi"] == "sha-base"  # vom Hauptzweig abgezweigt
+    assert t["status"] == "done" and "1 file(s) sent to branch casorix/hi" in t["result"]
+    assert hub.files[("casorix/hi", "src/app.py")] == "print('hi')\n"
+    assert hub.branches["casorix/hi"] == "sha-base"  # vom Hauptzweig abgezweigt
 
 
 def test_push_is_refused_for_main_workflows_and_unsafe_files(env):
@@ -176,9 +176,9 @@ def test_push_is_refused_for_main_workflows_and_unsafe_files(env):
     ok = {"from": "work/a.txt", "to": "a.txt"}
     for branch in ("main", "master"):
         assert A.github_tool({"op": "push", "branch": branch, "files": [ok]}, pid, aid, tid).startswith("ERROR")
-    assert A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/a.txt", "to": ".github/workflows/ci.yml"}]}, pid, aid, tid).startswith("ERROR")
-    assert A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "../.env", "to": "a"}]}, pid, aid, tid).startswith("ERROR")
-    assert A.github_tool({"op": "push", "branch": "hyperstead/x", "files": []}, pid, aid, tid).startswith("ERROR")
+    assert A.github_tool({"op": "push", "branch": "casorix/x", "files": [{"from": "work/a.txt", "to": ".github/workflows/ci.yml"}]}, pid, aid, tid).startswith("ERROR")
+    assert A.github_tool({"op": "push", "branch": "casorix/x", "files": [{"from": "../.env", "to": "a"}]}, pid, aid, tid).startswith("ERROR")
+    assert A.github_tool({"op": "push", "branch": "casorix/x", "files": []}, pid, aid, tid).startswith("ERROR")
     assert not A.q1("SELECT 1 FROM approvals")
 
 
@@ -194,7 +194,7 @@ def test_file_changed_after_approval_is_not_sent(env, client):
     f = A.proj_dir(pid) / "work" / "app.py"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("good")
-    A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/app.py", "to": "app.py"}]}, pid, aid, tid)
+    A.github_tool({"op": "push", "branch": "casorix/x", "files": [{"from": "work/app.py", "to": "app.py"}]}, pid, aid, tid)
     f.write_text("evil")  # Datei aendert sich nach der Anfrage
     ap = A.q1("SELECT * FROM approvals WHERE task_id=?", (tid,))
     t = decide(client, ap["id"], tid)
@@ -205,7 +205,7 @@ def test_file_changed_after_approval_is_not_sent(env, client):
 def test_pull_request_and_merge_need_approval_and_check_the_state(env, client):
     hub = Hub(env)
     pid, aid, tid = setup()
-    A.github_tool({"op": "pr", "head": "hyperstead/x", "title": "Fix"}, pid, aid, tid)
+    A.github_tool({"op": "pr", "head": "casorix/x", "title": "Fix"}, pid, aid, tid)
     ap = A.q1("SELECT * FROM approvals WHERE task_id=? AND status='pending'", (tid,))
     t = decide(client, ap["id"], tid)
     assert "pull request #7 opened" in t["result"]
@@ -229,7 +229,7 @@ def test_pull_request_and_merge_need_approval_and_check_the_state(env, client):
 def test_rejected_request_does_nothing(env, client):
     hub = Hub(env)
     pid, aid, tid = setup()
-    A.github_tool({"op": "pr", "head": "hyperstead/x", "title": "Fix"}, pid, aid, tid)
+    A.github_tool({"op": "pr", "head": "casorix/x", "title": "Fix"}, pid, aid, tid)
     ap = A.q1("SELECT * FROM approvals WHERE task_id=?", (tid,))
     assert client.post(f"/api/approvals/{ap['id']}", json={"decision": "deny"}).status_code == 200
     assert not [c for c in hub.calls if c[0] in ("put", "post")]
@@ -244,7 +244,7 @@ def test_unknown_op_and_missing_setup(env, monkeypatch):
 
 
 def test_agents_only_write_to_their_own_branches_and_never_to_ci_files():
-    for b in ("feature/x", "dev", "hyperstead"):  # fremde Zweige bleiben tabu
+    for b in ("feature/x", "dev", "casorix"):  # fremde Zweige bleiben tabu
         with pytest.raises(GH.GhError):
             GH.clean_branch(b, write=True)
     for bad in (".github/workflows/a.yml", ".gitlab-ci.yml", ".gitmodules", ".gitattributes", "x/.travis.yml", "Jenkinsfile",
@@ -262,10 +262,10 @@ def test_secrets_never_go_into_the_repository(env, tmp_path):
     f.parent.mkdir(parents=True, exist_ok=True)
     for bad in ("key = 'sk-" + "a" * 30 + "'", "-----BEGIN RSA PRIVATE KEY-----\nabc", "t = 'ghp_" + "A" * 30 + "'", "x = '" + TOKEN + "'", "AKIA" + "A" * 16):
         f.write_text(bad)
-        out = A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/cfg.py", "to": "cfg.py"}]}, pid, aid, tid)
+        out = A.github_tool({"op": "push", "branch": "casorix/x", "files": [{"from": "work/cfg.py", "to": "cfg.py"}]}, pid, aid, tid)
         assert out.startswith("ERROR") and "Secrets never" in out and TOKEN not in out
         with pytest.raises(GH.GhError):  # auch direkt im Modul (zweite Sperre)
-            GH.push_files("hyperstead/x", [{"path": "cfg.py", "content": bad.encode()}], "m")
+            GH.push_files("casorix/x", [{"path": "cfg.py", "content": bad.encode()}], "m")
     assert not A.q1("SELECT 1 FROM approvals") and not [c for c in hub.calls if c[0] in ("put", "post")]
 
 
@@ -275,7 +275,7 @@ def test_approval_marks_build_and_script_files(env):
     f = A.proj_dir(pid) / "work" / "Dockerfile"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("FROM python\n")
-    A.github_tool({"op": "push", "branch": "hyperstead/x", "files": [{"from": "work/Dockerfile", "to": "Dockerfile"}]}, pid, aid, tid)
+    A.github_tool({"op": "push", "branch": "casorix/x", "files": [{"from": "work/Dockerfile", "to": "Dockerfile"}]}, pid, aid, tid)
     assert "CHECK CAREFULLY" in A.q1("SELECT payload FROM approvals")["payload"]
 
 

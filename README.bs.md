@@ -4,7 +4,7 @@
 
 **A WORLD OF POSSIBILITIES** · The operating system for intelligent companies.
 
-Program se ranije zvao Hyperstead. Folder, servis, kontejneri i neke datoteke tehnički se i dalje zovu `hyperstead`, kako bi postojeće instalacije radile bez izmjena.
+Program se ranije zvao Hyperstead. Postojeće instalacije mogu ostati u starom folderu (`hyperstead` ili `paperclip-lite`). Servis se tamo i dalje zove `hyperstead` dok jednom ne pokrenete `./install.sh --service`.
 
 Tim agenata vještačke inteligencije kao uređivač čvorova, samostalno hostovan, dovoljno lagan za Raspberry Pi.
 Napravite projekat, prevucite agente na površinu, povežite ih (šef → saradnik), podesite AI provajdera, radno uputstvo i prava po čvoru i dodijelite zadatke.
@@ -29,9 +29,9 @@ Selidba sa jednog računara na drugi: zaustavite CASORIX i kopirajte `data.db`, 
 ### Raspberry Pi / Linux
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead && cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
 ./install.sh --service     # venv, zavisnosti, .env sa nasumičnom lozinkom, systemd servis
-nano .env                  # unesite API ključeve, zatim: sudo systemctl restart hyperstead
+nano .env                  # unesite API ključeve, zatim: sudo systemctl restart casorix
 ```
 
 Bez servisa: `./install.sh`, pa `./venv/bin/python app.py` → http://127.0.0.1:8787.
@@ -43,13 +43,13 @@ Više funkcija (video, OCR, kompajleri, pregledač): `./install.sh --all`.
 PowerShell u folderu CASORIX:
 
 ```powershell
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead; cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix; cd casorix
 powershell -ExecutionPolicy Bypass -File install.ps1
 notepad .env
-deploy\windows\hyperstead-start.bat
+deploy\windows\casorix-start.bat
 ```
 
-`install.ps1` zatim provjerava sve preduslove (video, glas, preglednik, OCR, filmski studio, server za slike, Rust, kompajleri), prikazuje svaki dio koji nedostaje s komandom i veličinom i pita **prije svake instalacije** (j/n = da/ne, a = da za sve ostale, x = ne za sve ostale). Bez „j“ se ništa ne instalira. `hyperstead-start.bat` provjerava ponovo pri svakom pokretanju i postavlja jedno pitanje s 20 sekundi za odgovor; bez odgovora CASORIX se jednostavno pokreće (autostart nikad ne zastaje). Samo prikaz: `venv\Scripts\python.exe voraussetzungen.py --liste`.
+`install.ps1` zatim provjerava sve preduslove (video, glas, preglednik, OCR, filmski studio, server za slike, Rust, kompajleri), prikazuje svaki dio koji nedostaje s komandom i veličinom i pita **prije svake instalacije** (j/n = da/ne, a = da za sve ostale, x = ne za sve ostale). Bez „j“ se ništa ne instalira. `casorix-start.bat` provjerava ponovo pri svakom pokretanju i postavlja jedno pitanje s 20 sekundi za odgovor; bez odgovora CASORIX se jednostavno pokreće (autostart nikad ne zastaje). Samo prikaz: `venv\Scripts\python.exe voraussetzungen.py --liste`.
 
 Šta nedostaje na Windowsu, automatsko pokretanje i paralelni rad sa Pi-jem: [docs/windows.md](docs/windows.md).
 Kasnije ažuriranje: `git pull`, pa ponovo pokrenite.
@@ -57,7 +57,7 @@ Kasnije ažuriranje: `git pull`, pa ponovo pokrenite.
 ### macOS (testirano)
 
 ```bash
-git clone https://github.com/KhungFu/hyperstead-neu hyperstead && cd hyperstead
+git clone https://github.com/KhungFu/hyperstead-neu casorix && cd casorix
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 cp .env.example .env       # upišite APP_TOKEN=<duga lozinka>, dodajte API ključeve
 ./venv/bin/python app.py   # http://127.0.0.1:8787
@@ -93,18 +93,18 @@ Uputstvo i format scenarija (na njemačkom): [docs/filmstudio.md](docs/filmstudi
 ## Rad: ko šta, gdje, kada i kako
 
 **Ko:** sve ovo radi vlasnik računara (vi), a ne agenti. Komande se izvršavaju u
-folderu CASORIX: na Pi-ju u terminalu (`cd ~/hyperstead`), na Windowsu u PowerShell-u
-(`cd $HOME\hyperstead`, ili gdje god ste stavili folder).
+folderu CASORIX: na Pi-ju u terminalu (`cd ~/casorix`), na Windowsu u PowerShell-u
+(`cd $HOME\casorix`, ili gdje god ste stavili folder).
 
 ### Kratak pregled
 
 | Šta | Kada | Raspberry Pi / Linux (sa servisom) | Windows |
 | --- | --- | --- | --- |
-| Pokretanje | poslije instalacije, poslije ponovnog pokretanja bez automatskog starta | `sudo systemctl start hyperstead` | dvoklik na `deploy\windows\hyperstead-start.bat` (prozor ostavite otvoren) |
-| Zaustavljanje | prije selidbe, rezerve, ažuriranja | `sudo systemctl stop hyperstead` | zatvorite prozor za pokretanje (ili u njemu Ctrl+C) |
-| Ponovno pokretanje | poslije svake promjene u `.env`, poslije ažuriranja | `sudo systemctl restart hyperstead` | zatvorite prozor za pokretanje, ponovo pokrenite `hyperstead-start.bat` |
-| Radi li? | kada ima problema | `systemctl status hyperstead` | da li je prozor za pokretanje otvoren? Pregledač: <http://127.0.0.1:8787> |
-| Pregled dnevnika | kod grešaka | `journalctl -u hyperstead -f` (Ctrl+C prekida) | prikazuje se u prozoru za pokretanje |
+| Pokretanje | poslije instalacije, poslije ponovnog pokretanja bez automatskog starta | `sudo systemctl start casorix` | dvoklik na `deploy\windows\casorix-start.bat` (prozor ostavite otvoren) |
+| Zaustavljanje | prije selidbe, rezerve, ažuriranja | `sudo systemctl stop casorix` | zatvorite prozor za pokretanje (ili u njemu Ctrl+C) |
+| Ponovno pokretanje | poslije svake promjene u `.env`, poslije ažuriranja | `sudo systemctl restart casorix` | zatvorite prozor za pokretanje, ponovo pokrenite `casorix-start.bat` |
+| Radi li? | kada ima problema | `systemctl status casorix` | da li je prozor za pokretanje otvoren? Pregledač: <http://127.0.0.1:8787> |
+| Pregled dnevnika | kod grešaka | `journalctl -u casorix -f` (Ctrl+C prekida) | prikazuje se u prozoru za pokretanje |
 | Ažuriranje | kada postoji nova verzija (npr. poslije spojenog pull requesta) | vidi dolje | vidi dolje |
 | Provjera | poslije instalacije, ažuriranja, novih ključeva | `python3 selftest.py` | `python selftest.py` |
 | Ključevi / podešavanja | novi ključ, drugi provajder slika | `nano .env`, pa ponovo pokrenite | `notepad .env`, pa ponovo pokrenite |
@@ -115,21 +115,21 @@ folderu CASORIX: na Pi-ju u terminalu (`cd ~/hyperstead`), na Windowsu u PowerSh
 **Raspberry Pi / Linux**, u terminalu:
 
 ```bash
-cd ~/hyperstead
+cd ~/casorix
 git pull
 ./install.sh               # potrebno samo ako se requirements.txt promijenio; .env ostaje nepromijenjen
-sudo systemctl restart hyperstead
+sudo systemctl restart casorix
 python3 selftest.py llm     # kratka provjera da li AI provajderi odgovaraju
 ```
 
 **Windows**, u PowerShell-u:
 
-1. `cd $HOME\hyperstead`
+1. `cd $HOME\casorix`
 2. `git pull`
 3. Samo ako su se paketi promijenili (ili kada niste sigurni): `powershell -ExecutionPolicy Bypass -File install.ps1`
    (postojeći `.env` ostaje nepromijenjen).
 4. Zatvorite crni prozor za pokretanje CASORIX-a.
-5. Ponovo pokrenite `deploy\windows\hyperstead-start.bat` (dvoklik ili upišite u PowerShell).
+5. Ponovo pokrenite `deploy\windows\casorix-start.bat` (dvoklik ili upišite u PowerShell).
 6. Provjera: `python selftest.py llm`
 
 Ako `git pull` javi „local changes would be overwritten“, sami ste promijenili neki fajl programa.
@@ -139,7 +139,7 @@ nikada nisu ugroženi, jer ih Git ne poznaje.
 ### Automatsko pokretanje
 
 - **Pi:** `./install.sh --service` podešava servis; on se onda sam pokreće pri svakom podizanju sistema.
-- **Windows:** Win+R, upišite `shell:startup` i tamo stavite prečicu do `deploy\windows\hyperstead-start.bat`
+- **Windows:** Win+R, upišite `shell:startup` i tamo stavite prečicu do `deploy\windows\casorix-start.bat`
   (i do `bildrechner-start.bat`, ako ga koristite). Windows se za to mora sam prijaviti
   ([docs/windows.md](docs/windows.md), odjeljak 4).
 
@@ -193,7 +193,7 @@ Ova lista se dopunjava pri svakoj promjeni programa. Svaki red kaže šta sistem
 | Lozinka (`APP_TOKEN`) nedostaje, a adresa nije `localhost` ili `127.0.0.1` | CASORIX odgovara sa „Without a password …“ (403). Tako strana web-stranica u pregledniku ne može tajno pristupiti aplikaciji (DNS rebinding). Računi u oblaku i instalacije sa lozinkom nisu pogođeni. | Otvorite `http://localhost:8787` ili u `.env` upišite `APP_TOKEN` (najmanje 12 znakova) i ponovo pokrenite. |
 | Postavka u `.env` (red nedostaje ili je isključen sa `#`) | CASORIX koristi zadanu vrijednost. Sve postavke s objašnjenjem i zadanom vrijednošću nalaze se u `.env.example` (bez pravih vrijednosti); ažuriranje ne prepisuje postojeći `.env`. | Kopirajte željeni red iz `.env.example` u `.env`, upišite vrijednost, ponovo pokrenite. |
 | Šablon za `env_sync.py` (`.env.example` odnosno `deploy/cloud/env.example`) | `env_sync.py` javlja `ERROR: template not found` i ništa ne mijenja. Bez `--write` skripta nikad ništa ne mijenja; sa `--write` uvijek prvo nastaje `.env.bak-<vrijeme>` (čitljivo samo vama). | Ažurirajte repozitorij (`git pull`) ili navedite šablon sa `--template <putanja>`. |
-| Dodatni programi za Windows (ffmpeg, Piper/edge-tts, preglednik, Tesseract + jezici, Poppler, Blender, server za slike, Rust + Build Tools, Node/TypeScript, Java, Go, GCC, Git Bash, Ruby, PHP, Lua) | `install.ps1` i `hyperstead-start.bat` prikazuju listu s komandama i pitaju prije svake instalacije. Dijelove odbijene s „n“ pamti `.voraussetzungen-nein`: pokretanje više ne pita, `install.ps1` ponovo pita. Ako se `requirements.txt` promijenio od zadnje instalacije, pokretanje nudi `pip install`. Novo instalirane programe CASORIX nalazi bez novog prozora (PATH se dopunjava pri pokretanju). Ako server za slike ne radi (`IMAGE_PROVIDER=sdcpp`, lokalno), pokretanje nudi da ga pokrene. | Odgovoriti „j“ u prozoru ili pokrenuti `powershell -ExecutionPolicy Bypass -File install.ps1`. Ako instalacija ne uspije, u ispisu stoji komanda za ručni rad. |
+| Dodatni programi za Windows (ffmpeg, Piper/edge-tts, preglednik, Tesseract + jezici, Poppler, Blender, server za slike, Rust + Build Tools, Node/TypeScript, Java, Go, GCC, Git Bash, Ruby, PHP, Lua) | `install.ps1` i `casorix-start.bat` prikazuju listu s komandama i pitaju prije svake instalacije. Dijelove odbijene s „n“ pamti `.voraussetzungen-nein`: pokretanje više ne pita, `install.ps1` ponovo pita. Ako se `requirements.txt` promijenio od zadnje instalacije, pokretanje nudi `pip install`. Novo instalirane programe CASORIX nalazi bez novog prozora (PATH se dopunjava pri pokretanju). Ako server za slike ne radi (`IMAGE_PROVIDER=sdcpp`, lokalno), pokretanje nudi da ga pokrene. | Odgovoriti „j“ u prozoru ili pokrenuti `powershell -ExecutionPolicy Bypass -File install.ps1`. Ako instalacija ne uspije, u ispisu stoji komanda za ručni rad. |
 | `data.db` | Pravi se nova i prazna. Firme, zadaci i pošta su nestali. | Prvo napravite rezervu (vidi Rad). Vraćajte samo iz rezerve. |
 | API ključ u `.env` | Provajder se u samoprovjeri prijavljuje kao MISSING i agenti ga ne koriste. Ako je unesen, ali nevažeći: ERROR sa HTTP 401. | Unesite ključ ili isključite red sa `#`. |
 | Ollama nedostupna ili model prevelik | Zadatak ne uspijeva uz „Ollama not reachable“ odnosno „Not enough RAM for this model“; model koji nedostaje javlja „`ollama pull …`“. Ako Ollama `OLLAMA_TIMEOUT` sekundi ništa ne pošalje, zahtjev se prekida s tom napomenom, bez ponavljanja. | `systemctl status ollama`, preuzmite manji model (`ollama pull qwen2.5:1.5b`) i izaberite ga kod agenta, ili povećajte `OLLAMA_TIMEOUT`. |
@@ -286,8 +286,9 @@ Ova lista se dopunjava pri svakoj promjeni programa. Svaki red kaže šta sistem
 | `PCL_PROXY_KEY` (`.env`, postavlja `start.sh`; Caddy ga šalje kao zaglavlje `X-PCL-Proxy`) | Bez njega (stara instalacija) portal i cloud instance više ne vjeruju nijednom `X-Forwarded-*` (fail-closed): vide samo adresu Caddyja i prijavljuju HTTP umjesto HTTPS. `start.sh` ga postavlja pri sljedećem pokretanju. |
 | `PCL_TRUST_CF` (samo za operatere iza Cloudflarea), `PCL_PROXY_HOST` (postavlja upravitelj), putanja pošte `/api/instance-mail/<oznaka>` portala (Cloud: izolacija I-1/I-2) | Bez `PCL_TRUST_CF=1` zaglavlje `CF-Connecting-IP` se zanemaruje (Caddy ga dodatno uklanja). Korisničke instance ne dobijaju ni `PCL_MAIL_*` ni `PCL_PROXY_KEY`: poštu šalju preko portala (samo svom vlasniku, 30 dnevno) i `X-Forwarded-*` vjeruju samo Caddy kontejneru (`PCL_PROXY_HOST`). Ako `PCL_PROXY_HOST` nedostaje (stara instanca, prije `refresh-instances.sh`): instanca vidi samo adresu Caddyja i javlja HTTP umjesto HTTPS. Bez poštanskog računa u portalu nijedna instanca ne šalje poštu. |
 | `deploy/cloud/doctor.sh` (cloud: provjera pristupa) | Bez datoteke je moguća samo ručna provjera. `bash deploy/cloud/doctor.sh` pokazuje šta radi i šta nedostaje, `--lan` uključuje pristup iz kućne mreže (mijenja `.env`, ponovo pokreće) i ispisuje adresu. Provjerava i da li Caddy dolazi do svake instance kupca (inače „Open CASORIX“ prikazuje HTTP ERROR 502) i po potrebi sam ponovo kači Caddy u mrežu instance. |
-| `deploy/cloud/refresh-instances.sh` (cloud: prebacivanje korisničkih instanci na novi kod) | Bez datoteke korisnički kontejneri i nakon novog građenja (`start.sh`) rade sa starim image-om. Skripta prvo pita i ponovo pravi svaku instancu iz `hyperstead:latest`; volumen podataka, paket i postavke ostaju, zaustavljene instance ostaju zaustavljene. Pojedinačno radi i dugme „Apply settings to instance“ u operaterskom dijelu. |
-| `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (cloud: vlastita Docker mreža `hs-net-<label>` za svaku instancu kupca) | Bez datoteke upravitelj se ne pokreće. Bez imena vrijede `hyperstead-portal` i `hyperstead-caddy` (fiksni `container_name` u `docker-compose.yml`); ako se ne poklapaju, portal i Caddy ne mogu doći do instance. Postojeće instance prelaze u svoju mrežu tek s `bash deploy/cloud/refresh-instances.sh`; stara zajednička mreža se nikad ne briše automatski. |
+| Stari nazivi od prije promjene imena u CASORIX (folder, servis, kontejneri `hyperstead-…`, `deploy/windows/hyperstead-start.bat`) | Sve radi i dalje. U cloudu `bash deploy/cloud/start.sh` jednom zamjenjuje stare kontejnere, podaci ostaju. Portal i Caddy su i dalje dostupni pod starim nazivom, stara `.env` se ne mora mijenjati. Na Pi-ju `./install.sh --service` prebacuje servis. Na Windowsu stara `.bat` pokreće novu `casorix-start.bat`. |
+| `deploy/cloud/refresh-instances.sh` (cloud: prebacivanje korisničkih instanci na novi kod) | Bez datoteke korisnički kontejneri i nakon novog građenja (`start.sh`) rade sa starim image-om. Skripta prvo pita i ponovo pravi svaku instancu iz `casorix:latest`; volumen podataka, paket i postavke ostaju, zaustavljene instance ostaju zaustavljene. Pojedinačno radi i dugme „Apply settings to instance“ u operaterskom dijelu. |
+| `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (cloud: vlastita Docker mreža `hs-net-<label>` za svaku instancu kupca) | Bez datoteke upravitelj se ne pokreće. Bez imena vrijede `casorix-portal` i `casorix-caddy` (fiksni `container_name` u `docker-compose.yml`); ako se ne poklapaju, portal i Caddy ne mogu doći do instance. Postojeće instance prelaze u svoju mrežu tek s `bash deploy/cloud/refresh-instances.sh`; stara zajednička mreža se nikad ne briše automatski. |
 | `PCL_AUTO_REFRESH` (cloud: upravitelj, zadano 1) | Sa 1 upravitelj svakih 5 minuta sam prebacuje svaku instancu kupca koja još radi sa starim imidžom na novi imidž (podaci i stanje rada ostaju, kratak prekid). Sa 0 instance ostaju na staroj verziji dok se ne pokrene `bash deploy/cloud/refresh-instances.sh`; novi svjetovi tada mogu nedostajati u meniju aplikacije. Instancu koja je samo napravljena, a nikad pokrenuta („created“, npr. zato što je `start.sh` ponovo napravio upravitelja usred ažuriranja), upravitelj sam pokreće; pokreće je i „Open CASORIX“. Namjerno zaustavljene ostaju ugašene. | Nakon `git pull` dovoljno je `bash deploy/cloud/start.sh`. |
 | `PCL_PEER_WATCH` (cloud: upravitelj, zadano 15 sekundi), `PCL_VERWALTER_LOCK` (datoteka zaključavanja, zadano `/tmp/hs-verwalter.lock`) | Kada `start.sh` ponovo napravi portal ili Caddy, upravitelj ih u roku od `PCL_PEER_WATCH` sekundi ponovo kači u svaku mrežu instance, i pod imenom iz `PORTAL_INTERNAL_URL`. Bez datoteke zaključavanja (nije upisiva) zaključavanje važi samo unutar upravitelja; tada `refresh-instances.sh` i samopopravka mogu istovremeno obnavljati istu instancu, Docker javlja 409, a brisanje čeka do 30 sekundi. | Ništa; `deploy/cloud/doctor.sh` prikazuje ime koje se ne može razriješiti i sam ponovo kači portal. |
 | `PCL_HOST_MEM_MAX`, `VERWALTER_MAX` (cloud: koliko kupaca nosi jedan server) | Bez vrijednosti upravitelj prima nove kupce dok server koristi manje od 80 % memorije; fiksnog maksimuma više nema (ranije 50). Kada je server pun, novi kupac ne dobija instancu, a operater vidi „The server is full“ na kontrolnoj ploči i mailom. Bez čitljivog `/proc/meminfo` (Docker Desktop) nema ograničenja memorije. | Planirati drugi server čim kontrolna ploča javi „almost full“. |
@@ -298,7 +299,7 @@ Ova lista se dopunjava pri svakoj promjeni programa. Svaki red kaže šta sistem
 | `server.py`, `waitress`, `PCL_WSGI`, `PCL_HTTP_THREADS` (web server za portal i instance) | Bez `waitress` (stari imidž bez novog `pip install`) portal i aplikacija se pokreću kao ranije s Flask test serverom i to javljaju pri pokretanju. Bez `server.py` se ne pokreću. `PCL_WSGI=flask` nameće stari način, `PCL_HTTP_THREADS` (16) = istovremeni zahtjevi. | `pip install -r requirements.txt` ili `bash deploy/cloud/start.sh`. |
 | `MAIL_SMTP_*` kupca (🔑 API keys → Company e-mail) za obavještenja | Ako je kupac upisao svoje poštansko sanduče, obavještenja idu preko njega. Bez unosa, ili ako ne uspije, mail ide kao ranije preko poštanskog računa platforme. | Ništa nije potrebno. |
 | `PCL_RECONNECT_INTERVAL` (cloud: upravitelj u redovnim razmacima ponovo povezuje portal i Caddy s mrežama instanci) | Bez vrijednosti vrijedi 300 sekundi; `0` = samo jednom pri pokretanju upravitelja. Nakon ponovnog pokretanja ili ponovnog kreiranja Caddyja ili portala Docker novi kontejner ne povezuje sam s mrežama `hs-net-<label>`; do sljedećeg prolaza instance nisu dostupne preko Caddyja. Odmah pomaže `bash deploy/cloud/start.sh` ili `bash deploy/cloud/refresh-instances.sh`. Ako povezivanje ne uspije, u statusu upravitelja stoji `network_warnings`. |
-| `github_repo.py`, `GITHUB_DEV_TOKEN`, `GITHUB_DEV_REPO` (🔑 API keys → GitHub development, pravo „May work on your GitHub repository“; cloud i lokalno) | Bez tokena i repozitorija (owner/name) ili bez prava agenti ne vide alat `github`. Sa oba čitaju JEDAN uneseni repozitorij preko GitHub sučelja (datoteke, grane, rezultate testova iz Actions). Slanje datoteka, pull request i merge rade tek nakon tvoje suglasnosti, samo na grane `hyperstead/…`, nikada na glavnu granu, nikada u CI/Git datoteke poput `.github/` i ništa što liči na ključ. Merge samo za vlastiti pull request sa zelenim testovima. Na serveru se ništa ne izvršava. Bez `github_repo.py` aplikacija se ne pokreće. Koristi fine-grained token samo za taj repozitorij. |
+| `github_repo.py`, `GITHUB_DEV_TOKEN`, `GITHUB_DEV_REPO` (🔑 API keys → GitHub development, pravo „May work on your GitHub repository“; cloud i lokalno) | Bez tokena i repozitorija (owner/name) ili bez prava agenti ne vide alat `github`. Sa oba čitaju JEDAN uneseni repozitorij preko GitHub sučelja (datoteke, grane, rezultate testova iz Actions). Slanje datoteka, pull request i merge rade tek nakon tvoje suglasnosti, samo na grane `casorix/…`, nikada na glavnu granu, nikada u CI/Git datoteke poput `.github/` i ništa što liči na ključ. Merge samo za vlastiti pull request sa zelenim testovima. Na serveru se ništa ne izvršava. Bez `github_repo.py` aplikacija se ne pokreće. Koristi fine-grained token samo za taj repozitorij. |
 | `deploy/cloud/start.sh`, `Caddyfile.simple`, `CADDYFILE` (cloud: podešavanje za početnike) | Bez `start.sh` put vodi preko `install-cloud.sh` sa više pitanja. `bash deploy/cloud/start.sh` po potrebi instalira Docker, postavlja tri pitanja (domena, e-pošta, domena instanci), pokreće sve i prikazuje adresu, kod za podešavanje i prosljeđivanje portova na ruteru. Bez domene portal radi preko IP adrese bez HTTPS-a (samo za testiranje). `CADDYFILE` bira Caddy datoteku (samo portal ili portal i instance). |
 | `firmenpost.py`, `MAIL_IMAP_*`, `MAIL_SMTP_*`, `MAIL_FROM`, `PCL_MAIL_SEND_DAY` (firmina pošta) | Ako `firmenpost.py` nedostaje, CASORIX se ne pokreće. Bez pristupnih podataka za poštu (🔑 API keys → Company e-mail) agenti javljaju da čitanje/slanje nije podešeno. Pogrešni podaci ili portovi osim 993/143 i 587/465 odbijaju se jasnom rečenicom. Pošta se šalje samo nakon odobrenja, najviše `PCL_MAIL_SEND_DAY` (30) dnevno. | Kupac unosi poštanski sandučić u sučelju i dozvolu „May read and answer e-mail“ postavlja po agentu. |
 | `stripe_api.py` (cloud: plaćanje preko Stripe-a) | Ako datoteka nedostaje, portal se ne pokreće. Bez Stripe pristupa (operatorski dio → Payments: ključ, webhook tajna, ID-jevi cena) plaćanje je isključeno: kupci samo šalju želju za paketom, a operator ga ručno aktivira. Webhook sa pogrešnim potpisom ili prestarim vremenom se odbija. Kad se pretplata otkaže ili nije plaćena, instanca se vraća na nivo Probni, podaci ostaju. | Operator unosi Stripe pristup u pregledaču i prvo testira u test režimu. |
@@ -318,14 +319,14 @@ Ova lista se dopunjava pri svakoj promjeni programa. Svaki red kaže šta sistem
 | Odjava samo u meniju profila (`#btnLogout` u `static/index.html`) | Sa računima (oblak) „Sign out“ je samo u meniju profila, više ne u bočnoj traci. Bez računa (lokalno sa `APP_TOKEN`) nema menija profila, pa „Sign out“ ostaje u bočnoj traci pod Account. | Ažurirajte instancu (`git pull`, `start.sh`). Odjava: krug gore desno → „🚪 Sign out“. |
 | „Samo učitaj“ u dizajn studiju (SVG, PNG, WebP ili JPEG slike ili ZIP do 50 MB, CASORIX raspoređuje slike prema nazivu datoteke) | Ako je ZIP oštećen, veći od 50 MB ili ne sadrži slike, studio javlja upravo to; prevelika slika (preko 12 MB) se izostavlja, a ostatak se ipak pravi. README, JSON i datoteke za pregled (`preview`, `cover`) se preskaču. Slike na jednobojnoj svijetloj podlozi se izdvajaju, prevelike slike nalik fotografijama se postepeno smanjuju umjesto da budu odbijene. Ako CASORIX ne prepozna ulogu, koristi drugu sliku za nju. | Jasno imenujte slike (npr. `lead.png`, `team.png`, `stage-01-seedling.png`) i ponovo učitajte, ili u studiju zamijenite pojedinačne slike. |
 | `docs/welt-schema.md` (tačna struktura datoteke dizajna i zadatak za AI za slike) | Samo uputstvo, program radi i bez njega. Ako nedostaje, nema šablona za zadatke AI-ju. | Vratite ga iz repozitorija. |
-| `portal.py`, `portal_mail.py`, `plans.py`, `PORTAL_DB`, `PCL_SETUP_CODE` (cloud: portal sa čarobnjakom za podešavanje) | Bez `PCL_SECRET_KEY` (najmanje 32 znaka) portal se ne pokreće i to kaže u logu. Bez `PCL_SETUP_CODE` pri svakom pokretanju bez operatera pravi nasumičan kod u logu (`docker compose logs hyperstead-portal`). Ako baza `PORTAL_DB` (`/data/portal.db`) nedostaje, čarobnjak počinje ispočetka. Ako `plans.py` ili `portal_mail.py` nedostaje, portal se ne pokreće (ImportError u logu). | Standardno pokretanje: `docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d`, zatim otvorite port 8800 u pregledaču i prođite kroz čarobnjak. |
+| `portal.py`, `portal_mail.py`, `plans.py`, `PORTAL_DB`, `PCL_SETUP_CODE` (cloud: portal sa čarobnjakom za podešavanje) | Bez `PCL_SECRET_KEY` (najmanje 32 znaka) portal se ne pokreće i to kaže u logu. Bez `PCL_SETUP_CODE` pri svakom pokretanju bez operatera pravi nasumičan kod u logu (`docker compose logs casorix-portal`). Ako baza `PORTAL_DB` (`/data/portal.db`) nedostaje, čarobnjak počinje ispočetka. Ako `plans.py` ili `portal_mail.py` nedostaje, portal se ne pokreće (ImportError u logu). | Standardno pokretanje: `docker compose --env-file .env -f deploy/cloud/docker-compose.yml up -d`, zatim otvorite port 8800 u pregledaču i prođite kroz čarobnjak. |
 | `PCL_TELEGRAM` (Telegram uključen/isključen) | Lokalna verzija (Pi/laptop): Telegram je uključen kao i prije čim su postavljeni `TELEGRAM_BOT_TOKEN` i `TELEGRAM_CHAT_ID`. Sa `PCL_TELEGRAM=0` je isključen i skriven (nema bota, 🔑 unosa ni ☁️ usluge), poruke stižu samo u 📬 Mail. U cloud režimu (`PCL_CLOUD=1`) Telegram je isključen bez `PCL_TELEGRAM=1`. | Lokalno ništa ne treba raditi. U cloudu postavite `PCL_TELEGRAM=1` samo po potrebi i unesite oba Telegram ključa. |
 | `TELEGRAM_CMD_CHAT_ID` (drugi chat samo za komande, opciono) | Bez njega: komande koje morate sami izvršiti stižu kao posebna poruka „⌨️ COMMAND for you“ u isti chat kao pošta. Sama pošta ostaje kao i do sada. | Napravite grupu sa sobom i botom, tamo napišite `/start`, upišite navedeni ID, ponovo pokrenite. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (štampanje e-poštom, cloud: pod 🔑 API keys › E-mail printing) | Bez njih nema štampanja e-poštom. Udaljeni štampači po adresi i CUPS host i dalje rade. Cloud: samo javni mail serveri na portovima 25/465/587/2525. | Unesite podatke mail računa ([docs/cloud-modus.md](docs/cloud-modus.md)). |
 | Python paket `cryptography` | Prozor 🔑 API keys javlja da paket nedostaje i ništa ne sprema. Ključevi u `.env` i dalje rade. | `./venv/bin/pip install -r requirements.txt` (Windows: `venv\Scripts\pip install -r requirements.txt`). |
 | `growth.py` (programski fajl) | CASORIX se ne pokreće (greška pri uvozu). | Ponovo pokrenite `git pull`, fajl je dio programa. |
 | Svijet projekta nikad nije izabran | Projekat prikazuje svijet svemira s njegovim nivoima i pojmovima. | Ništa ne treba raditi. Svjetovi Svemir i Atom se više ne nude u meniju grafike. |
-| Datoteke logotipa u `static/logo/` (`hyperstead.svg` + PNG) | Bočna traka i stranica za prijavu prikazuju prazno polje za sliku, kartica preglednika nema ikonu. Ako nedostaje samo `hyperstead.svg`, preglednik koristi PNG ikonu. Sve ostalo radi normalno. | Ponovo pokrenuti `git pull`. PNG datoteke se mogu ponovo napraviti iz SVG-a sa `node docs/logo/logo_png.js` ([uputstvo](docs/logo-prompt.md), na njemačkom). |
+| Datoteke logotipa u `static/logo/` (`casorix.svg` + PNG) | Bočna traka i stranica za prijavu prikazuju prazno polje za sliku, kartica preglednika nema ikonu. Ako nedostaje samo `casorix.svg`, preglednik koristi PNG ikonu. Sve ostalo radi normalno. | Ponovo pokrenuti `git pull`. PNG datoteke se mogu ponovo napraviti iz SVG-a sa `node docs/logo/logo_png.js` ([uputstvo](docs/logo-prompt.md), na njemačkom). |
 | Raniji svijet (Ceh, Tycoon, Gizmo grad) sačuvan u projektu | Projekat automatski prikazuje svemir. Bodovi, nivo i rangovi ostaju isti, mijenjaju se samo nazivi i ikone. | Ništa ne treba raditi. |
 | Danas nema poziva vještačke inteligencije (operativni centar, 💶 u traci) | Prikazuje 0 $ odnosno „no calls“. | Ništa ne treba raditi. Troškovi su procjene, vlastite cijene preko `PCL_PRICES` u `.env`. |
 | Tabela `firm_links` (starija `data.db`) | Pri pokretanju se automatski pravi prazna: u gradu i kosmosu još nema saradnje. | Ništa. |
@@ -395,10 +396,10 @@ U `.env` dodajte: `TRUST_PROXY=1`, zatim ponovo pokrenite servis.
 ```bash
 # instalirajte cloudflared (vidi developers.cloudflare.com/cloudflare-one/connections/connect-networks)
 cloudflared tunnel login
-cloudflared tunnel create hyperstead
-cloudflared tunnel route dns hyperstead agents.vas-domen.de
+cloudflared tunnel create casorix
+cloudflared tunnel route dns casorix agents.vas-domen.de
 # ~/.cloudflared/config.yml:  ingress: - hostname: agents.vas-domen.de  service: http://127.0.0.1:8787
-cloudflared tunnel run hyperstead
+cloudflared tunnel run casorix
 ```
 
 Dodatno se snažno preporučuje: stavite ispred **Cloudflare Access** (prijava e-poštom).
@@ -566,7 +567,7 @@ Svaki uređaj pamti koje su kategorije otvorene.
 
 **Podešavanje Telegrama (oko 2 minuta):**
 1. U Telegramu `@BotFather` → `/newbot` → kopirajte token → `.env`: `TELEGRAM_BOT_TOKEN=…`
-2. `sudo systemctl restart hyperstead`, novom botu pošaljite `/start` → on vam kaže vaš ID čata.
+2. `sudo systemctl restart casorix`, novom botu pošaljite `/start` → on vam kaže vaš ID čata.
 3. `.env`: upišite `TELEGRAM_CHAT_ID=…`, ponovo pokrenite servis. Na webu pod „Post“ postoji probna poruka.
 4. Opciono drugi chat samo za komande: u Telegramu napravite grupu sa sobom i botom, tamo napišite `/start`, navedeni ID upišite kao `TELEGRAM_CMD_CHAT_ID=…`, ponovo pokrenite. Svaka komanda iz pošte (blokovi koda `bash`/`powershell` i polje agenata `owner_commands`) tada stiže tamo pojedinačno, spremna za kopiranje. Bez ovog reda komande stižu kao posebna poruka „⌨️“ u običan chat. Chat za komande ništa ne upravlja.
 
@@ -688,7 +689,7 @@ Radi bez interneta i bez ključeva (dobavljač `mock`, vlastita baza).
   `ONEDRIVE_CLIENT_ID`), korak po korak u [docs/cloud.md](docs/cloud.md) (na njemačkom). Kod Google-a i Microsoft-a se zatim prijavljujete u prozoru
   **☁️ Cloud**: prikazuje kod koji na telefonu unesete na stranici Google-a odnosno Microsoft-a (radi bez HTTPS-a).
   Prijava se čuva u `tokens/` pored `.env`, nikad u bazi podataka.
-- **Ciljni folder:** po projektu i servisu u prozoru ☁️ Cloud (podrazumijevano `Hyperstead/<ime projekta>`). Agenti smiju izabrati samo
+- **Ciljni folder:** po projektu i servisu u prozoru ☁️ Cloud (podrazumijevano `CASORIX/<ime projekta>`). Agenti smiju izabrati samo
   podfolder ispod njega, npr. kada ga navedete u zadatku.
 - **Sami otpremite:** 📁 Fajlovi → ☁️ pored fajla → izaberite cilj i folder. Dobijate link.
 - **Agenti:** pravo **„Smije otpremati u cloud”** (postavljate samo vi). Alat `cloud_upload`; svako otpremanje čeka pod ✋ Odobrenja,

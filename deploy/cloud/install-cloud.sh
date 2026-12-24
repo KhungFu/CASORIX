@@ -88,14 +88,14 @@ docker compose --env-file .env -f "$COMPOSE" up -d --build
 echo "== Pruefe den Start =="
 ok=0
 for i in $(seq 1 60); do
-  code="$(curl -s -o /dev/null -w '%{http_code}' "$URL/static/logo/hyperstead-32.png" 2>/dev/null || true)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$URL/static/logo/casorix-32.png" 2>/dev/null || true)"
   if [ "$code" = "200" ]; then ok=1; break; fi
   sleep 2
 done
 if [ "$ok" = "1" ]; then
   echo "CASORIX-Portal laeuft: $URL"
   echo "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
-  echo "  docker compose --env-file .env -f $COMPOSE logs hyperstead-portal | grep 'SETUP CODE'"
+  echo "  docker compose --env-file .env -f $COMPOSE logs casorix-portal | grep 'SETUP CODE'"
   if grep -q '^PORTAL_BIND=.\+' "$ENVF"; then
     for ip in $(hostname -I 2>/dev/null); do echo "Im Heimnetz (andere Geraete): http://$ip:8800"; done
   else

@@ -41,7 +41,7 @@ class FakeDocker:
     def ensure_instance_network(self, label):
         self.log.append(("net", label))
         return "hs-net-" + label
-    def connect(self, net, c): self.log.append(("connect", net, c))
+    def connect(self, net, c, aliases=()): self.log.append(("connect", net, c))
     def disconnect(self, net, c): self.log.append(("disconnect", net, c))
     def remove_network(self, net): self.log.append(("rmnet", net))
     def remove_volume(self, n):
@@ -383,7 +383,7 @@ def test_image_aktualisieren_behaelt_stufe_einstellungen_und_zustand(V):
     assert V.refresh_image("c2")["state"] != "running"  # gestoppt bleibt gestoppt
     assert ("remove", "hs-c1") in V.fake.log and ("create", "hs-c1") in V.fake.log
     spec = V.fake.c["hs-c1"]["spec"]
-    assert "PCL_FIRM_LIMIT=7" in spec["Env"] and spec["Labels"]["hyperstead.plan"] == "business"
+    assert "PCL_FIRM_LIMIT=7" in spec["Env"] and spec["Labels"]["casorix.plan"] == "business"
     assert any(m["Source"] == "hs-data-c1" for m in spec["HostConfig"]["Mounts"])  # Datenvolumen bleibt
     with pytest.raises(D.DockerError):
         V.refresh_image("c9")
@@ -407,19 +407,19 @@ def test_nur_angelegte_instanz_wird_gestartet(V):
 
 
 def test_instanz_bekommt_eigenes_netz_und_portal_proxy_werden_verbunden(V, monkeypatch):
-    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "hyperstead-portal")
-    monkeypatch.setenv("PCL_PROXY_CONTAINER", "hyperstead-caddy")
+    monkeypatch.setenv("PCL_PORTAL_CONTAINER", "casorix-portal")
+    monkeypatch.setenv("PCL_PROXY_CONTAINER", "casorix-caddy")
     c = V.app.test_client()
     c.post("/instances", json={"label": "c4", "plan": "starter"}, headers=H(V))
     c.post("/instances", json={"label": "c5", "plan": "starter"}, headers=H(V))
     assert V.fake.c["hs-c4"]["spec"]["HostConfig"]["NetworkMode"] == "hs-net-c4"
     assert V.fake.c["hs-c5"]["spec"]["HostConfig"]["NetworkMode"] == "hs-net-c5"  # getrennt von c4
     conns = [x for x in V.fake.log if x[0] == "connect"]
-    assert ("connect", "hs-net-c4", "hyperstead-portal") in conns and ("connect", "hs-net-c4", "hyperstead-caddy") in conns
+    assert ("connect", "hs-net-c4", "casorix-portal") in conns and ("connect", "hs-net-c4", "casorix-caddy") in conns
     assert not any(x[1] == "hs-net-c4" and x[2] == "hs-c5" for x in conns)  # keine Instanz sieht die andere
     V.fake.log.clear()
     assert c.delete("/instances/c4", headers=H(V)).get_json()["state"] == "missing"
-    assert ("rmnet", "hs-net-c4") in V.fake.log and ("disconnect", "hs-net-c4", "hyperstead-portal") in V.fake.log
+    assert ("rmnet", "hs-net-c4") in V.fake.log and ("disconnect", "hs-net-c4", "casorix-portal") in V.fake.log
 
 
 def test_stufe_und_image_aktualisieren_ziehen_ins_eigene_netz_um(V):
@@ -478,7 +478,7 @@ def test_entfernen_bricht_ab_wenn_sicherung_scheitert(V):
 
 def test_entfernen_verweigert_fremden_container(V):
     c = V.app.test_client()
-    V.fake.c["hs-c9"] = {"state": "running", "spec": {"Env": [], "Labels": {"hyperstead.managed": "1", "hyperstead.label": "c7"}, "HostConfig": {}}}
+    V.fake.c["hs-c9"] = {"state": "running", "spec": {"Env": [], "Labels": {"casorix.managed": "1", "casorix.label": "c7"}, "HostConfig": {}}}
     assert c.post("/instances/c9/purge", json={"confirm": "c9"}, headers=H(V)).status_code in (409, 502)
     assert "hs-c9" in V.fake.c
 

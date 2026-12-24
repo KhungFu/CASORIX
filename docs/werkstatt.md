@@ -71,7 +71,7 @@ Remotion ist laut seiner Lizenz für Einzelpersonen und kleine Firmen (bis 3 Mit
 
 - **Windows-UAC:** Manche winget-Installationen öffnen das Fenster „Darf diese App Änderungen vornehmen?“. Das muss jemand am Laptop
   bestätigen. Mit `--scope user` klappt es oft ohne.
-- **Pi/Linux:** Als Dienst läuft CASORIX mit `NoNewPrivileges` (Härtung in `deploy/hyperstead.service`). Darum klappen `sudo`
+- **Pi/Linux:** Als Dienst läuft CASORIX mit `NoNewPrivileges` (Härtung in `deploy/casorix.service`). Darum klappen `sudo`
   und `apt install` aus der Werkstatt **nie**, auch nicht nach deinem Ja. CASORIX lehnt solche Anträge deshalb sofort ab und sagt dem
   Agenten, wie es ohne sudo geht. Node.js kommt ohne sudo über `deploy/node-ohne-sudo.sh` in deinen Benutzerordner (siehe unten).
   Systembibliotheken (apt) installierst du selbst im Terminal. Nur wenn CASORIX **nicht** als Dienst läuft und du passwortfreies sudo
@@ -100,7 +100,7 @@ unter dem CASORIX läuft:
    Das Skript lädt die neueste Node.js-LTS von nodejs.org, prüft die Prüfsumme und meldet am Ende, ob für Remotions Chrome
    Systembibliotheken fehlen. Fehlen welche, zeigt es eine Zeile `sudo apt install …`, die du selbst ausführst (das ist der einzige
    Schritt mit sudo, und er geht nur von dir aus, nicht aus der Werkstatt).
-3. CASORIX neu starten: `sudo systemctl restart hyperstead`.
+3. CASORIX neu starten: `sudo systemctl restart casorix`.
 4. Dem Agenten den Auftrag zurückgeben. Er beantragt dann `npm install remotion @remotion/cli` im Projektordner und danach
    `npx remotion browser ensure` (lädt den Chrome für Remotion). Gerendert wird mit `npx remotion render … output/film.mp4`.
 

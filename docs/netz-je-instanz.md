@@ -12,7 +12,7 @@ Vorher hingen alle Kunden-Instanzen im gemeinsamen Docker-Netz `hyperstead-net`.
 | Punkt | Neu |
 |---|---|
 | Netz | Je Instanz ein eigenes Bridge-Netz `hs-net-c<Nummer>` (Code: `netz.py`, Hilfsfunktionen in `docker_api.py`). Der Name wird streng aus dem Label abgeleitet (`hs-net-c` plus Ziffern), alles andere wird abgelehnt. |
-| Wer hängt dort | Die Instanz selbst, das Portal und Caddy. Die Namen kommen aus `PCL_PORTAL_CONTAINER` und `PCL_PROXY_CONTAINER` (Standard `hyperstead-portal` und `hyperstead-caddy`, in `deploy/cloud/docker-compose.yml` als feste `container_name` gesetzt). Nie aus Eingaben im Portal. |
+| Wer hängt dort | Die Instanz selbst, das Portal und Caddy. Die Namen kommen aus `PCL_PORTAL_CONTAINER` und `PCL_PROXY_CONTAINER` (Standard `casorix-portal` und `casorix-caddy`, in `deploy/cloud/docker-compose.yml` als feste `container_name` gesetzt). Nie aus Eingaben im Portal. |
 | Instanzen untereinander | Sehen sich nicht mehr. Der Verwalter-Port ist aus Instanzen nicht erreichbar. |
 | Rechte | Unverändert: kein `Privileged`, kein Docker-Socket in Instanzen, `build_spec` verwirft weiterhin `Privileged`, `Binds` und eigenes `NetworkMode` aus Eingaben. |
 | Aufräumen | Beim Löschen einer Instanz werden Portal und Caddy gelöst und das Netz entfernt. Scheitert das, blockiert es das Löschen nicht. Das alte gemeinsame Netz `hyperstead-net` wird **nie** automatisch gelöscht. |
@@ -35,8 +35,8 @@ Docker hängt einen neu angelegten Caddy- oder Portal-Container nicht von selbst
 
 | Schlüssel | Standard | Wirkung |
 |---|---|---|
-| `PCL_PORTAL_CONTAINER` | `hyperstead-portal` | Containername des Portals, wird in die Instanznetze gehängt. |
-| `PCL_PROXY_CONTAINER` | `hyperstead-caddy` | Containername von Caddy, wird in die Instanznetze gehängt. |
+| `PCL_PORTAL_CONTAINER` | `casorix-portal` | Containername des Portals, wird in die Instanznetze gehängt. |
+| `PCL_PROXY_CONTAINER` | `casorix-caddy` | Containername von Caddy, wird in die Instanznetze gehängt. |
 | `PCL_RECONNECT_INTERVAL` | `300` | Abstand des erneuten Verbindens in Sekunden. `0` = nur beim Start des Verwalters. |
 
 Alle drei stehen in der README-Tabelle „Was passiert, wenn etwas fehlt“ (6 Sprachen).

@@ -87,24 +87,30 @@ else
 fi
 chmod 600 "$ENVF" 2>/dev/null
 echo "  Starte (beim ersten Mal dauert das Bauen einige Minuten) ..."
-"${DC[@]}" "${PROFILE[@]}" up -d --build || die "Docker konnte nicht starten. Siehe Meldungen oben; danach: bash deploy/cloud/doctor.sh"
+"${DC[@]}" "${PROFILE[@]}" build || die "Das Bauen ist fehlgeschlagen. Es wurde nichts umgestellt, alles laeuft weiter wie vorher."
+# Umzug auf den Namen CASORIX (2026-12-24): alte Dienste entfernen, sonst sind ihre Ports und Netze belegt. Nur Container, nie Volumen (Daten bleiben).
+for svc in hyperstead-portal hyperstead-verwalter; do
+  OLDC="$("${DOCKER[@]}" ps -aq --filter "label=com.docker.compose.service=$svc")"
+  [ -z "$OLDC" ] || { echo "  Alter Dienst $svc wird durch ${svc/hyperstead/casorix} ersetzt ..."; "${DOCKER[@]}" stop -t 20 $OLDC >/dev/null; "${DOCKER[@]}" rm $OLDC >/dev/null; }
+done
+"${DC[@]}" "${PROFILE[@]}" up -d || die "Docker konnte nicht starten. Siehe Meldungen oben; danach: bash deploy/cloud/doctor.sh"
 
 say "Schritt 4 von 4: Pruefen"
 OK=0
 for i in $(seq 1 60); do
-  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:8800/static/logo/hyperstead-32.png 2>/dev/null)" = "200" ] && OK=1 && break
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:8800/static/logo/casorix-32.png 2>/dev/null)" = "200" ] && OK=1 && break
   sleep 2
 done
-[ "$OK" = "1" ] || { echo "  Das Portal antwortet noch nicht. Letzte Zeilen:"; "${DC[@]}" logs --tail 20 hyperstead-portal 2>&1 | sed 's/^/    /'; die "Pruefen mit: bash deploy/cloud/doctor.sh"; }
+[ "$OK" = "1" ] || { echo "  Das Portal antwortet noch nicht. Letzte Zeilen:"; "${DC[@]}" logs --tail 20 casorix-portal 2>&1 | sed 's/^/    /'; die "Pruefen mit: bash deploy/cloud/doctor.sh"; }
 echo "  Das Portal laeuft."
 # F-A1: Caddy/Portal nach (Neu-)Start wieder in die Netze der laufenden Kundeninstanzen haengen (Fehler hier stoppen das Skript nicht)
-"${DC[@]}" exec -T hyperstead-verwalter python -c "
+"${DC[@]}" exec -T casorix-verwalter python -c "
 import netz
 r = netz.reconnect_all()
 bad = {l: netz.failed(v) for l, v in r.items() if netz.failed(v)}
 print('  Instanznetze: ' + str(len(r)) + ' laufende Instanz(en) geprueft' + (', NICHT verbunden: ' + str(bad) if bad else ', Portal und Caddy verbunden'))
 " 2>&1 || echo "  (Hinweis: Instanznetze konnten nicht geprueft werden; der Verwalter versucht es innerhalb einer Minute selbst.)"
-CODE="$("${DC[@]}" logs hyperstead-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
+CODE="$("${DC[@]}" logs casorix-portal 2>&1 | grep 'SETUP CODE' | tail -1 | sed 's/.*: //')"
 
 IPTARGET="${LANIP:-<IP dieses Rechners>}"
 echo

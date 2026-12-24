@@ -22,11 +22,11 @@ def _tg(monkeypatch, cmd_chats=()):
 
 def test_owner_commands_block():
     assert A.owner_commands_block(None) == "" and A.owner_commands_block([]) == ""
-    b = A.owner_commands_block(["git pull", {"cmd": "sudo systemctl restart hyperstead", "why": "restart on the Pi"}, {"cmd": " "}])
+    b = A.owner_commands_block(["git pull", {"cmd": "sudo systemctl restart casorix", "why": "restart on the Pi"}, {"cmd": " "}])
     assert "COMMANDS FOR THE OWNER" in b
     assert "```shell\ngit pull\n```" in b
-    assert "# restart on the Pi\nsudo systemctl restart hyperstead" in b
-    assert A.extract_commands(b) == ["git pull", "# restart on the Pi\nsudo systemctl restart hyperstead"]
+    assert "# restart on the Pi\nsudo systemctl restart casorix" in b
+    assert A.extract_commands(b) == ["git pull", "# restart on the Pi\nsudo systemctl restart casorix"]
 
 
 def test_extract_nur_shell_bloecke():

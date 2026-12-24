@@ -144,7 +144,7 @@ def test_umgebungswerte_aus_dem_portal_koennen_gesperrte_werte_nicht_ueberschrei
     e = env_of(V.build_spec("c9", "trial", evil))
     assert e["PCL_CLOUD"] == "1" and e["PCL_LABEL"] == "c9" and e["PCL_PLAN_KEY"] == "trial" and e["TRUST_PROXY"] == "1"
     assert e["PCL_SECRET_KEY"] == V.instance_key("c9") and "PCL_ALLOW_SHELL" not in e and "PCL_ALLOW_WERKSTATT" not in e
-    assert "LD_PRELOAD" not in e and "PATH" not in e and e["PCL_PORTAL_URL"].startswith("http://hyperstead-portal")
+    assert "LD_PRELOAD" not in e and "PATH" not in e and e["PCL_PORTAL_URL"].startswith("http://casorix-portal")
     assert "PCL_PLAN" not in e  # trial: nie freigeschaltet, auch wenn das Portal es schickt
 
 
@@ -279,7 +279,7 @@ def test_docker_api_prueft_namen_streng():
         with pytest.raises(ValueError):
             D.remove_network(bad)
         with pytest.raises(ValueError):
-            D.connect(bad, "hyperstead-portal")
+            D.connect(bad, "casorix-portal")
     for bad in ("../x", "a b", "a/b", "a?b", "", "-x", "a" * 80):
         with pytest.raises(ValueError):
             D.connect("hs-net-c1", bad)
@@ -467,9 +467,9 @@ def test_ssrf_check_public_blockt_interne_und_dockeradressen(dns, ip):
 
 
 def test_ssrf_docker_interne_namen_und_mischantworten(dns):
-    """Docker-Namen (hyperstead-portal, hyperstead-caddy, hs-c2, hyperstead-verwalter) loesen auf private Adressen auf; eine Mischantwort (oeffentlich + privat) zaehlt als privat."""
+    """Docker-Namen (casorix-portal, casorix-caddy, hs-c2, casorix-verwalter) loesen auf private Adressen auf; eine Mischantwort (oeffentlich + privat) zaehlt als privat."""
     import agent_tools as T
-    for name, ip in (("hyperstead-portal", "172.19.0.2"), ("hyperstead-caddy", "172.19.0.3"), ("hs-c2", "172.20.0.2"), ("hyperstead-verwalter", "172.18.0.4")):
+    for name, ip in (("casorix-portal", "172.19.0.2"), ("casorix-caddy", "172.19.0.3"), ("hs-c2", "172.20.0.2"), ("casorix-verwalter", "172.18.0.4")):
         dns[name] = [ip]
         with pytest.raises(T.ToolError):
             T.check_public(name)
@@ -504,7 +504,7 @@ def test_ssrf_verbindungen_im_cloud_modus_nur_oeffentlich(dns, monkeypatch):
     monkeypatch.setattr(A, "CLOUD", True)
     calls = []
     monkeypatch.setattr(A.requests, "request", lambda *a, **k: calls.append(a) or (_ for _ in ()).throw(AssertionError("darf nicht aufgerufen werden")))
-    for url, ip in (("http://hyperstead-portal:8787/admin", "172.19.0.2"), ("http://169.254.169.254/latest", None), ("http://127.0.0.1:8790/", None), ("file:///etc/passwd", None)):
+    for url, ip in (("http://casorix-portal:8787/admin", "172.19.0.2"), ("http://169.254.169.254/latest", None), ("http://127.0.0.1:8790/", None), ("file:///etc/passwd", None)):
         if ip:
             dns[urllib.parse.urlparse(url).hostname] = [ip]
         c = {"name": "x", "url": url, "method": "GET", "headers": "{}"}

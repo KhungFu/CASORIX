@@ -16,7 +16,7 @@ $vpy = Join-Path $PSScriptRoot "venv\Scripts\python.exe"
 & $vpy -m pip install -q --upgrade pip
 & $vpy -m pip install -q -r requirements.txt
 if ($LASTEXITCODE -eq 0) {
-  # Stempel: hyperstead-start.bat erkennt daran, ob requirements.txt sich seit der letzten Installation geaendert hat
+  # Stempel: casorix-start.bat erkennt daran, ob requirements.txt sich seit der letzten Installation geaendert hat
   $hash = (Get-FileHash "requirements.txt" -Algorithm SHA256).Hash.ToLower()
   [IO.File]::WriteAllText((Join-Path $PSScriptRoot "venv\.requirements.sha256"), $hash)
   Write-Host "Abhaengigkeiten installiert."
@@ -43,5 +43,5 @@ Write-Host ""
 & $vpy (Join-Path $PSScriptRoot "voraussetzungen.py")
 
 Write-Host ""
-Write-Host "Starten:  deploy\windows\hyperstead-start.bat   (oder: venv\Scripts\python.exe app.py)"
+Write-Host "Starten:  deploy\windows\casorix-start.bat   (oder: venv\Scripts\python.exe app.py)"
 Write-Host "Pruefen:  python selftest.py"

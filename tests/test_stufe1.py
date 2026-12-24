@@ -111,9 +111,9 @@ def test_kranke_probe_stoppt_das_update(V, monkeypatch):
 def test_portal_datenbank_wird_mitgesichert(V, monkeypatch):
     V.provision("c1", "trial", {})
     orig = V.fake.inspect
-    V.fake.c["hyperstead-portal"] = {"spec": {"Env": [], "Labels": {}, "HostConfig": {}}, "state": "running"}
+    V.fake.c["casorix-portal"] = {"spec": {"Env": [], "Labels": {}, "HostConfig": {}}, "state": "running"}
     monkeypatch.setattr(D, "inspect", lambda n: dict(orig(n), Mounts=[{"Type": "volume", "Name": "cloud_portal-data", "Destination": "/data"}])
-                        if n == "hyperstead-portal" else orig(n))
+                        if n == "casorix-portal" else orig(n))
     specs = []
     real_create = V.fake.create
     monkeypatch.setattr(D, "create", lambda n, s: (specs.append((n, s)), real_create(n, s)))
@@ -121,10 +121,10 @@ def test_portal_datenbank_wird_mitgesichert(V, monkeypatch):
     assert V.LAST["results"] == {"c1": "ok", "portal": "ok"}
     src = {n: s["HostConfig"]["Mounts"][0]["Source"] for n, s in specs if n.startswith("hs-backup-")}
     assert src == {"hs-backup-c1": "hs-data-c1", "hs-backup-portal": "cloud_portal-data"}
-    assert V.fake.c["hyperstead-portal"]["state"] == "running"  # nach der Sicherung wieder gestartet
+    assert V.fake.c["casorix-portal"]["state"] == "running"  # nach der Sicherung wieder gestartet
     # ein Volumenname, der nicht passt, wird nie benutzt
     monkeypatch.setattr(D, "inspect", lambda n: dict(orig(n), Mounts=[{"Type": "volume", "Name": "x;rm -rf /", "Destination": "/data"}])
-                        if n == "hyperstead-portal" else orig(n))
+                        if n == "casorix-portal" else orig(n))
     assert V.portal_volume() == ""
 
 

@@ -21,7 +21,8 @@ LIST_MAX = 200
 REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9_.-]{1,100}$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
 PROTECTED = {"main", "master", "develop", "release", "production", "prod", "staging", "gh-pages"}
-AGENT_PREFIX = "hyperstead/"   # Agenten schreiben nur auf Zweige mit diesem Anfang: fremde Zweige bleiben unberuehrt
+AGENT_OLD = "hyperstead/"      # Zweige von vor der Umbenennung (2026-12-24) duerfen fertig bearbeitet werden
+AGENT_PREFIX = "casorix/"   # Agenten schreiben nur auf Zweige mit diesem Anfang: fremde Zweige bleiben unberuehrt
 # Dateien, die Code mit Geheimnissen starten koennen (CI) oder Git selbst steuern: nie schreiben
 CI_NAMES = {".gitmodules", ".gitattributes", ".gitlab-ci.yml", ".travis.yml", "jenkinsfile", "azure-pipelines.yml",
             "bitbucket-pipelines.yml", "codeowners", "appveyor.yml", ".drone.yml", "cloudbuild.yaml", "buildkite.yml"}
@@ -117,7 +118,7 @@ def clean_branch(b, write=False):
         raise GhError("invalid branch name")
     if write and b.lower() in PROTECTED:
         raise GhError(f"never write to '{b}' directly: use a feature branch and a pull request")
-    if write and not b.startswith(AGENT_PREFIX):
+    if write and not b.startswith((AGENT_PREFIX, AGENT_OLD)):
         raise GhError(f"branch names for changes must start with '{AGENT_PREFIX}' (for example {AGENT_PREFIX}fix-login)")
     return b
 
@@ -203,7 +204,7 @@ def merge_check(info):
         return f"pull request #{info['number']} is not open"
     if info["head_repo"].lower() != repo().lower():
         return "only pull requests from a branch of this same repository can be merged here (no forks)"
-    if not info["head"].startswith(AGENT_PREFIX):
+    if not info["head"].startswith((AGENT_PREFIX, AGENT_OLD)):
         return f"only pull requests from branches starting with '{AGENT_PREFIX}' can be merged here (the agents' own branches)"
     if info["base"] != default_branch():
         return "only pull requests into the default branch can be merged here"

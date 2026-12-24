@@ -55,7 +55,7 @@ def test_logo_wird_neu_gerechnet_und_svg_abgelehnt():
 
 
 def test_keine_ip_adressen_sichtbar():
-    assert RL.named_host_url("https://hyperstead.example/") == "https://hyperstead.example"
+    assert RL.named_host_url("https://casorix.example/") == "https://casorix.example"
     assert RL.named_host_url("https://shop.reklam.example/de") == "https://shop.reklam.example/de"
     for bad in ("http://127.0.0.1:8901", "https://10.0.0.5/", "http://localhost", "https://[::1]/", "https://hs.example:8443",
                 "https://u:p@hs.example", "http://dexter.local", "https://dexter", ""):
@@ -66,8 +66,8 @@ def test_instanz_zeigt_keine_ip(client, cloud, monkeypatch):
     pid = client.post("/api/projects", json={"name": "Ip"}).get_json()["id"]
     monkeypatch.setenv("PCL_PORTAL_PUBLIC", "http://127.0.0.1:8901")
     assert client.get(f"/api/projects/{pid}/listing").get_json()["directory_url"] == ""
-    monkeypatch.setenv("PCL_PORTAL_PUBLIC", "https://hyperstead.example/")
-    assert client.get(f"/api/projects/{pid}/listing").get_json()["directory_url"] == "https://hyperstead.example/ranking"
+    monkeypatch.setenv("PCL_PORTAL_PUBLIC", "https://casorix.example/")
+    assert client.get(f"/api/projects/{pid}/listing").get_json()["directory_url"] == "https://casorix.example/ranking"
 
 
 def test_token_hat_eigenen_zweck():
