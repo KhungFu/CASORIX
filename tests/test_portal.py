@@ -119,7 +119,7 @@ def test_ganzer_ablauf(P):
     # Empfang: Testmail ist noch nicht da
     r = c.post("/setup", data={"_csrf": t, "step": "recv", "host": "imap.example.com", "port": "993"})
     assert "not there yet" in r.get_data(as_text=True) and P.get("setup_done") != "1"
-    FakeIMAP.subjects = [f"Hyperstead test {code}"]
+    FakeIMAP.subjects = [f"CASORIX test {code}"]
     assert c.post("/setup", data={"_csrf": t, "step": "recv", "host": "imap.example.com", "port": "993"}).status_code == 302
     assert P.get("setup_done") == "1"
     assert c.get("/").status_code == 200
@@ -175,7 +175,7 @@ def fertig(P, c):
     t = tokens(P, c)
     c.post("/setup", data={"_csrf": t, "step": "address", "base": "https://hs.example.com"})
     c.post("/setup", data={"_csrf": t, "step": "send", "host": "smtp.example.com", "port": "587", "user": "me@example.com", "password": "pw", "to": "boss@example.com"})
-    FakeIMAP.subjects = [f"Hyperstead test {P.get('test_code')}"]
+    FakeIMAP.subjects = [f"CASORIX test {P.get('test_code')}"]
     c.post("/setup", data={"_csrf": t, "step": "recv", "host": "imap.example.com", "port": "993"})
     assert P.get("setup_done") == "1"
 

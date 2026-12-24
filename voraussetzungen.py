@@ -3,7 +3,7 @@
 
     venv\\Scripts\\python.exe voraussetzungen.py            # pruefen, Liste zeigen, vor jeder Installation fragen (install.ps1)
     venv\\Scripts\\python.exe voraussetzungen.py --start    # beim Start (hyperstead-start.bat): eine Frage mit 20 s Zeit,
-                                                         #   ohne Antwort startet Hyperstead einfach (Autostart haengt nie)
+                                                         #   ohne Antwort startet CASORIX einfach (Autostart haengt nie)
     venv\\Scripts\\python.exe voraussetzungen.py --liste    # nur zeigen, nichts fragen, nichts installieren
 
 Antworten (eine Taste): j = installieren, n = nicht, a = alle weiteren ja, x = alle weiteren nein.
@@ -113,7 +113,7 @@ def laden(url, ziel):
     ziel.parent.mkdir(parents=True, exist_ok=True)
     teil = ziel.with_name(ziel.name + ".part")
     print(f"   lade {url}", flush=True)
-    with requests.get(url, stream=True, timeout=60, headers={"User-Agent": "Hyperstead-Installer"}) as r:
+    with requests.get(url, stream=True, timeout=60, headers={"User-Agent": "CASORIX-Installer"}) as r:
         r.raise_for_status()
         with open(teil, "wb") as fh:
             for chunk in r.iter_content(1 << 16):
@@ -193,7 +193,7 @@ def ocr_sprachen_install():
 def poppler_install():
     import requests
     r = requests.get("https://api.github.com/repos/oschwartz10612/poppler-windows/releases/latest", timeout=30,
-                     headers={"User-Agent": "Hyperstead-Installer"})
+                     headers={"User-Agent": "CASORIX-Installer"})
     r.raise_for_status()
     url = next((a["browser_download_url"] for a in r.json().get("assets", []) if a.get("name", "").endswith(".zip")), None)
     if not url:
@@ -238,7 +238,7 @@ def bildrechner_laeuft():
 
 def bildrechner_starten():
     bat = BILDRECHNER / "bildrechner-start.bat"
-    # eigenes Fenster (minimiert), Hyperstead startet gleich weiter; der Bildrechner braucht 1-2 Minuten
+    # eigenes Fenster (minimiert), CASORIX startet gleich weiter; der Bildrechner braucht 1-2 Minuten
     subprocess.Popen(["cmd", "/c", "start", "Bildrechner", "/min", str(bat)], cwd=str(BILDRECHNER))
 
 
@@ -303,7 +303,7 @@ def wg(pid):
 def teile():
     W = "winget install -e --id "
     return [
-        Teil("pakete", "Python-Pakete (requirements.txt)", "Hyperstead selbst, nach einem Update geaendert", "klein",
+        Teil("pakete", "Python-Pakete (requirements.txt)", "CASORIX selbst, nach einem Update geaendert", "klein",
              r"venv\Scripts\pip install -r requirements.txt", pakete_da, pakete_install),
         Teil("ffmpeg", "ffmpeg + ffprobe", "Video schneiden, Filmstudio, Sprachausgabe, YouTube", "ca. 100 MB",
              W + "Gyan.FFmpeg", lambda: bool(wo("ffmpeg") and wo("ffprobe")), wg("Gyan.FFmpeg")),
@@ -460,7 +460,7 @@ def ablauf(modus="install", liste=None, eingabe=None):
         if a != "j":
             if a == "x":
                 nein_schreiben(nein | {t.id for t in angebot if t.merken})
-            print("Hyperstead startet ohne die fehlenden Teile.")
+            print("CASORIX startet ohne die fehlenden Teile.")
             erg["abgelehnt"] = [t.id for t in angebot]
             return erg
     alle = None
@@ -524,7 +524,7 @@ def main(argv=None):
     for k, v in env_lesen().items():
         os.environ.setdefault(k, v)
     win_pfade.erweitern()
-    print("Hyperstead: Voraussetzungen pruefen ...")
+    print("CASORIX: Voraussetzungen pruefen ...")
     try:
         ablauf("liste" if a.liste else "start" if a.start else "install")
     except KeyboardInterrupt:

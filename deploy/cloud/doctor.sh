@@ -68,7 +68,7 @@ PY
   exit 0
 fi
 
-echo "== Hyperstead-Cloud: Pruefung =="
+echo "== CASORIX-Cloud: Pruefung =="
 if ! docker info >/dev/null 2>&1; then bad "Docker laeuft nicht oder du darfst es nicht benutzen (sudo systemctl start docker; Benutzer in Gruppe docker?)"; exit 1; fi
 ok "Docker laeuft"
 if [ ! -f "$ENVF" ]; then bad "Es gibt keine .env im Hauptordner. Erst 'bash deploy/cloud/install-cloud.sh' ausfuehren."; exit 1; fi
@@ -171,7 +171,7 @@ for c in $(docker ps --format '{{.Names}}' 2>/dev/null | grep -E '^hs-c[0-9]+$')
   else bad "$c erreicht das Portal NICHT (Netz $NETMODE, ${R:0:140}). Der Verwalter repariert das innerhalb einer Minute selbst; sonst: bash deploy/cloud/refresh-instances.sh"; fi
 done
 
-# Erreicht Caddy die Kunden-Instanzen? Sonst zeigt "Open Hyperstead" HTTP ERROR 502 (ABI 2026-12-19, hs-c4 auf Port 9204).
+# Erreicht Caddy die Kunden-Instanzen? Sonst zeigt "Open CASORIX" HTTP ERROR 502 (ABI 2026-12-19, hs-c4 auf Port 9204).
 # Fehlt Caddy im Instanznetz, haengt doctor.sh ihn selbst wieder hinein und prueft erneut.
 PROXY_C="${PCL_PROXY_CONTAINER:-hyperstead-caddy}"
 caddy_check() {

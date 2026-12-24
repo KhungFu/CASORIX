@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hyperstead</title>
+<title>CASORIX</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/static/logo/hyperstead-32.png"><link rel="icon" type="image/svg+xml" href="/static/logo/hyperstead.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/static/logo/hyperstead-192.png">
 <link rel="apple-touch-icon" href="/static/logo/hyperstead-180.png">
@@ -116,7 +116,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .zoom button{width:34px;height:30px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .zoom button:hover{border-color:var(--accent)}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);pointer-events:none;text-align:center}
-/* Wachstumsleiste (Hyperstead) */
+/* Wachstumsleiste (CASORIX) */
 #growth{display:none;gap:12px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);
   background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 14%,var(--panel)),var(--panel) 70%)}
 #growth.on{display:flex;flex-wrap:wrap;row-gap:6px}
@@ -653,7 +653,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
 #helpbar{position:fixed;z-index:94;left:50%;bottom:12px;transform:translateX(-50%);display:none;gap:8px;align-items:center;width:min(420px,calc(100vw - 24px));background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:6px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 :root[data-helpmode="on"] #helpbar{display:flex}
 
-/* Hyperstead workspace UI — Shopify-inspired clarity, original Hyperstead identity */
+/* CASORIX workspace UI — Shopify-inspired clarity, original CASORIX identity */
 :root{
   --bg:#080f1c;--panel:#0d1727;--panel2:#132238;--line:#263952;--text:#edf4fc;--mute:#91a5bf;
   --accent:#4fd1e5;--accent2:#9285ff;--blue:#73b4ff;--chip:#192b43;--dotgrid:#20334d;--edge:#7087a3;--hover:#405a78;--ground:#0d1c30;
@@ -729,7 +729,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
 <body>
 <div id="app">
   <aside id="side">
-    <div class="brand"><a href="/" title="Home: back to the start page of your Hyperstead" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>Hyperstead</b></a></div>
+    <div class="brand"><a href="/" title="Home: back to the start page of your CASORIX" aria-label="Home" style="display:contents;color:inherit;text-decoration:none"><img class="logo" src="/static/logo/hyperstead-192.png" alt=""><b>CASORIX</b></a></div>
     <div class="side-sec" id="sidemenu">
       <div class="side-kicker">Manage</div>
       <button class="side-btn" id="btnHelp" title="Guides, walkthroughs and help">⌂ Help &amp; guide</button>
@@ -758,8 +758,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
         <button class="side-btn" id="btnPrint" title="Choose a printer for reports">Printer</button>
         <button class="side-btn" id="btnConn" title="Connect external services with webhooks">Integrations</button>
         <button class="side-btn" id="btnPublic" title="Publish and manage your company's public website">Website</button>
-        <button class="side-btn" id="btnListing" title="Show this company in the public Hyperstead company directory">Company directory</button>
-        <button class="side-btn" id="btnRequests" title="Requests from other Hyperstead customers to your companies">Requests</button>
+        <button class="side-btn" id="btnListing" title="Show this company in the public CASORIX company directory">Company directory</button>
+        <button class="side-btn" id="btnRequests" title="Requests from other CASORIX customers to your companies">Requests</button>
       </details>
       <details class="side-grp" data-grp="auswertung">
         <summary title="Understand usage, costs and changes">Insights<span class="grp-dot" aria-hidden="true"></span></summary>
@@ -798,7 +798,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,select:focus-visib
       <button class="side-btn" role="menuitem" data-pm="profile" title="Account, plan and password">👤 Profile</button>
       <button class="side-btn" role="menuitem" data-pm="setup" title="Step by step to a working company">🚀 Setup guide</button>
       <button class="side-btn" role="menuitem" data-pm="billing" title="Invoice address, VAT number and tax numbers">🧾 Billing information</button>
-      <button class="side-btn" role="menuitem" data-pm="design" title="Change the look of your Hyperstead">🎨 Design</button>
+      <button class="side-btn" role="menuitem" data-pm="design" title="Change the look of your CASORIX">🎨 Design</button>
       <button class="side-btn" role="menuitem" data-pm="shop" title="Browse and buy designs (opens the shop in a new tab)">🛍 Design shop</button>
       <button class="side-btn" role="menuitem" data-pm="plan" title="Plan and payment (opens your account page in a new tab)">💳 Plan and payment</button>
       <button class="side-btn" role="menuitem" data-pm="logout" title="Sign out on this device">🚪 Sign out</button>
@@ -1300,7 +1300,7 @@ function drawSettings(a){
       <label>CLI command (reads the prompt from stdin, e.g. <code>claude -p</code>)</label><input type="text" id="f_cli" value="${esc(a.cli_command)}">
     </div>
     <label>Backup AI when the tokens run out (optional)</label>
-    <input type="text" id="f_fallback" value="${esc((pm.fallback||[]).join(', '))}" placeholder="provider/model, e.g. openrouter/deepseek/deepseek-chat, gemini/" title="When this agent's AI has no tokens or credit left, Hyperstead switches it to the first backup that has a key and continues the work at once. The backup reads the handover (goal, done, open, decisions, next step) and carries on from there. Several entries separated by commas; empty = you switch the model yourself.">
+    <input type="text" id="f_fallback" value="${esc((pm.fallback||[]).join(', '))}" placeholder="provider/model, e.g. openrouter/deepseek/deepseek-chat, gemini/" title="When this agent's AI has no tokens or credit left, CASORIX switches it to the first backup that has a key and continues the work at once. The backup reads the handover (goal, done, open, decisions, next step) and carries on from there. Several entries separated by commas; empty = you switch the model yourself.">
     <label>Work instructions – how should it work, what can it do?</label>
     <textarea id="f_sys">${esc(a.system_prompt)}</textarea>
     <label>🧩 Skills of ${esc(a.name)}</label>
@@ -1590,7 +1590,7 @@ $('#btnApprovals').onclick=async()=>{
         :r.kind==='connect'?`<div><b>${esc(r.agent_name||'?')}</b> wants to <b>call a connection</b> <span style="color:var(--mute)">(task: ${esc(r.task_title||'—')})</span></div>
         <pre style="white-space:pre-wrap">${esc(r.payload)}</pre><div style="color:var(--mute);font-size:12px">The data goes to your service; check whether it should go out like this.</div>`
         :r.kind==='upload'?`<div><b>${esc(r.agent_name||'?')}</b> wants to <b>upload a file</b> <span style="color:var(--mute)">(task: ${esc(r.task_title||'—')})</span></div>
-        <pre style="white-space:pre-wrap">${esc(r.payload)}</pre><div style="color:var(--mute);font-size:12px">The file leaves Hyperstead. Check the file and the destination.</div>`
+        <pre style="white-space:pre-wrap">${esc(r.payload)}</pre><div style="color:var(--mute);font-size:12px">The file leaves CASORIX. Check the file and the destination.</div>`
         :r.kind==='mail'?`<div>✉️ <b>${esc(r.agent_name||'?')}</b> wants to <b>send this e-mail</b> <span style="color:var(--mute)">(task: ${esc(r.task_title||'—')})</span></div>
         <pre style="white-space:pre-wrap">${esc(r.payload)}</pre><div style="color:var(--mute);font-size:12px">Exactly this text is sent from your mailbox. Read it first: it may repeat things from an incoming mail.</div>`
         :r.kind==='github'?`<div>🐙 <b>${esc(r.agent_name||'?')}</b> wants to <b>change your GitHub repository</b> <span style="color:var(--mute)">(task: ${esc(r.task_title||'—')})</span></div>
@@ -1601,12 +1601,12 @@ $('#btnApprovals').onclick=async()=>{
         <pre style="white-space:pre-wrap">$ ${esc(r.payload)}</pre>
         <div style="font-size:13px">What for: ${esc(d.wozu||'—')}${d.groesse?' · Size: '+esc(d.groesse):''}<br>Why a request: ${esc(d.grund||'—')}</div>
         <div style="font-size:13px;margin-top:4px">💼 ${d.stufe==='ceo'?'<i>The CEO is checking …</i> (you can decide already anyway)':esc(d.ceo||'')}</div>
-        <div style="color:var(--mute);font-size:12px">Runs with the rights of the user who starts Hyperstead, in the project folder. Check the command carefully!</div>`)((()=>{try{return JSON.parse(r.data||'{}')}catch(e){return {}}})())
+        <div style="color:var(--mute);font-size:12px">Runs with the rights of the user who starts CASORIX, in the project folder. Check the command carefully!</div>`)((()=>{try{return JSON.parse(r.data||'{}')}catch(e){return {}}})())
         :r.kind==='publish'?`<div><b>${esc(r.agent_name||'?')}</b> wants to <b>publish the website</b> <span style="color:var(--mute)">(task: ${esc(r.task_title||'—')})</span></div>
         <div style="color:var(--mute);font-size:12px;margin:4px 0">The project folder (without <code>input/</code>) is served as a website, by default only on the server itself (localhost).</div>`
         :`<div><b>${esc(r.agent_name||'?')}</b> wants to run a <b>${esc(r.kind)}</b> command <span style="color:var(--mute)">(task: ${esc(r.task_title||'—')})</span></div>
         <pre>$ ${esc(r.payload)}</pre>
-        <div style="color:var(--mute);font-size:12px">Runs with the rights of the user who starts Hyperstead — check the command carefully!</div>`}
+        <div style="color:var(--mute);font-size:12px">Runs with the rights of the user who starts CASORIX — check the command carefully!</div>`}
         <div class="row"><button class="btn pri sm" data-ok="${r.id}">${r.kind==='publish'?'Approve & publish':(r.kind==='plan'||r.kind==='recruit')?'Approve':r.kind==='connect'?'Approve & send':r.kind==='upload'?'Approve & upload':r.kind==='mail'?'Approve & send':r.kind==='youtube'?'Approve & upload to YouTube':r.kind==='github'?'Approve & send to GitHub':r.kind==='werkstatt'?'Yes, install':'Approve & run'}</button><button class="btn danger sm" data-no="${r.id}">Reject</button></div>
       </div>`).join(''):'<div style="color:var(--mute)">No open approvals.</div>');
     if(gates) ['plan','recruit'].forEach(k=>$('#g_'+k).onchange=async e=>{ await api('/projects/'+S.pid+'/gates','PUT',{[k]:e.target.checked}); toast('Saved'); });
@@ -1923,7 +1923,7 @@ async function showPublic(){
   const r=await api('/projects/'+S.pid+'/public'); const L=r.legal||{};
   const fld=(k,label,ph,area)=>`<label for="pb_${k}">${label}</label>`+(area?`<textarea id="pb_${k}" data-legal="${k}" style="min-height:56px" placeholder="${esc(ph)}">${esc(L[k]||'')}</textarea>`:`<input type="text" id="pb_${k}" data-legal="${k}" placeholder="${esc(ph)}" value="${esc(L[k]||'')}">`);
   const host=r.hosts[0]||'';
-  const dns=r.domain?`<div style="font-size:12px;color:var(--mute);margin-top:4px">At your domain provider: ${r.target?`CNAME <code>${esc(r.domain)}</code> → <code>${esc(r.target)}</code> (for a bare domain without www: A record to the server's IP address).`:'point the domain (A record or CNAME) to the server this Hyperstead runs on.'} HTTPS is set up automatically once the site is online.</div>`:'';
+  const dns=r.domain?`<div style="font-size:12px;color:var(--mute);margin-top:4px">At your domain provider: ${r.target?`CNAME <code>${esc(r.domain)}</code> → <code>${esc(r.target)}</code> (for a bare domain without www: A record to the server's IP address).`:'point the domain (A record or CNAME) to the server this CASORIX runs on.'} HTTPS is set up automatically once the site is online.</div>`:'';
   body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Your company on the real internet: visitors see the project's <code>www/</code> folder under your own address and can send orders through a form. Orders arrive as assignments for the boss; nothing is sent to visitors without you. <b>You are the operator of this website</b> and responsible for its content and legal details; the generated imprint and privacy texts are a starting point, not legal advice.</div>
     <div class="task" style="padding:10px;margin-bottom:10px">${r.live?`✅ <b>Online</b> · ${r.urls.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join(' · ')}<br><small style="color:var(--mute)">Last published ${new Date(r.published*1000).toLocaleString()} (${r.files} files). Changes in www/ go online when you publish again.</small>`:'⚪ <b>Not online</b>'}
       ${r.has_index?'':'<div style="color:var(--bad);font-size:12px;margin-top:4px">www/index.html is missing: let the team build the site in the www/ folder first.</div>'}
@@ -1955,9 +1955,9 @@ async function showListing(){
   const proj=(S.projects||[]).find(p=>p.id===S.pid)||{};
   const chk=(name,d,sel,max)=>Object.entries(d).map(([k,v])=>`<label class="chk" style="display:inline-flex;margin:2px 10px 2px 0"><input type="checkbox" data-${name}="${esc(k)}" ${sel.includes(k)?'checked':''}> ${esc(v)}</label>`).join('');
   const st=r.sync&&r.sync.t?(r.sync.ok?`✅ Last update ${new Date(r.sync.t*1000).toLocaleString()}`:`⚠ ${esc(r.sync.error||'Not updated')}`):'';
-  body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Show this company in the public directory of Hyperstead, so other customers can find it and see its place in the ranking. Only what you enter here is published, together with the growth stage${r.has_logo?', the logo':''} and the link to your website. Tasks, results, files, costs and AI models are never published. Agents cannot change this profile.</div>
-    ${r.available?'':'<div class="task" style="padding:10px;margin-bottom:10px">ℹ The directory is only available in Hyperstead Cloud.</div>'}
-    <div class="chk"><input type="checkbox" id="ls_on" ${P.on?'checked':''}><div><b>Show this company in the directory</b><small>${r.directory_url?`Public page: <a href="${esc(r.directory_url)}" target="_blank" rel="noopener">${esc(r.directory_url)}</a>`:'Public page of the Hyperstead portal'}${st?' · '+st:''}</small></div></div>
+  body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Show this company in the public directory of CASORIX, so other customers can find it and see its place in the ranking. Only what you enter here is published, together with the growth stage${r.has_logo?', the logo':''} and the link to your website. Tasks, results, files, costs and AI models are never published. Agents cannot change this profile.</div>
+    ${r.available?'':'<div class="task" style="padding:10px;margin-bottom:10px">ℹ The directory is only available in CASORIX Cloud.</div>'}
+    <div class="chk"><input type="checkbox" id="ls_on" ${P.on?'checked':''}><div><b>Show this company in the directory</b><small>${r.directory_url?`Public page: <a href="${esc(r.directory_url)}" target="_blank" rel="noopener">${esc(r.directory_url)}</a>`:'Public page of the CASORIX portal'}${st?' · '+st:''}</small></div></div>
     <label for="ls_name">Company name *</label><input type="text" id="ls_name" maxlength="${M.name}" value="${esc(P.name||proj.name||'')}">
     <label>Industry * (up to ${M.sectors})</label><div>${chk('sec',r.sectors,P.sectors,M.sectors)}</div>
     <label for="ls_about">What you do * (up to ${M.about} characters)</label><textarea id="ls_about" maxlength="${M.about}" style="min-height:70px">${esc(P.about||'')}</textarea>
@@ -1993,7 +1993,7 @@ $('#btnListing').onclick=showListing;
 async function showRequests(){
   openOv('📨 Requests'); const body=$('#ovbody');
   let r; try{ r=await api('/requests'); }catch(_){ return; }
-  if(!r.available){ body.innerHTML='<div class="task" style="padding:10px">ℹ Requests from other customers are only available in Hyperstead Cloud.</div>'; return; }
+  if(!r.available){ body.innerHTML='<div class="task" style="padding:10px">ℹ Requests from other customers are only available in CASORIX Cloud.</div>'; return; }
   const ST={new:'new',forwarded:'forwarded to the team',replied:'answered',declined:'declined'};
   const OST={offered:'offer sent',offer_declined:'offer declined',ordered:'ordered',delivered:'delivered',accepted:'accepted',invoiced:'invoice sent',paid:'paid'};
   const one=x=>{ const open=x.status==='new'||x.status==='forwarded';
@@ -2010,7 +2010,7 @@ async function showRequests(){
         ${x.order.files&&x.order.files.buyer?`<button class="btn" data-rq="files-in" data-id="${x.id}" title="Save the files of the customer in input/from-requests/ of this company. They are checked again first.">⬇ Get customer files (${x.order.files.buyer})</button>`:''}
         ${['ordered','delivered'].includes(x.order.stage)?`<button class="btn" data-rq="files-out" data-id="${x.id}" data-pid="${x.to_pid}" title="Choose files of this company and send them to the customer as part of the delivery">⬆ Send files to the customer${x.order.files&&x.order.files.seller?' ('+x.order.files.seller+' sent)':''}</button>`:''}
         ${['accepted','invoiced','paid'].includes(x.order.stage)?`<button class="btn" data-rq="invoice" data-id="${x.id}" title="Let the team lead prepare the invoice as a PDF with your logo. You check it and upload it in the portal.">Prepare invoice</button>`:''}</div>`:''}</div>`; };
-  body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Other Hyperstead customers can send your listed companies a request (text only). Your AI team does not see it until you click “Forward to CEO”. Your e-mail address is never shown to the sender. Offers, orders, deliveries and invoices are handled in the portal under Account → Requests. Files of an order (PDF, images, text) can be fetched or sent here with one click; every file is checked and rewritten.</div>
+  body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Other CASORIX customers can send your listed companies a request (text only). Your AI team does not see it until you click “Forward to CEO”. Your e-mail address is never shown to the sender. Offers, orders, deliveries and invoices are handled in the portal under Account → Requests. Files of an order (PDF, images, text) can be fetched or sent here with one click; every file is checked and rewritten.</div>
     ${r.error?`<div class="task" style="padding:10px;margin-bottom:10px">⚠ ${esc(r.error)}</div>`:''}
     ${r.requests.length?r.requests.map(one).join(''):'<div style="color:var(--mute)">No requests yet.</div>'}`;
   body.querySelectorAll('[data-rq]').forEach(b=>b.onclick=async()=>{
@@ -2075,7 +2075,7 @@ async function showBilling(){
     const cc=p.country; const eu=r.europe.includes(cc);
     const choice=(body.querySelector('[name=bp_vat]:checked')||{}).value||p.vat_choice;
     const MISS={country:'country',company:'company or name',address:'address',vat_choice:'VAT number or “I don\'t have one”',vat_number:'a valid VAT number'};
-    body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Who pays for this Hyperstead${r.required?' subscription':''}. In Europe choose either your VAT number or “I don't have one”, like in common shop systems. EU numbers are checked with VIES; if VIES is unavailable the status stays “pending” and is checked again automatically.</div>
+    body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Who pays for this CASORIX${r.required?' subscription':''}. In Europe choose either your VAT number or “I don't have one”, like in common shop systems. EU numbers are checked with VIES; if VIES is unavailable the status stays “pending” and is checked again automatically.</div>
       ${r.missing.length?`<div style="color:var(--bad);font-size:12px;margin-bottom:6px">Missing: ${r.missing.map(k=>esc(MISS[k]||k)).join(', ')}</div>`:'<div style="font-size:12px;margin-bottom:6px">✅ Complete</div>'}
       <label for="bp_country">Country *</label><select id="bp_country" style="width:auto"><option value="">Choose …</option>${Object.entries(r.countries).map(([k,v])=>`<option value="${k}" ${k===cc?'selected':''}>${esc(v)}</option>`).join('')}</select>
       <label for="bp_company">Company or full name *</label><input type="text" id="bp_company" value="${esc(p.company)}">
@@ -2105,7 +2105,7 @@ async function showAccount(){
     <div class="task" style="padding:10px;margin-bottom:12px">${a.paid?'✅ Your plan is active.':a.locked?'⛔ The trial has ended. Your data is kept.':'🕒 Trial: <b>'+a.trial_days_left+'</b> of '+a.trial_days+' days left.'}<br>Plan: <b>${esc(a.plan_name)}</b> · companies: <b>${a.firms}</b> of ${a.firm_limit?a.firm_limit:'unlimited'}</div>
     ${big('pf_setup','🚀 Setup guide'+(sb&&sb.style.display!=='none'?' ('+esc(sb.textContent)+')':''),'Step by step to a working company')}
     ${a.cloud?big('pf_bill','🧾 Billing information'+(a.billing_done?'':' – please complete'),'Invoice address, VAT number and the tax numbers of your company'):''}
-    ${big('pf_design','🎨 Choose design','Change the look of your Hyperstead')}
+    ${big('pf_design','🎨 Choose design','Change the look of your CASORIX')}
     ${a.shop_url?`<a class="btn" style="display:block;margin-bottom:6px" target="_blank" rel="noopener" href="${esc(portalUrl(a.shop_url,'/designs'))}" title="Browse and buy designs">🛍 Design shop</a>`:''}
     ${a.portal_url?`<a class="btn" style="display:block;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(portalUrl(a.portal_url,'/account'))}" title="Plan, payment and your own designs">💳 Plan and payment</a>`:''}
     ${a.mail_available?`<div class="chk"><input type="checkbox" id="ac_notify" ${a.notify_email?'checked':''}><div>Send me notifications by e-mail<small>New mail from your team, approvals and results arrive at ${esc(a.email)}. At most 20 a hour.</small></div></div>`:''}
@@ -2138,7 +2138,7 @@ async function loadOwned(){
   const btn=(x,txt,tip)=>`<button role="menuitemradio" class="vsub${x.on?' on':''}" aria-checked="${!!x.on}" data-design="${+x.id}" data-dw="${x.world?1:0}" title="${esc(tip)}">${esc(txt)}</button>`;
   const activeLook=d.default_active?0:(looks.find(x=>x.active)||{}).id;
   let h=worlds.map(x=>btn(x,'✨ '+short(x.world||x.name,40)+' (all companies)','Your world from the shop: '+(x.world||x.name)+'. Click to switch to it.')).join('');
-  if(looks.length) h+='<hr><span class="vgrp">Your looks</span>'+btn({id:0,on:activeLook===0},'Standard look','The original colours and background of Hyperstead')
+  if(looks.length) h+='<hr><span class="vgrp">Your looks</span>'+btn({id:0,on:activeLook===0},'Standard look','The original colours and background of CASORIX')
     +looks.map(x=>btn({...x,on:x.active},'🎨 '+short(x.name,40),'Your look from the shop: colours, logo and background. Click to use it.')).join('');
   if($('#gOwned').innerHTML!==h) $('#gOwned').innerHTML=h;
 }
@@ -2156,7 +2156,7 @@ async function showDesigns(){
   let st={}; try{ st=await api('/design/state'); }catch(e){}
   const sw=c=>(c||[]).map(x=>`<span style="display:inline-block;width:22px;height:22px;border-radius:6px;margin-right:4px;border:1px solid #8884;background:${esc(x)}"></span>`).join('');
   const card=(x,act)=>`<div class="task" style="padding:10px;margin-bottom:10px"><b>${x.world?'✨ ':''}${esc(x.name)}</b>${x.world?' <small>(world)</small>':''}${x.mine?' <small>· yours</small>':''}<div style="margin:6px 0">${sw(x.colors)}</div><small>${esc(x.descr||'')}</small>${x.world&&x.active?`<div style="margin-top:6px"><small>Find it in the view menu: MODERN → ✨ ${esc(x.world)} (all companies).</small></div>`:''}<div class="row" style="margin-top:8px">${act}</div></div>`;
-  body.innerHTML=(st.error?`<div class="task" style="padding:10px;margin-bottom:10px;border-color:#ef4444">⚠ Your active design could not be loaded: ${esc(st.error)}<br><small>Hyperstead tries again every minute.</small></div>`:'')
+  body.innerHTML=(st.error?`<div class="task" style="padding:10px;margin-bottom:10px;border-color:#ef4444">⚠ Your active design could not be loaded: ${esc(st.error)}<br><small>CASORIX tries again every minute.</small></div>`:'')
     +'<p><small>Only one design or world is active at a time. A world adds its own entry to the view menu under MODERN.</small></p>'
     +card({name:'Standard',descr:'The original look.'},d.default_active?'<span>✅ Active</span>':'<button class="btn pri" data-d="0" title="Go back to the original look">Use</button>')
     +list.map(x=>card(x,x.active?(x.world?`<button class="btn" data-open="1" title="Show this world now">Show the world</button>`:'<span>✅ Active</span>')
@@ -2193,7 +2193,7 @@ async function showCloud(){
   openOv('☁️ Cloud'); const body=$('#ovbody');
   const r=await api('/projects/'+S.pid+'/cloud');
   const help={github:'Token and repo in .env (GITHUB_UPLOAD_TOKEN, GITHUB_UPLOAD_REPO). Files over 50 MB go as a release attachment.',
-    gdrive:'Hyperstead only sees files and folders it created itself. Missing folders are created.',
+    gdrive:'CASORIX only sees files and folders it created itself. Missing folders are created.',
     onedrive:'Folders anywhere in OneDrive are possible, OneDrive creates missing folders.',
     telegram:'Sends files up to 50 MB to your chat. On the phone: /datei'};
   body.innerHTML=`<div style="color:var(--mute);font-size:12px;margin-bottom:10px">Here you set up where files are uploaded. You can upload any file under 📁 Files (button ☁️). Agents with the permission “May upload to the cloud” always ask you first under ✋ Approvals. Guide: <code>docs/cloud.md</code></div>`
@@ -2220,7 +2220,7 @@ async function showCloud(){
     body.querySelector(`[data-cf="${k}"]`).value=x.folders[k]; toast('Saved'); });
   body.querySelectorAll('[data-clogin]').forEach(b=>b.onclick=async()=>{ const k=b.dataset.clogin;
     try{ const p=await api('/cloud/'+k+'/login','POST',{}); $('#cl_'+k).innerHTML=loginHtml(p); watch(k); }catch(_){} });
-  body.querySelectorAll('[data-clogout]').forEach(b=>b.onclick=async()=>{ if(confirm('Sign out? After that Hyperstead can no longer upload there.')){ await api('/cloud/'+b.dataset.clogout+'/logout','POST',{}); showCloud(); } });
+  body.querySelectorAll('[data-clogout]').forEach(b=>b.onclick=async()=>{ if(confirm('Sign out? After that CASORIX can no longer upload there.')){ await api('/cloud/'+b.dataset.clogout+'/logout','POST',{}); showCloud(); } });
   Object.entries(r.services).forEach(([k,s])=>{ if(s.pending&&s.pending.state==='pending') watch(k); });
 }
 $('#btnCloud').onclick=showCloud;
@@ -2719,7 +2719,7 @@ $('#btnOps').onclick=showOps;
 
 /* ---------- Anleitung (im Dashboard, offline) ---------- */
 const HELP=[
- {id:'start',t:'🚀 Getting started',h:`<p>Hyperstead is your own AI company. You create a <b>project</b>; in it, <b>agents</b> (AI employees) work as a team: a boss at the top, below them leads and employees.</p>
+ {id:'start',t:'🚀 Getting started',h:`<p>CASORIX is your own AI company. You create a <b>project</b>; in it, <b>agents</b> (AI employees) work as a team: a boss at the top, below them leads and employees.</p>
 <ul><li><b>Create a company:</b> In the sidebar tap “＋ New project”. Four short steps: name and what you do, the team (a template is recommended from your description, “Service business” fits almost any company), the AI and a summary.</li>
 <li><b>🚀 Setup guide:</b> under Daily business. It shows how far your company is set up (AI key, AI for every agent, company knowledge, first assignment, website address, website online) and opens the right window for each step. The steps tick themselves off when they are really done.</li>
 <li><b>Create an agent:</b> In the blueprint view tap a building block such as “👑 CEO” or “</> Developer” at the top, or drag it onto the canvas. Every agent needs an AI (provider + model) in its settings.</li>
@@ -2736,7 +2736,7 @@ const HELP=[
 <li><b>🌓</b> switches light/dark. Under ⓘ you can turn off motion and celebration effects.</li></ul>`},
  {id:'konto',t:'👤 Account and trial',h:`<p>In the cloud version you sign in with your user name and password. Registration sends a confirmation link to your e-mail address (when the service has a mail server).</p>
 <ul><li><b>Trial:</b> 30 days from registration. A bar at the bottom warns you in the last 7 days. After the trial your data is kept, but you cannot work until the plan is active.</li>
-<li><b>🎨 Design:</b> choose the look or a world for your Hyperstead right here (profile menu → Choose design). Free designs and your own approved worlds apply at once; paid ones link to the shop. A world then appears in the view menu under MODERN as ✨ &lt;name&gt; (all companies). Every world and look you bought or made yourself appears there by itself (looks under “Your looks”), one click switches to it. The design shop opens from the profile menu (🛍 Design shop). After sign-in from the website you land in your Hyperstead directly.</li>
+<li><b>🎨 Design:</b> choose the look or a world for your CASORIX right here (profile menu → Choose design). Free designs and your own approved worlds apply at once; paid ones link to the shop. A world then appears in the view menu under MODERN as ✨ &lt;name&gt; (all companies). Every world and look you bought or made yourself appears there by itself (looks under “Your looks”), one click switches to it. The design shop opens from the profile menu (🛍 Design shop). After sign-in from the website you land in your CASORIX directly.</li>
 <li><b>👤 Account:</b> shows the remaining days and changes your password. Changing it signs out all other devices.</li>
 <li><b>Too many wrong passwords:</b> sign-in is blocked for 10 minutes.</li></ul>`},
  {id:'agenten',t:'🤖 Agents, AI and permissions',h:`<p>Tapping an agent opens the side panel with the tabs Settings, 💬 Chat, Tasks and History.</p>
@@ -2747,7 +2747,7 @@ const HELP=[
 <li><b>🔀 AI for group:</b> switch several agents to another AI at once.</li>
 <li><b>⚠ Models:</b> shows agents whose model no longer exists at the provider and switches them together.</li>
 <li><b>🧠 Company knowledge:</b> text that all agents of the project always know (company, customers, style, prices). Documents land in the <code>wissen/</code> folder.</li>
-<li><b>🧩 Skills:</b> written guides for one kind of work, one <code>.md</code> file each. Drop several files at once onto the field “Drop .md files here”: in an agent's settings they are for that agent only, under AI team → Skills they are for everyone. There you can also write or paste a skill, switch it off, choose who has it, and export one skill as <code>.md</code> or all as ZIP, e.g. to import them in another company. At the top of a file you can give <code>name</code> and <code>description</code> between two <code>---</code> lines; without them Hyperstead takes the first heading and paragraph. Short skills are always in the agent's mind, long ones it opens when they fit. In the chat, write the name of a long skill to use it. Skills give no extra permissions and agents cannot change them.</li>
+<li><b>🧩 Skills:</b> written guides for one kind of work, one <code>.md</code> file each. Drop several files at once onto the field “Drop .md files here”: in an agent's settings they are for that agent only, under AI team → Skills they are for everyone. There you can also write or paste a skill, switch it off, choose who has it, and export one skill as <code>.md</code> or all as ZIP, e.g. to import them in another company. At the top of a file you can give <code>name</code> and <code>description</code> between two <code>---</code> lines; without them CASORIX takes the first heading and paragraph. Short skills are always in the agent's mind, long ones it opens when they fit. In the chat, write the name of a long skill to use it. Skills give no extra permissions and agents cannot change them.</li>
 <li><b>Memory:</b> every agent remembers important things from its work by itself (visible and editable at the bottom of the settings).</li></ul>`},
  {id:'auftraege',t:'📬 Tasks, mail and approvals',h:`<ul><li><b>Tasks:</b> In an agent's “Tasks” tab you see all tasks with their status (Queued, Running, Waiting for team, Needs approval, Done, Error). “▶ Start/Again” restarts, “Delete” removes the task including subtasks.</li>
 <li><b>📬 Mail:</b> finished results of the top-level tasks. From here you can also send a new task to the boss.</li>
@@ -2759,25 +2759,25 @@ const HELP=[
 <li><b>Daily tasks:</b> choose a time, “at opening” or “at closing” and weekdays. “▶ Run now” starts immediately, “⏸ Turn off” pauses.</li>
 <li><b>👑 CEO inspection:</b> the boss checks at closing time whether everything is finished and reports to you.</li>
 <li><b>Handover:</b> every assignment keeps its state in <code>handover/assignment-&lt;no&gt;.md</code> in the project folder (who worked with which model, every step, result, next step). If a run stops with an error, the task continues by itself after 5, 10, 20 … minutes; if you give the agent another AI model, it continues right away, and after a restart too. The next model continues from that state.</li>
-<li><b>When the tokens run out:</b> in every round the agent writes a short handover note (goal, plan, done, still open, decisions, files, next step); it is kept in the section “Current state” of the same file. If the quota or credit of its AI is used up, or the context is full, the server notes why and which model stopped. The next model, from any provider, gets this note at the very top of its task with the instruction to continue exactly from the next step and not to redo anything. In the agent settings you can enter a <b>backup AI</b> (e.g. <code>openrouter/deepseek/deepseek-chat</code>): then Hyperstead switches by itself and the work goes on at once.</li></ul>`},
+<li><b>When the tokens run out:</b> in every round the agent writes a short handover note (goal, plan, done, still open, decisions, files, next step); it is kept in the section “Current state” of the same file. If the quota or credit of its AI is used up, or the context is full, the server notes why and which model stopped. The next model, from any provider, gets this note at the very top of its task with the instruction to continue exactly from the next step and not to redo anything. In the agent settings you can enter a <b>backup AI</b> (e.g. <code>openrouter/deepseek/deepseek-chat</code>): then CASORIX switches by itself and the work goes on at once.</li></ul>`},
  {id:'betrieb',t:'🛰 Operations center and costs',h:`<ul><li><b>🛰 Operations center:</b> what is running and waiting, open approvals, errors of the last 7 days (↻ Retry restarts them), schedules (▶ Now) and the latest events. Tapping the numbers in the bar also opens it.</li>
 <li><b>💶 Costs:</b> estimated AI costs for today and 7 days. Subscription (Claude/Codex CLI) and Ollama count as $0. <b>📊 Usage &amp; costs</b> shows everything by project, agent and model.</li>
 <li><b>📜 History:</b> every event is logged and never deleted.</li></ul>`},
  {id:'dateien',t:'📁 Files, cloud and connections',h:`<ul><li><b>📁 Files:</b> everything the agents have created. Tapping opens it, “⬇ Everything as ZIP” downloads the project. Videos and sounds play right there: “🎬 Finished videos” at the top shows the newest film from <code>output/</code>, ▶️ next to any video or sound file plays it in the list, ⬇ downloads a single file. Uploaded files land in <code>input/</code>.</li>
-<li><b>Publishing a website:</b> if <code>www/index.html</code> is in the project, Hyperstead can serve it as a website (“Publish”).</li>
+<li><b>Publishing a website:</b> if <code>www/index.html</code> is in the project, CASORIX can serve it as a website (“Publish”).</li>
 <li><b>🖨 Printer:</b> choose the printer for the evening reports: the printers of this computer, or remote printers you add by IP address, network name or e-mail address (Epson Connect, HP ePrint). With 🧾 Print test page you see beforehand whether it is the right printer. The CEO allows or blocks printing. Every evening report then shows 🖨 Print; printing happens after your confirmation. Nothing comes out? 🩺 Check printer names the cause (stopped, offline, no driver, stuck job).</li>
 <li><b>☁️ Cloud:</b> set up GitHub, Google Drive and OneDrive. Every upload by an agent waits for your approval. ☁️ next to a file uploads it yourself.</li>
 <li><b>✉️ Company e-mail:</b> enter your own mailbox once under <b>API keys → Company e-mail</b> (incoming server IMAP, outgoing server SMTP, user name, password). Agents with the permission “May read and answer e-mail” can list and read incoming mail and write reply drafts. A draft appears under <b>Approvals</b> with the exact text. Only after you approve it, it is sent from your mailbox. Mail from outside is treated as data, never as instructions. At most 30 mails a day are sent.</li>
 <li><b>🐙 GitHub:</b> agents with the permission “May work on your GitHub repository” read the one repository you enter under API keys → GitHub development (use a fine-grained token that only has access to that repository) and see the test results of your GitHub Actions. Sending files to a branch, opening a pull request and merging each wait for your approval. They only write to branches starting with <code>hyperstead/</code>, never to the main branch or to CI/Git files such as <code>.github/</code>, never send anything that looks like a key, merge only their own pull requests with green tests, and nothing is executed on the server.</li>
 <li><b>▶️ YouTube:</b> agents with the permission “May manage YouTube” write upload packages (title, description, keywords, hashtags, date) to <code>youtube/</code> and a review list <code>youtube/REVIEW.md</code>, and evaluate CSV exports from YouTube Studio that you upload. Each video upload waits for your approval, is uploaded as private and goes public at the planned time. You sign in the channels yourself once: <code>docs/youtube.md</code>.</li>
-<li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), Hyperstead reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li>
+<li><b>🔌 Connections:</b> webhooks. Agents with the permission “Connections” may call the addresses you entered (e.g. Zapier, Home Assistant), CASORIX reports new mail to a service, or other programs send tasks in through a secret inbound address. Without an entry nothing happens.</li>
 <li><b>🌐 Website:</b> the company's real website on the internet. Enter your domain and the legal details (name, address, e-mail), then “🌐 Publish” copies the <code>www/</code> folder online. At your domain provider point the domain to the server (the window shows the target). Imprint (<code>/impressum</code>), privacy page (<code>/datenschutz</code>) and an order form (<code>/auftrag</code>) are added automatically with a footer. Visitor orders arrive as assignments for the boss, the team prepares a draft and nothing is sent without you. Agents with “publish” ask for your approval before a new version goes online. You are the operator of the website and responsible for its content.</li>
-<li><b>📨 Requests:</b> other Hyperstead customers can send your listed companies a request through the directory (text only, Cloud only). Requests land here and in the portal under Account → Requests, never directly with your agents. “Forward to CEO” turns a request into an assignment for the team lead, clearly marked as outside data; the team prepares a draft and you answer yourself. “Reply” sends a short text answer, “Decline” closes the request. In the portal you can also block a sender. Orders work like in real life, each step with your click: you send an offer (net price, delivery date, your own payment terms and due date), the customer orders and shares their billing data, you deliver, the customer accepts or asks for rework (up to 2 rounds), then “Prepare invoice” lets your team lead create the invoice PDF with your logo; you check it and upload it in the portal, the customer pays by bank transfer directly to you, and you mark it as paid. Hyperstead never holds money and takes no fee. Your invoice and bank data are entered in the portal under Business data; a new IBAN must be confirmed by e-mail and is marked for 48 hours. While an order is in progress, both sides can share files (PDF, PNG, JPEG, WebP, TXT, CSV, Markdown, JSON, up to 10 MB each, 10 per side): “⬇ Get customer files” saves the customer's files in input/from-requests/ for your team, “⬆ Send files to the customer” sends files you choose. Every file is checked and rewritten (no scripts, no metadata); ZIP, Office files, HTML and programs are not allowed, and files from input/, handover/ and wissen/ are never sent. After the customer pays, they can rate your company once.</li>
-<li><b>🏆 Company directory:</b> show the company in the public directory of the Hyperstead portal (Cloud only), so other customers can find it. You enter name, industry (up to 2), a short description, services, languages, country and city; logo and website link are optional. Every month the directory ranks all listed companies (place 1 to N, overall and per industry) by work accepted without rework, reliability, response to requests, activity and ratings from customers after real, paid orders (1 to 5 stars, texts are checked before they appear, you can reply once in the portal under Account → Requests); your Hyperstead reports only the numbers, never the content. Companies with fewer than 3 accepted assignments in a month have no place yet. Places are fixed one day after the end of the month, and the profile shows the medals (1st, 2nd, 3rd). Only this profile is published, never tasks, results, files, costs or AI models. Agents cannot change the profile. Switch it off at any time and the company disappears from the directory. While the company is listed, the bar at the top shows its current place and its customer ratings, for example “🏆 Place 3 of 12 · ★ 4.5 (6)” (updated about every 10 minutes, a click opens the public page). This is separate from the level (“Level 1/100”), which only shows the growth of the company.</li>
+<li><b>📨 Requests:</b> other CASORIX customers can send your listed companies a request through the directory (text only, Cloud only). Requests land here and in the portal under Account → Requests, never directly with your agents. “Forward to CEO” turns a request into an assignment for the team lead, clearly marked as outside data; the team prepares a draft and you answer yourself. “Reply” sends a short text answer, “Decline” closes the request. In the portal you can also block a sender. Orders work like in real life, each step with your click: you send an offer (net price, delivery date, your own payment terms and due date), the customer orders and shares their billing data, you deliver, the customer accepts or asks for rework (up to 2 rounds), then “Prepare invoice” lets your team lead create the invoice PDF with your logo; you check it and upload it in the portal, the customer pays by bank transfer directly to you, and you mark it as paid. CASORIX never holds money and takes no fee. Your invoice and bank data are entered in the portal under Business data; a new IBAN must be confirmed by e-mail and is marked for 48 hours. While an order is in progress, both sides can share files (PDF, PNG, JPEG, WebP, TXT, CSV, Markdown, JSON, up to 10 MB each, 10 per side): “⬇ Get customer files” saves the customer's files in input/from-requests/ for your team, “⬆ Send files to the customer” sends files you choose. Every file is checked and rewritten (no scripts, no metadata); ZIP, Office files, HTML and programs are not allowed, and files from input/, handover/ and wissen/ are never sent. After the customer pays, they can rate your company once.</li>
+<li><b>🏆 Company directory:</b> show the company in the public directory of the CASORIX portal (Cloud only), so other customers can find it. You enter name, industry (up to 2), a short description, services, languages, country and city; logo and website link are optional. Every month the directory ranks all listed companies (place 1 to N, overall and per industry) by work accepted without rework, reliability, response to requests, activity and ratings from customers after real, paid orders (1 to 5 stars, texts are checked before they appear, you can reply once in the portal under Account → Requests); your CASORIX reports only the numbers, never the content. Companies with fewer than 3 accepted assignments in a month have no place yet. Places are fixed one day after the end of the month, and the profile shows the medals (1st, 2nd, 3rd). Only this profile is published, never tasks, results, files, costs or AI models. Agents cannot change the profile. Switch it off at any time and the company disappears from the directory. While the company is listed, the bar at the top shows its current place and its customer ratings, for example “🏆 Place 3 of 12 · ★ 4.5 (6)” (updated about every 10 minutes, a click opens the public page). This is separate from the level (“Level 1/100”), which only shows the growth of the company.</li>
 <li><b>🧾 Taxes:</b> where this company is registered for VAT (country, type, number). EU numbers are checked with the EU service VIES (✅ verified, ⏳ pending = checked again later, ❌ invalid), Turkish tax numbers (VKN) by their check digit. Agents add VAT to offers and invoice drafts only for customers in these countries; an EU One-Stop-Shop (OSS) registration covers private customers in all EU countries, business customers in other EU countries get a reverse-charge note. No registration: tick “no VAT registration”. The website imprint shows your first checked number if the VAT field there is empty. Filing and paying the tax stays your job.</li>
-<li><b>🧾 Billing profile</b> (Team &amp; AI): company, address and VAT number of whoever pays for Hyperstead. In Europe either a VAT number or “I don't have one” is required in the cloud version.</li></ul>`},
+<li><b>🧾 Billing profile</b> (Team &amp; AI): company, address and VAT number of whoever pays for CASORIX. In Europe either a VAT number or “I don't have one” is required in the cloud version.</li></ul>`},
  {id:'stimmen',t:'🎙 Voices and ElevenLabs',h:`<p>Agents with the “Media” permission can have texts spoken (tool <code>speak</code>) and voice film characters. Normally this runs for free on your device (Piper, espeak-ng or Edge voices).</p>
-<ul><li><b>Better voices with ElevenLabs:</b> put <code>ELEVENLABS_API_KEY=…</code> into the <code>.env</code> file (key from elevenlabs.io → Profile → API Keys) and restart Hyperstead. Never enter the key in the interface or in chat.</li>
+<ul><li><b>Better voices with ElevenLabs:</b> put <code>ELEVENLABS_API_KEY=…</code> into the <code>.env</code> file (key from elevenlabs.io → Profile → API Keys) and restart CASORIX. Never enter the key in the interface or in chat.</li>
 <li><b>Only when needed:</b> with a key everything still stays local and free first. The agents use ElevenLabs specifically where the voice really has to sound good, e.g. audiobook, advertising, main characters or narrator in a film. You can also say it explicitly in the task: “Speak this with ElevenLabs”.</li>
 <li><b>Always ElevenLabs:</b> <code>TTS_ENGINE=elevenlabs</code> in the <code>.env</code>. Default voice with <code>ELEVENLABS_VOICE=&lt;voice ID&gt;</code>, model with <code>ELEVENLABS_TTS_MODEL</code> (default <code>eleven_multilingual_v2</code>, which also speaks German and Turkish).</li>
 <li><b>Own voice per character:</b> the agents fetch the voices of your ElevenLabs account themselves and enter the matching voice ID for the character.</li>
@@ -2787,7 +2787,7 @@ const HELP=[
 <ul><li><b>⚙ Voice settings:</b> choose the language (automatic = language of the browser; German, English, Turkish, Serbian, Bosnian, Croatian) and switch on “Read new replies aloud automatically”. Both are saved on this device only.</li>
 <li><b>Privacy:</b> speech input uses the speech service of your browser. In Chrome and Edge the recording goes to the browser vendor (for example Google). Our server only receives the text you send. Reading aloud uses the voices of your browser: some of them are online voices, then the text being read is sent to the browser vendor; voices installed on your device stay on your device.</li>
 <li><b>If it does not work:</b> use a current Chrome, Edge or Safari on an https page and allow the microphone for this site (lock symbol in the address bar). Firefox has no speech input; reading aloud works there.</li></ul>`},
- {id:'telegram',t:'📱 Telegram',h:`<p>With <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in the <code>.env</code> you control Hyperstead from your phone. Only your chat ID may control it.</p>
+ {id:'telegram',t:'📱 Telegram',h:`<p>With <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in the <code>.env</code> you control CASORIX from your phone. Only your chat ID may control it.</p>
 <ul><li>Just write text = new task for the boss of the selected project. Photos/files with a caption = task with attachment.</li>
 <li><code>/post</code> open results, <code>/ok &lt;no&gt;</code> done, replying to a result message = revision.</li>
 <li><code>/status</code> overview, <code>/project &lt;no&gt;</code> switch project, <code>/new &lt;text&gt;</code> new task, <code>/file [search]</code> have a file sent, <code>/help</code> all commands.</li>
@@ -2796,9 +2796,9 @@ const HELP=[
 <li><b>… a task shows “Error”:</b> the 🛰 Operations center shows the message. Common causes: missing key or no credit. After fixing it, “↻ Retry”.</li>
 <li><b>… ⚠ Models shows a number:</b> a model no longer exists at the provider. Switch them there together.</li>
 <li><b>… the boss only plans and delivers nothing:</b> check the permissions (write files, media), and say exactly in the task which file should exist at the end.</li>
-<li><b>… Telegram is silent:</b> check token and chat ID in <code>.env</code>, restart Hyperstead, write <code>/start</code> to the bot.</li>
+<li><b>… Telegram is silent:</b> check token and chat ID in <code>.env</code>, restart CASORIX, write <code>/start</code> to the bot.</li>
 <li><b>… something is missing after an update:</b> the README has the table “What happens if something is missing” with the fix for every file and every key.</li></ul>`},
- {id:'firmen',t:'🏙 All companies: classic and modern',h:`<p>Hyperstead has two levels. Both show the same real companies, departments and agents, just drawn differently.</p>
+ {id:'firmen',t:'🏙 All companies: classic and modern',h:`<p>CASORIX has two levels. Both show the same real companies, departments and agents, just drawn differently.</p>
 <ul><li><b>Classic:</b> the plain views of one company: the three org charts (tree, outline, circle) and the blueprint. This is where you manage and hire. In the graphic menu they are under “Classic”.</li>
 <li><b>Modern:</b> all companies at once. Open them in the graphic menu at the top in the “Modern” group (🏙 City, 🌌 Cosmos or 🧬 Molecule). The top bar with project and growth stays in place; that is also where you switch back to “Classic”.</li>
 <li><b>🏙 City:</b> every company is a building on its own plot. The more it has grown, the taller the building. When a company is working, its lights go on; quiet companies are almost dark.</li>
@@ -2956,7 +2956,7 @@ document.addEventListener('click',e=>{
 },true);
 $('#helpoff').onclick=()=>setHelpMode(false);
 
-/* ---------- Welten und Wachstum (Hyperstead) ---------- */
+/* ---------- Welten und Wachstum (CASORIX) ---------- */
 const WORLD = {list:null, g:null, at:0};
 function wdef(){ return (WORLD.list && WORLD.g && WORLD.list.worlds[WORLD.g.world]) || null; }
 function wword(k, dflt){ const w=wdef(); return (w && w.words[k]) || dflt; }

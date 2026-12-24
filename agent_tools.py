@@ -36,7 +36,7 @@ import win_pfade
 
 win_pfade.erweitern()  # Windows: nachinstallierte Programme (winget, Tesseract, Git-Bash ...) ohne neues Fenster finden
 
-UA = "Mozilla/5.0 (compatible; Hyperstead/1.0; self-hosted agent team)"
+UA = "Mozilla/5.0 (compatible; CASORIX/1.0; self-hosted agent team)"
 MAX_PAGE_BYTES = 2_000_000
 MAX_IMAGE_BYTES = 8_000_000
 PAGE_CHARS = 7000        # Text pro Seite, der ans Modell geht
@@ -120,7 +120,7 @@ TOOLS = {
                                  'The image is only attached to the next round: write down right away what you see'),
     "copy_files": ("write_files", '{"tool": "copy_files", "from": "site", "to": "www", "move": false}  Copy a file or a whole folder within the project folder '
                                   '(move true = move). Example: take over a finished site from site/ to www/. Existing files are overwritten'),
-    "world_package": ("write_files", '{"tool": "world_package", "folder": "output/world-medieval"}  CHECK AND PACK A HYPERSTEAD WORLD: the folder holds '
+    "world_package": ("write_files", '{"tool": "world_package", "folder": "output/world-medieval"}  CHECK AND PACK A CASORIX WORLD: the folder holds '
                                      'the pictures (PNG/WebP/JPEG/SVG) and world.json. Runs the same checks as the portal upload (roles, stages, buildings, '
                                      'spots for layout scene, picture sizes, background cut-out) and writes output/<folder name>.zip for the owner to upload '
                                      'in the portal (Design studio, "Just upload"). On ERROR fix the files and call it again'),
@@ -1711,7 +1711,7 @@ def copy_files(root, src, dst, move=False):
     return f"{n} file(s) {'moved' if move else 'copied'}: {src} -> {dst}"
 
 
-# ------------------------------------------------------------------ Welt-Paket fuer Hyperstead (Wunsch ABI 2026-12-15)
+# ------------------------------------------------------------------ Welt-Paket fuer CASORIX (Wunsch ABI 2026-12-15)
 WORLD_ZIP_MAX = 50 * 1024 * 1024  # wie QUICK_ZIP_MAX im Portal
 
 
@@ -2733,7 +2733,7 @@ _VOICES_EDGE = {"de": "de-DE-KatjaNeural", "en": "en-US-AriaNeural", "tr": "tr-T
 
 def _piper_info():
     """(Kommando, Modell, Problem) fuer Piper. Sucht im venv und in models/piper/, damit PATH und .env nicht stimmen muessen.
-    PIPER_MODEL darf ~, Anfuehrungszeichen oder einen Pfad relativ zum Hyperstead-Ordner haben; zeigt es ins Leere, gilt die
+    PIPER_MODEL darf ~, Anfuehrungszeichen oder einen Pfad relativ zum CASORIX-Ordner haben; zeigt es ins Leere, gilt die
     Stimme aus models/piper/ (Pi 2026-12-20: Selbsttest meldete 'not set up', obwohl install.sh die Stimme geladen hatte)."""
     here = Path(__file__).resolve().parent
     exe = shutil.which("piper") or next((str(x) for x in (Path(sys.executable).parent / "piper", Path(sys.executable).parent / "piper.exe",

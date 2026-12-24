@@ -2,7 +2,7 @@
 
 Hallo CEO, das ist der erste Auftrag für Steadforge Labs. Bitte antworte mir immer auf Deutsch.
 
-Ziel: Verschaffe dir und dem Team einen vollständigen Überblick über Hyperstead und lege mir einen ersten Verbesserungsplan vor.
+Ziel: Verschaffe dir und dem Team einen vollständigen Überblick über CASORIX und lege mir einen ersten Verbesserungsplan vor.
 In diesem Auftrag wird NICHTS veröffentlicht: kein Push, kein Pull Request, kein Merge, kein Release, kein Deployment.
 
 1. Arbeitsort: Der CTO prüft, ob es im Projektordner den Ordner repo/ gibt. Wenn nicht:
@@ -12,7 +12,7 @@ In diesem Auftrag wird NICHTS veröffentlicht: kein Push, kein Pull Request, kei
    technische Schulden, alles, was eine Cloud-Version mit vielen Kunden verhindert (z. B. eine SQLite-Datei für alle, ein Besitzer-Login).
 3. Tests (QA & Security): python -m pytest -q tests im Ordner repo ausführen, Ergebnis festhalten. Sicherheitsprüfung auf Geheimnisse im Code,
    fehlende Rechteprüfungen und Risiken für einen Mehrkunden-Betrieb. Ergebnis als TEST_REPORT.md.
-4. SaaS-Zielbild (Cloud-Architekt + Product & Business): Wie wird Hyperstead mandantenfähig (Konten, Login, Datentrennung,
+4. SaaS-Zielbild (Cloud-Architekt + Product & Business): Wie wird CASORIX mandantenfähig (Konten, Login, Datentrennung,
    verschlüsselte API-Schlüssel der Kunden, Abos, Limits je Paket, Hosting, Backups)? Schlagt 3 bis 4 Pakete vor (Leistungen und Grenzen,
    Preise mit Marktvergleich und Quellen). Entscheidungen als ADR in docs/adr/.
 5. Team: Prüfe, ob das Team für diesen Plan reicht. Stelle bei Bedarf passende Mitarbeiter ein (mit klaren Rollen, Pflichten und nur den

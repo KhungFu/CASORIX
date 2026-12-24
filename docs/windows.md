@@ -1,6 +1,6 @@
-# Hyperstead unter Windows 10/11
+# CASORIX unter Windows 10/11
 
-Hyperstead läuft auch unter Windows. Oberfläche, Agenten, alle API-Anbieter, Telegram, Suche, Bilder,
+CASORIX läuft auch unter Windows. Oberfläche, Agenten, alle API-Anbieter, Telegram, Suche, Bilder,
 PDF/Word, Zeitpläne und Verbindungen funktionieren wie auf dem Pi. Ein paar Linux-Werkzeuge fehlen
 (Liste unten). Getestet ist die Windows-Variante bisher nur in der Entwicklungsumgebung (Linux), noch nicht auf
 einem echten Windows-Rechner.
@@ -10,7 +10,7 @@ einem echten Windows-Rechner.
 **Phase 1 – beide laufen (Laptop zum Ausprobieren):**
 
 - Der Pi bleibt das Hauptsystem mit Telegram und den echten Firmen.
-- Auf dem Laptop Hyperstead neu installieren (Schritte 1–4) und mit einer Testfirma ausprobieren.
+- Auf dem Laptop CASORIX neu installieren (Schritte 1–4) und mit einer Testfirma ausprobieren.
 - In der `.env` des Laptops `TELEGRAM_BOT_TOKEN` und `TELEGRAM_CHAT_ID` **leer** lassen. Telegram erlaubt nur
   einen Abholer je Bot, sonst gehen Nachrichten verloren.
 - Die API-Keys aus der `.env` des Pi dürfen auf beiden stehen.
@@ -20,10 +20,10 @@ einem echten Windows-Rechner.
 
 **Phase 2 – Umzug, der Laptop ersetzt den Pi:**
 
-1. Auf dem Laptop Hyperstead beenden (Fenster schließen). Die Testdaten werden gleich überschrieben:
+1. Auf dem Laptop CASORIX beenden (Fenster schließen). Die Testdaten werden gleich überschrieben:
    bei Bedarf `data.db` und `workspace` vorher umbenennen.
 2. Auf dem Pi: `sudo systemctl stop hyperstead`
-3. Vom Pi in den Hyperstead-Ordner des Laptops kopieren: `data.db`, den ganzen Ordner `workspace/` und `.env`.
+3. Vom Pi in den CASORIX-Ordner des Laptops kopieren: `data.db`, den ganzen Ordner `workspace/` und `.env`.
    Am einfachsten in PowerShell auf dem Laptop (Benutzer und Pfad auf dem Pi anpassen):
 
    ```powershell
@@ -64,7 +64,7 @@ Ohne Git: auf GitHub (angemeldet) **Code → Download ZIP**, entpacken, z. B. na
 
 ## 2. Installieren
 
-Python 3.10 oder neuer muss installiert sein (`py --version`). Dann im Hyperstead-Ordner:
+Python 3.10 oder neuer muss installiert sein (`py --version`). Dann im CASORIX-Ordner:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1
@@ -79,7 +79,7 @@ Teile mit Befehl und Größe. **Vor jeder Installation kommt eine Frage**, beant
 
 | Teil | Wozu | Wie es installiert wird |
 | --- | --- | --- |
-| Python-Pakete | Hyperstead selbst (nach einem Update mit geänderter `requirements.txt`) | `pip install -r requirements.txt` |
+| Python-Pakete | CASORIX selbst (nach einem Update mit geänderter `requirements.txt`) | `pip install -r requirements.txt` |
 | ffmpeg + ffprobe | Video, Filmstudio, Sprachausgabe, YouTube | `winget install -e --id Gyan.FFmpeg` |
 | Piper | gute deutsche Offline-Stimme | `pip install piper-tts` + Stimme `de_DE-thorsten-medium` nach `models\piper` |
 | edge-tts | Online-Stimmen für Türkisch, Englisch … (Rückfall, wenn Piper die Sprache nicht hat) | `pip install edge-tts` |
@@ -95,7 +95,7 @@ Teile mit Befehl und Größe. **Vor jeder Installation kommt eine Frage**, beant
 | Node.js, TypeScript | JavaScript/TypeScript prüfen, Remotion | `winget … OpenJS.NodeJS.LTS`, `npm install -g typescript` |
 | Java, Go, GCC, Git-Bash, Ruby, PHP, Lua | `check_code` | `winget …` (Temurin 21 JDK, GoLang.Go, WinLibs, Git.Git, Ruby 3.3, PHP 8.3, DEVCOM.Lua) |
 
-Programme, die winget oder Tesseract nicht in den PATH legen, findet Hyperstead trotzdem: beim Start wird PATH aus
+Programme, die winget oder Tesseract nicht in den PATH legen, findet CASORIX trotzdem: beim Start wird PATH aus
 der Registry neu gelesen und um die bekannten Installationsordner ergänzt (`win_pfade.py`). Ein neues Fenster ist
 nicht nötig. Für Programme aus winget erscheint teils eine Windows-Sicherheitsabfrage (Administrator).
 
@@ -108,7 +108,7 @@ Dann im Browser: <http://127.0.0.1:8787>
 
 Die Startdatei prüft vorher dieselben Voraussetzungen. Fehlt etwas, zeigt sie die Liste und fragt einmal:
 `j` = einzeln fragen und installieren, `n` = diesmal nicht, `x` = beim Start nie mehr fragen. Ohne Antwort startet
-Hyperstead nach 20 Sekunden einfach, so bleibt der Autostart nie hängen. Mit `n` abgelehnte Teile merkt sich
+CASORIX nach 20 Sekunden einfach, so bleibt der Autostart nie hängen. Mit `n` abgelehnte Teile merkt sich
 `.voraussetzungen-nein`, der Start fragt danach nicht mehr, `install.ps1` fragt wieder. Läuft der Bildrechner nicht
 (`IMAGE_PROVIDER=sdcpp` auf diesem Laptop), bietet der Start an, ihn in einem eigenen Fenster zu starten.
 
@@ -119,7 +119,7 @@ Prüfen, was geht: `python selftest.py`
 In `.env`: `HOST=0.0.0.0` (APP_TOKEN muss gesetzt sein). Dann einmal als Administrator:
 
 ```bat
-netsh advfirewall firewall add rule name="Hyperstead" dir=in action=allow protocol=TCP localport=8787 profile=private
+netsh advfirewall firewall add rule name="CASORIX" dir=in action=allow protocol=TCP localport=8787 profile=private
 powercfg /change standby-timeout-ac 0
 ```
 
@@ -141,7 +141,7 @@ SDCPP_URL=http://127.0.0.1:1234
 
 Solange auch der Pi den Bildrechner nutzt, bleibt `--listen-ip 0.0.0.0` samt Firewall-Regel. Nach dem Umzug reicht
 `--listen-ip 127.0.0.1`, dann entfällt die Firewall-Regel für Port 1234.
-Achtung: Der Bildrechner braucht rund 5,5 GB RAM, Windows 2–3 GB, Hyperstead etwa 0,2 GB. Mit 8 GB wird
+Achtung: Der Bildrechner braucht rund 5,5 GB RAM, Windows 2–3 GB, CASORIX etwa 0,2 GB. Mit 8 GB wird
 das knapp. Andere Programme (Browser mit vielen Tabs) beim Bildermachen schließen. Ollama zusätzlich auf
 dem Laptop passt nicht mehr.
 

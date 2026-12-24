@@ -1,5 +1,5 @@
 """Angebot, Auftrag, Rechnung zwischen Kunden-Firmen (Paket F3b): jeder Schritt per Klick eines Menschen, Rechnung als entschaerfte PDF,
-Rechnungsdaten nur fuer die Beteiligten, IBAN-Aenderung mit Bestaetigung, Erinnerung und Zahlungsmoral, kein Geld bei Hyperstead."""
+Rechnungsdaten nur fuer die Beteiligten, IBAN-Aenderung mit Bestaetigung, Erinnerung und Zahlungsmoral, kein Geld bei CASORIX."""
 import importlib
 import io
 import json
@@ -200,7 +200,7 @@ def test_ueberfaellig_erinnerung_und_zahlungsmoral(P, monkeypatch):
     assert P.pay_record(2) == (1, 0)
     # neue Anfrage desselben Kunden: Firma sieht die Zahl, keine Sperre
     buyer.post("/firm/c1/1/request", data={"_csrf": buyer.t, "from": "me", "subject": "More", "body": "Another website please, thanks."})
-    assert "1 overdue invoice with Hyperstead companies" in seller.get("/account/requests").get_data(as_text=True)
+    assert "1 overdue invoice with CASORIX companies" in seller.get("/account/requests").get_data(as_text=True)
     P.anonymize_customer(2)
     assert P.q_all("SELECT * FROM orders") == [] and P.q_all("SELECT * FROM billing WHERE customer=2") == []
 

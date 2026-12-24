@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Claude-CLI (dein Abo) fuer Hyperstead pruefen, aktualisieren und bei Bedarf neu anmelden (Raspberry Pi / Linux).
+# Claude-CLI (dein Abo) fuer CASORIX pruefen, aktualisieren und bei Bedarf neu anmelden (Raspberry Pi / Linux).
 #
-# Aufruf im Hyperstead-Ordner, als DERSELBE Benutzer, unter dem Hyperstead laeuft (nicht mit sudo):
+# Aufruf im CASORIX-Ordner, als DERSELBE Benutzer, unter dem CASORIX laeuft (nicht mit sudo):
 #   ./deploy/claude-erneuern.sh             pruefen, aktualisieren, bei Bedarf neu anmelden
 #   ./deploy/claude-erneuern.sh --pruefen   nur pruefen (z. B. fuer cron), Exitcode 0 = ok, 1 = Anmeldung noetig, 2 = claude fehlt
 #   ./deploy/claude-erneuern.sh --neu       sofort ein neues Langzeit-Token holen (z. B. kurz vor Ablauf)
 #
 # Das Langzeit-Token aus "claude setup-token" gilt ein Jahr. Es landet in tokens/claude-oauth-token.txt (nur fuer dich lesbar).
-# Hyperstead liest die Datei bei jedem Aufruf, ein Neustart ist nicht noetig.
+# CASORIX liest die Datei bei jedem Aufruf, ein Neustart ist nicht noetig.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 TOKDIR="${PCL_TOKENS_DIR:-$PWD/tokens}"
@@ -19,12 +19,12 @@ schritt() { [ "$MODUS" = "--pruefen" ] || printf '\n== %s\n' "$1"; }
 ok() { [ "$MODUS" = "--pruefen" ] || printf '   ok: %s\n' "$1"; }
 
 if [ "$(id -u)" = "0" ]; then
-  echo "Bitte nicht mit sudo/root starten: claude meldet sich je Benutzer an. Als der Benutzer starten, unter dem Hyperstead laeuft."
+  echo "Bitte nicht mit sudo/root starten: claude meldet sich je Benutzer an. Als der Benutzer starten, unter dem CASORIX laeuft."
   exit 1
 fi
 
 teste() {
-  # Wie Hyperstead: ohne API-Keys in der Umgebung (sonst rechnet claude ueber den Key statt ueber das Abo ab)
+  # Wie CASORIX: ohne API-Keys in der Umgebung (sonst rechnet claude ueber den Key statt ueber das Abo ab)
   local envs=(env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN)
   if [ -s "$TOKFILE" ]; then
     envs+=("CLAUDE_CODE_OAUTH_TOKEN=$(tr -d '\r\n ' < "$TOKFILE")")
@@ -37,7 +37,7 @@ teste() {
 token_alter() {
   [ -s "$TOKFILE" ] || return 0
   local tage=$(( ( $(date +%s) - $(stat -c %Y "$TOKFILE") ) / 86400 ))
-  ok "Langzeit-Token ist $tage Tage alt (gilt 365 Tage, Hyperstead warnt per Telegram 30 Tage vorher)"
+  ok "Langzeit-Token ist $tage Tage alt (gilt 365 Tage, CASORIX warnt per Telegram 30 Tage vorher)"
 }
 
 # 1. Ist claude installiert?
@@ -67,7 +67,7 @@ if [ "$MODUS" != "--pruefen" ]; then
 fi
 
 # 3. Funktioniert claude -p?
-schritt "3/4 claude -p testen (wie Hyperstead)"
+schritt "3/4 claude -p testen (wie CASORIX)"
 if [ "$MODUS" != "--neu" ] && teste; then
   ok "claude -p antwortet"
   token_alter
@@ -104,7 +104,7 @@ ok "gespeichert in $TOKFILE (nur fuer dich lesbar)"
 
 if teste; then
   ok "claude -p antwortet mit dem neuen Token"
-  echo -e "\nFertig. Hyperstead nutzt das Token ab dem naechsten Aufruf, ohne Neustart."
+  echo -e "\nFertig. CASORIX nutzt das Token ab dem naechsten Aufruf, ohne Neustart."
   exit 0
 fi
 echo "   Auch mit dem neuen Token kommt keine Antwort:"

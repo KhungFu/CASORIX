@@ -15,7 +15,7 @@ PW_MIN, PW_MAX = 10, 200
 USER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$")
 MAIL_RE = re.compile(r"^[^@\s<>\"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 COMMON = {"password", "passwort", "1234567890", "qwertzuiop", "qwertyuiop", "0123456789", "password123", "passwort123",
-          "hyperstead", "hyperstead1", "abcdefghij", "iloveyou12"}
+          "hyperstead", "hyperstead1", "casorix", "casorix1", "casorix123", "abcdefghij", "iloveyou12"}
 VERIFY_HOURS = 24
 
 

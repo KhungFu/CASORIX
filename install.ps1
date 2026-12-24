@@ -1,6 +1,6 @@
-# Hyperstead unter Windows einrichten: venv + Abhaengigkeiten + .env mit zufaelligem Passwort,
+# CASORIX unter Windows einrichten: venv + Abhaengigkeiten + .env mit zufaelligem Passwort,
 # danach Pruefung aller Voraussetzungen mit Rueckfrage vor jeder Installation (voraussetzungen.py)
-# Aufruf in PowerShell im Hyperstead-Ordner:  powershell -ExecutionPolicy Bypass -File install.ps1
+# Aufruf in PowerShell im CASORIX-Ordner:  powershell -ExecutionPolicy Bypass -File install.ps1
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 

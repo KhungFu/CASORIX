@@ -1,7 +1,7 @@
 # Firmen-Webseiten mit eigener Domain und Auftragsformular
 
-Wunsch ABI 2026-11-12: Die Firmen in Hyperstead sollen in der echten Welt erreichbar sein. Wer z. B. eine Werbeagentur in Bursa sucht,
-findet die Webseite der Firma und kann dort einen Auftrag geben. Hyperstead ist dabei nur die **Plattform** (wie Shopify):
+Wunsch ABI 2026-11-12: Die Firmen in CASORIX sollen in der echten Welt erreichbar sein. Wer z. B. eine Werbeagentur in Bursa sucht,
+findet die Webseite der Firma und kann dort einen Auftrag geben. CASORIX ist dabei nur die **Plattform** (wie Shopify):
 Betreiber der Webseite ist der Kunde. Er trägt die Pflichtangaben ein und haftet für Inhalt und Aufträge.
 
 ## So geht eine Firma online
@@ -19,7 +19,7 @@ Eine Domain kann nur ein Projekt nutzen, die Adresse der Plattform selbst ist ge
 
 ## Was Besucher sehen
 - Die Seiten aus `.public/`, ohne Anmeldung. Unter der Kundendomain sind Oberfläche und `/api/` **nicht** erreichbar.
-- In jede HTML-Seite setzt Hyperstead unten eine Fußzeile: Auftrag anfragen, Impressum, Datenschutz und den Hinweis,
+- In jede HTML-Seite setzt CASORIX unten eine Fußzeile: Auftrag anfragen, Impressum, Datenschutz und den Hinweis,
   dass die Firma mit KI-Agenten arbeitet und ein Mensch jeden Auftrag prüft.
 - Erzeugte Seiten: `/impressum` (`/imprint`, `/kunye`), `/datenschutz` (`/privacy`, `/gizlilik`), `/auftrag` (`/order`, `/siparis`).
   Die Texte sind ein Ausgangspunkt, keine Rechtsberatung. Die Datenschutzseite nennt die KI-Anbieter, die die Agenten der Firma nutzen.
@@ -35,13 +35,13 @@ Eine Domain kann nur ein Projekt nutzen, die Adresse der Plattform selbst ist ge
 
 ## HTTPS mit Caddy
 Beispiel `deploy/cloud/Caddyfile`: feste Adresse für die Oberfläche des Kunden, alle anderen Domains per `on_demand_tls`. Caddy fragt vor
-jedem neuen Zertifikat `GET /_domain_ok?domain=…`; Hyperstead antwortet nur für veröffentlichte Firmen mit 200. In der Instanz
+jedem neuen Zertifikat `GET /_domain_ok?domain=…`; CASORIX antwortet nur für veröffentlichte Firmen mit 200. In der Instanz
 `TRUST_PROXY=1` setzen, damit Spamschutz und Login-Sperre die echte Besucher-IP sehen.
 
 ## Noch nicht enthalten
 - Mehrere Kunden-Container hinter einem Caddy (Zuordnung Domain → Container) kommt mit dem Kundenportal.
 - Prüfung, ob dem Kunden die Domain gehört (TXT-Eintrag). Heute reicht, dass die Domain auf den Server zeigt.
-- Antworten per E-Mail aus Hyperstead, Shop mit Bezahlung (Stripe Connect), Besucherstatistik.
+- Antworten per E-Mail aus CASORIX, Shop mit Bezahlung (Stripe Connect), Besucherstatistik.
 
 ## Technik
 `public_sites.py` (reine Hilfsfunktionen, Texte), in `app.py`: `public_cfg` (`settings public:<pid>`), `public_host_map` (Host → Projekt,

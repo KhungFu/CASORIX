@@ -7,7 +7,7 @@ Dort steht der Knopf **🖨 Drucken**. Ein Klick fragt kurz nach („Abendberich
 ## Einrichten in drei Schritten
 
 1. **Drucker im Betriebssystem verbinden** (einmalig, siehe unten für Pi und Windows).
-2. In Hyperstead links **🖨 Drucker** öffnen, den Drucker wählen, mit **🧾 Testseite drucken** prüfen, ob es der richtige ist, dann **Speichern**.
+2. In CASORIX links **🖨 Drucker** öffnen, den Drucker wählen, mit **🧾 Testseite drucken** prüfen, ob es der richtige ist, dann **Speichern**.
 3. Im selben Fenster **✅ Drucken erlauben**. Das ist ein Recht des CEO („Darf Abendberichte drucken“, auch im
    Einstellungen-Reiter des CEO). Mit **⛔ Drucken sperren** ist der Knopf wieder gesperrt.
 
@@ -23,11 +23,11 @@ sudo lpadmin -p Buero -E -v ipp://192.168.1.50/ipp/print -m everywhere   # IP de
 lpstat -e                                            # muss "Buero" zeigen
 ```
 
-**„Gefunden“ heißt noch nicht „eingerichtet“.** `lpstat -e` (und damit die Liste in Hyperstead) zeigt auch Drucker,
+**„Gefunden“ heißt noch nicht „eingerichtet“.** `lpstat -e` (und damit die Liste in CASORIX) zeigt auch Drucker,
 die sich nur im Netzwerk melden. CUPS kann auf ihnen oft nicht drucken, solange sie nicht als Warteschlange angelegt
-sind: Die Testseite kommt dann nicht heraus. Hyperstead markiert sie als „(found on the network, not set up)“. Ein
+sind: Die Testseite kommt dann nicht heraus. CASORIX markiert sie als „(found on the network, not set up)“. Ein
 Klick auf **🔧 Set up printer** legt sie einmalig an (`lpadmin -p NAME -E -v ADRESSE -m everywhere -o printer-is-shared=true`).
-Darf der Hyperstead-Benutzer keine Drucker ändern (nicht in der Gruppe `lpadmin`), zeigt die Meldung den fertigen
+Darf der CASORIX-Benutzer keine Drucker ändern (nicht in der Gruppe `lpadmin`), zeigt die Meldung den fertigen
 `sudo lpadmin …`-Befehl. Kann der Drucker nicht treiberlos drucken (ältere Geräte), braucht er einen Modelltreiber (unten).
 
 Ein an einem Windows-Rechner **freigegebener** Drucker geht über Samba, aber **nie mit `-m raw`**: Dann schickt CUPS
@@ -44,9 +44,9 @@ Der Windows-Rechner muss dafür eingeschaltet sein. Moderne Netzwerkdrucker lieb
 
 ## Windows-Laptop
 
-**Eigene Drucker des Laptops:** Hyperstead liest die Liste direkt aus der Windows-Druckwarteschlange (`winspool`,
+**Eigene Drucker des Laptops:** CASORIX liest die Liste direkt aus der Windows-Druckwarteschlange (`winspool`,
 wie das Druckmenü jedes Programms), ohne PowerShell. Alle lokal installierten und verbundenen Drucker erscheinen,
-der Windows-Standarddrucker steht vorn und ist vorausgewählt. Nur wenn das scheitert, fragt Hyperstead PowerShell
+der Windows-Standarddrucker steht vorn und ist vorausgewählt. Nur wenn das scheitert, fragt CASORIX PowerShell
 (`Get-Printer`, dann `Win32_Printer`). Gedruckt wird mit `Out-Printer` (Zeitlimit `PCL_PRINT_WIN_TIMEOUT`, Std. 120 s,
 weil PowerShell auf langsamen Laptops lange startet); fehlt PowerShell, druckt Notepad (`notepad /pt`).
 
@@ -55,9 +55,9 @@ Windows zeigt nur Drucker, die **in Windows** eingerichtet sind. Weitere Drucker
 
 **Drucker in Windows hinzufügen:** Einstellungen › Bluetooth und Geräte › **Drucker & Scanner** › Gerät hinzufügen
 (installiert einen Windows-Treiber). Ein freigegebener Drucker lässt sich auch mit `\\SERVER\DruckerName` verbinden.
-Danach erscheint er unter 🖨 Drucker (Hyperstead fragt `Get-Printer` ab, notfalls `Win32_Printer`, und druckt mit
+Danach erscheint er unter 🖨 Drucker (CASORIX fragt `Get-Printer` ab, notfalls `Win32_Printer`, und druckt mit
 `Out-Printer`). Stehen nur „Microsoft Print to PDF“, „OneNote“ oder „Fax“ in der Liste, ist noch kein echter Drucker
-verbunden; das sagt Hyperstead dann auch. Kann Windows die Drucker gar nicht lesen, steht der Fehler im Fenster (meist
+verbunden; das sagt CASORIX dann auch. Kann Windows die Drucker gar nicht lesen, steht der Fehler im Fenster (meist
 läuft der Dienst „Druckwarteschlange“/„Print Spooler“ nicht: `services.msc`).
 
 ## Entfernte Drucker (IP, Adresse, Cloud, E-Mail)
@@ -65,7 +65,7 @@ läuft der Dienst „Druckwarteschlange“/„Print Spooler“ nicht: `services.
 Unter 🖨 Printer bei **Remote printers** je Zeile eine Adresse eintragen, **Use** klicken. Die eigenen Drucker des
 Rechners bleiben oben in der Liste, die entfernten stehen darunter. Gedruckt wird erst nach deiner Bestätigung.
 
-| Eintrag | Beispiel | Was Hyperstead macht |
+| Eintrag | Beispiel | Was CASORIX macht |
 |---|---|---|
 | IP oder Name eines Netzwerkdruckers | `192.168.0.223`, `EPSON3B79F0.local` | Spricht den Drucker direkt per IPP an (sucht `/ipp/print`). Schickt PDF, kann der Drucker das nicht, JPEG je Seite. Kein Treiber nötig. |
 | Volle Drucker-Adresse (auch im Internet) | `ipp://drucker.example.com/ipp/print`, `ipps://…` | Wie oben, genau diese Adresse. `ipps://` = verschlüsselt (Zertifikat muss gültig sein). |
@@ -86,12 +86,12 @@ Statt im Fenster gehen die Adressen auch als `PCL_REMOTE_PRINTERS=192.168.0.223,
 `.env` (das alte `PCL_CUPS_SERVER` gilt weiter). 🩺 Check printer zeigt bei entfernten Druckern Zustand, Meldungen
 (z. B. „out of paper“), unterstützte Formate und wartende Aufträge.
 
-**Windows druckt jetzt so:** zuerst `Out-Printer`; scheitert das (z. B. „Das Handle ist ungültig“, wenn Hyperstead ohne
+**Windows druckt jetzt so:** zuerst `Out-Printer`; scheitert das (z. B. „Das Handle ist ungültig“, wenn CASORIX ohne
 Konsolenfenster läuft), mit .NET `PrintDocument`, zuletzt mit Notepad.
 
 ## Testseite kommt nicht heraus
 
-Hyperstead prüft jetzt ein paar Sekunden nach dem Senden, ob der Auftrag wirklich läuft. Hängt er, steht die Ursache
+CASORIX prüft jetzt ein paar Sekunden nach dem Senden, ob der Auftrag wirklich läuft. Hängt er, steht die Ursache
 im Fenster 🖨 Printer. **🩺 Check printer** zeigt jederzeit Zustand, wartende Aufträge und Treiber. Häufige Ursachen:
 
 | Meldung | Ursache | Lösung |
@@ -105,7 +105,7 @@ im Fenster 🖨 Printer. **🩺 Check printer** zeigt jederzeit Zustand, wartend
 | „CUPS has only SEEN this printer on the network“ / „only found on the network“ | Pi: Der Drucker ist nur gefunden, nicht eingerichtet. | **🔧 Set up printer** klicken oder `sudo lpadmin -p NAME -E -v ADRESSE -m everywhere`. |
 | „No destination host name supplied by cups-browsed“ / „set up automatically by cups-browsed“ | Linux: Der Drucker wurde von cups-browsed automatisch angelegt (`implicitclass://`), der Dienst liefert keine Adresse mehr. `cupsenable` hilft nicht. | Einmal fest einrichten: `sudo lpadmin -p Epson -E -v ipp://DRUCKER-IP/ipp/print -m everywhere`, dann „Epson“ wählen. Alter Eintrag: `sudo lpadmin -x 'ALTER_NAME'` (löscht auch seine wartenden Aufträge). |
 | „Cannot reach ADRESSE“ | Entfernter Drucker aus, Adresse falsch oder nicht im selben Netz. | Drucker einschalten, IP statt Namen versuchen. Bei einem CUPS-Rechner dort `sudo cupsctl --remote-any --share-printers`. |
-| „only accepts encrypted IPP (426 Upgrade Required)“ | Der Drucker (z. B. Epson ET-2810) antwortet, nimmt IPP aber nur verschlüsselt mit eigenem, selbst signiertem Zertifikat an. Früher stand hier fälschlich „Cannot reach“. Gibt es eine CUPS-Warteschlange mit derselben Adresse (`lpstat -v`), druckt Hyperstead automatisch darüber („via CUPS queue …“). | Pi: `sudo lpadmin -p Epson_ET2810 -E -v ipps://DRUCKER-IP/ipp/print -m everywhere`. Windows: über den Pi drucken (Pi-Adresse als Remote printer). |
+| „only accepts encrypted IPP (426 Upgrade Required)“ | Der Drucker (z. B. Epson ET-2810) antwortet, nimmt IPP aber nur verschlüsselt mit eigenem, selbst signiertem Zertifikat an. Früher stand hier fälschlich „Cannot reach“. Gibt es eine CUPS-Warteschlange mit derselben Adresse (`lpstat -v`), druckt CASORIX automatisch darüber („via CUPS queue …“). | Pi: `sudo lpadmin -p Epson_ET2810 -E -v ipps://DRUCKER-IP/ipp/print -m everywhere`. Windows: über den Pi drucken (Pi-Adresse als Remote printer). |
 | „only accepts image/pwg-raster …“ | Der Drucker kann weder PDF noch JPEG noch Text. | Drucker in Windows mit Treiber hinzufügen oder über einen CUPS-Rechner drucken. |
 | „E-mail to the printer failed“ / „needs SMTP_HOST“ | SMTP fehlt oder ist falsch. | SMTP-Werte in der `.env` prüfen (oben). |
 | „The printer is not shared“ | Drucker auf dem CUPS-Rechner nicht freigegeben. | Dort `sudo lpadmin -p NAME -o printer-is-shared=true`. |
@@ -113,7 +113,7 @@ im Fenster 🖨 Printer. **🩺 Check printer** zeigt jederzeit Zustand, wartend
 
 ## Was passiert, wenn etwas fehlt
 
-| Fehlt | Was Hyperstead macht |
+| Fehlt | Was CASORIX macht |
 |---|---|
 | Drucker in Windows | Hinweis im Fenster, dass Windows keinen echten Drucker hat. Entfernte Drucker per Adresse gehen trotzdem. |
 | Entfernter Drucker aus oder nicht erreichbar | Er steht als „not reachable“ in der Liste, Meldung „Cannot reach …“; die eigenen Drucker und der Testdrucker bleiben wählbar. |

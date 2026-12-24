@@ -490,7 +490,7 @@ def test_adressen_erkennen():
 
 
 def test_drucker_direkt_per_ip_als_jpeg(client, monkeypatch, pi):
-    """Ein Drucker (kein CUPS) unter seiner Adresse: Hyperstead findet /ipp/print, kann kein PDF -> JPEG je Seite."""
+    """Ein Drucker (kein CUPS) unter seiner Adresse: CASORIX findet /ipp/print, kann kein PDF -> JPEG je Seite."""
     win(monkeypatch, enum=(["EPSON ET-2810 Series"], "EPSON ET-2810 Series", ""))
     P._DIRECT.clear()
     pi.update(mode="printer", formats=["image/pwg-raster", "image/jpeg"])
@@ -660,7 +660,7 @@ def test_426_andere_adresse_nimmt_nicht_fremde_warteschlange(monkeypatch, epson4
 
 
 def test_426_wechselt_auf_tls_und_merkt_es(monkeypatch):
-    """Nimmt der Drucker TLS mit gueltigem Zertifikat an, druckt Hyperstead direkt per ipps weiter."""
+    """Nimmt der Drucker TLS mit gueltigem Zertifikat an, druckt CASORIX direkt per ipps weiter."""
     import io
     import urllib.error
     answer = struct.pack(">BBHi", 2, 0, 0, 1) + b"\x01" + _a(0x47, "attributes-charset", "utf-8") + \

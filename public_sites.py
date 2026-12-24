@@ -141,7 +141,7 @@ T = {
            "consent": "I agree that my details are used to answer my request (see privacy policy).",
            "thanks": "Thank you! Your request has arrived. We will get back to you by e-mail.",
            "err": "The request could not be sent", "op": "Operator", "contact": "Contact", "phone": "Phone", "vat": "VAT ID",
-           "register": "Register entry", "resp": "Responsible for the content", "platform": "Technical platform: Hyperstead (hosting only, not the operator of this website).",
+           "register": "Register entry", "resp": "Responsible for the content", "platform": "Technical platform: CASORIX (hosting only, not the operator of this website).",
            "closed": "The order form is switched off.", "intro": "Describe your request. You will receive a reply by e-mail; nothing is binding until it is confirmed."},
     "de": {"imprint": "Impressum", "privacy": "Datenschutz", "order": "Auftrag anfragen", "ai": "Dieses Unternehmen arbeitet mit KI-Agenten. "
            "Jeder Auftrag wird von einem Menschen geprüft, bevor etwas vereinbart wird.", "back": "Zurück zur Webseite",
@@ -149,7 +149,7 @@ T = {
            "consent": "Ich bin einverstanden, dass meine Angaben zur Beantwortung meiner Anfrage verwendet werden (siehe Datenschutz).",
            "thanks": "Vielen Dank! Ihre Anfrage ist angekommen. Wir melden uns per E-Mail.",
            "err": "Die Anfrage konnte nicht gesendet werden", "op": "Anbieter", "contact": "Kontakt", "phone": "Telefon", "vat": "USt-IdNr.",
-           "register": "Registereintrag", "resp": "Verantwortlich für den Inhalt", "platform": "Technische Plattform: Hyperstead (nur Hosting, nicht Anbieter dieser Webseite).",
+           "register": "Registereintrag", "resp": "Verantwortlich für den Inhalt", "platform": "Technische Plattform: CASORIX (nur Hosting, nicht Anbieter dieser Webseite).",
            "closed": "Das Auftragsformular ist ausgeschaltet.", "intro": "Beschreiben Sie Ihr Anliegen. Sie erhalten eine Antwort per E-Mail; verbindlich wird erst eine Bestätigung."},
     "tr": {"imprint": "Künye", "privacy": "Gizlilik", "order": "Sipariş ver", "ai": "Bu işletme yapay zekâ ajanlarıyla çalışır. "
            "Her sipariş, bir şey kararlaştırılmadan önce bir insan tarafından incelenir.", "back": "Web sitesine dön",
@@ -157,7 +157,7 @@ T = {
            "consent": "Bilgilerimin talebimi yanıtlamak için kullanılmasını kabul ediyorum (gizlilik politikasına bakın).",
            "thanks": "Teşekkürler! Talebiniz ulaştı. Size e-posta ile dönüş yapacağız.",
            "err": "Talep gönderilemedi", "op": "Sağlayıcı", "contact": "İletişim", "phone": "Telefon", "vat": "Vergi numarası",
-           "register": "Sicil kaydı", "resp": "İçerikten sorumlu", "platform": "Teknik platform: Hyperstead (yalnızca barındırma, bu web sitesinin sağlayıcısı değildir).",
+           "register": "Sicil kaydı", "resp": "İçerikten sorumlu", "platform": "Teknik platform: CASORIX (yalnızca barındırma, bu web sitesinin sağlayıcısı değildir).",
            "closed": "Sipariş formu kapalı.", "intro": "Talebinizi açıklayın. Size e-posta ile yanıt verilecektir; onaylanana kadar hiçbir şey bağlayıcı değildir."},
 }
 

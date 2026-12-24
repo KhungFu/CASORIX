@@ -1,6 +1,6 @@
-# Hyperstead Design-Shop — Theme-Pakete
+# CASORIX Design-Shop — Theme-Pakete
 
-Dieses Verzeichnis enthält vier **uploadfertige Design-Datensätze** für den bestehenden Hyperstead Design-Shop. Sie sind keine HTML-Themes und enthalten keinen ausführbaren Code: Hyperstead erlaubt absichtlich nur geprüfte Daten.
+Dieses Verzeichnis enthält vier **uploadfertige Design-Datensätze** für den bestehenden CASORIX Design-Shop. Sie sind keine HTML-Themes und enthalten keinen ausführbaren Code: CASORIX erlaubt absichtlich nur geprüfte Daten.
 
 ## Enthaltene Themes
 
@@ -23,7 +23,7 @@ Jedes JSON enthält Dark- und Light-Farben, eine feste Schriftwahl, ein Logo-SVG
 1. Mit einem Designer-/Kundenkonto im Portal anmelden.
 2. `/account/designs` öffnen.
 3. Eine JSON-Datei aus `catalog/` auswählen und einreichen (oder den Inhalt einfügen).
-4. Hyperstead validiert das Datenformat und startet die doppelte KI-Prüfung. Eine Einreichung erscheint nicht sofort im Shop.
+4. CASORIX validiert das Datenformat und startet die doppelte KI-Prüfung. Eine Einreichung erscheint nicht sofort im Shop.
 5. Der Betreiber prüft sie unter `/admin/designs`. Nur Status `ai_pass` kann manuell freigeben. Erst danach erscheint das Design unter `/designs`.
 6. In einer Test-Instanz im Bereich **Appearance & design** auswählen. Dark und Light Mode, Logo, Hintergrund und Lesbarkeit prüfen.
 

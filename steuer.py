@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""USt-Nummern wie bei Shopify, angepasst an Hyperstead (Wunsch ABI 2026-11-12, Doku docs/steuern.md).
+"""USt-Nummern wie bei Shopify, angepasst an CASORIX (Wunsch ABI 2026-11-12, Doku docs/steuern.md).
 
 Zwei Stellen, wie bei Shopify:
 1. Rechnungsprofil der Instanz (Abo des Kunden): in Europa Pflichtwahl "USt-IdNr. eintragen" oder "habe keine";
@@ -78,7 +78,7 @@ def vies_check(cc, num, timeout=VIES_TIMEOUT):
         return {"status": "format_ok" if format_ok(cc, num) else "invalid", "name": "", "note": "not an EU number, format checked only"}
     try:
         r = requests.get(VIES_URL.format(cc=code, num=num), timeout=timeout, allow_redirects=False,
-                         headers={"Accept": "application/json", "User-Agent": "Hyperstead"})
+                         headers={"Accept": "application/json", "User-Agent": "CASORIX"})
         d = r.json() if r.status_code == 200 else {}
     except (requests.RequestException, ValueError):
         return {"status": "pending", "name": "", "note": "VIES not reachable, checked again later"}

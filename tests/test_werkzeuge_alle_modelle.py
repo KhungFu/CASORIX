@@ -106,7 +106,7 @@ def run(playwright: Playwright) -> None:
     page = context.new_page()
     page.goto("%s")
     page.get_by_role("textbox").click()
-    page.get_by_role("textbox").fill("HYPERSTEAD")
+    page.get_by_role("textbox").fill("CASORIX")
     page.get_by_role("button", name="Start").click()
     with page.expect_download() as download_info:
         page.get_by_role("link", name="Download").click()
@@ -143,8 +143,8 @@ def test_makro_aufnahme_wird_lauffaehiges_werkzeug(tmp_path, monkeypatch):
 
 
 def test_makro_aufnahme_unvollstaendig():
-    with pytest.raises(ValueError, match="HYPERSTEAD"):
-        M.umbauen((REC % "https://x.test").replace('fill("HYPERSTEAD")', 'fill("a")'))
+    with pytest.raises(ValueError, match="CASORIX"):
+        M.umbauen((REC % "https://x.test").replace('fill("CASORIX")', 'fill("a")'))
     with pytest.raises(ValueError, match="download"):
         M.umbauen((REC % "https://x.test").replace("    download = download_info.value\n", ""))
     with pytest.raises(ValueError):

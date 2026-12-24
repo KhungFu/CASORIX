@@ -1,4 +1,4 @@
-"""Hyperstead: feste Listen aller Laender und Sprachen fuer das Firmenverzeichnis (Wunsch ABI 2026-12-04: fast alle Sprachen und Laender).
+"""CASORIX: feste Listen aller Laender und Sprachen fuer das Firmenverzeichnis (Wunsch ABI 2026-12-04: fast alle Sprachen und Laender).
 
 Reine Daten, keine Abhaengigkeit. Erzeugt einmalig aus ISO 3166-1 (Laender, dazu XK = Kosovo) und ISO 639-1 (Sprachen mit Zwei-Buchstaben-Code),
 Namen auf Englisch und gekuerzt. Schluessel bleiben fest (sie stehen in gespeicherten Profilen). Nach Namen sortiert.

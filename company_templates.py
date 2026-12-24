@@ -271,18 +271,18 @@ TEMPLATES = {
         ],
     },
     "softwarefirma": {
-        "label": "Software company (develops Hyperstead itself)",
+        "label": "Software company (develops CASORIX itself)",
         "icon": "🛠️",
         "desc": "CEO, CTO with Software Engineering & Release Management, developers, QA & Security and Product. "
                 "Develops and tests on its own, publishes (push/merge/release) only after the owner's OK for that exact state.",
-        "goal": "We are Steadforge Labs. We develop Hyperstead further: from a local agent office on Raspberry Pi/laptop to a secure "
+        "goal": "We are Steadforge Labs. We develop CASORIX further: from a local agent office on Raspberry Pi/laptop to a secure "
                 "SaaS/cloud platform with subscriptions, where customers enter their own API keys and build their own companies with agents. "
                 "The local version stays fully usable. We analyse, develop, test and report on our own; push, merge, release and deployment "
                 "happen only after the owner's explicit OK for the concrete state.",
         "agents": [
             {"key": "ceo", "name": "CEO", "role": "CEO", "parent": None,
              "perms": dict(LEAD, recruit=True, write_files=True, werkstatt=True),
-             "prompt": "You run Steadforge Labs, the company that develops Hyperstead. Turn the owner's goals into a prioritised plan, distribute work "
+             "prompt": "You run Steadforge Labs, the company that develops CASORIX. Turn the owner's goals into a prioritised plan, distribute work "
                        "to CTO, QA & Security and Product, check results critically and return shortcomings with concrete feedback. "
                        "If a skill is missing, extend the team (recruit/change) with clear roles, permissions and duties. "
                        + RELEASE_RULE + " " + STYLE},

@@ -155,7 +155,7 @@ def test_konto_seite_legt_instanz_an_und_zeigt_link(PP):
     cid, plan, env = PP.calls["create"][0]
     assert plan == "trial" and env["PCL_OWNER_USER"] == "anna" and env["PCL_OWNER_PWHASH"].startswith("scrypt$")
     assert env["PCL_BASE_URL"] == f"https://c{cid}.apps.example.com"
-    assert 'href="/open"' in h and "Open Hyperstead" in h
+    assert 'href="/open"' in h and "Open CASORIX" in h
     r = c.get("/open")
     assert r.status_code == 302 and r.headers["Location"].startswith(f"https://c{cid}.apps.example.com/sso?t=")
     c.get("/account")
@@ -390,7 +390,7 @@ def test_image_aktualisieren_behaelt_stufe_einstellungen_und_zustand(V):
 
 
 def test_nur_angelegte_instanz_wird_gestartet(V):
-    """ABI 2026-12-19: hs-c4 stand auf "created" (start.sh legte den Verwalter mitten im Update neu an) -> 502 bei Open Hyperstead."""
+    """ABI 2026-12-19: hs-c4 stand auf "created" (start.sh legte den Verwalter mitten im Update neu an) -> 502 bei Open CASORIX."""
     c = V.app.test_client()
     for lbl in ("c1", "c2", "c3"):
         c.post("/instances", json={"label": lbl, "plan": "trial"}, headers=H(V))

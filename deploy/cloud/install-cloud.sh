@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installations-Assistent fuer den Hyperstead-Cloud-Server (Linux, Raspberry Pi 64-Bit, VPS, macOS).
+# Installations-Assistent fuer den CASORIX-Cloud-Server (Linux, Raspberry Pi 64-Bit, VPS, macOS).
 # Fragt die Betreiber-Werte ab, schreibt .env im Hauptordner, startet Docker und prueft den Start.
 #   bash deploy/cloud/install-cloud.sh
 set -e
@@ -15,7 +15,7 @@ ask() {  # ask "Frage" "Standard" -> Antwort in $REPLY_VAL
 clean() { case "$1" in *$'\n'*|*$'\r'*) echo "Ungueltige Eingabe (Zeilenumbruch)."; exit 1;; esac; }
 yes_no() { local a; read -r -p "$1 [j/N]: " a || true; case "$a" in j|J|y|Y|ja|Ja|yes) return 0;; *) return 1;; esac; }
 
-echo "== Hyperstead-Cloud: Installation =="
+echo "== CASORIX-Cloud: Installation =="
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker fehlt. Installieren: https://docs.docker.com/engine/install/ (Raspberry Pi/VPS: curl -fsSL https://get.docker.com | sh)"
   exit 1
@@ -93,7 +93,7 @@ for i in $(seq 1 60); do
   sleep 2
 done
 if [ "$ok" = "1" ]; then
-  echo "Hyperstead-Portal laeuft: $URL"
+  echo "CASORIX-Portal laeuft: $URL"
   echo "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
   echo "  docker compose --env-file .env -f $COMPOSE logs hyperstead-portal | grep 'SETUP CODE'"
   if grep -q '^PORTAL_BIND=.\+' "$ENVF"; then
@@ -103,7 +103,7 @@ if [ "$ok" = "1" ]; then
   fi
   echo "Von aussen (Internet) erreichbar wird es mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 else
-  echo "Hyperstead antwortet noch nicht. Pruefen: bash deploy/cloud/doctor.sh   Log ansehen:"
+  echo "CASORIX antwortet noch nicht. Pruefen: bash deploy/cloud/doctor.sh   Log ansehen:"
   echo "  docker compose --env-file .env -f $COMPOSE logs --tail 40"
   exit 1
 fi

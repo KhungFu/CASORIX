@@ -84,7 +84,7 @@ L = {"pictures": {"a.png": {"role": "lead"}}}
     ({"pictures": {"a.png": {"role": "wizard"}}}, "role 'wizard' is unknown", {}),
     ({"pictures": {"a.png": {"role": "building", "motion": "circle"}}}, "not possible for building", {"pictures": {"a.png": {"role": "building"}}}),
     ({"pictures": {"a.png": {"role": "scenery", "motion": "spin"}}}, "does not fit role scenery", {"pictures": {"a.png": {"role": "scenery"}}}),
-    ({"layout": "spiral"}, "Hyperstead chooses one", {}),
+    ({"layout": "spiral"}, "CASORIX chooses one", {}),
     ({"motion": {"lead": "explode"}}, "motion.lead", {"motion": {}}),
 ])
 def test_unbekanntes_wird_weggelassen_mit_hinweis(plan, note, out):
@@ -164,7 +164,7 @@ def test_studio_zeigt_wie_gelesen_wurde(P):
         z.writestr("world.json", json.dumps({"layout": "city", "palette": ["#fff"], "assets": {"assets/palace.png": {"type": "main"}}, "motion": {"messenger": "caravan"}}))
     buf.seek(0)
     h = form(k, act="quick", q_motion="1", q_files=(buf, "oasis.zip")).get_data(as_text=True)
-    assert "Please fix this" not in h and "How Hyperstead read your settings file" in h and "layout &#x27;city&#x27; means &#x27;grid&#x27;" in h
+    assert "Please fix this" not in h and "How CASORIX read your settings file" in h and "layout &#x27;city&#x27; means &#x27;grid&#x27;" in h
     assert code_of(h)["world"]["layout"] == "grid"
 
 
@@ -176,7 +176,7 @@ def test_datei_fehlt_im_zip_und_kaputtes_json(P):
         z.writestr("world.json", json.dumps({"pictures": {"ghost.png": {"role": "team"}}}))
     buf.seek(0)
     h = form(k, act="quick", q_files=(buf, "w.zip")).get_data(as_text=True)
-    assert "no picture with this name" in h and "How Hyperstead read your settings file" in h
+    assert "no picture with this name" in h and "How CASORIX read your settings file" in h
     assert "Please fix this" in form(k, act="quick", q_files=(io.BytesIO(b"{nope"), "world.json"), **{}).get_data(as_text=True)
     assert P.q_all("SELECT id FROM designs") == []
 

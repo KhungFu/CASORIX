@@ -115,7 +115,7 @@ def new_code():
 def send_test(cfg, to):
     """Schickt eine Testmail mit Code im Betreff. -> Code (zum Wiederfinden per IMAP)."""
     code = new_code()
-    send(cfg, to, f"Hyperstead test {code}", f"This is the test message from your Hyperstead setup.\nCode: {code}\nIf you can read this, sending works.")
+    send(cfg, to, f"CASORIX test {code}", f"This is the test message from your CASORIX setup.\nCode: {code}\nIf you can read this, sending works.")
     return code
 
 

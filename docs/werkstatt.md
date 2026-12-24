@@ -10,7 +10,7 @@ meldet das Ergebnis zurück und der Mitarbeiter macht mit seiner Aufgabe weiter.
 
 ## Einschalten
 
-1. In der `.env` eintragen und Hyperstead neu starten:
+1. In der `.env` eintragen und CASORIX neu starten:
    ```
    PCL_ALLOW_WERKSTATT=1
    ```
@@ -71,10 +71,10 @@ Remotion ist laut seiner Lizenz für Einzelpersonen und kleine Firmen (bis 3 Mit
 
 - **Windows-UAC:** Manche winget-Installationen öffnen das Fenster „Darf diese App Änderungen vornehmen?“. Das muss jemand am Laptop
   bestätigen. Mit `--scope user` klappt es oft ohne.
-- **Pi/Linux:** Als Dienst läuft Hyperstead mit `NoNewPrivileges` (Härtung in `deploy/hyperstead.service`). Darum klappen `sudo`
-  und `apt install` aus der Werkstatt **nie**, auch nicht nach deinem Ja. Hyperstead lehnt solche Anträge deshalb sofort ab und sagt dem
+- **Pi/Linux:** Als Dienst läuft CASORIX mit `NoNewPrivileges` (Härtung in `deploy/hyperstead.service`). Darum klappen `sudo`
+  und `apt install` aus der Werkstatt **nie**, auch nicht nach deinem Ja. CASORIX lehnt solche Anträge deshalb sofort ab und sagt dem
   Agenten, wie es ohne sudo geht. Node.js kommt ohne sudo über `deploy/node-ohne-sudo.sh` in deinen Benutzerordner (siehe unten).
-  Systembibliotheken (apt) installierst du selbst im Terminal. Nur wenn Hyperstead **nicht** als Dienst läuft und du passwortfreies sudo
+  Systembibliotheken (apt) installierst du selbst im Terminal. Nur wenn CASORIX **nicht** als Dienst läuft und du passwortfreies sudo
   eingerichtet hast, erlaubt `PCL_WERKSTATT_SUDO=1` in der `.env` sudo-Anträge.
 - **Was installiert ist, gilt für den ganzen Rechner** (bzw. bei npm/pip im Projektordner für dieses Projekt).
 - **Abo-Verbrauch:** Claude Code und Codex mit Werkzeugen verbrauchen mehr von deinem Abo als reine Textantworten.
@@ -87,24 +87,24 @@ Remotion ist laut seiner Lizenz für Einzelpersonen und kleine Firmen (bis 3 Mit
 ## Remotion auf dem Raspberry Pi (ohne sudo)
 
 Remotion braucht Node.js und einen eigenen Chrome. Auf dem Pi geht das so, einmalig im Terminal (SSH), als der Benutzer,
-unter dem Hyperstead läuft:
+unter dem CASORIX läuft:
 
 1. Prüfen, dass das System 64 Bit ist: `uname -m` muss `aarch64` zeigen und `getconf LONG_BIT` muss `64` zeigen. Remotion läuft nicht
    auf 32-Bit-Systemen.
 2. Node.js ohne sudo installieren (landet in `~/.local/node`, Links in `~/.local/bin`, die der Dienst schon im PATH hat):
    ```
-   cd ~/paperclip-lite        # bzw. dein Hyperstead-Ordner
+   cd ~/paperclip-lite        # bzw. dein CASORIX-Ordner
    git pull
    bash deploy/node-ohne-sudo.sh --remotion
    ```
    Das Skript lädt die neueste Node.js-LTS von nodejs.org, prüft die Prüfsumme und meldet am Ende, ob für Remotions Chrome
    Systembibliotheken fehlen. Fehlen welche, zeigt es eine Zeile `sudo apt install …`, die du selbst ausführst (das ist der einzige
    Schritt mit sudo, und er geht nur von dir aus, nicht aus der Werkstatt).
-3. Hyperstead neu starten: `sudo systemctl restart hyperstead`.
+3. CASORIX neu starten: `sudo systemctl restart hyperstead`.
 4. Dem Agenten den Auftrag zurückgeben. Er beantragt dann `npm install remotion @remotion/cli` im Projektordner und danach
    `npx remotion browser ensure` (lädt den Chrome für Remotion). Gerendert wird mit `npx remotion render … output/film.mp4`.
 
-Alternativ kann auch ein Agent mit Werkstatt den Schritt 2 beantragen (`bash <Hyperstead-Ordner>/deploy/node-ohne-sudo.sh`), dann
+Alternativ kann auch ein Agent mit Werkstatt den Schritt 2 beantragen (`bash <CASORIX-Ordner>/deploy/node-ohne-sudo.sh`), dann
 installiert der Server Node.js nach deinem Ja. Die Systembibliotheken aus Schritt 2 bleiben trotzdem dein Teil.
 
 **„Bad system call“:** Das heißt, ein Programm wurde von einer Abschottung (seccomp) beendet. Prüfe im Terminal `node --version`.
@@ -118,7 +118,7 @@ installieren und prüfen, dass `which node` auf `~/.local/bin/node` zeigt.
 | Meldung | Was tun |
 |---|---|
 | „Keine Werkstatt (Recht 'werkstatt' fehlt oder PCL_ALLOW_WERKSTATT ist aus)“ | `PCL_ALLOW_WERKSTATT=1` in `.env`, neu starten, Häkchen beim Agenten setzen. |
-| Häkchen ist grau | `PCL_ALLOW_WERKSTATT=1` fehlt oder Hyperstead wurde nicht neu gestartet. |
+| Häkchen ist grau | `PCL_ALLOW_WERKSTATT=1` fehlt oder CASORIX wurde nicht neu gestartet. |
 | Stufe 3 ist grau | `PCL_WERKSTATT_FREI=1` in `.env`. |
 | „Zugangsdaten … sind für Agenten gesperrt“ | Gewollt: Agenten dürfen `.env`, Tokens und Keys nie lesen. |
 | Antrag hängt bei „Der CEO prüft gerade …“ | Der CEO hat keine KI oder sie antwortet nicht. Du kannst trotzdem entscheiden. |

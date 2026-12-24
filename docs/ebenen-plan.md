@@ -1,6 +1,6 @@
 # Plan: zwei Ebenen – klassisch und modern (Stadt, Kosmos)
 
-Wunsch ABI (2026-11-04, mit Konzeptbild): Hyperstead bekommt zwei Ebenen der Darstellung. Beide zeigen **dieselben
+Wunsch ABI (2026-11-04, mit Konzeptbild): CASORIX bekommt zwei Ebenen der Darstellung. Beide zeigen **dieselben
 echten Daten** (Firmen, Abteilungen, Agenten, Aufgaben, Zusammenarbeit), nur anders gezeichnet.
 
 | Ebene | Was | Zweck |
@@ -8,7 +8,7 @@ echten Daten** (Firmen, Abteilungen, Agenten, Aufgaben, Zusammenarbeit), nur and
 | **Klassisch** | die bisherigen Ansichten einer Firma: Organigramm (Baum, Gliederung, Kreis), Bauplan, Weltall, Atom | sachlich verwalten und einstellen, bleibt unverändert |
 | **Modern** | eine Welt mit **allen** Firmen: 🏙 Stadt oder 🌌 Kosmos | erleben, wie die Firmen aufgebaut sind und arbeiten |
 
-Firma = Projekt in Hyperstead. Umschalten über die Grafik-Auswahl in der oberen Leiste: **Klassik** (Organigramme, Bauplan) · **Modern** (🏙 Stadt · 🌌 Kosmos · 🧬 Molekül).
+Firma = Projekt in CASORIX. Umschalten über die Grafik-Auswahl in der oberen Leiste: **Klassik** (Organigramme, Bauplan) · **Modern** (🏙 Stadt · 🌌 Kosmos · 🧬 Molekül).
 Eingang (Stand 2026-11-04, Wunsch ABI): Links unter „Projekte“ der große Knopf „＋ Neues Projekt“ (leer oder Vorlage), kein 🏙 mehr. Die Grafik-Auswahl oben hat zwei Gruppen: Klassik (drei Organigramme, Bauplan) und Modern (Stadt, Kosmos, Molekül, jeweils alle Firmen). Weltall und Molekül je Projekt sind entfallen. Die obere Leiste mit Projekt und Wachstum bleibt in der modernen Ebene stehen, dort wird auch umgeschaltet.
 
 ## Stadt (wie SimCity, isometrisch)
@@ -40,7 +40,7 @@ Eingang (Stand 2026-11-04, Wunsch ABI): Links unter „Projekte“ der große Kn
 
 ## Was „Zusammenarbeit“ heißt
 
-Bisher arbeiten Firmen in Hyperstead nicht über Projektgrenzen hinweg. Darum legt ABI Partnerschaften zuerst selbst
+Bisher arbeiten Firmen in CASORIX nicht über Projektgrenzen hinweg. Darum legt ABI Partnerschaften zuerst selbst
 an (🤝 Zusammenarbeit, Tabelle `firm_links`). Die Stärke des Verkehrs kommt aus der echten Aktivität beider Firmen.
 Arbeiten Agenten später wirklich firmenübergreifend, schreibt das in dieselbe Tabelle.
 

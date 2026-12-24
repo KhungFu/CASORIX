@@ -286,7 +286,7 @@ def test_role_img_erlaubt_sonst_nichts():
         DS.clean_svg('<svg xmlns="http://www.w3.org/2000/svg" role="button"><circle r="2"/></svg>')
 
 
-# ---------- "Nur hochladen" (Wunsch ABI 2026-12-04: Laien laden nur hoch, Hyperstead macht den Rest) ----------
+# ---------- "Nur hochladen" (Wunsch ABI 2026-12-04: Laien laden nur hoch, CASORIX macht den Rest) ----------
 def _svgs():
     return {n: SVG.replace("#3f8a2e", c) for n, c in (("leitung.svg", "#111111"), ("team.svg", "#222222"), ("mitarbeiter.svg", "#333333"),
             ("bote-vogel.svg", "#444444"), ("bote-fuchs.svg", "#555555"), ("kulisse-wald-16-10.svg", "#666666"),

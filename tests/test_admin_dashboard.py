@@ -67,7 +67,7 @@ def test_ablehnen_mit_grund_kunde_sieht_grund_aber_keinen_ki_bericht(P, monkeypa
     a = des.get("/account").get_data(as_text=True)
     assert "My designs (2 new)" in a or "My designs (1 new)" in a
     h = des.get("/account/designs").get_data(as_text=True)
-    assert "Not accepted by Hyperstead" in h and "Reason: The logo is blurry." in h
+    assert "Not accepted by CASORIX" in h and "Reason: The logo is blurry." in h
     assert "fine" not in h and "AI 1" not in h and "PASS" not in h  # nie der KI-Bericht
     assert "new)" not in des.get("/account").get_data(as_text=True)  # gelesen
 

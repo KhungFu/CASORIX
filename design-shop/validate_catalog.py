@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate every bundled Hyperstead theme with the exact production schema."""
+"""Validate every bundled CASORIX theme with the exact production schema."""
 from pathlib import Path
 import sys
 

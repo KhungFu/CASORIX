@@ -222,7 +222,7 @@ def prompt_block(provider, top=False):
         if not top:
             return ""
         return ("\nOWN CONNECTIONS OF YOUR AI: none are set up. Your AI CLI runs without connectors (e.g. Canva, Google Drive). "
-                "If the owner wants one, tell them the owner sets it up on the Hyperstead computer (guide: docs/ki-verbindungen.md): "
+                "If the owner wants one, tell them the owner sets it up on the CASORIX computer (guide: docs/ki-verbindungen.md): "
                 "claude.ai connectors with PCL_CLAUDE_CONNECTORS in .env, own MCP servers in tokens/claude-mcp.json, Codex in ~/.codex/config.toml. "
                 "Never ask for keys or tokens in the chat.")
     return ("\nOWN CONNECTIONS OF YOUR AI (MCP, you call their tools DIRECTLY and natively, not through the JSON tools of the server):\n"

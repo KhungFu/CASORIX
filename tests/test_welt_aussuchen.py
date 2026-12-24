@@ -121,7 +121,7 @@ def test_instanz_meldet_fehler_statt_still(monkeypatch):
     A, c, _ = _instanz(monkeypatch, {"v": {"design": {"name": "X", "colors": {"accent": "red;}body{display:none"}}}})
     assert c.get("/api/design").get_json() == {}
     st = c.get("/api/design/state").get_json()
-    assert st["error"].startswith("The active design does not fit this version of Hyperstead")
+    assert st["error"].startswith("The active design does not fit this version of CASORIX")
     assert "⚠ Your active design could not be loaded" in HTML
 
 

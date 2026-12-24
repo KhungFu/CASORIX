@@ -1,9 +1,9 @@
 # Obsidian Orbit — Grafik-Prompt
 
-**Ziel:** futuristisches, aber zurückhaltendes Kosmos-Thema für Hyperstead.
+**Ziel:** futuristisches, aber zurückhaltendes Kosmos-Thema für CASORIX.
 
 ## Prompt
-Entwirf zwei zusammengehörige Premium-Vektorgrafiken für Hyperstead. Motiv: abstrakte Umlaufbahnen, ein leuchtender Planetenkern und wenige Satellitenpunkte. Die Ästhetik ist präzise, ruhig, technisch und elegant – kein Sci-Fi-Spiel, keine Neon-Überladung. Farbwelt: Mitternachtsblau, kühles Cyan, gedämpftes Violett und ein kleiner warmer Sternakzent. Keine Schrift, keine fremden Markenzeichen, keine UI-Elemente, keine Personen.
+Entwirf zwei zusammengehörige Premium-Vektorgrafiken für CASORIX. Motiv: abstrakte Umlaufbahnen, ein leuchtender Planetenkern und wenige Satellitenpunkte. Die Ästhetik ist präzise, ruhig, technisch und elegant – kein Sci-Fi-Spiel, keine Neon-Überladung. Farbwelt: Mitternachtsblau, kühles Cyan, gedämpftes Violett und ein kleiner warmer Sternakzent. Keine Schrift, keine fremden Markenzeichen, keine UI-Elemente, keine Personen.
 
 1. **Background SVG:** breites 16:10-Motiv mit radialem Tiefenverlauf, drei feinen elliptischen Umlaufbahnen, einem großen ruhigen Planeten nahe der Mitte, zwei bis drei kleineren Himmelskörpern und wenigen Sternpunkten. Die Mitte bleibt kontrastarm genug, damit Text und Bedienelemente lesbar bleiben.
 2. **Logo SVG:** quadratisches Orbit-Signet mit zentralem Kreis und zwei elliptischen Bahnen. Auf dunklem Navy-Grund, klare Linien, bei 30 × 30 px erkennbar.

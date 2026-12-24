@@ -1,9 +1,9 @@
 # Aurora Canopy — Grafik-Prompt
 
-**Ziel:** ruhiges, hochwertiges Natur-/Nordlicht-Thema für Hyperstead. Die Grafiken werden als SVG direkt in das Design-JSON eingebettet.
+**Ziel:** ruhiges, hochwertiges Natur-/Nordlicht-Thema für CASORIX. Die Grafiken werden als SVG direkt in das Design-JSON eingebettet.
 
 ## Prompt
-Erstelle zwei zusammengehörige, minimalistische Vektorgrafiken für ein Premium-SaaS-Interface namens Hyperstead. Motiv: nächtlicher immergrüner Wald unter sanften Nordlichtern. Farbwelt: tiefes Tannengrün, dunkles Petrol, kühles Mint und ein dezentes Mondlicht. Die Stimmung ist ruhig, klar, erwachsen und hochwertig, nicht verspielt. Keine Schrift, keine Buchstaben, keine Logos fremder Marken, keine UI-Screenshots, keine Buttons, keine Personen.
+Erstelle zwei zusammengehörige, minimalistische Vektorgrafiken für ein Premium-SaaS-Interface namens CASORIX. Motiv: nächtlicher immergrüner Wald unter sanften Nordlichtern. Farbwelt: tiefes Tannengrün, dunkles Petrol, kühles Mint und ein dezentes Mondlicht. Die Stimmung ist ruhig, klar, erwachsen und hochwertig, nicht verspielt. Keine Schrift, keine Buchstaben, keine Logos fremder Marken, keine UI-Screenshots, keine Buttons, keine Personen.
 
 1. **Background SVG:** breites 16:10-Landschaftsmotiv mit dunklem Verlaufshimmel, zwei bis drei weichen Aurora-Bändern, dezenter Mondsichel oder Mondscheibe, gestaffelten Wald-/Bergsilhouetten und wenigen Sternpunkten. Viel ruhige Fläche, niedrige visuelle Komplexität, damit die App-Oberfläche lesbar bleibt.
 2. **Logo SVG:** quadratisches, reduziertes Blatt-/Nordlicht-Signet, mittig, auf dunklem Tannengrün, klare Silhouette, auch bei 30 × 30 px erkennbar.

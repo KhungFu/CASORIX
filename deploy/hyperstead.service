@@ -1,5 +1,5 @@
 [Unit]
-Description=Hyperstead (KI-Firmen, die mit ihren Erfolgen wachsen)
+Description=CASORIX (KI-Firmen, die mit ihren Erfolgen wachsen)
 After=network-online.target
 Wants=network-online.target
 

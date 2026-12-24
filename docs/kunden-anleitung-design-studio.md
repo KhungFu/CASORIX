@@ -34,7 +34,7 @@ Wer dein Design nutzt, findet die Welt in der App im Grafik-Menü unter „Moder
 
 | Was | Wofür | Womit |
 |---|---|---|
-| Konto im Hyperstead-Portal | Bauen, Einreichen, Verkaufen | Portal → **Start free trial** |
+| Konto im CASORIX-Portal | Bauen, Einreichen, Verkaufen | Portal → **Start free trial** |
 | Browser (Handy oder PC) | Das **Design-Studio** | Chrome, Firefox, Safari, Edge |
 | Logo und Hintergrund als **SVG** (freiwillig) | Bilder für deine Welt | Inkscape (kostenlos), Figma, oder eine KI (Vorlage unten) |
 | Für Verkauf: Zahlung ist beim Betreiber eingerichtet | Kunden können bezahlen | Macht der Betreiber |
@@ -51,7 +51,7 @@ Ganz oben im Studio steht der Kasten **⚡ The easy way: just upload your pictur
    Darunter zwei Haken, beide standardmäßig aus: **Visitors may turn the world around** (Drehen) und **Visitors may tilt the world back** (Neigen). Ohne Haken bleibt die Welt immer gerade. Zoomen geht immer, dafür gibt es keinen Haken. Dieselben zwei Haken stehen auch in Abschnitt 10 des Studios.
 4. Auf **⚡ Build my world** drücken.
 
-Hyperstead erkennt an den Dateinamen, welches Bild was ist:
+CASORIX erkennt an den Dateinamen, welches Bild was ist:
 
 | Dateiname enthält | wird zu |
 |---|---|
@@ -65,8 +65,8 @@ Hyperstead erkennt an den Dateinamen, welches Bild was ist:
 | `preview`, `vorschau`, `cover`, `screenshot`, `thumbnail` | wird ausgelassen (Vorschaubild, gehört nicht in die Welt) |
 | alles andere | Gebäude, die mit den Punkten dazukommen |
 
-Fehlt ein Bild, nimmt Hyperstead ein anderes dafür. Ein einziges Bild reicht schon.
-PNG/JPEG-Bilder auf einfarbig weißem oder hellgrauem Grund (typisch für Bild-KIs) stellt Hyperstead selbst frei: der helle Rand wird durchsichtig.
+Fehlt ein Bild, nimmt CASORIX ein anderes dafür. Ein einziges Bild reicht schon.
+PNG/JPEG-Bilder auf einfarbig weißem oder hellgrauem Grund (typisch für Bild-KIs) stellt CASORIX selbst frei: der helle Rand wird durchsichtig.
 Die Kulisse und der Boden werden nicht freigestellt.
 Die Stufen bekommen feste Punkte (0, 100, 300, 700, 1500, 3000), die Welt wächst von selbst.
 Danach siehst du alles im Studio und kannst noch etwas ändern oder gleich einreichen.
@@ -101,7 +101,7 @@ Keine fremden Marken. Keine Texte, die wie Warnungen oder Anmeldefenster aussehe
 - `0` = kostenlos
 - `4,99` = 4,99 Euro
 
-Bei verkauften Designs behält Hyperstead eine Gebühr. Die Höhe steht oben im Studio.
+Bei verkauften Designs behält CASORIX eine Gebühr. Die Höhe steht oben im Studio.
 
 ### 5. Farben wählen
 
@@ -126,9 +126,9 @@ Die Bilder deiner **Welt** (Leitung, Team, Mitglied, Bote, Kulisse, Boden, Stufe
 Logo und App-Hintergrund bleiben **nur SVG**.
 
 - **SVG:** nur einfache Formen (Linien, Kreise, Rechtecke, Pfade, Farbverläufe). **Keine** Schrift, Fotos, Links, Skripte oder Animationen. Höchstens 100 KB je Bild.
-- **PNG/WebP/JPEG:** z. B. Bilder aus einer Bild-KI. Höchstens 12 MB je Bild. Hyperstead rechnet jedes Bild neu (nur die Pixel, ohne versteckte Daten),
+- **PNG/WebP/JPEG:** z. B. Bilder aus einer Bild-KI. Höchstens 12 MB je Bild. CASORIX rechnet jedes Bild neu (nur die Pixel, ohne versteckte Daten),
   verkleinert es (Figuren 768 px, Kulisse und Boden 1600 px) und speichert es als PNG. Ist das PNG danach noch über 1,6 MB (fotoartige Bilder),
-  rechnet Hyperstead es Stufe für Stufe kleiner, statt es abzulehnen. Am besten mit durchsichtigem Hintergrund, damit die Figur frei steht.
+  rechnet CASORIX es Stufe für Stufe kleiner, statt es abzulehnen. Am besten mit durchsichtigem Hintergrund, damit die Figur frei steht.
   Die Prüf-KI kann Bilder nicht ansehen, darum schaut sich der Betreiber jedes PNG-Bild selbst an, bevor es in den Shop kommt.
 
 So machst du ein SVG:

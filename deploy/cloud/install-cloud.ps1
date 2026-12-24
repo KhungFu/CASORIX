@@ -1,4 +1,4 @@
-﻿# Installations-Assistent fuer den Hyperstead-Cloud-Server unter Windows (Docker Desktop).
+﻿# Installations-Assistent fuer den CASORIX-Cloud-Server unter Windows (Docker Desktop).
 # Fragt die Betreiber-Werte ab, schreibt .env im Hauptordner, startet Docker und prueft den Start.
 #   powershell -ExecutionPolicy Bypass -File deploy\cloud\install-cloud.ps1
 $ErrorActionPreference = "Stop"
@@ -14,7 +14,7 @@ function Ask($p, $d) {
 function YesNo($p) { $a = Read-Host "$p [j/N]"; return ($a -match '^(j|ja|y|yes)$') }
 function Clean($v) { if ($v -match "[\r\n]") { throw "Ungueltige Eingabe (Zeilenumbruch)." } return $v }
 
-Write-Host "== Hyperstead-Cloud: Installation =="
+Write-Host "== CASORIX-Cloud: Installation =="
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
   Write-Host "Docker fehlt. Docker Desktop installieren: https://www.docker.com/products/docker-desktop/ (danach starten und neu anmelden)."
   exit 1
@@ -73,12 +73,12 @@ for ($i = 0; $i -lt 60; $i++) {
   Start-Sleep -Seconds 2
 }
 if ($ok) {
-  Write-Host "Hyperstead-Portal laeuft: $Url"
+  Write-Host "CASORIX-Portal laeuft: $Url"
   Write-Host "Naechster Schritt: im Browser oeffnen und den Einrichtungsassistenten durchgehen. Den Einrichtungscode zeigt:"
   Write-Host "  docker compose --env-file .env -f $Compose logs hyperstead-portal   (Zeile 'SETUP CODE')"
   Write-Host "Von aussen erreichbar wird es erst mit Caddy oder Tunnel (siehe PDF-Anleitung, Kapitel 3)."
 } else {
-  Write-Host "Hyperstead antwortet noch nicht. Log ansehen:"
+  Write-Host "CASORIX antwortet noch nicht. Log ansehen:"
   Write-Host "  docker compose --env-file .env -f $Compose logs --tail 40"
   exit 1
 }

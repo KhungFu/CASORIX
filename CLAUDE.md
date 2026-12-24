@@ -1,10 +1,18 @@
-# Hyperstead – Projektnotizen für die Weiterarbeit
+# CASORIX – Projektnotizen für die Weiterarbeit
+
+## Name (Wunsch ABI 2026-12-24)
+- Das Produkt heißt **CASORIX** (immer Großbuchstaben, früher Hyperstead). Slogan „A world of possibilities“ (nie übersetzen), Beschreibung
+  „The operating system for intelligent companies.“. Türkisch: CASORIX'i, CASORIX'te, CASORIX'ten. Logo bleibt das Netz-Hexagon, bis ABI das neue liefert.
+- Technische Namen heißen absichtlich weiter `hyperstead`, NICHT umbenennen: Repos, Ordner, Image/Container/Netz/Volumen/Labels (`hyperstead-portal`, `hs-*`), systemd-Dienst,
+  Logo- und Skriptdateien, `PCL_*`, Cookies, Schlüssel-Ableitung (`hyperstead-portal-v1`), Kunden-DNS (`_hyperstead`, `hyperstead-verify=`), Stripe-Kennungen (`hyperstead_plan`, lookup_key),
+  GitHub-Zweige `hyperstead/`, Release `hyperstead-files`, Standardordner `Hyperstead/<Projekt>` in Drive/OneDrive.
+  Test `tests/test_markenname.py`.
 
 Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipLite), läuft auf einem Raspberry Pi 4
 (Hostname `dexter`).
 
 ## Sprache (Wunsch ABI 2026-11-05)
-- ALLES, was Hyperstead selbst schreibt, ist Englisch: Oberflaeche (auch title/aria/Platzhalter/confirm), Server- und Werkzeugmeldungen (`ERROR:`/`NOTE:`/`WARNING:`),
+- ALLES, was CASORIX selbst schreibt, ist Englisch: Oberflaeche (auch title/aria/Platzhalter/confirm), Server- und Werkzeugmeldungen (`ERROR:`/`NOTE:`/`WARNING:`),
   Agenten-Prompts, Firmenvorlagen, Telegram-Texte, Selbsttest, Druck-/Rust-Dateinamen (`print-*.txt`, `README.txt`, `TEST_REPORT.txt`, `source/`, `program/`).
   Was der Besitzer eintraegt, bleibt in seiner Sprache. Deutsch bleiben nur Code-Kommentare, `docs/`, Bezeichner, die Agenten/Daten schon nutzen
   (Werkstatt-Werkzeuge `befehl`/`nachruesten` mit `wozu`/`groesse`, film.json-Schluessel, `wissen/`, Audit-Ereignisse, interne Werte wie `antrag`/`besitzer`).
@@ -162,7 +170,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
 - Werkzeuge mit jedem Modell (Wunsch ABI 2026-12-20): `tool_request(text, allowed)` in `run_with_tools` versteht neben `{"tools":[...]}` auch name/arguments, `<tool_call>`,
   `tool_calls` (auch nativ aus `_parse_reply`), einzelne Aufrufe und Text/`<think>` drumherum, nur erlaubte Namen; `{"result"...}` hat Vorrang. `NO_TOOL_RE` (en/de/tr):
   behauptet das Modell vor dem ersten Aufruf, kein Werkzeug zu haben, erinnert der Server genau einmal (Audit `tool`). `VIDEO_AI=auto` (`video_ai_mode`): ohne `FAL_KEY`
-  `_video_ai_local` (ffmpeg/sound_generate, kein lipsync). `makro_aufnehmen.py` = codegen in zwei Fenstern (Anmeldung, Klickweg mit `HYPERSTEAD`) -> `umbauen` -> `macros/<name>.py`.
+  `_video_ai_local` (ffmpeg/sound_generate, kein lipsync). `makro_aufnehmen.py` = codegen in zwei Fenstern (Anmeldung, Klickweg mit `CASORIX`) -> `umbauen` -> `macros/<name>.py`.
   `IMAGE_PROVIDER=canva` ist auch im 🔑-Fenster waehlbar (nur lokal). Tests `tests/test_werkzeuge_alle_modelle.py`.
 - `claude_cli`: läuft mit `--strict-mcp-config` (keine Konnektoren wie Gmail/Drive aus dem Abo) und bekommt die System-Nachricht als
   `--system-prompt` statt des Claude-Code-Prompts. Ohne beides hielt sich das Modell für werkzeuglos und ignorierte die JSON-Werkzeuge.
@@ -241,7 +249,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   Abo-Warnung `PCL_ABO_WARN_5H` einmal je 5 h (`settings abo_warn:<anbieter>`). API `/api/usage?days=`.
 - Tests: `tests/` (pytest, `conftest.drain()` arbeitet die Queue synchron ab). Neue Funktionen dort mit abdecken.
 
-## Weltall und Wachstum (Hyperstead)
+## Weltall und Wachstum (CASORIX)
 - `growth.py` (reine Daten + Rechnung): `WORLDS` = `kosmos` (Std.) und `atom` (Wunsch ABI 2026-11-04: Quark/Atom/Molekuel/Kristall/Zelle,
   Raenge Neutrino/Elektron/Proton/Nukleon, Energie, Experimente; je Welt `explain`). Gilde/Tycoon/Gizmo-Stadt gestrichen, alte Werte faengt `world_ok` ab.
   UI `syncWorld`: Grafik Weltall -> PUT world kosmos, Atom -> atom (Organigramm/Bauplan behalten die Welt). `atomSky` = ruhiger Atom-Hintergrund je Stufe. Stufen Asteroid/Planet/Sonnensystem/Sternhaufen/Galaxie, Raenge Komet/Mond/Planet/Stern,
@@ -401,7 +409,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   ausser info/account; `PCL_PLAN=active` oder `settings plan` schaltet frei. Ohne Mailserver keine Bestaetigung + 3 Versuche je IP/Tag. UI `showAccount`/`trialBar`. Tests `tests/test_konten.py`.
 
 ## Firmen-Webseiten mit eigener Domain (Wunsch ABI 2026-11-12, Doku `docs/webseiten.md`)
-- Plattform wie Shopify: Kunde ist Betreiber und haftet, Hyperstead liefert nur aus. `public_sites.py` = reine Hilfen (Domain pruefen, Schnappschuss
+- Plattform wie Shopify: Kunde ist Betreiber und haftet, CASORIX liefert nur aus. `public_sites.py` = reine Hilfen (Domain pruefen, Schnappschuss
   `www/`->`.public/` atomar mit Limits, Fusszeile, Impressum/Datenschutz/Auftragsformular en/de/tr, Formular-Token, `Limiter` nur im Speicher).
 - app.py: `settings public:<pid>` (domain, sub, lang, form, legal, published), `public_host_map` (Cache per Signatur der Settings), `public_dispatch`
   per `app.before_request` VOR `guard` registriert: Kundendomain -> nur Seite/Pflichtseiten/`POST /_order`, nie App/API. `public_order` legt die
@@ -435,7 +443,7 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   als eigene HTML-`<pre>`-Nachricht (Kopieren per Tipp), ohne zweiten Chat mit ⌨️ in den normalen Chat. Nur bei neuer Post, nicht bei /post. Tests `tests/test_befehlskanal.py`.
 
 ## Lokale Version = dieses Repo ohne PCL_CLOUD (Wunsch ABI 2026-12-20)
-- hyperstead-neu hat am 2026-12-20 den ganzen Stand von Hyperstead-Cloud uebernommen (Merge). Lokal (Pi/Laptop) bleibt `PCL_CLOUD` leer: CLI-Abos
+- hyperstead-neu hat am 2026-12-20 den ganzen Stand von CASORIX-Cloud uebernommen (Merge). Lokal (Pi/Laptop) bleibt `PCL_CLOUD` leer: CLI-Abos
   (`claude_cli`/`codex_cli`, OAuth-Token), Ollama, Werkstatt, Drucker, Telegram wie bisher. Cloud-Dateien (portal.py, verwalter.py, Dockerfile, deploy/cloud)
   liegen mit im Repo, laufen lokal aber nicht. Nur-lokal: Ausweich-KI `PCL_KI_AUSWEICH`, Ollama-Knoepfe im Assistenten (`nw_loc_all`/`nw_loc_team`).
 - Danach einzeln uebernommen: Skills (Cloud-PR #118, 2026-12-23). Noch nur in der Cloud: Verlauf/Stopp/Notbremse (#111), Welten mit eigenem Code (#116/#117).
@@ -468,7 +476,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   (nicht aktive Welten + Gruppe „Your looks“), Klick -> `/api/designs/select`. `#btnDesign`/`#btnShop` aus der Seitenleiste entfernt, Design/Shop nur im Profilmenue. `#btnLogout` (Seitenleiste) nur noch ohne Konten (`!S.info.accounts`), sonst Abmelden nur im Profilmenue (Wunsch ABI 2026-12-19). Tests `tests/test_gekaufte_im_menue.py`.
 
 ## Visuelles Grundprinzip aller Welten (verbindlich, ABI 2026-12-14)
-- `docs/visuelles-grundprinzip.md`: jede Hyperstead-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,
+- `docs/visuelles-grundprinzip.md`: jede CASORIX-Welt ist EINE zusammenhaengende, organische Landschaft (wie ein Aufbauspiel), nie Kacheln,
   Bildkarten im Raster oder schwebende Gebaeude; klare Groessenstufen, lesbar auf jeder Zoomstufe, Kooperationen als bewegte, zum Thema passende Boten.
   Gilt themenunabhaengig fuer alle kuenftigen Welten. Umgesetzt bisher nur fuer Anordnung `row` (`ownIso` + `ownLand`, organischer Umriss `ownBlob`,
   Hafen an der Kueste); circle/grid/tree/network zeichnen noch Bilder auf einer Kulisse.
@@ -549,7 +557,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `_body_limit` setzt `request.max_form_memory_size = DESIGN_FIELD_MAX` NUR fuer `DESIGN_FORM_PATHS` (/account/designs[/studio], /admin/designs).
   Pruefkette `DR.review_chain(design, KI1, KI2)`: KI 1 (`review_*`) Sicherheit, nur bei pass KI 2 (`review2_*`, `same_ai` = anderes Modell Pflicht) Sicherheit + Falschaussagen;
   ohne KI 2 -> `needs_ai`. Wechsel auf `ai_pass` -> `notify_design_green` (Mail an Betreiber, ohne Inhalt). Live NUR per Approve. `/admin/designs`: beide KIs, Kette erklaert,
-  „Add a world or design yourself“ (JSON/Datei/Bilder-ZIP, owner 0 = „Hyperstead“, `design_owner`, gleiche Kette), Bericht je KI (`design_report`).
+  „Add a world or design yourself“ (JSON/Datei/Bilder-ZIP, owner 0 = „CASORIX“, `design_owner`, gleiche Kette), Bericht je KI (`design_report`).
   Musteranleitung `/designs/guide` (+ `example.json` = `GUIDE_EXAMPLE`, aus den Listen in designs.py gebaut): keine JSON noetig, Dateinamen, Text fuer ChatGPT/Canva, JSON fuer Programmierer, haeufige Fehler.
   Studio sagt nach Bauen/Vorschau „Not submitted yet“. Tests `tests/test_pruefkette.py`, `tests/test_welt_png.py`.
 - Welten vom eigenen Agenten (Wunsch ABI 2026-12-15, Firmenwissen `welt-auftrag-hyperstead-agent.md` im Projektordner von ABI): `PLAN_TOP` kennt `spots`
@@ -566,7 +574,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `ROLES`, `MOTION_TXT` none/spin/pulse/sway/circle/travel/pause (`MOTIONS` je Rolle), `PLACES` back/left/right/front/edge/ring, `SIZES` small/medium/large, `WORDS`.
   Gespeichert wird nur noch in diesen Begriffen; `SYNONYMS[art]` ordnet andere Woerter (alte Namen orbits/harbour/orbit/dock/water/s/m/l, Chatbot-Woerter wie city/assets/caravan)
   genau EINEM Begriff zu, `term(art, wort)`. `clean_world` (Design-JSON) ordnet zu, bleibt aber streng bei Unbekanntem; `parse_plan(text, notes)` (world.json) ist nachsichtig:
-  zuordnen oder weglassen, Hinweise in `notes` (Studio-Kasten „How Hyperstead read your settings file“ ueber `g.term_notes`), Fehler nur bei unlesbarer Datei. Listen als `assets`
+  zuordnen oder weglassen, Hinweise in `notes` (Studio-Kasten „How CASORIX read your settings file“ ueber `g.term_notes`), Fehler nur bei unlesbarer Datei. Listen als `assets`
   [{file, type}], Pfade -> Dateiname, Dateinamen gross/klein egal. App `ownSet` uebersetzt per `OWN_TERM`/`ownMot` auf die internen Zeichen-Namen. Anleitung `/designs/guide#terms`
   (`guide_terms`, aus designs.py gebaut). Tests `test_begriffe_eindeutig`, `test_andere_woerter_eindeutig_zugeordnet` in `tests/test_world_json.py`.
 - Pruef-KIs aus der Anbieterliste (Wunsch ABI 2026-12-13: „Gemini oder Grok oder was anderes“): `PROVIDERS`/`CLOUD_EXCLUDED` liegen in `anbieter.py` (reine Daten, app.py
@@ -630,7 +638,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   Stufenaufstieg, Projekt loeschen und Start. Portal: Tabelle `listings`, prueft alles erneut, Tarifgrenze `PL.firm_limit`, oeffentliche Seiten `/ranking`
   (Platz 1..N gesamt/je Branche, Suche, 50 je Seite), `/ranking/how`, `/firm/<label>/<pid>`, `/firm-logo/...`, CSP ohne Skripte, Titel maskiert.
   Nie veroeffentlichen: Aufgaben, Ergebnisse, Dateien, Kosten, Modelle. Tests `tests/test_rangliste.py`.
-- Paket F2 Anfragen: Portal-Tabellen `requests` (sender, from_label/pid/name = gewaehlte eigene Firma oder „Hyperstead customer <user>“, to_label/pid/customer,
+- Paket F2 Anfragen: Portal-Tabellen `requests` (sender, from_label/pid/name = gewaehlte eigene Firma oder „CASORIX customer <user>“, to_label/pid/customer,
   subject/body/wish/budget, status new|forwarded|replied|declined, reply) und `request_blocks`. Formular auf `/firm/<label>/<pid>` nur fuer angemeldete
   fremde Kunden (`request_block_reason`: bestaetigt, Konto aelter `PCL_REQUEST_MIN_DAYS` (14), nicht blockiert), `RL.clean_request`, Grenzen `RL.REQ`
   (10/Tag, 3 je Firma in 30 Tagen), Mail an den Besitzer OHNE Inhalt. `/account/requests` (Antworten/Ablehnen/Blockieren, `request_act`). Instanz holt
@@ -650,7 +658,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `billing` (buyer bzw. `seller:<label>:<pid>`, neue IBAN mit Mail-Bestaetigung `/account/iban-confirm`, 48 h `seller_flag_until`), `/account/business`,
   Rechnung nur als Download (attachment, CSP sandbox), `invoice_reminders` (einmal nach Faelligkeit), `pay_record` (Zahlungsmoral, keine Sperre).
   Instanz: Knopf „Prepare invoice“ -> `invoice_task` (Aktion `invoice_data` beim Portal, erst ab accepted). Kein Agent kann anbieten/abrechnen/bezahlt
-  setzen. Hyperstead haelt kein Geld. Tests `tests/test_auftrag.py`.
+  setzen. CASORIX haelt kein Geld. Tests `tests/test_auftrag.py`.
 - Paket F4 Kundenbewertungen: `bewertung.py` (BW, reine Hilfen: `clean_rating` 1-5 Sterne + Text max. 500, `clean_reply`, `clean_report` (`REPORT_REASONS`),
   `shrunk_mean` (+3 gedachte 3-Sterne-Bewertungen), `hold_reason` (gegenseitig bewertet / viele neue Konten in 7 Tagen), `SYSTEM`/`prompt` fuer die Pruef-KI).
   Portal: `ratings` (eine je Anfrage, status published|check|held|removed), `rating_reports`. Bewerten nur der Absender nach `paid`, 30 Tage, Konto
@@ -666,7 +674,7 @@ Tests: `python -m pytest -q tests` (mock-Anbieter, ohne Internet). UI-Prüfung w
   `_body_limit`: 1 MB je Anfrage ausser `BIG_BODY_PATHS` (Rechnung, Dateien; global 16 MB). Instanz: `request_files_in` (nur Kundendateien nach
   `input/from-requests/request-<id>/`, erneut geprueft) und `request_files_out` (vom Besitzer gewaehlte Projektdateien, nie `FILES_OUT_BLOCKED`
   input/handover/wissen, aufgeloester Pfad), beide nur per Klick (`/api/requests/<rid>/files-in|files-out`, UI `pickRequestFiles`). Tests `tests/test_auftragsdateien.py`.
-  Stripe Connect/Gebuehr bewusst NICHT gebaut (ABI: keine Provision, Hyperstead haelt kein Geld).
+  Stripe Connect/Gebuehr bewusst NICHT gebaut (ABI: keine Provision, CASORIX haelt kein Geld).
 - Paket F6 Platz in der Leiste (Wunsch ABI 2026-12-04, ABI hielt „Level/Stage 1/5“ fuer die Bewertung): Portal `GET /api/instance-listing/<label>`
   (Token `listing-v1`, nur eigene Firmen: place/of/listed/sectors/stars/ratings/medals/path aus `_listing_rows`). Instanz `directory_status(pid)` liest
   nur den Zwischenspeicher `_listing_status` (Abruf im Hintergrund, `LISTING_STATUS_TTL` 600 s, nach `listing_sync` sofort neu), prueft jeden Wert

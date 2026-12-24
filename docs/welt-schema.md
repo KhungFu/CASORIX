@@ -1,4 +1,4 @@
-# Welt-Schema: so sieht eine Hyperstead-Design-Datei aus
+# Welt-Schema: so sieht eine CASORIX-Design-Datei aus
 
 Stand 2026-12-13. Für Kunden steht die englische Fassung im Shop unter `/designs/guide` (mit Beispiel zum Herunterladen). Maßgeblich ist der Code: `designs.py` (`validate`, `clean_world`, `_clean_levels`, `_clean_buildings`).
 Was hier nicht steht, lehnt die Prüfung ab („Unknown field …“). Beispiele, die die echte Prüfung bestehen:
@@ -13,7 +13,7 @@ Eine Design-Datei ist **eine einzige JSON-Datei**. Bilder stehen **in** der Date
 
 Ein Feld wie `"background": "assets/ottoman-city-background.png"` funktioniert darum **nicht**.
 Für Laien ist der einfachste Weg ohnehin, **keine JSON-Datei** zu schreiben, sondern die Bilder (oder ein ZIP) im Studio unter
-„⚡ The easy way: just upload your pictures“ hochzuladen. Hyperstead baut die JSON-Datei dann selbst (`DS.auto_world`).
+„⚡ The easy way: just upload your pictures“ hochzuladen. CASORIX baut die JSON-Datei dann selbst (`DS.auto_world`).
 
 ## Oberste Ebene
 
@@ -70,7 +70,7 @@ Gebäude: `figure` ist Pflicht. `motion` ist freiwillig: `none` (Standard), `spi
 `service`, `education`, `engineering`, `other`.
 
 Bilder: SVG max. 100 KB, nur einfache Formen (keine Schrift, keine Fotos, keine Links nach außen, keine Skripte).
-PNG/WebP/JPEG nur in `world` (nicht Logo/Hintergrund), je Bild max. 12 MB vor dem Neurechnen; Hyperstead rechnet neu
+PNG/WebP/JPEG nur in `world` (nicht Logo/Hintergrund), je Bild max. 12 MB vor dem Neurechnen; CASORIX rechnet neu
 (Figuren 768 px, Kulisse/Boden 1600 px, immer PNG, max. 1,6 MB, fotoartige Bilder werden dafür weiter verkleinert).
 Ganze Datei max. 15 MB, ohne die PNG-Bilder max. 500 KB.
 
@@ -111,7 +111,7 @@ Ganze Datei max. 15 MB, ohne die PNG-Bilder max. 500 KB.
 
 Am einfachsten bittet man die KI nur um **Bilder mit passenden Dateinamen in einem ZIP**, nicht um eine JSON-Datei:
 
-> Erstelle für eine Hyperstead-Welt einzelne PNG-Bilder, jedes auf durchsichtigem oder einfarbig weißem Hintergrund,
+> Erstelle für eine CASORIX-Welt einzelne PNG-Bilder, jedes auf durchsichtigem oder einfarbig weißem Hintergrund,
 > quadratisch, isometrisch, gleicher Lichteinfall von links oben, ohne Schrift im Bild. Benenne die Dateien genau so:
 > `lead-palace.png` (Hauptgebäude der Firma), `team-bazaar.png` (Abteilung), `member-workshop.png` (kleines Haus für einen Mitarbeiter),
 > `messenger-boat.png` (Bote, z. B. Boot oder Vogel), `background-city.png` (breite Kulisse 16:9, darf voll bemalt sein),
@@ -133,12 +133,12 @@ Bilder werden nur mit ihrem Dateinamen im selben ZIP genannt. Muster und alle Fe
 Für die Anordnung `scene` (ein Gemälde ist die ganze Welt) gehören die Plätze in die `world.json`:
 `"layout": "scene", "spots": [{"x": 50, "y": 40}, {"x": 20, "y": 62}, …]`. x und y sind Prozent des Gemäldes (0 bis 100),
 der erste Platz ist der wichtigste (Leitung bzw. erste Firma), mindestens 2, höchstens 40. Stehen Plätze ohne `layout` in der Datei,
-wird die Welt automatisch eine gemalte Welt. Ungültige Plätze lässt Hyperstead mit Hinweis weg. Andere Namen wie `places` oder
+wird die Welt automatisch eine gemalte Welt. Ungültige Plätze lässt CASORIX mit Hinweis weg. Andere Namen wie `places` oder
 `hotspots` werden als `spots` gelesen. Das Gemälde selbst ist das Bild mit der Rolle `scenery`.
 
 ### Agenten bauen Welten selbst (Werkzeug `world_package`)
 
-Ein Hyperstead-Agent mit dem Recht `write_files` legt Bilder (`image_generate`) und `world.json` (`write_file`) in einen Ordner,
+Ein CASORIX-Agent mit dem Recht `write_files` legt Bilder (`image_generate`) und `world.json` (`write_file`) in einen Ordner,
 z. B. `output/world-medieval/`, und ruft `{"tool": "world_package", "folder": "output/world-medieval"}` auf. Das Werkzeug prüft den
 Ordner mit denselben Regeln wie „Nur hochladen“ im Portal (`designs.parse_plan` + `designs.auto_world`) und schreibt
 `output/world-medieval.zip`. Fehler gehen an den Agenten zurück, damit er nachbessert. Hochladen und Freigeben bleibt beim Besitzer.

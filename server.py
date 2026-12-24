@@ -21,7 +21,7 @@ def serve(app, host, port):
         else:
             # clear_untrusted_proxy_headers=False: X-Forwarded-* prueft die App selbst (TRUST_PROXY / PCL_PROXY_HOST), wie bisher.
             # channel_timeout 300: grosse Uploads und Downloads ueber langsame Leitungen brechen nicht ab.
-            wserve(app, host=host, port=port, threads=threads(), ident="Hyperstead", clear_untrusted_proxy_headers=False,
+            wserve(app, host=host, port=port, threads=threads(), ident="CASORIX", clear_untrusted_proxy_headers=False,
                    channel_timeout=300, max_request_body_size=1024 ** 3)
             return "waitress"
     app.run(host=host, port=port, threaded=True)

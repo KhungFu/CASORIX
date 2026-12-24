@@ -1,7 +1,7 @@
-# Hyperstead – verbindliches visuelles Grundprinzip
+# CASORIX – verbindliches visuelles Grundprinzip
 
 ## Leitidee
-Hyperstead-Welten sollen als **zusammenhängende, begehbare bzw. erkundbare 3D-Spielwelt** gestaltet werden – inspiriert von SimCity und hochwertigen Aufbauspielen. Die Welt ist eine einzige kontinuierliche Landschaft, keine Ansammlung von Kacheln.
+CASORIX-Welten sollen als **zusammenhängende, begehbare bzw. erkundbare 3D-Spielwelt** gestaltet werden – inspiriert von SimCity und hochwertigen Aufbauspielen. Die Welt ist eine einzige kontinuierliche Landschaft, keine Ansammlung von Kacheln.
 
 ## Unbedingt erwünscht
 - Eine durchgehende Landschaft mit natürlichem, organischem Aufbau.
@@ -28,7 +28,7 @@ Hyperstead-Welten sollen als **zusammenhängende, begehbare bzw. erkundbare 3D-S
 - Straßen und Plätze verbinden alle Bereiche.
 - Kooperationen zwischen Unternehmen können durch Brieftauben, Boote oder andere passende Boten sichtbar werden.
 
-## Gilt für alle zukünftigen Hyperstead-Welten
+## Gilt für alle zukünftigen CASORIX-Welten
 Dieses Prinzip ist **themenunabhängig**. Ob Stadt, Wald, Kosmos, Meer oder eine andere Welt: Immer eine zusammenhängende, organische Spielwelt statt Kacheln. Das Thema ändert Architektur, Umgebung und Verbindungssymbole – nicht das grundlegende Erlebnis.
 
 ## Technische Leitlinie für Umsetzung
