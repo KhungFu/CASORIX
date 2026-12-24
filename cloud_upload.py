@@ -240,9 +240,20 @@ def github_upload(path, folder, name):
     return ((r.json().get("content") or {}).get("html_url") or f"https://github.com/{repo}/blob/{branch or 'HEAD'}/{target}")
 
 
+RELEASE_DEFAULT = "casorix-files"  # Standard-Release fuer Dateien ueber 50 MB
+RELEASE_OLD = ("hyperstead-files", "paperclip-ablage")  # alte Standardnamen, werden weiter benutzt, wenn es sie schon gibt
+
+
 def _github_release(repo, path, name, size):
-    tag = env("GITHUB_UPLOAD_RELEASE") or "paperclip-ablage"
+    tag = env("GITHUB_UPLOAD_RELEASE") or RELEASE_DEFAULT
     r = requests.get(f"{GITHUB_API}/repos/{repo}/releases/tags/{tag}", headers=_gh_headers(), timeout=TIMEOUT)
+    if r.status_code == 404 and not env("GITHUB_UPLOAD_RELEASE"):
+        # Aeltere Installationen haben ihr Release noch unter dem alten Namen: dann dort weiter ablegen
+        for name_ in RELEASE_OLD:
+            old = requests.get(f"{GITHUB_API}/repos/{repo}/releases/tags/{name_}", headers=_gh_headers(), timeout=TIMEOUT)
+            if old.status_code == 200:
+                r = old
+                break
     if r.status_code == 404:
         r = _check(requests.post(f"{GITHUB_API}/repos/{repo}/releases", headers=_gh_headers(),
                                  json={"tag_name": tag, "name": "CASORIX-Ablage",

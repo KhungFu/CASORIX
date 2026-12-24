@@ -4,8 +4,6 @@
 
 **A WORLD OF POSSIBILITIES** · The operating system for intelligent companies.
 
-Programın eski adı Hyperstead'di. Mevcut kurulumlar eski klasörlerinde (`hyperstead` veya `paperclip-lite`) kalabilir. Bir kez `./install.sh --service` çalıştırana kadar hizmetin adı orada `hyperstead` olarak kalır.
-
 Düğüm editörü olarak bir yapay zekâ ajan ekibi; kendi sunucunuzda çalışır ve Raspberry Pi için yeterince hafiftir.
 Proje oluşturun, ajanları sürükleyip alana bırakın, bağlayın (patron → çalışan), her düğüm için yapay zekâ sağlayıcısını, çalışma talimatını ve yetkileri ayarlayın ve görev atayın.
 
@@ -281,6 +279,7 @@ Bu liste programda her değişiklikle genişletilir. Her satır sistemin ne yapt
 | `PCL_PROXY_KEY` (`.env`, `start.sh` ayarlar; Caddy bunu `X-PCL-Proxy` başlığı olarak gönderir) | Yoksa (eski kurulum) portal ve bulut örnekleri hiçbir `X-Forwarded-*` değerine artık güvenmez (fail-closed): yalnızca Caddy adresini görür ve HTTPS yerine HTTP bildirir. `start.sh` bir sonraki çalıştırmada ayarlar. |
 | `PCL_TRUST_CF` (yalnızca Cloudflare arkasındaki işletmeciler), `PCL_PROXY_HOST` (yönetici ayarlar), portalın posta yolu `/api/instance-mail/<etiket>` (Cloud: yalıtım I-1/I-2) | `PCL_TRUST_CF=1` yoksa `CF-Connecting-IP` başlığı yok sayılır (Caddy onu ayrıca kaldırır). Müşteri örnekleri ne `PCL_MAIL_*` ne de `PCL_PROXY_KEY` alır: Postayı portal üzerinden gönderirler (yalnızca kendi sahiplerine, günde 30) ve `X-Forwarded-*` başlıklarına yalnızca Caddy kapsayıcısından (`PCL_PROXY_HOST`) güvenirler. `PCL_PROXY_HOST` yoksa (eski örnek, `refresh-instances.sh` çalışmadan önce): Örnek yalnızca Caddy adresini görür ve HTTPS yerine HTTP bildirir. Portalda posta hesabı yoksa hiçbir örnek posta göndermez. |
 | `deploy/cloud/doctor.sh` (bulut: erişim kontrolü) | Dosya olmadan yalnızca elle kontrol mümkündür. `bash deploy/cloud/doctor.sh` neyin çalıştığını ve neyin eksik olduğunu gösterir, `--lan` ev ağından erişimi açar (`.env` değişir, yeniden başlar) ve adresi söyler. Ayrıca Caddy'nin her müşteri örneğine ulaşıp ulaşmadığını kontrol eder (aksi halde „Open CASORIX“ HTTP ERROR 502 gösterir) ve gerekirse Caddy'yi örnek ağına kendisi yeniden bağlar. |
+| `GITHUB_UPLOAD_RELEASE` (boş) | 50 MB'tan büyük dosyalar `casorix-files` sürümüne gider. Repoda eski `paperclip-ablage` sürümü varsa CASORIX onu kullanmaya devam eder. Bir şey gerekmez. Kendi adınızı `GITHUB_UPLOAD_RELEASE=` ile belirleyin. |
 | CASORIX adından önceki eski adlar (klasör, hizmet, `hyperstead-…` kapsayıcıları, `deploy/windows/hyperstead-start.bat`) | Her şey çalışmaya devam eder. Bulutta `bash deploy/cloud/start.sh` eski kapsayıcıları bir kez değiştirir, veriler kalır. Portal ve Caddy eski adla da erişilebilir, eski `.env` dosyasını değiştirmek gerekmez. Pi'de `./install.sh --service` hizmeti yeni ada geçirir. Windows'ta eski `.bat` yeni `casorix-start.bat` dosyasını başlatır. |
 | `deploy/cloud/refresh-instances.sh` (bulut: müşteri örneklerini yeni koda geçirme) | Dosya yoksa müşteri kapsayıcıları yeni bir derlemeden (`start.sh`) sonra da eski imajla çalışmaya devam eder. Betik önce sorar ve her örneği `casorix:latest` imajından yeniden oluşturur; veri birimi, paket ve ayarlar korunur, durdurulmuş örnekler durdurulmuş kalır. Tek tek yapmak için işletmeci alanındaki "Apply settings to instance" düğmesi de kullanılabilir. |
 | `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (bulut: her müşteri örneği için kendi Docker ağı `hs-net-<label>`) | Dosya yoksa yönetici başlamaz. Adlar yoksa `casorix-portal` ve `casorix-caddy` geçerlidir (`docker-compose.yml` içinde sabit `container_name`); uyuşmazlarsa portal ve Caddy örneğe ulaşamaz. Mevcut örnekler yalnızca `bash deploy/cloud/refresh-instances.sh` ile kendi ağlarına geçer; eski ortak ağ asla otomatik silinmez. |
@@ -690,7 +689,7 @@ maliyet doğabilir; belirteçleri düğümde ajan başına görürsünüz.
   ayrıca bir Telegram mesajı gelir. Yüklemeden sonra bağlantı görevde yer alır.
 - **CEO ile kurulum:** 💬 Sohbet'te en üst yöneticiye sorun, örneğin "GitHub'ı kurmama yardım et". Her hizmetin güncel durumunu ve kılavuzu bilir, sizi adım adım yönlendirir. Token'ları asla sohbete yazmazsınız, kendiniz `.env` dosyasına girersiniz.
 - **Telegram:** `/datei` 50 MB'a kadar dosyaları telefonunuza gönderir, yalnızca siz tıkladığınızda ya da onayladığınızda.
-- GitHub: 50 MB'a kadar repoda dosya olarak, daha büyükler `paperclip-ablage` sürümüne ek olarak (2 GB'a kadar). Google Drive: yalnızca
+- GitHub: 50 MB'a kadar repoda dosya olarak, daha büyükler `casorix-files` sürümüne ek olarak (2 GB'a kadar). Google Drive: yalnızca
   CASORIX'in kendisinin oluşturduğu klasör ve dosyalar (`drive.file` yetkisi). OneDrive: her klasör. Yalnızca taklit hizmetlere karşı test edildi.
 
 ## ▶️ YouTube kanalı

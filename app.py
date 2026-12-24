@@ -8216,10 +8216,10 @@ def chat_attachment_block(pid, files, limit, with_images):
 
 
 CLOUD_GUIDE = {
-    "github": ("1) github.com: + -> New repository, name e.g. paperclip-ablage, Private, tick 'Add a README file', Create. "
+    "github": ("1) github.com: + -> New repository, name e.g. casorix-files, Private, tick 'Add a README file', Create. "
                "2) Profile picture -> Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token: "
                "name CASORIX, Repository access 'Only select repositories' = the storage repo, Permissions -> Contents: Read and write. "
-               "3) In .env: GITHUB_UPLOAD_TOKEN=github_pat_... and GITHUB_UPLOAD_REPO=owner/paperclip-ablage. Do NOT use the program repo casorix (formerly paperclip-lite)."),
+               "3) In .env: GITHUB_UPLOAD_TOKEN=github_pat_... and GITHUB_UPLOAD_REPO=owner/casorix-files. Do NOT use the program repo casorix itself."),
     "gdrive": ("1) console.cloud.google.com: new project CASORIX. 2) APIs & Services -> Library -> enable Google Drive API. "
                "3) OAuth consent screen: External, app name, e-mail; then under Audience 'Publish app' (otherwise the sign-in expires "
                "after 7 days). 4) Clients -> Create client, type 'TVs and Limited Input devices'. 5) In .env: GDRIVE_CLIENT_ID and "

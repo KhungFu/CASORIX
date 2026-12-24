@@ -4,8 +4,6 @@
 
 **A WORLD OF POSSIBILITIES** · The operating system for intelligent companies.
 
-Früher hieß das Programm Hyperstead. Bestehende Installationen dürfen in ihrem alten Ordner (`hyperstead` oder `paperclip-lite`) bleiben. Der Dienst heißt dort weiter `hyperstead`, bis du einmal `./install.sh --service` ausführst.
-
 Ein Agenten-Team als Knoten-Editor, selbst gehostet, leicht genug für den Raspberry Pi.
 Projekt anlegen, Agenten per Drag & Drop auf die Fläche ziehen, verbinden (Chef → Mitarbeiter),
 pro Knoten KI-Anbieter, Arbeitsanweisung und Rechte einstellen und Aufgaben zuweisen.
@@ -300,6 +298,7 @@ Diese Liste wird bei jeder Änderung am Programm ergänzt. Jede Zeile sagt, was 
 | `PCL_PROXY_KEY` (`.env`, setzt `start.sh`; Caddy schickt ihn als Kopf `X-PCL-Proxy`) | Fehlt er (alte Installation), glauben Portal und Cloud-Instanzen keinem `X-Forwarded-*` mehr (fail-closed): Sie sehen dann nur die Adresse des Caddy und melden HTTP statt HTTPS. `start.sh` setzt ihn beim nächsten Lauf. |
 | `PCL_TRUST_CF` (nur Betreiber hinter Cloudflare), `PCL_PROXY_HOST` (setzt der Verwalter), Mailweg `/api/instance-mail/<Label>` des Portals (Cloud: Isolation I-1/I-2) | Ohne `PCL_TRUST_CF=1` wird der Kopf `CF-Connecting-IP` ignoriert (Caddy entfernt ihn zusätzlich). Kunden-Instanzen bekommen weder `PCL_MAIL_*` noch `PCL_PROXY_KEY`: Sie schicken Mail über das Portal (nur an den eigenen Besitzer, 30 pro Tag) und glauben `X-Forwarded-*` nur dem Caddy-Container (`PCL_PROXY_HOST`). Fehlt `PCL_PROXY_HOST` (alte Instanz, vor `refresh-instances.sh`): Die Instanz sieht nur die Adresse des Caddy und meldet HTTP statt HTTPS. Ohne Mailkonto im Portal verschickt keine Instanz Mail. |
 | `deploy/cloud/doctor.sh` (Cloud: Zugang prüfen) | Ohne die Datei gibt es nur die manuelle Prüfung. `bash deploy/cloud/doctor.sh` zeigt, was läuft und was fehlt, `--lan` schaltet den Zugang aus dem Heimnetz ein (ändert `.env`, startet neu) und nennt die Adresse. Prüft außerdem, ob Caddy jede Kunden-Instanz erreicht (sonst zeigt „Open CASORIX“ HTTP ERROR 502), und hängt Caddy bei Bedarf selbst wieder ins Instanz-Netz. |
+| `GITHUB_UPLOAD_RELEASE` (leer) | Dateien über 50 MB landen im Release `casorix-files`. Gibt es im Repo schon das alte Release `paperclip-ablage`, legt CASORIX dort weiter ab. Nichts nötig. Eigenen Namen per `GITHUB_UPLOAD_RELEASE=` setzen. |
 | Alte Namen von vor der Umbenennung in CASORIX (Ordner, Dienst, Container `hyperstead-…`, `deploy/windows/hyperstead-start.bat`) | Alles läuft weiter. In der Cloud ersetzt `bash deploy/cloud/start.sh` die alten Container einmalig, die Daten bleiben. Portal und Caddy sind unter dem alten Namen weiter erreichbar, eine alte `.env` muss nicht geändert werden. Auf dem Pi stellt `./install.sh --service` den Dienst um. Unter Windows startet die alte `.bat` die neue `casorix-start.bat`. |
 | `deploy/cloud/refresh-instances.sh` (Cloud: Kunden-Instanzen auf neuen Code bringen) | Ohne die Datei laufen Kunden-Container nach einem neuen Bau (`start.sh`) weiter mit dem alten Image. Das Skript fragt nach und erzeugt jede Instanz aus `casorix:latest` neu; Datenvolumen, Stufe und Einstellungen bleiben, gestoppte Instanzen bleiben gestoppt. Einzeln geht auch der Knopf „Apply settings to instance“ im Betreiberbereich. |
 | `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (Cloud: eigenes Docker-Netz `hs-net-<Label>` je Kunden-Instanz) | Ohne die Datei startet der Verwalter nicht. Ohne die Namen gelten `casorix-portal` und `casorix-caddy` (feste `container_name` in `docker-compose.yml`); passen sie nicht, erreichen Portal und Caddy die Instanz nicht. Bestehende Instanzen wechseln erst mit `bash deploy/cloud/refresh-instances.sh` in ihr eigenes Netz; das alte gemeinsame Netz wird nie automatisch gelöscht. |
@@ -713,7 +712,7 @@ Läuft ohne Internet und ohne Keys (Anbieter `mock`, eigene Datenbank).
   dazu kommt eine Telegram-Nachricht. Nach dem Upload steht der Link im Auftrag.
 - **Einrichtung mit dem CEO:** Frag den obersten Chef im 💬 Chat, z. B. „Hilf mir, GitHub einzurichten“. Er kennt den aktuellen Stand jedes Dienstes und die Anleitung und führt dich Schritt für Schritt durch. Tokens schreibst du nie in den Chat, sondern selbst in `.env`.
 - **Telegram:** `/datei` schickt dir Dateien bis 50 MB aufs Handy, nur wenn du es anklickst oder freigibst.
-- GitHub: bis 50 MB als Datei im Repo, größere als Anhang an das Release `paperclip-ablage` (bis 2 GB). Google Drive: nur Ordner und
+- GitHub: bis 50 MB als Datei im Repo, größere als Anhang an das Release `casorix-files` (bis 2 GB). Google Drive: nur Ordner und
   Dateien, die CASORIX selbst angelegt hat (Recht `drive.file`). OneDrive: jeder Ordner. Nur gegen simulierte Dienste getestet.
 
 ## ▶️ YouTube-Kanal

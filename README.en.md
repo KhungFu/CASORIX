@@ -4,8 +4,6 @@
 
 **A WORLD OF POSSIBILITIES** · The operating system for intelligent companies.
 
-The program used to be called Hyperstead. Existing installations may stay in their old folder (`hyperstead` or `paperclip-lite`). The service there is still called `hyperstead` until you run `./install.sh --service` once.
-
 An agent team as a node editor, self-hosted, light enough for a Raspberry Pi.
 Create a project, drag agents onto the canvas, connect them (boss → employee), set the AI provider, work instructions and rights per node, and assign tasks.
 
@@ -287,6 +285,7 @@ This list is extended with every change to the program. Each row says what the s
 | `PCL_PROXY_KEY` (`.env`, set by `start.sh`; Caddy sends it as the header `X-PCL-Proxy`) | Without it (old installation) the portal and cloud instances no longer trust any `X-Forwarded-*` (fail-closed): they then see only the Caddy address and report HTTP instead of HTTPS. `start.sh` sets it on the next run. |
 | `PCL_TRUST_CF` (only for operators behind Cloudflare), `PCL_PROXY_HOST` (set by the manager), mail route `/api/instance-mail/<label>` of the portal (Cloud: isolation I-1/I-2) | Without `PCL_TRUST_CF=1` the header `CF-Connecting-IP` is ignored (Caddy also removes it). Customer instances get neither `PCL_MAIL_*` nor `PCL_PROXY_KEY`: they send mail through the portal (only to their own owner, 30 per day) and believe `X-Forwarded-*` only from the Caddy container (`PCL_PROXY_HOST`). If `PCL_PROXY_HOST` is missing (old instance, before `refresh-instances.sh`): the instance only sees the Caddy address and reports HTTP instead of HTTPS. Without a mail account in the portal no instance sends mail. |
 | `deploy/cloud/doctor.sh` (cloud: check access) | Without the file only manual checking is possible. `bash deploy/cloud/doctor.sh` shows what runs and what is missing, `--lan` switches on access from the home network (changes `.env`, restarts) and prints the address. It also checks that Caddy reaches every customer instance (otherwise "Open CASORIX" shows HTTP ERROR 502) and puts Caddy back into the instance network itself if needed. |
+| `GITHUB_UPLOAD_RELEASE` (empty) | Files over 50 MB go to the release `casorix-files`. If the repo already has the old release `paperclip-ablage`, CASORIX keeps using it. Nothing needed. Set your own name with `GITHUB_UPLOAD_RELEASE=`. |
 | Old names from before the renaming to CASORIX (folder, service, containers `hyperstead-…`, `deploy/windows/hyperstead-start.bat`) | Everything keeps running. In the cloud, `bash deploy/cloud/start.sh` replaces the old containers once, the data stays. Portal and Caddy can still be reached under the old name, an old `.env` does not have to be changed. On the Pi, `./install.sh --service` switches the service over. On Windows the old `.bat` starts the new `casorix-start.bat`. |
 | `deploy/cloud/refresh-instances.sh` (cloud: bring customer instances to new code) | Without the file, customer containers keep running the old image after a new build (`start.sh`). The script asks first and recreates each instance from `casorix:latest`; data volume, plan and settings stay, stopped instances stay stopped. One at a time also works with the button "Apply settings to instance" in the operator area. |
 | `netz.py`, `PCL_PORTAL_CONTAINER`, `PCL_PROXY_CONTAINER` (cloud: own Docker network `hs-net-<label>` per customer instance) | Without the file the manager does not start. Without the names, `casorix-portal` and `casorix-caddy` apply (fixed `container_name` in `docker-compose.yml`); if they do not match, portal and Caddy cannot reach the instance. Existing instances only move into their own network with `bash deploy/cloud/refresh-instances.sh`; the old shared network is never deleted automatically. |
@@ -698,7 +697,7 @@ Runs without internet and without keys (provider `mock`, own database).
   plus a Telegram message. After the upload the link is in the task.
 - **Setup with the CEO:** ask the top boss in 💬 Chat, e.g. "Help me set up GitHub". It knows the current status of each service and the guide and walks you through step by step. You never write tokens into the chat, you enter them in `.env` yourself.
 - **Telegram:** `/datei` sends you files up to 50 MB on your phone, only when you click or approve it.
-- GitHub: up to 50 MB as a file in the repo, larger ones as an attachment to the release `paperclip-ablage` (up to 2 GB). Google Drive: only
+- GitHub: up to 50 MB as a file in the repo, larger ones as an attachment to the release `casorix-files` (up to 2 GB). Google Drive: only
   folders and files that CASORIX created itself (scope `drive.file`). OneDrive: any folder. Only tested against simulated services.
 
 ## ▶️ YouTube channel
