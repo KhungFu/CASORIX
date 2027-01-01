@@ -56,8 +56,9 @@ def test_alle_knoepfe_haben_title_und_aria():
 
 def test_oberflaeche_eingebunden():
     assert '<script src="/static/voice.js" defer></script>' in HTML
-    for i in ("chatin", "t_desc", "s_desc", "no_d", "kn_text", "nw_about"):
-        assert re.search(r'<textarea id="%s" data-voice' % i, HTML), i
+    # ${p}_desc = Zeitplantext, ein Formular fuer „neu“ (s_desc) und „bearbeiten“ (e_desc)
+    for i in ("chatin", "t_desc", "${p}_desc", "no_d", "kn_text", "nw_about"):
+        assert re.search(r'<textarea id="%s" data-voice' % re.escape(i), HTML), i
     assert "id:'sprache'" in HTML and "Privacy:" in HTML
 
 
