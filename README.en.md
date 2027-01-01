@@ -862,7 +862,7 @@ Every assignment gets the file `handover/assignment-<no>.md` in the project fold
 
 ## Opening hours and daily tasks
 
-Sidebar **🕘 Schedule** (schedule): for each project set start of work, end of work and working days. For each employee you can create **daily tasks** (fixed time, at start of work or at end of work, on chosen weekdays), e.g. „every day at 15:00 check the website“. The result comes into the view „Post“ like every post (and via Telegram). If the last task of a schedule is still running, it is not started twice; if the Pi was off at the time, up to 6 hours are caught up.
+Sidebar **🕘 Schedule** (schedule): for each project set start of work, end of work and working days. For each employee you can create **daily tasks** (fixed time, at start of work or at end of work, on chosen weekdays), e.g. „every day at 15:00 check the website“. The result comes into the view „Post“ like every post (and via Telegram). If the last task of a schedule is still running, it is not started twice; if the Pi was off at the time, up to 6 hours are caught up. Every schedule can be changed with **✏️ Edit**: employee, time, days, title and text (up to 6,000 characters, the counter is below the field). „Show the whole text“ shows everything that is saved; text that is too long is rejected with a message and never cut silently.
 At the start of work the company takes up unfinished tasks again (not started ones start, failed top-level tasks are retried up to `PCL_MAX_RESUMES`=2 times). Optionally the company rests completely outside opening hours. The time is that of the Pi; if it is wrong, set `PCL_TZ=Europe/Vienna` in `.env`.
 
 ## CEO inspection round

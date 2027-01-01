@@ -6954,36 +6954,63 @@ def api_sched_list(pid):
     return jsonify([_sched_out(r) for r in q("SELECT * FROM schedules WHERE project_id=? ORDER BY id", (pid,))])
 
 
-@app.post("/api/projects/<int:pid>/schedules")
-def api_sched_new(pid):
-    d = request.get_json(force=True)
-    a = q1("SELECT * FROM agents WHERE id=? AND project_id=?", (int(d.get("agent_id") or 0), pid))
+SCHED_TEXT_MAX = 6000  # Zeichen je Zeitplantext, gleicher Wert wie SCHED_MAX in index.html
+
+
+def _sched_in(pid, d, old=None):
+    """Angaben eines Zeitplans pruefen. Beim Bearbeiten (old) gilt fuer jedes fehlende Feld der bisherige Wert. Zu langer Text wird abgelehnt, nie gekuerzt."""
+    old = old or {}
+    d = {**{k: old[k] for k in ("agent_id", "kind", "title", "description", "at", "days") if k in old}, **d}
+    try:
+        a = q1("SELECT * FROM agents WHERE id=? AND project_id=?", (int(d.get("agent_id") or 0), pid))
+    except (TypeError, ValueError):
+        a = None
     if not a:
         abort(400, "Agent missing")
     kind = "inspect" if d.get("kind") == "inspect" else ""
     title = str(d.get("title") or "").strip() or ("Inspection round" if kind else "")
     if not title:
         abort(400, "Title missing")
+    desc = str(d.get("description") or "")
+    if len(desc) > SCHED_TEXT_MAX:
+        abort(400, f"The text is too long: {len(desc)} of {SCHED_TEXT_MAX} characters")
     at = str(d.get("at") or "")
     at = at if at in ("open", "close") else _hm(at, "")
     if not at:
         abort(400, "Time missing (HH:MM)")
     days = ",".join(str(x) for x in _days(d.get("days"), list(range(7))))
+    return a, kind, title[:200], desc, at, days
+
+
+@app.post("/api/projects/<int:pid>/schedules")
+def api_sched_new(pid):
+    a, kind, title, desc, at, days = _sched_in(pid, request.get_json(force=True) or {})
     sid = ex("INSERT INTO schedules(project_id,agent_id,title,description,at,days,created,kind) VALUES(?,?,?,?,?,?,?,?)",
-             (pid, a["id"], title[:200], str(d.get("description") or "")[:6000], at, days, time.time(), kind))
+             (pid, a["id"], title, desc, at, days, time.time(), kind))
     log("schedule_created", f"{a['name']}: {title} um {at}", pid, a["id"])
     return jsonify({"id": sid})
 
 
 @app.put("/api/schedules/<int:sid>")
 def api_sched_put(sid):
+    """Ein-/ausschalten (nur enabled) oder bearbeiten."""
     s = q1("SELECT * FROM schedules WHERE id=?", (sid,))
     if not s:
         abort(404)
-    d = request.get_json(force=True)
+    d = request.get_json(force=True) or {}
+    if set(d) & {"agent_id", "kind", "title", "description", "at", "days"}:
+        a, kind, title, desc, at, days = _sched_in(s["project_id"], d, s)
+        last = s["last_run"]
+        if at != s["at"] and last == time.strftime("%Y-%m-%d"):  # heute schon gelaufen, neue Uhrzeit kommt heute noch: dann auch laufen
+            h, now = hours_of(s["project_id"]), time.localtime()
+            if _mins(h["start"] if at == "open" else h["end"] if at == "close" else at) > now.tm_hour * 60 + now.tm_min:
+                last = ""
+        ex("UPDATE schedules SET agent_id=?,kind=?,title=?,description=?,at=?,days=?,last_run=? WHERE id=?",
+           (a["id"], kind, title, desc, at, days, last, sid))
+        s = {**s, "agent_id": a["id"], "title": title}
     if "enabled" in d:
         ex("UPDATE schedules SET enabled=? WHERE id=?", (1 if d["enabled"] else 0, sid))
-    log("schedule_updated", json.dumps(d)[:300], s["project_id"], s["agent_id"])
+    log("schedule_updated", f"{s['title']}: " + ", ".join(sorted(str(k)[:20] for k in d))[:200], s["project_id"], s["agent_id"])
     return jsonify({"ok": True})
 
 

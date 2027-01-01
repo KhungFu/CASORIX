@@ -843,7 +843,7 @@ Her görev proje klasöründe `handover/assignment-<no>.md` dosyasını alır. C
 
 ## Çalışma saatleri ve günlük görevler
 
-Kenar çubuğunda **🕘 Schedule** (zamanlama): proje başına iş başlangıcı, mesai bitişi ve çalışma günlerini belirleyin. Her çalışan için **günlük görevler** oluşturabilirsiniz (sabit saat, iş başlangıcında ya da mesai bitişinde, seçilebilir haftanın günlerinde), ör. „her gün 15:00'te web sitesini kontrol et“. Sonuç her gönderi gibi „Post“ görünümüne (ve Telegram'a) gelir. Bir zamanlamanın son görevi hâlâ çalışıyorsa tekrar başlatılmaz; saatte Pi kapalıysa 6 saate kadar telafi edilir.
+Kenar çubuğunda **🕘 Schedule** (zamanlama): proje başına iş başlangıcı, mesai bitişi ve çalışma günlerini belirleyin. Her çalışan için **günlük görevler** oluşturabilirsiniz (sabit saat, iş başlangıcında ya da mesai bitişinde, seçilebilir haftanın günlerinde), ör. „her gün 15:00'te web sitesini kontrol et“. Sonuç her gönderi gibi „Post“ görünümüne (ve Telegram'a) gelir. Bir zamanlamanın son görevi hâlâ çalışıyorsa tekrar başlatılmaz; saatte Pi kapalıysa 6 saate kadar telafi edilir. Her zamanlama **✏️ Edit** ile değiştirilebilir: çalışan, saat, günler, başlık ve metin (en fazla 6.000 karakter, sayaç alanın altındadır). „Show the whole text“ kaydedilen metnin tamamını gösterir; çok uzun metin bir mesajla reddedilir, hiçbir zaman sessizce kısaltılmaz.
 İş başlangıcında şirket yarım kalan görevleri yeniden alır (başlamamış olanlar başlar, başarısız üst düzey görevler `PCL_MAX_RESUMES`=2 kereye kadar yeniden denenir). İsteğe bağlı olarak şirket çalışma saatleri dışında tamamen dinlenir. Saat Pi'nin saatidir; yanlışsa `.env` içine `PCL_TZ=Europe/Vienna` yazın.
 
 ## CEO kontrol turu

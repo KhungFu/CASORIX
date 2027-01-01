@@ -1680,6 +1680,21 @@ $('#btnSched').onclick=()=>{
   const DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   const dchk=(sel,cls)=>DN.map((d,i)=>`<label style="display:inline-flex;gap:4px;align-items:center;margin:0 10px 0 0;font-size:13px"><input type="checkbox" class="${cls}" value="${i}" ${sel.includes(i)?'checked':''}> ${d}</label>`).join('');
   const dtxt=l=>l.length===7?'daily':(l.join(',')==='0,1,2,3,4'?'Mon–Fri':l.map(i=>DN[i]).join(' '));
+  // Ein Formular fuer „neu“ (Kuerzel s) und „bearbeiten“ (Kuerzel e)
+  const SCHED_MAX=6000;
+  const form=(p,s,ags)=>{ const fix=s.at==='open'||s.at==='close'; return `
+        <label>Employee</label><select id="${p}_ag">${ags.map(a=>`<option value="${a.id}" ${a.id===s.agent_id?'selected':''}>${esc(a.name)}${a.role?' – '+esc(a.role):''}</option>`).join('')}</select>
+        <label>When</label><div class="row" style="gap:8px"><select id="${p}_kind"><option value="time">Time of day</option><option value="open" ${s.at==='open'?'selected':''}>At start of work</option><option value="close" ${s.at==='close'?'selected':''}>At closing time</option></select><input type="time" id="${p}_time" value="${fix?'15:00':esc(s.at)}" ${fix?'style="display:none"':''}></div>
+        <div style="margin:6px 0">${dchk(s.days,p+'day')}</div>
+        <div class="chk"><input type="checkbox" id="${p}_inspk" ${s.kind==='inspect'?'checked':''}><div>Inspection<small>the status report (who did what, business hours, open tasks) is attached automatically</small></div></div>
+        <label>Title</label><input type="text" id="${p}_title" maxlength="200" value="${esc(s.title||'')}" placeholder="e.g. check the website">
+        <label>Task</label><textarea id="${p}_desc" data-voice style="min-height:${p==='e'?'260':'120'}px" placeholder="What exactly should they do and report?">${esc(s.description||'')}</textarea>
+        <div id="${p}_cnt" style="color:var(--mute);font-size:12px;margin:2px 0 6px"></div>`; };
+  const days=cls=>[...document.querySelectorAll('.'+cls+':checked')].map(c=>+c.value);
+  const wire=(p,btn)=>{ const ta=$('#'+p+'_desc'), c=$('#'+p+'_cnt');
+    const cnt=()=>{ const n=[...ta.value].length, over=n>SCHED_MAX; c.textContent=over?`${n} of ${SCHED_MAX} characters, too long`:`${n} of ${SCHED_MAX} characters`; c.style.color=over?'var(--bad,#e5484d)':'var(--mute)'; btn.disabled=over; };
+    ta.addEventListener('input',cnt); cnt(); $('#'+p+'_kind').onchange=e=>{ $('#'+p+'_time').style.display=e.target.value==='time'?'':'none'; }; };
+  const vals=p=>{ const k=$('#'+p+'_kind').value; return {agent_id:+$('#'+p+'_ag').value,title:$('#'+p+'_title').value,description:$('#'+p+'_desc').value,at:k==='time'?$('#'+p+'_time').value:k,days:days(p+'day'),kind:$('#'+p+'_inspk').checked?'inspect':''}; };
   async function load(){
     const [h,list]=await Promise.all([api('/projects/'+S.pid+'/hours'),api('/projects/'+S.pid+'/schedules')]);
     const ags=S.graph?S.graph.agents:[];
@@ -1694,21 +1709,24 @@ $('#btnSched').onclick=()=>{
         <div class="row"><button class="btn pri sm" id="h_save">Save business hours</button></div></div>
       <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="s_insp" title="The top boss checks at closing time: is everything finished? Business hours kept? Did the employees work?">👑 Set up CEO inspection (at closing time)</button><button class="btn sm" id="s_rep">📋 View status report</button></div>
       <b>Daily tasks</b>
-      ${list.length?list.map(s=>`<div class="task" style="padding:10px;margin:6px 0"><b>${s.kind==='inspect'?'🔍 Inspection · ':''}${esc(s.agent)}</b> · ${s.at==='open'?'at start of work':s.at==='close'?'at closing time':esc(s.at)} · ${dtxt(s.days)} ${s.enabled?'':'<span style="color:var(--mute)">(off)</span>'}
-        <div style="margin:2px 0">${esc(s.title)}</div><div style="color:var(--mute);font-size:12px">${esc((s.description||'').slice(0,160))}${s.last_run?' · last '+esc(s.last_run):''}</div>
-        <div class="row"><button class="btn sm" data-srun="${s.id}">▶ Run now</button><button class="btn sm" data-stog="${s.id}" data-en="${s.enabled?0:1}">${s.enabled?'⏸ Turn off':'▶ Turn on'}</button><button class="btn sm danger" data-sdel="${s.id}">Delete</button></div></div>`).join(''):'<div style="color:var(--mute);margin:6px 0">None yet. Create one below.</div>'}
-      <div class="task" style="padding:10px;margin-top:10px"><b>New daily task</b>
-        <label>Employee</label><select id="s_ag">${ags.map(a=>`<option value="${a.id}">${esc(a.name)}${a.role?' – '+esc(a.role):''}</option>`).join('')}</select>
-        <label>When</label><div class="row" style="gap:8px"><select id="s_kind"><option value="time">Time of day</option><option value="open">At start of work</option><option value="close">At closing time</option></select><input type="time" id="s_time" value="15:00"></div>
-        <div style="margin:6px 0">${dchk([0,1,2,3,4,5,6],'sday')}</div>
-        <div class="chk"><input type="checkbox" id="s_inspk"><div>Inspection<small>the status report (who did what, business hours, open tasks) is attached automatically</small></div></div>
-        <label>Title</label><input type="text" id="s_title" placeholder="e.g. check the website">
-        <label>Task</label><textarea id="s_desc" data-voice placeholder="What exactly should they do and report?"></textarea>
+      ${list.length?list.map(s=>`<div class="task" data-scard="${s.id}" style="padding:10px;margin:6px 0"><b>${s.kind==='inspect'?'🔍 Inspection · ':''}${esc(s.agent)}</b> · ${s.at==='open'?'at start of work':s.at==='close'?'at closing time':esc(s.at)} · ${dtxt(s.days)} ${s.enabled?'':'<span style="color:var(--mute)">(off)</span>'}
+        <div style="margin:2px 0" translate="no">${esc(s.title)}</div>
+        ${s.description?`<details style="color:var(--mute);font-size:12px;margin:2px 0"><summary style="cursor:pointer"><span style="text-decoration:underline">▾ Show the whole text</span> · <span>${[...s.description].length} of ${SCHED_MAX} characters</span></summary><div translate="no" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px">${esc(s.description)}</div></details>`:''}
+        ${s.last_run?`<div style="color:var(--mute);font-size:12px">last ${esc(s.last_run)}</div>`:''}
+        <div class="row"><button class="btn sm" data-sedit="${s.id}">✏️ Edit</button><button class="btn sm" data-srun="${s.id}">▶ Run now</button><button class="btn sm" data-stog="${s.id}" data-en="${s.enabled?0:1}">${s.enabled?'⏸ Turn off':'▶ Turn on'}</button><button class="btn sm danger" data-sdel="${s.id}">Delete</button></div></div>`).join(''):'<div style="color:var(--mute);margin:6px 0">None yet. Create one below.</div>'}
+      <div class="task" id="s_new" style="padding:10px;margin-top:10px"><b>New daily task</b>${form('s',{at:'15:00',days:[0,1,2,3,4,5,6]},ags)}
         <div class="row"><button class="btn pri sm" id="s_add">Add</button></div></div>`;
-    const days=cls=>[...document.querySelectorAll('.'+cls+':checked')].map(c=>+c.value);
-    $('#s_kind').onchange=e=>{ $('#s_time').style.display=e.target.value==='time'?'':'none'; };
+    wire('s',$('#s_add'));
     $('#h_save').onclick=async()=>{ await api('/projects/'+S.pid+'/hours','PUT',{enabled:$('#h_en').checked,start:$('#h_start').value,end:$('#h_end').value,days:days('hday'),resume:$('#h_res').checked,gate_all:$('#h_gate').checked}); toast('Saved'); load(); refresh(true); };
-    $('#s_add').onclick=async()=>{ const k=$('#s_kind').value; await api('/projects/'+S.pid+'/schedules','POST',{agent_id:+$('#s_ag').value,title:$('#s_title').value,description:$('#s_desc').value,at:k==='time'?$('#s_time').value:k,days:days('sday'),kind:$('#s_inspk').checked?'inspect':''}); load(); };
+    $('#s_add').onclick=async()=>{ await api('/projects/'+S.pid+'/schedules','POST',vals('s')); load(); };
+    body.querySelectorAll('[data-sedit]').forEach(b=>b.onclick=()=>{
+      const s=list.find(x=>x.id===+b.dataset.sedit), card=body.querySelector(`[data-scard="${s.id}"]`);
+      // Die anderen Knoepfe zeichnen das Fenster neu und wuerden den getippten Text verwerfen
+      body.querySelectorAll('button').forEach(x=>{ x.disabled=true; x.title='Save or cancel the open schedule first'; });
+      card.innerHTML=`<b>Edit schedule</b>${form('e',s,ags)}<div class="row"><button class="btn pri sm" id="e_save">Save</button><button class="btn sm" id="e_cancel">Cancel</button></div>`;
+      wire('e',$('#e_save')); card.scrollIntoView({block:'start'}); $('#e_title').focus({preventScroll:true});
+      $('#e_cancel').onclick=load;
+      $('#e_save').onclick=async()=>{ await api('/schedules/'+s.id,'PUT',vals('e')); toast('Saved'); load(); }; });
     $('#s_insp').onclick=async()=>{
       const roots=ags.filter(a=>!a.parent_id), cnt=a=>ags.filter(x=>x.parent_id===a.id).length;
       const boss=roots.sort((x,y)=>cnt(y)-cnt(x))[0]; if(!boss){ toast('Create agents first.'); return; }
@@ -2789,7 +2807,7 @@ const HELP=[
 <li><b>🎯 Goals:</b> goals and sub-goals of the project. Tasks can be assigned to a goal, the progress is calculated from them.</li>
 <li><b>💬 Chat:</b> talk to an agent directly, attach files (📎). A chat can be turned into a task.</li></ul>`},
  {id:'zeitplan',t:'🕘 Schedule and business hours',h:`<ul><li><b>Business hours:</b> outside them the queue waits, nothing runs. Left-over work is resumed when work starts.</li>
-<li><b>Daily tasks:</b> choose a time, “at opening” or “at closing” and weekdays. “▶ Run now” starts immediately, “⏸ Turn off” pauses.</li>
+<li><b>Daily tasks:</b> choose a time, “at opening” or “at closing” and weekdays. “▶ Run now” starts immediately, “⏸ Turn off” pauses. “✏️ Edit” changes time, days and text, “Show the whole text” shows everything that is saved (up to 6000 characters).</li>
 <li><b>👑 CEO inspection:</b> the boss checks at closing time whether everything is finished and reports to you.</li>
 <li><b>Handover:</b> every assignment keeps its state in <code>handover/assignment-&lt;no&gt;.md</code> in the project folder (who worked with which model, every step, result, next step). If a run stops with an error, the task continues by itself after 5, 10, 20 … minutes; if you give the agent another AI model, it continues right away, and after a restart too. The next model continues from that state.</li>
 <li><b>When the tokens run out:</b> in every round the agent writes a short handover note (goal, plan, done, still open, decisions, files, next step); it is kept in the section “Current state” of the same file. If the quota or credit of its AI is used up, or the context is full, the server notes why and which model stopped. The next model, from any provider, gets this note at the very top of its task with the instruction to continue exactly from the next step and not to redo anything. In the agent settings you can enter a <b>backup AI</b> (e.g. <code>openrouter/deepseek/deepseek-chat</code>): then CASORIX switches by itself and the work goes on at once.</li></ul>`},
@@ -2940,6 +2958,9 @@ const TIPS={
  '[data-srun]':'Run this task right now',
  '[data-stog]':el=>el.dataset.en==='1'?'Turn the schedule back on':'Pause the schedule (stays saved)',
  '[data-sdel]':'Delete schedule',
+ '#e_save':'Save the changes to this schedule',
+ '#e_cancel':'Close without saving',
+ '[data-sedit]':'Change time, days, title and text of the schedule',
  '[data-ctest]':'Calls the connection as a test and shows the answer',
  '[data-cedit]':'Edit connection',
  '[data-ctog]':'Turn the connection on or off',

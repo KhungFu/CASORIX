@@ -850,7 +850,7 @@ Svaki zadatak dobiva datoteku `handover/assignment-<broj>.md` u mapi projekta. N
 
 ## Radno vrijeme i dnevni zadaci
 
-Bočna traka **🕘 Schedule** (raspored): za svaki projekt postavite početak rada, kraj rada i radne dane. Za svakog suradnika možete napraviti **dnevne zadatke** (fiksno vrijeme, na početku ili na kraju rada, na odabranim danima u tjednu), npr. „svaki dan u 15:00 provjeri web stranicu“. Rezultat stiže u prikaz „Post“ kao svaka objava (i preko Telegrama). Ako je posljednji zadatak nekog rasporeda još u tijeku, ne pokreće se dvaput; ako je Pi u to vrijeme bio isključen, nadoknađuje se do 6 sati.
+Bočna traka **🕘 Schedule** (raspored): za svaki projekt postavite početak rada, kraj rada i radne dane. Za svakog suradnika možete napraviti **dnevne zadatke** (fiksno vrijeme, na početku ili na kraju rada, na odabranim danima u tjednu), npr. „svaki dan u 15:00 provjeri web stranicu“. Rezultat stiže u prikaz „Post“ kao svaka objava (i preko Telegrama). Ako je posljednji zadatak nekog rasporeda još u tijeku, ne pokreće se dvaput; ako je Pi u to vrijeme bio isključen, nadoknađuje se do 6 sati. Svaki se raspored može promijeniti preko **✏️ Edit**: suradnik, vrijeme, dani, naslov i tekst (do 6.000 znakova, brojač je ispod polja). „Show the whole text“ prikazuje sve što je spremljeno; predugačak tekst odbija se uz poruku i nikada se ne skraćuje prešutno.
 Na početku rada tvrtka ponovno preuzima zadatke koji su ostali nedovršeni (nepokrenuti se pokreću, neuspješni zadaci na vrhu ponavljaju se do `PCL_MAX_RESUMES`=2 puta). Neobavezno tvrtka potpuno miruje izvan radnog vremena. Vrijeme je ono s Pi-ja; ako nije točno, u `.env` postavite `PCL_TZ=Europe/Vienna`.
 
 ## CEO kontrolni obilazak
