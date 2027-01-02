@@ -122,7 +122,7 @@ def group_web():
     print("\nInternet tools")
     check("Web search", lambda: (lambda r: r.splitlines()[0][:80] if r.startswith("1.") else (_ for _ in ()).throw(RuntimeError(r)))(
         T.web_search("Raspberry Pi 4 Datenblatt", 3)),
-        hint="DuckDuckGo (without key) is sometimes rate-limited: set SEARXNG_URL, TAVILY_API_KEY or BRAVE_API_KEY in .env")
+        hint="without a key the search is sometimes blocked: set TAVILY_API_KEY (free plan), BRAVE_API_KEY or SEARXNG_URL")
     check("Read page", lambda: T.fetch_url("https://example.com")[:60].replace("\n", " "))
     check("Image search", lambda: (lambda r: r.splitlines()[0][:80] if r.strip() and "No images" not in r[:12] else (_ for _ in ()).throw(RuntimeError(r[:100])))(
         T.image_search("mountain lake", 3)))
