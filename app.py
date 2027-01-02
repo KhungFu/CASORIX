@@ -763,6 +763,11 @@ CODEX_TOOLS_NOTE = ("[system]\nThe tools listed above under TOOLS are NOT native
                     "them and sends you the results. Never report a listed tool as unavailable without having called it this way.")
 
 
+# Claude schrieb die Server-Werkzeuge sonst manchmal in seiner eigenen Form <invoke ...> statt als JSON (ABI 2027-01-02)
+CLAUDE_TOOLS_NOTE = ("[system]\nReminder: call the tools listed under TOOLS only as JSON, {\"tools\": [{\"tool\": \"<name>\", ...}]}, as your whole answer, "
+                     "then stop and wait for the results. Do not write <invoke> or <function_calls> blocks for them.")
+
+
 def _call_llm(agent, messages, images=None):
     """Gibt (text, tokens) zurueck. Rotiert Keys bei 429/5xx.
     images: optionale Bilder [(media_type, base64)] zur letzten Nutzernachricht (Chat-Anhaenge)."""
@@ -796,6 +801,7 @@ def _call_llm(agent, messages, images=None):
             model = (agent.get("model") or "").strip()
             if model:  # Modellflag direkt hinter das Programm (vor ein abschliessendes "-")
                 argv[cfg.get("model_pos", 1):cfg.get("model_pos", 1)] = [cfg["model_flag"], model]
+        has_tools = any("TOOLS (you may use them)" in str(m["content"]) for m in messages)  # vor dem Herausnehmen der System-Nachricht pruefen
         if pid == "claude_cli" and argv and Path(argv[0]).name == "claude" and "--system-prompt" not in argv:
             # Eigener Systemprompt statt dem von Claude Code: sonst haelt sich das Modell fuer einen Programmier-Assistenten
             # mit (fehlenden) eigenen Werkzeugen und ignoriert die JSON-Werkzeuge des Servers
@@ -804,6 +810,8 @@ def _call_llm(agent, messages, images=None):
                 argv[1:1] = ["--system-prompt", sys_txt[:60000]]
                 messages = [m for m in messages if m["role"] != "system"]
         prompt = "\n\n".join(f"[{m['role']}]\n{m['content']}" for m in messages)
+        if pid == "claude_cli" and has_tools:
+            prompt += "\n\n" + CLAUDE_TOOLS_NOTE
         if pid in ("codex_cli", "cli") and "TOOLS (you may use them)" in prompt:
             prompt += "\n\n" + CODEX_TOOLS_NOTE
         ws = werkstatt_cli_args(agent, argv) if pid in ("claude_cli", "codex_cli") else None
@@ -2390,6 +2398,8 @@ def _tool_call(c, allowed):
     name = name.split(".")[-1].strip()
     if name not in allowed:
         return None
+    if name == "service_call" and isinstance(c.get("tool"), str):  # dort ist "arguments" ein echtes Feld (Werte fuer den fremden Dienst)
+        return {**c, "tool": name}
     if isinstance(c.get("tool"), str):  # unsere eigene Form: "name" ist dort der Dateiname
         args = next((c[k] for k in ("arguments", "parameters", "args") if isinstance(c.get(k), (dict, str))), None)
         own = {k: v for k, v in c.items() if k not in ("tool", "arguments", "parameters", "args")} if args is not None else c
@@ -2403,10 +2413,58 @@ def _tool_call(c, allowed):
     return {**own, **(args if isinstance(args, dict) else {}), "tool": name}
 
 
+# Claude schreibt Werkzeuge manchmal in seiner eigenen Form <invoke name="..."><parameter name="...">...</parameter></invoke> (ABI 2027-01-02:
+# der Aufruf landete als fertiges Ergebnis beim Besitzer)
+_INVOKE_RE = re.compile(r"<(?:\w+:)?invoke\s+name=\"([^\"]+)\"\s*>(.*?)</(?:\w+:)?invoke>", re.S)
+_PARAM_RE = re.compile(r"<(?:\w+:)?parameter\s+name=\"([^\"]+)\"[^>]*>(.*?)</(?:\w+:)?parameter>", re.S)
+_INVOKE_OPEN = re.compile(r"<(?:\w+:)?invoke\s+name=")
+_FAKE_RESULT = re.compile(r"<(?:\w+:)?(?:function_results?|tool_results?)\b")
+_TEXT_PARAMS = {"content", "text", "html", "code", "prompt", "query", "path", "name", "url", "to", "description"}
+
+
+def _xml_calls(text):
+    """Aufrufe in Claudes XML-Form -> [{"tool": name, ...}]. Ab einem selbst erfundenen Werkzeugergebnis zaehlt nichts mehr."""
+    out = []
+    for name, body in _INVOKE_RE.findall(_FAKE_RESULT.split(text, maxsplit=1)[0]):
+        args = {}
+        for k, v in _PARAM_RE.findall(body):
+            if k not in _TEXT_PARAMS:  # Listen, Zahlen, Wahrheitswerte; Datei-Inhalte bleiben immer Text
+                try:
+                    v = json.loads(v)
+                except ValueError:
+                    pass
+            args[k] = v
+        call = {**args, "tool": name.split(".")[-1].strip()}  # unbekannte Namen beantwortet der Server mit einem Fehler, das Modell lernt daraus
+        if call not in out:
+            out.append(call)
+    return out
+
+
+def _progress_in(text):
+    """Arbeitsstand aus einem JSON-Objekt irgendwo im Text ({} wenn keiner da ist)."""
+    dec, pos = json.JSONDecoder(strict=False), 0
+    while (pos := text.find("{", pos)) != -1:
+        try:
+            d, pos = dec.raw_decode(text, pos)
+        except ValueError:
+            pos += 1
+            continue
+        if isinstance(d, dict) and d.get("progress"):
+            return {"progress": d["progress"]}
+    return {}
+
+
 def tool_request(text, allowed):
     """Werkzeug-Aufrufe aus der Antwort eines beliebigen Modells -> (Aufrufe, geparste Antwort).
     Erste Wahl ist {"tools": [...]}. Viele Modelle schreiben stattdessen ihre gewohnte Form (<tool_call>, name/arguments, Text davor, <think>)."""
     parsed = parse_output(text)
+    m = _INVOKE_OPEN.search(text)
+    # Claudes XML-Form zaehlt, wenn sie vor jedem JSON steht oder die Antwort kein lesbares JSON ist. JSON daneben wird dann NICHT
+    # zusaetzlich ausgefuehrt: dort standen Platzhalter, die die eben geschriebene Datei ueberschrieben haetten.
+    if m and ("{" not in text[:m.start()] or parsed == {"result": text}):
+        xml = _xml_calls(text)
+        if xml:
+            return xml, _progress_in(_INVOKE_RE.sub("", text))
     calls = parsed.get("tools")
     if isinstance(calls, dict):
         calls = [calls]
@@ -3058,7 +3116,8 @@ def run_with_tools(a, perms, messages, final_only, root, ids, images=None, want=
             if not calls:
                 # Modell behauptet "kein Werkzeug", ohne eins probiert zu haben: einmal erinnern, gilt fuer jeden Anbieter
                 said = str(parsed.get("result") or "")
-                if steps == 0 and not reminded and not parsed.get("delegate") and NO_TOOL_RE.search(said):
+                broken = said == text and _INVOKE_OPEN.search(text)  # angefangener, nicht lesbarer Aufruf ist nie ein Ergebnis
+                if not reminded and (broken or (steps == 0 and not parsed.get("delegate") and NO_TOOL_RE.search(said))):
                     reminded = True
                     log("tool", "reminded the model how to call the server tools", pid, aid, tid)
                     messages += [{"role": "assistant", "content": text},
