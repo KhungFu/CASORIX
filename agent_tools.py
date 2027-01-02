@@ -323,39 +323,106 @@ def _clip(text, n):
 
 
 # ------------------------------------------------------------------------------ Werkzeuge
+class SearchFail(Exception):
+    """Suchdienst hat nicht geantwortet, wie er soll (Sperre, Schluessel, Kontingent). Nie dasselbe wie 'keine Treffer'."""
+
+
+def _search_ok(r):
+    if r.status_code in (401, 403, 422):
+        raise SearchFail(f"access refused, key missing, wrong or expired (HTTP {r.status_code})")
+    if r.status_code in (402, 429, 432, 433):
+        raise SearchFail(f"quota used up or too many requests (HTTP {r.status_code})")
+    if r.status_code != 200:
+        raise SearchFail(f"HTTP {r.status_code}")
+    return r
+
+
+def _search_json(r, *path):
+    """Trefferliste aus der JSON-Antwort; fehlt path ganz, gibt es keine Treffer."""
+    try:
+        d = _search_ok(r).json()
+        for k in path:
+            d = d.get(k) or {}
+        return list(d or [])
+    except (ValueError, AttributeError, TypeError):
+        raise SearchFail("unreadable answer")
+
+
+def _search_searxng(query, n):
+    r = requests.get(_env("SEARXNG_URL").rstrip("/") + "/search", params={"q": query, "format": "json"},
+                     headers={"User-Agent": UA}, timeout=15)
+    return [(x.get("title", ""), x.get("url", ""), x.get("content", "")) for x in _search_json(r, "results")]
+
+
+def _search_tavily(query, n, key=""):
+    # Ohne Schluessel: offizieller Zugang von Tavily mit engem Limit (docs.tavily.com/documentation/keyless)
+    head = {"Authorization": "Bearer " + key} if key else {"X-Tavily-Access-Mode": "keyless"}
+    r = requests.post("https://api.tavily.com/search", json={"query": query, "max_results": n}, headers=head, timeout=20)
+    return [(x.get("title", ""), x.get("url", ""), x.get("content", "")) for x in _search_json(r, "results")]
+
+
+def _search_brave(query, n):
+    r = requests.get("https://api.search.brave.com/res/v1/web/search", params={"q": query, "count": n},
+                     headers={"X-Subscription-Token": _env("BRAVE_API_KEY"), "Accept": "application/json"}, timeout=15)
+    return [(x.get("title", ""), x.get("url", ""), re.sub(r"<[^>]+>", "", x.get("description") or ""))
+            for x in _search_json(r, "web", "results")]
+
+
+def _search_duckduckgo(query, n):
+    r = requests.post("https://html.duckduckgo.com/html/", data={"q": query}, headers={"User-Agent": UA}, timeout=15)
+    if "anomaly-modal" in r.text or r.status_code == 202:  # "Bist du ein Mensch?"-Seite statt Treffern (Kompass 13, 2027-01-02)
+        raise SearchFail("blocks automatic requests at the moment (human check)")
+    _search_ok(r)
+    rows = []
+    for m in re.finditer(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>(.*?)(?=<a[^>]+class="result__a"|$)',
+                         r.text, re.S):
+        href = m.group(1)
+        if "uddg=" in href:
+            href = unquote(parse_qs(urlparse(href if href.startswith("http") else "https:" + href).query).get("uddg", [href])[0])
+        sn = re.search(r'class="result__snippet"[^>]*>(.*?)</a>', m.group(3), re.S)
+        clean = lambda s: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s)).strip()
+        rows.append((clean(m.group(2)), href, clean(sn.group(1)) if sn else ""))
+    if not rows and "no-results" not in r.text:
+        raise SearchFail("unreadable answer (page changed?)")
+    return rows
+
+
+def _search_services():
+    """[(Name, Funktion, vom Besitzer eingerichtet)] in Reihenfolge. Mit eigener Metasuche nie ungefragt zu fremden Diensten."""
+    own = []
+    if _env("SEARXNG_URL"):
+        own.append(("SearXNG", _search_searxng, True))
+    if _env("TAVILY_API_KEY"):
+        own.append(("Tavily", lambda q, n: _search_tavily(q, n, _env("TAVILY_API_KEY")), True))
+    if _env("BRAVE_API_KEY"):
+        own.append(("Brave", _search_brave, True))
+    if _env("SEARXNG_URL"):
+        return own
+    return own + [("DuckDuckGo", _search_duckduckgo, False), ("Tavily without key", _search_tavily, False)]
+
+
 def web_search(query, n=6):
+    """Fragt die Suchdienste der Reihe nach, bis einer antwortet. Ein Ausfall heisst nie 'No results'."""
     query = str(query or "").strip()[:300]
     if not query:
         raise ToolError("query missing")
     n = min(max(int(n or 6), 1), 10)
-    rows = []  # (titel, url, text)
-    if _env("SEARXNG_URL"):
-        r = requests.get(_env("SEARXNG_URL").rstrip("/") + "/search", params={"q": query, "format": "json"},
-                         headers={"User-Agent": UA}, timeout=15)
-        rows = [(x.get("title", ""), x.get("url", ""), x.get("content", "")) for x in r.json().get("results", [])]
-    elif _env("TAVILY_API_KEY"):
-        r = requests.post("https://api.tavily.com/search", json={"query": query, "max_results": n},
-                          headers={"Authorization": "Bearer " + _env("TAVILY_API_KEY")}, timeout=20)
-        rows = [(x.get("title", ""), x.get("url", ""), x.get("content", "")) for x in r.json().get("results", [])]
-    elif _env("BRAVE_API_KEY"):
-        r = requests.get("https://api.search.brave.com/res/v1/web/search", params={"q": query, "count": n},
-                         headers={"X-Subscription-Token": _env("BRAVE_API_KEY"), "Accept": "application/json"}, timeout=15)
-        rows = [(x.get("title", ""), x.get("url", ""), re.sub(r"<[^>]+>", "", x.get("description", "")))
-                for x in r.json().get("web", {}).get("results", [])]
-    else:  # ohne Key: DuckDuckGo-HTML (kann sich aendern oder Anfragen begrenzen)
-        r = requests.post("https://html.duckduckgo.com/html/", data={"q": query}, headers={"User-Agent": UA}, timeout=15)
-        for m in re.finditer(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>(.*?)(?=<a[^>]+class="result__a"|$)',
-                             r.text, re.S):
-            href = m.group(1)
-            if "uddg=" in href:
-                href = unquote(parse_qs(urlparse(href if href.startswith("http") else "https:" + href).query).get("uddg", [href])[0])
-            sn = re.search(r'class="result__snippet"[^>]*>(.*?)</a>', m.group(3), re.S)
-            clean = lambda s: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s)).strip()
-            rows.append((clean(m.group(2)), href, clean(sn.group(1)) if sn else ""))
-    rows = [r for r in rows if r[1]][:n]
-    if not rows:
-        return "No results (or the search is not reachable right now). Phrase the search differently."
-    return "\n".join(f"{i}. {t}\n   {u}\n   {_clip(s, 300)}" for i, (t, u, s) in enumerate(rows, 1))
+    failed, notes = [], []
+    for name, fn, own in _search_services():
+        try:
+            rows = [r for r in fn(query, n) if r[1]][:n]
+        except (SearchFail, requests.RequestException) as e:
+            why = f"{name}: {e if isinstance(e, SearchFail) else 'not reachable (' + type(e).__name__ + ')'}"
+            failed.append(why)
+            if own:
+                notes.append(why)
+            continue
+        out = "\n".join(f"{i}. {t}\n   {u}\n   {_clip(s or '', 300)}" for i, (t, u, s) in enumerate(rows, 1))
+        out = out or f"No results ({name} answered, but found nothing). Phrase the search differently."
+        return out + (f"\nNOTE: {'; '.join(notes)}. Used {name} instead. Tell the owner in your report." if notes else "")
+    raise ToolError("the web search is NOT working right now, this does not mean that there are no results. " + "; ".join(failed) +
+                    ". Do not invent sources. Use fetch_url for addresses you know and tell the owner in your report: the search needs a valid "
+                    "key with quota left (API keys > Search, e.g. a free Tavily key).")
 
 
 def fetch_url(url):
