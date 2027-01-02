@@ -180,6 +180,9 @@ Selbst gehosteter Knoten-Editor für ein Team aus KI-Agenten (früher PaperclipL
   behauptet das Modell vor dem ersten Aufruf, kein Werkzeug zu haben, erinnert der Server genau einmal (Audit `tool`). `VIDEO_AI=auto` (`video_ai_mode`): ohne `FAL_KEY`
   `_video_ai_local` (ffmpeg/sound_generate, kein lipsync). `makro_aufnehmen.py` = codegen in zwei Fenstern (Anmeldung, Klickweg mit `CASORIX`) -> `umbauen` -> `macros/<name>.py`.
   `IMAGE_PROVIDER=canva` ist auch im 🔑-Fenster waehlbar (nur lokal). Tests `tests/test_werkzeuge_alle_modelle.py`.
+- Claudes XML-Form (ABI 2027-01-02, der rohe Aufruf kam als Ergebnis in der Post an): `tool_request` liest auch `<invoke name=…><parameter …>` (`_xml_calls`). Steht XML vor dem JSON, zählt NUR das XML (daneben standen
+  Platzhalter, die die Datei überschrieben hätten), nach selbst erfundenen `<function_results>` zählt nichts mehr. Abgeschnittener Aufruf -> einmal `SERVER NOTE`. `CLAUDE_TOOLS_NOTE` am Prompt-Ende für `claude_cli`.
+  Tests `tests/test_claude_werkzeugform.py`.
 - `claude_cli`: läuft mit `--strict-mcp-config` (keine Konnektoren wie Gmail/Drive aus dem Abo) und bekommt die System-Nachricht als
   `--system-prompt` statt des Claude-Code-Prompts. Ohne beides hielt sich das Modell für werkzeuglos und ignorierte die JSON-Werkzeuge.
   Kann ein Modell keine Bilder, sagt `call_llm_img` ihm das (Bericht nennt Agent/Modell). Angeworbene Mitarbeiter haben immer `read_files`.
